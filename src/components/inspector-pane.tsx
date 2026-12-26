@@ -173,7 +173,7 @@ function MemoryFileView({ path, file, reveal, totalRedactions, onRevealToggle, o
         onClick={onRevealToggle}
         className={`rounded px-2 py-0.5 text-[length:var(--text-2xs)] uppercase tracking-widest transition-colors ${
           reveal
-            ? "bg-[color-mix(in_oklch,var(--color-danger)_80%,transparent)] text-white hover:bg-[var(--color-danger)]"
+            ? "bg-[color-mix(in_oklch,var(--color-danger)_80%,transparent)] text-[var(--color-danger-foreground)] hover:bg-[var(--color-danger)]"
             : "border border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]"
         }`}
         title={reveal ? "Hide secrets" : "Reveal raw (shows secrets)"}
@@ -222,7 +222,7 @@ function MemoryFileView({ path, file, reveal, totalRedactions, onRevealToggle, o
                 onClick={onRevealToggle}
                 className={`rounded px-2.5 py-1 text-[length:var(--text-2xs)] uppercase tracking-widest transition-colors ${
                   reveal
-                    ? "bg-[color-mix(in_oklch,var(--color-danger)_80%,transparent)] text-white hover:bg-[var(--color-danger)]"
+                    ? "bg-[color-mix(in_oklch,var(--color-danger)_80%,transparent)] text-[var(--color-danger-foreground)] hover:bg-[var(--color-danger)]"
                     : "border border-[var(--border-strong)] text-[var(--text-secondary)] hover:bg-[var(--bg-raised)]"
                 }`}
                 title={reveal ? "Hide secrets" : "Reveal raw (shows secrets)"}

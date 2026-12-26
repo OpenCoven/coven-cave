@@ -12,6 +12,12 @@ export type TrendChartProps = {
   series: TrendSeries[];
   height?: number;
   threshold?: number;
+  /**
+   * The least the y scale reaches. Charts that are read against each other,
+   * such as the slides of one carousel, pass the same value so equal heights
+   * mean equal counts.
+   */
+  yMax?: number;
   fill?: boolean;
   /** The chart's text summary for assistive technology. Derived from the data when omitted. */
   ariaLabel?: string;
@@ -42,6 +48,7 @@ export function TrendChart({
   series,
   height = 160,
   threshold,
+  yMax,
   fill = true,
   ariaLabel,
   formatX,
@@ -59,6 +66,7 @@ export function TrendChart({
           series={series}
           height={height}
           threshold={threshold}
+          yMax={yMax}
           fill={fill}
           summary={ariaLabel ?? summarizeTrend(series, { threshold, format: formatY })}
           formatX={formatX}

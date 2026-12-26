@@ -7,9 +7,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { blockAfter } from "./ios-source-block.mjs";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const models = await read("apps/ios/CovenCave/CovenCave/Models/Models.swift");
 
 // -- The wire model must carry the server's pinned flag ---------------------
@@ -46,7 +47,7 @@ assert.match(
 );
 
 // -- The apply path must fold flags onto local threads ----------------------
-const apply = blockAfter(model, "private func applyLoadedSessions(");
+const apply = blockAfter(model, "func applyLoadedSessions(");
 assert.ok(apply, "applyLoadedSessions must exist");
 assert.match(
   apply,

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { shellSearchEntry } from "./fixtures/chat-filter";
 
 // #5530: an unreachable daemon used to put Node's socket error in the global
 // banner verbatim ("Daemon status unavailable — connect EINVAL <path> - Local
@@ -38,7 +39,7 @@ async function openRoutines(page: Page, daemon: "unreachable" | "online") {
   // judge the settled surface rather than a load still in flight.
   const routinesLoadServed = page.waitForResponse((response) => new URL(response.url()).pathname === "/api/inbox");
   await page.goto("/");
-  await page.getByRole("searchbox").first().waitFor({ state: "visible", timeout: 30_000 });
+  await shellSearchEntry(page).waitFor({ state: "visible", timeout: 30_000 });
   await expect(async () => {
     await page.evaluate(() =>
       window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "inbox" } })),
@@ -108,7 +109,16 @@ test.describe("daemon status banner", () => {
     const detail = banner.locator(".shell-banner__detail code");
     await expect(detail).toBeVisible();
     await expect(detail).toHaveText(RAW);
+    const wide = (page.viewportSize()?.width ?? 0) >= 1024;
     await page.setViewportSize({ width: 320, height: 720 });
+    // Desktop keeps the button at the sidebar's foot, phones in the top bar, so
+    // crossing between them closes the notice; it opens again from the top bar.
+    if (wide) {
+      await expect(tray).toHaveCount(0);
+      await status.click();
+      await banner.getByRole("button", { name: "Details" }).click();
+      await expect(detail).toBeVisible();
+    }
     expect(await banner.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
     const title = await banner.locator(".shell-banner__title").boundingBox();
     const retry = await banner.getByRole("button", { name: "Retry" }).boundingBox();

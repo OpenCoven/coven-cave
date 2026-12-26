@@ -69,8 +69,8 @@ assert.equal(THEME_META.claude.name, "Claude");
 assert.equal(THEME_META.codex.name, "Codex");
 assert.equal(THEME_META.codex.accentDark, "#ececec");
 assert.equal(THEME_META.codex.accentLight, "#0d0d0d");
-assert.equal(THEME_META.coven.bgDark, "#121212");
-assert.equal(THEME_META.coven.bgLight, "#f5f5f5");
+assert.equal(THEME_META.coven.bgDark, "#131313");
+assert.equal(THEME_META.coven.bgLight, "#f7f6f8");
 
 // Storage keys are stable strings.
 assert.equal(COVEN_THEME_KEY, "coven-theme");

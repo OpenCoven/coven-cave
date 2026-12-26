@@ -13,6 +13,7 @@ import {
   familiarLabel,
   filterAccess,
   filterAudit,
+  foldAudit,
   grantKey,
   grantSourceMeta,
   groupsForFamiliar,
@@ -258,5 +259,17 @@ assert.equal(
   "no access",
   "an empty rollup reads as no access",
 );
+
+// A run of identical checks folds into its newest line; anything that differs
+// breaks the run, so a refusal is never folded away.
+{
+  const check = (id: string, over: Partial<ConsoleAuditEntry> = {}): ConsoleAuditEntry => ({
+    id, at: `2026-12-22T10:0${id}:00Z`, familiarId: "nova", projectId: "cave", surface: "chat", decision: "allow", reason: "grant", ...over,
+  } as ConsoleAuditEntry);
+  const entries = [check("5"), check("4"), check("3", { decision: "deny", reason: "missing-grant" } as Partial<ConsoleAuditEntry>), check("2"), check("1", { projectId: "docs" })];
+  assert.deepEqual(foldAudit(entries).map((run) => [run.id, run.count]), [["5", 2], ["3", 1], ["2", 1], ["1", 1]]);
+  assert.equal("count" in entries[0], false, "the log itself is left as it was");
+  assert.deepEqual(foldAudit([]), []);
+}
 
 console.log("permissions-console grant-change assertions: ok");

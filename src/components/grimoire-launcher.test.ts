@@ -104,3 +104,12 @@ assert.match(launcher, /aria-label="URL to capture"/, "Weave owns a separate URL
 assert.ok(!/\bfetch\(/.test(launcher), "the launcher fetches nothing — it renders what the view loaded");
 
 console.log("grimoire-launcher.test: ok");
+
+// A scope label can be plural ("the 3 selected familiars"), so the Recall
+// sentence names it with "for" instead of a possessive (#6779).
+assert.match(
+  launcher,
+  /Search stitches and \{scopeLabel \? `familiar memory for \$\{scopeLabel\}` : "familiar memory"\}\./,
+  "Recall names the scope without a possessive",
+);
+assert.doesNotMatch(launcher, /\$\{scopeLabel\}'s/, "no possessive is built from the scope label");

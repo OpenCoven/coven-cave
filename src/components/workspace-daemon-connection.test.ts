@@ -137,7 +137,7 @@ test("Workspace applies connection polls through the existing classifier-driven 
   assert.match(applyPoll, /const result = classifyDaemonStatusPoll\(poll\)/, "the shared classifier remains authoritative");
   assert.match(
     applyPoll,
-    /daemonAutoStartCoordinatorRef\.current!\.observeStatus\(result\)/,
+    /(?:daemonAutoStartCoordinatorRef\.current!|getDaemonAutoStartCoordinator\(\))\.observeStatus\(result\)/,
     "the first accepted classifier result should still feed the one-shot desktop auto-start decision",
   );
   // This used to pin `setAcceptedLocalDaemonHealthy(result.targetMode === "local")`

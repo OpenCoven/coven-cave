@@ -5,6 +5,7 @@ import {
   resolveModelArg,
   formatModelList,
   isRuntimeDefaultModelArg,
+  runtimeDefaultModelUnavailableNote,
 } from "./slash-model.ts";
 import { catalogForRuntime } from "./runtime-models.ts";
 
@@ -101,6 +102,37 @@ assert.match(
   formatModelList("claude", ""),
   /Current model: Runtime default[\s\S]*`\/model default`/,
   "the /model listing exposes the durable clear command and renders its sentinel honestly",
+);
+
+// --- Local Codex backends have no harness default (#6772) -------------------
+// The composer chip hides "Harness default" for Ollama and LM Studio, so the
+// slash command must neither offer `/model default` nor apply it there.
+const localModels = [{ id: "qwen3:8b", label: "Qwen3 8B" }];
+assert.equal(
+  runtimeDefaultModelUnavailableNote("codex-ollama"),
+  "Ollama has no default model. Choose one with `/model <id>`, or type `/model` to list them.",
+  "`/model default` on Ollama explains that a model must be chosen",
+);
+assert.equal(
+  runtimeDefaultModelUnavailableNote("codex-lmstudio"),
+  "LM Studio has no default model. Choose one with `/model <id>`, or type `/model` to list them.",
+  "`/model default` on LM Studio explains that a model must be chosen",
+);
+for (const harness of ["codex", "claude", "opencode", "openclaw", null, undefined]) {
+  assert.equal(
+    runtimeDefaultModelUnavailableNote(harness),
+    null,
+    `${harness} keeps its harness default, so \`/model default\` still applies`,
+  );
+}
+const localList = formatModelList("codex-ollama", "", localModels, false);
+assert.doesNotMatch(localList, /\/model default/, "a local backend's /model listing does not offer `/model default`");
+assert.doesNotMatch(localList, /Runtime default/, "an unset local model is not reported as a runtime default");
+assert.match(localList, /No model set yet\.[\s\S]*pick one of these ids/, "an unset local model asks for a choice");
+assert.match(
+  formatModelList("codex-lmstudio", null, localModels, true),
+  /type `\/model <id>`, or pick from the menu/,
+  "custom-id local listings keep the id guidance without the default",
 );
 
 console.log("slash-model.test.ts: ok");

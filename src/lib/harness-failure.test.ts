@@ -7,6 +7,8 @@ import {
   parseHarnessAuthFailure,
   parseHarnessFailure,
   parseHarnessUsageLimit,
+  runtimeSignIn,
+  savedSignInNotice,
 } from "./harness-failure.ts";
 
 assert.equal(authRecoveryHarness("codex", "copilot", "claude"), "codex", "the failed run wins over a changed familiar default");
@@ -112,18 +114,43 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   assert.deepEqual(failure.configured, ["codex", "claude"], "untrusted entries and dupes drop out");
 }
 
+// ── Saved sign-in notices and /login (#7201) ──────────────────────────────────
+{
+  const saved = savedSignInNotice("Not logged in · Please run /login", "claude");
+  assert.equal(saved?.harness, "claude");
+  assert.equal(saved?.loginCommand, "claude auth login");
+  assert.ok(savedSignInNotice("API Error: 401 OAuth token has expired · Please run /login\n", "claude"));
+  assert.ok(savedSignInNotice("Claude Code needs sign-in. Connect it, then retry.", "claude"), "what Cave saves for the same failure");
+  for (const reply of [
+    "The log says: Not logged in · Please run /login. That means the token expired, so sign in again.",
+    "Here is the message:\n\nNot logged in · Please run /login",
+    "You are not logged in.",
+    "",
+    null,
+  ]) assert.equal(savedSignInNotice(reply, "claude"), null, `an ordinary reply stays a reply: ${reply}`);
+  assert.equal(savedSignInNotice("Not logged in · Please run /login", "hermes"), null, "no button without a sign-in Cave can run");
+
+  for (const [harness, command] of [["claude", "claude auth login"], ["codex", "codex login"], ["copilot", "copilot"], ["agy", "agy"], ["grok", "grok login"], ["opencode", "opencode auth login"]]) {
+    assert.equal(runtimeSignIn(harness)?.loginCommand, command);
+  }
+  for (const harness of ["hermes", "openclaw", "nonsense", null]) assert.equal(runtimeSignIn(harness), null);
+}
+
 // ── Runtime auth failures (cave-f6ol) ─────────────────────────────────────────
 {
   const auth = parseHarnessAuthFailure("Error: not logged in. Please run /login to continue.", "claude");
   assert.ok(auth, "claude sign-in failure detected");
   assert.equal(auth.harness, "claude");
-  assert.equal(auth.loginCommand, "claude", "claude opens its interactive sign-in");
+  assert.equal(auth.loginCommand, "claude auth login", "claude goes straight to its sign-in");
   assert.equal(auth.kind, "login");
 
   const codex = parseHarnessAuthFailure("stream error: invalid API key — run `codex login`", "codex");
   assert.ok(codex);
   assert.equal(codex.kind, "configuration", "key-specific failures take priority over generic login advice");
   assert.equal(codex.loginCommand, null, "a shell login cannot repair a scoped API key");
+  for (const message of ["Incorrect API key provided", "invalid_api_key"]) {
+    assert.equal(parseHarnessAuthFailure(message, "codex")?.kind, "configuration");
+  }
   assert.equal(parseHarnessAuthFailure("api key missing", "copilot")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("invalid x-api-key", "claude")?.kind, "configuration");
   assert.equal(parseHarnessAuthFailure("credentials expired", "claude")?.kind, "login", "expired CLI credentials still need sign-in");
@@ -144,7 +171,7 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
     assert.ok(oauth, `claude OAuth 401 detected: ${text}`);
     assert.equal(oauth.kind, "login", `OAuth 401 is a sign-in problem: ${text}`);
     assert.equal(oauth.harness, "claude");
-    assert.equal(oauth.loginCommand, "claude", `claude opens its interactive sign-in: ${text}`);
+    assert.equal(oauth.loginCommand, "claude auth login", `claude goes straight to its sign-in: ${text}`);
   }
   // The same OAuth wording with an API-key verdict still routes to the Vault.
   assert.equal(
@@ -176,6 +203,23 @@ assert.equal(authRecoveryHarness("untrusted", "codex", "claude"), "codex", "unkn
   assert.ok(opencodeAlias);
   assert.equal(opencodeAlias.harness, "opencode", "npm package alias canonicalizes");
   assert.equal(opencodeAlias.loginCommand, "opencode auth login");
+
+  // The Antigravity CLI (#6857): Cave's own preflight copy, and a turn that
+  // timed out waiting for sign-in, both offer `agy`, which prints the sign-in
+  // address and reads the authorization code from the terminal.
+  for (const text of [
+    "HTTP 409: runtime_signed_out: Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.",
+    "authentication failed or timed out",
+  ]) {
+    const agy = parseHarnessAuthFailure(text, "agy");
+    assert.ok(agy, `agy sign-in failure detected: ${text}`);
+    assert.equal(agy.harness, "agy");
+    assert.equal(agy.harnessLabel, "Antigravity CLI");
+    assert.equal(agy.kind, "login");
+    assert.equal(agy.loginCommand, "agy");
+  }
+  assert.equal(parseHarnessAuthFailure("The daemon signed out of the broker", "agy"), null,
+    "only the \"is signed out\" shape counts");
 
   const unknownRuntime = parseHarnessAuthFailure("authentication required", "mystery-harness");
   assert.ok(unknownRuntime, "auth failure still detected without a known runtime");

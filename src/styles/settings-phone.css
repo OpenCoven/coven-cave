@@ -392,7 +392,7 @@
   gap: var(--space-2);
   padding: var(--space-3);
   border: 1px solid
-    color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+    color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
   border-radius: var(--radius-card);
   background: color-mix(
     in oklch,
@@ -594,7 +594,7 @@
   justify-content: space-between;
   gap: var(--space-3);
   padding: var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--color-warning) 45%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--color-warning) 45%, var(--border-hairline));
   border-radius: var(--radius-control);
   background: color-mix(in oklch, var(--color-warning) 10%, transparent);
 }

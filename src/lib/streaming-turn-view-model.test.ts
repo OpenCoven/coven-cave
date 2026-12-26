@@ -47,7 +47,7 @@ test("tool activity uses product copy and never raw arguments or names", () => {
     }),
   );
 
-  assert.equal(model.currentActivity?.label, "Searching the chat implementation…");
+  assert.equal(model.currentActivity?.label, "Searching files…");
   assert.doesNotMatch(model.currentActivity?.label ?? "", /secret|Grep/);
 });
 
@@ -70,7 +70,7 @@ test("tool-derived progress yields to sanitized tool activity when tool events e
 
   assert.deepEqual(model.activity.map((event) => event.id), ["progress:harness-start", "tool:grep-1"]);
   assert.equal(model.currentActivity?.id, "tool:grep-1");
-  assert.equal(model.currentActivity?.label, "Searching the chat implementation…");
+  assert.equal(model.currentActivity?.label, "Searching files…");
   assert.equal(model.currentActivity?.detail, undefined);
   assert.doesNotMatch(JSON.stringify(model.activity), /secret|Tool call running|Grep\(/);
 });
@@ -166,7 +166,7 @@ test("multiple tool events replace one mirrored progress row in place", () => {
     "progress:summary",
   ]);
   assert.equal(model.currentActivity?.id, "tool:tests-1");
-  assert.equal(model.currentActivity?.label, "Running focused tests…");
+  assert.equal(model.currentActivity?.label, "Using a tool…");
   assert.equal(model.currentActivity?.detail, undefined);
   assert.equal(model.activity.filter((event) => event.id === "progress:tools").length, 0);
   assert.doesNotMatch(JSON.stringify(model.activity), /secret|Tool call running|Grep\(|pnpm test/);
@@ -207,17 +207,17 @@ test("interruption settles prose and downgrades unproved running rows while pres
   assert.equal(model.results.find((row) => row.id === "tests")?.state, "passed");
 });
 
-test("unknown tools use a specific neutral activity phrase", () => {
+test("a tool is described by its kind, never by a guess at its purpose", () => {
   const model = createStreamingTurnViewModel(
     input({
       tools: [{ id: "read-1", name: "Read", input: '{"path":"README.md"}', status: "running" }],
     }),
   );
 
-  assert.equal(model.currentActivity?.label, "Inspecting project context…");
+  assert.equal(model.currentActivity?.label, "Reading files…");
 });
 
-test("unknown tools stay neutral even when inputs and outputs contain activity keywords", () => {
+test("a tool stays neutral even when its input and output contain activity keywords", () => {
   const model = createStreamingTurnViewModel(
     input({
       tools: [
@@ -232,7 +232,7 @@ test("unknown tools stay neutral even when inputs and outputs contain activity k
     }),
   );
 
-  assert.equal(model.currentActivity?.label, "Inspecting project context…");
+  assert.equal(model.currentActivity?.label, "Reading files…");
   assert.equal(model.currentActivity?.detail, undefined);
   assert.doesNotMatch(model.currentActivity?.label ?? "", /search|test|build|review|docs\/review\.md/i);
 });
@@ -319,7 +319,7 @@ const uncertainTools = createStreamingTurnViewModel({
   ],
 });
 assert.equal(uncertainTools.activity[0]?.label, "Tool call requested");
-assert.equal(uncertainTools.activity[1]?.label, "Tool outcome unknown");
+assert.equal(uncertainTools.activity[1]?.label, "A tool reported no result");
 assert.equal(uncertainTools.activity[1]?.state, "notice");
 assert.equal(uncertainTools.activity[2]?.label, "Tool request rejected");
 assert.equal(uncertainTools.activity[2]?.state, "notice");

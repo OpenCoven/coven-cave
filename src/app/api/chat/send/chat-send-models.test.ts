@@ -361,17 +361,33 @@ assert.equal(
   "unsupported",
   "a saved safe id is rejected when the selected runtime has no custom-id policy",
 );
-assert.equal(
-  savedModelSelectionRejection({
-    desiredModel: "openai/gpt-5.6-sol",
-    modelState: { ...sessionState, source: "global-default" },
-    harness: "claude",
-    modelForwardingEnabled: true,
-    invalidSavedModel: true,
-  }),
-  "invalid",
-  "a malformed persisted selection is rejected instead of silently falling back",
-);
+const malformedSavedModel = resolveSendModelMetadata({
+  body: { familiarId: "nyx" },
+  config: { defaults: { model: "openai/gpt-5.5" }, familiars: { nyx: { model: "--flag" } } },
+  binding: { harness: "codex", model: "--flag" },
+  existingConversation: null,
+  modelForwardingEnabled: true,
+});
+assert.equal(malformedSavedModel.desiredModel, "", "a malformed persisted selection never reaches launch");
+assert.deepEqual(malformedSavedModel.modelState.replacedModel, { model: null }, "and its replacement is reported, not silent");
+
+// #7192: a chat keeps its runtime when its familiar moves to another one. The
+// message box shows a model that fits, so the send has to run that one.
+const movedFamiliar = resolveSendModelMetadata({
+  body: { familiarId: "nova" },
+  config: { defaults: { model: "openai/gpt-5.5" }, familiars: { nova: { model: "anthropic/claude-opus-5-6" } } },
+  binding: { harness: "codex", model: "anthropic/claude-opus-5-6" },
+  existingConversation: { ...conversation, harness: "codex", modelIntent: undefined },
+  modelForwardingEnabled: true,
+});
+assert.equal(movedFamiliar.desiredModel, "", "Codex runs its own current default, not the Claude model or a stale Cave default");
+assert.deepEqual(movedFamiliar.modelState.replacedModel, { model: "anthropic/claude-opus-5-6" });
+assert.equal(savedModelSelectionRejection({
+  desiredModel: movedFamiliar.desiredModel,
+  modelState: movedFamiliar.modelState,
+  harness: "codex",
+  modelForwardingEnabled: true,
+}), null, "the message is sent instead of refused");
 
 const staleGrokModel = resolveSendModelMetadata({
   body: { familiarId: "nyx" },
@@ -387,11 +403,11 @@ assert.equal(
     modelState: staleGrokModel.modelState,
     harness: "grok",
     modelForwardingEnabled: true,
-    suppressedSavedModel: staleGrokModel.suppressedSavedModel,
   }),
-  "unsupported",
-  "a provider-qualified model suppressed by a switched runtime must fail closed",
+  null,
+  "a provider-qualified model from a switched runtime no longer blocks the message",
 );
+assert.deepEqual(staleGrokModel.modelState.replacedModel, { model: "openai/gpt-5.6-sol" }, "it is named as replaced instead");
 
 // A Claude model saved on a Codex chat used to be forwarded and fail seconds
 // after launch as an opaque exit-1. It is refused before any process starts,
@@ -460,6 +476,25 @@ assert.equal(
     "the connectors block leads the per-turn directives",
   );
   assert.match(withGitHub, /\nhello$/, "the user prompt still closes the block");
+}
+
+// The workflow builder directive (#6821) rides only on a chat attached to the
+// builder, and never on projectless generation surfaces.
+{
+  const workflowBuilder = {
+    flowId: "draft-1",
+    name: "Digest",
+    revision: 2,
+    status: "draft" as const,
+    nodes: [{ id: "manual", type: "trigger.manual", name: "Manual Trigger", params: {} }],
+    edges: [],
+    humanEdits: [],
+  };
+  assert.doesNotMatch(buildPromptWithResponseControls("hello", {}), /<workflow_builder>|coven:flow-ops/);
+  const attached = buildPromptWithResponseControls("hello", { workflowBuilder });
+  assert.match(attached, /<workflow_builder>[\s\S]*coven:flow-ops[\s\S]*<\/workflow_builder>\n\n<next_paths>/);
+  assert.match(attached, /\nhello$/);
+  assert.equal(buildPromptWithResponseControls("hi", { workflowBuilder }, { origin: "canvas" }), "hi");
 }
 
 console.log("chat-send-models.test.ts: ok");

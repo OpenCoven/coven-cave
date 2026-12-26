@@ -84,7 +84,26 @@ export type CodeReviewRailProps = {
   /** The changes panel's own fetched list, or null while it is not mounted, so
    *  the room can notice the two snapshots disagreeing (#5720 review). */
   onPanelFilesChange?: (files: ChangedFile[] | null) => void;
+  /** The PR merged from the Pull request tab, `repo#number` (#6913). */
+  mergedPrKey?: string | null;
+  onPrMerged?: (prKey: string) => void;
 };
+
+/**
+ * The added-to-removed bar, beside the +/− figures in the changes header
+ * (#6912). Full width under "0 of 2 viewed" it read as review progress. It is
+ * decoration over the figures beside it: colour is never the only channel for
+ * the diffstat.
+ */
+function renderTotalsBar(insertions: number, deletions: number) {
+  const bar = codeRailDiffBar(insertions, deletions);
+  return (
+    <span className="code-rail__bar-track code-rail__bar-track--inline" aria-hidden="true">
+      <span className="code-rail__bar-add" style={{ width: `${bar.addedPct}%` }} />
+      <span className="code-rail__bar-del" style={{ width: `${bar.removedPct}%` }} />
+    </span>
+  );
+}
 
 export function CodeReviewRail({
   row,
@@ -108,6 +127,8 @@ export function CodeReviewRail({
   nextUnviewed,
   onOpenNextUnviewed,
   onPanelFilesChange,
+  mergedPrKey,
+  onPrMerged,
 }: CodeReviewRailProps) {
   const { announce } = useAnnouncer();
   const tabIdBase = useId();
@@ -191,7 +212,6 @@ export function CodeReviewRail({
 
   const additions = files.reduce((total, file) => total + (file.insertions ?? 0), 0);
   const deletions = files.reduce((total, file) => total + (file.deletions ?? 0), 0);
-  const bar = codeRailDiffBar(additions, deletions);
   const viewedCount = countCodeRailViewed(viewed, files.map(codeRailShapeOf));
 
   if (!open) {
@@ -347,13 +367,6 @@ export function CodeReviewRail({
                     <Icon name="ph:arrow-right" width={11} height={11} aria-hidden />
                   </button>
                 </div>
-                {/* The bar is decoration over numbers the changes panel header
-                    prints directly below — colour is never the only channel for
-                    the diffstat. */}
-                <div className="code-rail__bar-track" aria-hidden="true">
-                  <span className="code-rail__bar-add" style={{ width: `${bar.addedPct}%` }} />
-                  <span className="code-rail__bar-del" style={{ width: `${bar.removedPct}%` }} />
-                </div>
               </div>
             ) : null}
             <div className="code-rail__body">
@@ -366,6 +379,7 @@ export function CodeReviewRail({
                 viewed={viewed}
                 onToggleViewed={onToggleViewed}
                 onFilesChange={onPanelFilesChange}
+                totalsBar={renderTotalsBar}
               // Drafts follow the session, so a late work-root change keeps
               // the commit message and Create PR (#5745).
               draftKey={`session:${row.id}`}
@@ -378,7 +392,7 @@ export function CodeReviewRail({
           </div>
         ) : (
           <div className="code-rail__body">
-            <LazyPr key={row.id} row={row} />
+            <LazyPr key={row.id} row={row} mergedPrKey={mergedPrKey} onMerged={onPrMerged} />
           </div>
         )}
       </div>

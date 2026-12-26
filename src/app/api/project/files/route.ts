@@ -1,3 +1,4 @@
+import { BoundedLruCache } from "@/lib/server/bounded-lru-cache";
 import { NextRequest, NextResponse } from "next/server";
 import { execFile, spawn } from "node:child_process";
 import { promisify } from "node:util";
@@ -53,7 +54,12 @@ type FilesPayload = {
   truncated: boolean;
 };
 
-const cache = new Map<string, { at: number; payload: FilesPayload }>();
+const cache = new BoundedLruCache<string, FilesPayload>({
+  maxEntries: 32,
+  maxBytes: 16 * 1024 * 1024,
+  ttlMs: CACHE_TTL_MS,
+  sizeOf: (payload) => payload.files.reduce((sum, f) => sum + f.length * 2 + 16, 256),
+});
 
 /** Run git via execFile (argument array, no shell interpolation). */
 function git(cwd: string, args: string[]): Promise<{ stdout: string; stderr: string }> {
@@ -152,8 +158,9 @@ async function readFileNames(root: string): Promise<string[]> {
 }
 
 async function listFiles(root: string): Promise<FilesPayload> {
-  const cached = cache.get(root);
-  if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.payload;
+  const now = Date.now();
+  const cached = cache.getCached(root, now);
+  if (cached) return cached;
 
   const all = await readFileNames(root);
   const truncated = all.length > MAX_FILES;
@@ -164,7 +171,7 @@ async function listFiles(root: string): Promise<FilesPayload> {
     files: truncated ? all.slice(0, MAX_FILES) : all,
     truncated,
   };
-  cache.set(root, { at: Date.now(), payload });
+  cache.setCached(root, payload, now);
   return payload;
 }
 

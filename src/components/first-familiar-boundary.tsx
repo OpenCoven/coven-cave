@@ -1,13 +1,19 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type ReactNode } from "react";
-import "@/styles/first-use-guide.css";
-import { SetupSummoningCircle } from "./first-use-assistant-picker";
+import dynamic from "next/dynamic";
+import "@/styles/first-familiar-gate.css";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Modal } from "@/components/ui/modal";
 import { FirstFamiliarJustCreated } from "./first-familiar-context";
 import type { Familiar } from "@/lib/types";
+
+// The root layout mounts this gate for every route, so whatever it imports
+// statically is in every route's first load. The circle only opens in a
+// workspace with no familiar: it loads on demand, and the gate's two rules
+// live in their own sheet, not the first-use guide's (#6797).
+const SetupSummoningCircle = dynamic(() => import("./familiar-summoning-circle").then(module => module.FamiliarSummoningCircle));
 
 type Admission = "unchecked" | "verified" | "dismissed";
 const Introduced = createContext(false);
@@ -44,10 +50,23 @@ function CheckFirstFamiliar() {
   const generation = useRef(0);
   const refresh = useCallback(async (): Promise<Familiar[] | null> => {
     const current = ++generation.current;
+    const failed = (status?: number, reason?: unknown) => {
+      if (current !== generation.current) return null;
+      showedSetup.current = true;
+      let guidance = "Check your connection and retry.";
+      if (status === 503 && reason === "local_daemon_offline") {
+        guidance = "The local Coven daemon is offline. On the computer running Cave, open a terminal and run “coven daemon start”. Then retry.";
+      } else if ((status === 401 || status === 403) && reason === "unauthorized") {
+        guidance = "Reconnect to the hub or run setup again, then retry.";
+      }
+      setError(`Couldn’t load your familiars. ${guidance}`);
+      setState("required");
+      return null;
+    };
     try {
       const response = await fetch("/api/familiars", { cache: "no-store", signal: AbortSignal.timeout(15000) });
       const data = await response.json();
-      if (!response.ok || !data.ok || !Array.isArray(data.familiars)) throw new Error("Cave couldn’t verify your familiars. Check the local connection and retry.");
+      if (!response.ok || data?.ok !== true || !Array.isArray(data.familiars)) return failed(response.status, data?.reason);
       if (current !== generation.current) return null;
       setError("");
       if (data.familiars.some((f: Familiar) => typeof f?.id === "string" && f.id.trim())) {
@@ -59,12 +78,7 @@ function CheckFirstFamiliar() {
       }
       return data.familiars;
     } catch {
-      if (current === generation.current) {
-        showedSetup.current = true;
-        setError("Couldn’t load your familiars");
-        setState("required");
-      }
-      return null;
+      return failed();
     }
   }, [recordAdmission]);
   useEffect(() => { void refresh(); return () => { generation.current++; }; }, [refresh]);

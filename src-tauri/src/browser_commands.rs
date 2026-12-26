@@ -115,31 +115,6 @@ pub fn browser_hide(
 }
 
 #[tauri::command]
-pub fn browser_hide_all_except(
-    app: AppHandle,
-    lifecycle: State<'_, BrowserLifecycleState>,
-    caller: tauri::Webview,
-    label: Option<String>,
-    sequence: u64,
-) -> Result<(), String> {
-    let owner_label = ensure_browser_controller(&caller)?;
-    let lifecycle = lifecycle.inner().clone();
-    let keep = match label {
-        Some(raw) => Some(browser_identity(&lifecycle, &caller, Some(raw))?.native_label),
-        None => None,
-    };
-    schedule_scope_reconcile(
-        app,
-        lifecycle,
-        &owner_label,
-        native_browser_owner_prefix(&owner_label),
-        sequence,
-        BrowserScopeAction::Hide,
-        keep,
-    )
-}
-
-#[tauri::command]
 pub fn browser_close(
     app: AppHandle,
     lifecycle: State<'_, BrowserLifecycleState>,

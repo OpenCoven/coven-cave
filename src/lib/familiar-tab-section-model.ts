@@ -21,7 +21,7 @@ export type FamiliarSkillRow = {
   kind: string;
   description?: string;
   tags: string[];
-  /** Where the grant comes from: a role name, "familiar", or "global". */
+  /** Where the grant comes from: a role name, "familiar", "global", or "runtime". */
   source: string;
   sourceKind: "role" | "familiar" | "global";
   /** On-disk skill directory (feeds /api/skills/files); role grants without a
@@ -117,11 +117,25 @@ export function deriveFamiliarSectionData(input: {
   }
 
   const manifest = input.harnessCapabilities.find((m) => m.harness_id === harnessId) ?? null;
+  // Skills the runtime found by itself are the familiar's too. They were in the
+  // tab's count and nowhere on the page, so the two numbers never agreed.
+  const listed = new Set(skillRows.map((row) => row.id));
+  for (const skill of manifest?.skills ?? []) {
+    if (listed.has(skill.id)) continue;
+    listed.add(skill.id);
+    skillRows.push({
+      key: skill.path ?? `runtime:${skill.id}`,
+      id: skill.id,
+      name: skill.name ?? skill.id,
+      kind: "agent",
+      description: skill.description ?? undefined,
+      tags: [],
+      source: "runtime",
+      sourceKind: "global",
+      path: skill.path ?? undefined,
+    });
+  }
   const plugins = manifest?.plugins ?? [];
-  const uniqueSkillIds = new Set([
-    ...skillRows.map((row) => row.id),
-    ...(manifest?.skills ?? []).map((skill) => skill.id),
-  ]);
 
   return {
     familiar,
@@ -129,7 +143,7 @@ export function deriveFamiliarSectionData(input: {
     daemonRunning: input.daemonRunning,
     activeRoles,
     skillRows,
-    skillCount: uniqueSkillIds.size,
+    skillCount: listed.size,
     mcpPlugins: plugins.filter((p) => p.kind?.toLowerCase() === "mcp"),
     nonMcpPlugins: plugins.filter((p) => p.kind?.toLowerCase() !== "mcp"),
     manifest,

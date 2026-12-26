@@ -6,6 +6,7 @@ import { disclosureCount, Disclosure, DisclosureSection } from "@/components/ui/
 import "@/styles/vault-panel.css";
 import { useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "@/lib/icon";
+import { IconButton } from "@/components/ui/icon-button";
 import { SearchInput } from "@/components/ui/search-input";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
@@ -210,6 +211,7 @@ function AddMappingForm({
       announce(isBatch
         ? `Saved ${pasteResult.entries.length} Vault entries.`
         : `Saved ${normalizeVaultKey(key)}.`);
+      window.dispatchEvent(new Event("cave:vault-changed"));
       onSaved();
     } catch (e) {
       const message = e instanceof Error ? e.message : "Couldn't save the variable. Try again.";
@@ -270,23 +272,18 @@ function AddMappingForm({
               spellCheck={false}
             />
             <div className="vault-paste-actions">
-              <button
-                type="button"
-                className="vault-btn focus-ring vault-paste-button"
+              <Button
+                size="xs"
+                variant="ghost"
                 onClick={toggleInputVisibility}
                 aria-pressed={showInput}
                 aria-label={showInput ? "Hide secret text" : "Show secret text"}
               >
                 {showInput ? "Hide" : "Show"}
-              </button>
-              <button
-                type="button"
-                className="vault-btn focus-ring vault-paste-button"
-                onClick={() => void pasteFromClipboard()}
-              >
-                <Icon name="ph:clipboard-text" width={12} />
+              </Button>
+              <Button size="xs" variant="ghost" leadingIcon="ph:clipboard-text" onClick={() => void pasteFromClipboard()}>
                 Paste
-              </button>
+              </Button>
             </div>
           </div>
           {pasteResult.error ? (
@@ -319,10 +316,10 @@ function AddMappingForm({
         <DisclosureSection>
           <div className="vault-provider-list" role="group" aria-label="Value storage">
             {VAULT_STORAGE_PROVIDERS.map((provider) => (
-              <Button size="sm" variant="secondary"
+              <Button size="sm" variant={activeStorage === provider.id ? "secondary" : "ghost"}
                 key={provider.id}
                 type="button"
-                className={`vault-btn focus-ring${activeStorage === provider.id ? " vault-btn--primary" : ""}`}
+                leadingIcon={activeStorage === provider.id ? "ph:check" : undefined}
                 onClick={() => selectStorage(provider.id)}
                 aria-pressed={activeStorage === provider.id}
                 title={provider.description}
@@ -351,10 +348,10 @@ function AddMappingForm({
       <div className="vault-add-footer">
         {err && <span className="vault-err" id={errorId} role="alert">{err}</span>}
         <div className="[margin-left:auto]! [display:flex]! [gap:6px]!">
-          <button type="button" className="vault-btn focus-ring" onClick={onCancel}>Cancel</button>
-          <button type="submit" className="vault-btn vault-btn--primary focus-ring" disabled={busy}>
+          <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
+          <Button size="sm" variant="primary" type="submit" disabled={busy}>
             {busy ? "Saving…" : initial ? "Save changes" : isBatch ? "Save variables" : "Save variable"}
-          </button>
+          </Button>
         </div>
       </div>
     </form>
@@ -363,7 +360,9 @@ function AddMappingForm({
 
 // ── Main panel ────────────────────────────────────────────────────────────────
 
-export function VaultPanel({ familiarId }: { familiarId?: string }) {
+export function VaultPanel({ familiarId, familiarName }: { familiarId?: string; familiarName?: string }) {
+  // People know a familiar by name; its id is only for the requests.
+  const who = familiarName ?? familiarId ?? "this familiar";
   // Deferred + undoable delete: the row hides immediately, the DELETE fires only
   // after the undo window, and Undo restores it (recoverable, unlike a confirm).
   const { pending: deletePending, scheduleDelete, undo: undoDelete, commit: commitDelete } = useUndoDelete<Mapping>();
@@ -413,11 +412,12 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
     scheduleDelete(mapping, `secret “${key}”`, async () => {
       setMappings((prev) => prev.filter((m) => m.key !== key));
       try {
-        await fetch("/api/vault", {
+        const response = await fetch("/api/vault", {
           method: "DELETE",
           headers: { "content-type": "application/json" },
           body: JSON.stringify({ key }),
         });
+        if (response.ok) window.dispatchEvent(new Event("cave:vault-changed"));
       } finally {
         await load();
       }
@@ -446,10 +446,11 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
       if (!response.ok || !payload.ok || !payload.scope) {
         throw new Error(payload.error || "Couldn't update the familiar grant.");
       }
+      window.dispatchEvent(new Event("cave:vault-changed"));
       setMappings((current) => current.map((item) =>
         item.key === mapping.key ? { ...item, scope: payload.scope! } : item));
       announce(
-        `${granted ? "Revoked" : "Granted"} ${mapping.key} ${granted ? "from" : "to"} ${familiarId}.`,
+        `${granted ? "Revoked" : "Granted"} ${mapping.key} ${granted ? "from" : "to"} ${who}.`,
       );
     } catch (cause) {
       setGrantError(
@@ -472,37 +473,42 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
       [m.key, m.ref ?? "", m.storage ?? "", m.description ?? ""].join(" ").toLowerCase().includes(q));
   }, [mappings, deletePending, query]);
 
+  const addLabel = familiarId ? "Add key" : "Add environment variable";
+  const usable = mappings.filter((m) =>
+    m.scope === "shared" || m.scope.includes(familiarId?.trim().toLowerCase() ?? "")).length;
+
   return (
-    <div className="vault-panel">
+    <div className="vault-panel" data-familiar={familiarId ? "" : undefined}>
       {/* Header */}
       <div className="vault-header">
-        <div className="vault-header-title">
-          <Icon name="ph:vault" width={14} />
-          Secret Vault
-        </div>
+        {familiarId ? null : (
+          <div className="vault-header-title">
+            <Icon name="ph:vault" width={14} />
+            Secret Vault
+          </div>
+        )}
         <span className="vault-header-sub">
           {familiarId
-            ? `shared, granted, and available keys for ${familiarId}`
+            ? loading || error || mappings.length === 0 ? "" : `${usable} of ${mappings.length} ${mappings.length === 1 ? "key" : "keys"} ready for ${who}`
             : "Your environment variables and API keys"}
         </span>
-        <button
-          type="button"
-          className="vault-btn vault-btn--primary focus-ring [margin-left:auto]!"
+        <IconButton
+          icon="ph:arrows-clockwise"
+          size="md"
+          className="ml-auto"
+          onClick={() => void load()}
+          title="Refresh"
+          aria-label="Refresh environment variables"
+        />
+        <Button
+          variant="primary"
+          size="sm"
+          leadingIcon="ph:plus"
           onClick={() => { setAdding(true); setEditing(null); }}
           disabled={adding}
         >
-          <Icon name="ph:plus" width={12} />
-          Add environment variable
-        </button>
-        <button
-          type="button"
-          className="vault-btn focus-ring"
-          onClick={load}
-          title="Refresh"
-          aria-label="Refresh environment variables"
-        >
-          <Icon name="ph:arrows-clockwise" width={12} />
-        </button>
+          {addLabel}
+        </Button>
       </div>
 
       {/* Add form */}
@@ -536,9 +542,9 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
         !adding && !editing ? <EmptyState
           compact
           icon="ph:vault"
-          headline="No environment variables added"
+          headline={familiarId ? "No keys yet" : "No environment variables added"}
           subtitle={familiarId
-            ? `Add your own values for ${familiarId}, one at a time or as KEY=value lines. Password managers are optional.`
+            ? `Add your own values for ${who}, one at a time or as KEY=value lines. Password managers are optional.`
             : "Add your own values when you need them. Enter one variable or paste KEY=value lines. Password managers are optional."}
           actions={
             <Button
@@ -547,7 +553,7 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
               onClick={() => { setAdding(true); setEditing(null); }}
               disabled={adding}
             >
-              Add environment variable
+              {addLabel}
             </Button>
           }
         /> : null
@@ -575,42 +581,42 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
               key={m.key}
               className={`vault-row${m.status === "error" || m.status === "unresolved" ? " vault-row--warn" : ""}`}
               data-granted={familiarId ? granted : undefined}
+              data-access={familiarId ? "" : undefined}
               data-needs-confirmation={m.needsConfirmation || undefined}
             >
               <div className="vault-row-main">
                 <code className="vault-row-key">{m.key}</code>
                 <StatusBadge status={m.status} storage={m.storage} />
                 {m.required && <span className="vault-required-pill">required</span>}
-                {familiarId ? (
-                  <span className="vault-required-pill">
-                    {m.scope === "shared" ? "shared" : granted ? "granted" : "not granted"}
-                  </span>
-                ) : null}
               </div>
               {m.ref && (
                 <div className="vault-row-ref">{m.ref}</div>
               )}
-              {m.storage === "encrypted" && !m.ref && (
+              {/* A familiar's list says this with its badge; the full Vault names the store. */}
+              {!familiarId && m.storage === "encrypted" && !m.ref && (
                 <div className="vault-row-ref">Local encrypted secret</div>
               )}
-              {m.storage === "environment" && !m.ref && (
+              {!familiarId && m.storage === "environment" && !m.ref && (
                 <div className="vault-row-ref">Environment-owned value</div>
               )}
               {m.description && (
                 <div className="vault-row-desc">{m.description}</div>
               )}
+              {familiarId ? (
+                <div className="vault-row-access">
+                  {m.scope === "shared"
+                    ? "Every familiar can use this"
+                    : granted ? `${who} can use this` : `${who} can't use this yet`}
+                </div>
+              ) : null}
               {m.error && (
                 <div className="vault-row-error">{m.error}</div>
               )}
               <div className="vault-row-actions">
                 {m.needsConfirmation ? (
-                  <button
-                    type="button"
-                    className="vault-btn focus-ring"
-                    onClick={() => { setEditing(m); setAdding(false); }}
-                  >
+                  <Button size="xs" variant="secondary" onClick={() => { setEditing(m); setAdding(false); }}>
                     Review reference
-                  </button>
+                  </Button>
                 ) : null}
                 {m.ref && (
                   <button
@@ -625,19 +631,16 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
                 )}
                 {familiarId ? (
                   m.scope === "shared" ? null : (
-                    <button
-                      type="button"
-                      className="vault-action-btn focus-ring"
+                    <Button
+                      size="xs"
+                      variant={granted ? "ghost" : "secondary"}
                       title={granted ? "Revoke from familiar" : "Grant to familiar"}
-                      aria-label={`${granted ? "Revoke" : "Grant"} ${m.key} ${granted ? "from" : "to"} ${familiarId}`}
+                      aria-label={`${granted ? "Revoke" : "Grant"} ${m.key} ${granted ? "from" : "to"} ${who}`}
                       disabled={grantBusyKey === m.key}
                       onClick={() => void updateFamiliarGrant(m, granted)}
                     >
-                      <Icon
-                        name={granted ? "ph:minus-circle" : "ph:key"}
-                        width={11}
-                      />
-                    </button>
+                      {granted ? "Revoke" : "Grant"}
+                    </Button>
                   )
                 ) : (
                   <>
@@ -670,8 +673,9 @@ export function VaultPanel({ familiarId }: { familiarId?: string }) {
 
       {/* Footer note */}
       <div className="vault-footer-note">
-        Values you enter are encrypted on this device. 1Password and Dashlane are used
-        only for saved references. Existing launch environment and .env.local values stay in place.
+        {familiarId
+          ? "Values you add are encrypted on this device. Keys already in your environment or .env.local stay where they are."
+          : "Values you enter are encrypted on this device. 1Password and Dashlane are used only for saved references. Existing launch environment and .env.local values stay in place."}
       </div>
       {grantError ? (
         <div className="vault-row-error" role="alert">{grantError}</div>

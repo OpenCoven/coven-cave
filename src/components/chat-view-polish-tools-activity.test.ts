@@ -78,8 +78,8 @@ assert.match(
 // The toggle's label/checked state derive from the pure menu model (cave-zolo).
 assert.match(
   menuModel,
-  /id: "thinking",\s*label: ctx\.showThinking \? "Hide thinking" : "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
-  "The menu model flips the thinking item label and checkmark with the preference",
+  /id: "thinking",[\s\S]*?label: "Show thinking",[\s\S]*?checked: ctx\.showThinking/,
+  "The menu model keeps one Show thinking label and lets the checkbox carry the preference (#6927)",
 );
 
 // ToolGroup's accessible name is a dedicated helper: the compact activity
@@ -163,7 +163,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} outcome unknown` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
+  /function ToolRunGroup[\s\S]*ariaLabel=\{`\$\{displayName\}, \$\{tools\.length\} \$\{tools\.length === 1 \? "call" : "calls"\}\$\{running \? `, \$\{running\} running` : ""\}\$\{requested \? `, \$\{requested\} requested` : ""\}\$\{unknown \? `, \$\{unknown\} without a result` : ""\}\$\{rejected \? `, \$\{rejected\} rejected` : ""\}\$\{cancelled \? `, \$\{cancelled\} cancelled` : ""\}\$\{errors \? `, \$\{errors\} \$\{errors === 1 \? "error" : "errors"\}` : ""\}`\}/,
   "a repeated run's accessible name includes requested, rejected, cancelled, unknown, running, and error counts",
 );
 
@@ -186,7 +186,7 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*tool\.name[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
+  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*action\.verb[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<ToolOutput status=\{tool\.status\} output=\{output\} \/>[\s\S]*function ToolOutput[\s\S]*toolReadableFields\(output\) \? <ToolInputView input=\{output\} \/>[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
   "ToolBlock keeps payloads collapsed, renders readable input fields, and pretty-prints output",
 );
 assert.match(
@@ -258,7 +258,7 @@ assert.doesNotMatch(
 
 assert.match(
   turnRow,
-  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?segment\.node[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} \/>/,
+  /const proseContent =[\s\S]*?!pending[\s\S]*?\? renderSegments[\s\S]*?renderSegments\.map[\s\S]*?segment\.kind === "text"[\s\S]*?<ProgressiveMarkdownBlock[\s\S]*?segment\.node[\s\S]*?: <ProgressiveMarkdownBlock text=\{visible\} renderingFallback=\{settlingFallback\(visible\)\} \/>/,
   "settled responses preserve an ordered rich sequence or one decorated prose block",
 );
 
@@ -292,7 +292,7 @@ assert.match(
   "any structured file mutation diff stays visible inline, even when the tool input only has a relative path",
 );
 // Golden path 4 (cave-qva4): a multi-file turn gets ONE aggregate entry into
-// the working-tree review, riding the per-card cave:open-file-diff contract.
+// the working-tree review: the chat's own Changes tab, which every build has.
 assert.match(
   turnRow,
   /const editedFiles = Array\.from\(\s*\n\s*new Set\(\s*\n\s*editCards\s*\n\s*\.map\(\(tool\) => toolTargetFile\(tool\.name, tool\.input\)\)/,
@@ -305,8 +305,8 @@ assert.match(
 );
 assert.match(
   turnRow,
-  /aria-label=\{`Review all \$\{editedFiles\.length\} changed files in the Changes tab`\}[\s\S]{0,300}?cave:open-file-diff/,
-  "Review all opens the Changes tab through the cards' existing event contract",
+  /aria-label=\{`Review all \$\{editedFiles\.length\} changed files in the Changes tab`\}[\s\S]{0,300}?new CustomEvent\("cave:changes-open"\)/,
+  "Review all opens the Changes tab its label names",
 );
 assert.match(
   turnRow,

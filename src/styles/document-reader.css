@@ -461,6 +461,25 @@ h6.document-reader__heading {
   background: var(--bg-raised);
 }
 
+/* Fade the edge that has more columns past it (#7073). */
+.document-reader__table-frame[data-more-after] {
+  mask-image: linear-gradient(to right, black calc(100% - var(--space-10)), transparent);
+}
+
+.document-reader__table-frame[data-more-before] {
+  mask-image: linear-gradient(to left, black calc(100% - var(--space-10)), transparent);
+}
+
+.document-reader__table-frame[data-more-before][data-more-after] {
+  mask-image: linear-gradient(
+    to right,
+    transparent,
+    black var(--space-10),
+    black calc(100% - var(--space-10)),
+    transparent
+  );
+}
+
 .document-reader__table-frame table {
   width: 100%;
   min-width: 100%;
@@ -478,7 +497,13 @@ h6.document-reader__heading {
   color: var(--text-secondary);
   text-align: left;
   vertical-align: top;
-  overflow-wrap: anywhere;
+  /* Break only inside a word too long for the widest column; a repository
+   * name or path stays whole and the table scrolls instead (#7073). */
+  overflow-wrap: break-word;
+}
+
+.document-reader__table-frame td[data-single-term] {
+  white-space: nowrap;
 }
 
 .document-reader__table-frame th + th,
@@ -614,4 +639,9 @@ h6.document-reader__heading {
   .document-reader * {
     transition: none !important;
   }
+}
+
+/* A focused table shows its whole focus ring: no fade while it has focus. */
+.document-reader__table-frame:focus-visible {
+  mask-image: none;
 }

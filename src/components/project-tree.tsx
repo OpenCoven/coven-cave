@@ -647,7 +647,7 @@ function TreeRowView({
         } : undefined}
         className={`focus-ring-inset group flex w-full items-center gap-0 rounded-[var(--radius-control)] py-[3px] text-left transition-colors ${
           isSelected
-            ? "bg-[var(--accent-presence)] text-[var(--accent-presence-foreground)]"
+            ? "bg-[color-mix(in_oklch,var(--accent-presence)_18%,transparent)] text-[var(--text-primary)] shadow-[inset_0_0_0_1px_color-mix(in_oklch,var(--accent-presence)_30%,transparent)]"
             : "text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
         } ${dropTarget ? "outline-dashed outline-1 outline-[var(--accent-presence)] bg-[var(--accent-presence)]/10" : ""} ${dragging ? "opacity-40" : ""} ${isHidden ? "opacity-40" : ""}`}
         style={{ paddingLeft: indentPx, paddingRight: 8, marginLeft: 4, marginRight: 4, width: "calc(100% - 8px)" }}
@@ -676,7 +676,7 @@ function TreeRowView({
         {/* Icon */}
         <span
           className={`flex h-[18px] w-[var(--space-4)] shrink-0 items-center justify-center ${
-            isSelected ? "text-[var(--accent-presence-foreground)] opacity-80" : "text-[var(--text-muted)]"
+            isSelected ? "text-[var(--accent-presence)]" : "text-[var(--text-muted)]"
           }`}
           aria-hidden="true"
         >
@@ -692,7 +692,7 @@ function TreeRowView({
         </span>
 
         {/* Name */}
-        <span className={`min-w-0 flex-1 truncate pl-1 ${isSelected ? "text-[var(--accent-presence-foreground)]" : ""}`}>
+        <span className={`min-w-0 flex-1 truncate pl-1 ${isSelected ? "text-[var(--text-primary)]" : ""}`}>
           <HiddenUnicodeText text={entry.name} />
         </span>
 

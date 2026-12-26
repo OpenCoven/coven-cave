@@ -65,11 +65,12 @@
  * On any internal error the guard exits 0: a hook bug must never brick Bash.
  */
 
-import { appendFileSync, existsSync, lstatSync, readdirSync, readFileSync, realpathSync, statSync } from "node:fs";
+import { appendFileSync, existsSync, lstatSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync } from "node:fs";
 import { execFileSync, spawnSync } from "node:child_process";
 import { assertEmptyRegularRerere } from "./worktree-rerere-state.mjs";
 import { assertCommittedAutoMerge } from "./worktree-auto-merge-state.mjs";
 import path from "node:path";
+import { tmpdir } from "node:os";
 import {
   createStrictRetentionDeadline,
   strictGitTimeoutMs,
@@ -139,9 +140,14 @@ function strictRetentionDeadline() {
 }
 
 function strictGitProbe(args, cwd, deadline) {
+  const env = strictGitEnv();
+  if (deadline?.objects) {
+    env.GIT_OBJECT_DIRECTORY = deadline.objects;
+    env.GIT_ALTERNATE_OBJECT_DIRECTORIES = JSON.stringify(deadline.sharedObjects);
+  }
   const probe = spawnSync("git", args, {
     cwd,
-    env: strictGitEnv(),
+    env,
     encoding: "utf8",
     timeout: strictGitTimeoutMs(args, deadline),
     stdio: ["ignore", "pipe", "pipe"],
@@ -164,13 +170,19 @@ function strictGithubApi(endpoint, cwd, deadline) {
   const env = strictGitEnv();
   delete env.GH_HOST;
   delete env.GH_REPO;
-  // gh 2.106+ emits a polling hint on stderr for PR requests in Claude and
-  // Codex sessions. Clear the markers for this child so genuine diagnostics
+  // gh 2.106+ emits a polling hint on stderr for PR requests in agent
+  // sessions. Clear the markers for this child so genuine diagnostics
   // still refuse the retention proof (#6584, #6633).
   delete env.CLAUDECODE;
   delete env.AI_AGENT;
   delete env.CODEX_CI;
   delete env.CODEX_THREAD_ID;
+  delete env.ANTIGRAVITY_AGENT;
+  delete env.GEMINI_CLI;
+  delete env.CURSOR_AGENT;
+  delete env.OPENCODE;
+  delete env.AUGMENT_AGENT;
+  delete env.COPILOT_CLI;
   env.GH_PAGER = "cat";
   env.GH_PROMPT_DISABLED = "1";
   const probe = spawnSync(
@@ -220,6 +232,29 @@ function strictSingleLine(output, label) {
   return lines[0];
 }
 
+function sameCanonicalWorktree(registeredPath, target) {
+  if (registeredPath === target) return true;
+  // On case-insensitive filesystems (e.g. macOS APFS), git may record a
+  // worktree path with different ASCII casing than realpathSync(target).
+  // Require identical case-folded path, non-symlink directories, matching
+  // kernel canonical path (realpathSync.native), and identical device/inode.
+  if (registeredPath.toLowerCase() !== target.toLowerCase()) return false;
+  try {
+    const regLstat = lstatSync(registeredPath);
+    const targetLstat = lstatSync(target);
+    if (regLstat.isSymbolicLink() || targetLstat.isSymbolicLink()) return false;
+    if (!regLstat.isDirectory() || !targetLstat.isDirectory()) return false;
+    const nativeRealpath = realpathSync.native ?? realpathSync;
+    return (
+      nativeRealpath(registeredPath) === nativeRealpath(target) &&
+      regLstat.dev === targetLstat.dev &&
+      regLstat.ino === targetLstat.ino
+    );
+  } catch {
+    return false;
+  }
+}
+
 function strictRegisteredWorktree(target) {
   const output = strictGit(["-C", target, "worktree", "list", "--porcelain", "-z"]);
   if (!output.endsWith("\0\0")) throw new Error("worktree registry returned malformed output");
@@ -234,7 +269,7 @@ function strictRegisteredWorktree(target) {
     if (!path.isAbsolute(registeredPath) || fields.slice(1).some((field) => !field)) {
       throw new Error("worktree registry returned malformed fields");
     }
-    if (registeredPath === target) found = true;
+    if (sameCanonicalWorktree(registeredPath, target)) found = true;
   }
   if (!found) throw new Error("target is not an exactly registered worktree");
 }
@@ -493,8 +528,7 @@ function strictValidateMergedGithubPr(pr, proof, head) {
   };
 }
 
-function strictRetainedByMergedGithubPr(target, head, proof) {
-  const deadline = strictRetentionDeadline();
+function strictRetainedByMergedGithubPr(target, head, proof, deadline) {
   const remotes = strictRemoteNames(target, deadline);
   if (!remotes.includes(proof.remote)) throw new Error("GitHub PR proof remote is not configured");
   strictGit(["-C", target, "check-ref-format", `refs/heads/${proof.base}`], target, deadline);
@@ -551,8 +585,7 @@ function strictRetainedByMergedGithubPr(target, head, proof) {
   if (advertisedCommit !== head) throw new Error("fetched GitHub PR head does not match expected HEAD");
 }
 
-function strictRetainedByRemoteBranch(target, head, proof) {
-  const deadline = strictRetentionDeadline();
+function strictRetainedByRemoteBranch(target, head, proof, deadline) {
   const remotes = strictRemoteNames(target, deadline);
   if (!remotes.includes(proof.remote)) throw new Error("remote-branch proof remote is not configured");
   strictGit(["-C", target, "check-ref-format", proof.ref], target, deadline);
@@ -613,8 +646,7 @@ function strictExactTagAdvertisement(target, proof, oidWidth, deadline) {
   return refs.sort((left, right) => left.ref.localeCompare(right.ref));
 }
 
-function strictRetainedByRemoteTag(target, head, proof) {
-  const deadline = strictRetentionDeadline();
+function strictRetainedByRemoteTag(target, head, proof, deadline) {
   if (!strictRemoteNames(target, deadline).includes(proof.remote)) {
     throw new Error("remote-tag proof remote is not configured");
   }
@@ -639,8 +671,7 @@ function strictRetainedByRemoteTag(target, head, proof) {
   if (ancestry.status !== 0) throw new Error(`git ancestry probe exited ${ancestry.status}`);
 }
 
-function strictRetainedOnRemote(target, head) {
-  const deadline = strictRetentionDeadline();
+function strictRetainedOnRemote(target, head, deadline) {
   const advertisements = [];
   let candidateSourceCount = 0;
   for (const remote of strictRemoteNames(target, deadline)) {
@@ -886,7 +917,7 @@ function runStrictWorktreeRemove(args) {
 
   let target;
   try {
-    target = realpathSync(requestedPath);
+    target = (realpathSync.native ?? realpathSync)(requestedPath);
   } catch (error) {
     throw new Error(`target cannot be resolved: ${error.message}`);
   }
@@ -915,10 +946,25 @@ function runStrictWorktreeRemove(args) {
   ]);
   if (status !== "") throw new Error("target worktree is not clean");
 
-  if (githubProof) strictRetainedByMergedGithubPr(target, actualHead, githubProof);
-  else if (remoteBranchProof) strictRetainedByRemoteBranch(target, actualHead, remoteBranchProof);
-  else if (remoteTagProof) strictRetainedByRemoteTag(target, actualHead, remoteTagProof);
-  else strictRetainedOnRemote(target, actualHead);
+  // A timed-out fetch can strand an index-pack temporary file. Keep all
+  // downloads private to this proof, including across batches and rechecks.
+  // Read the checkout's objects for ancestry, but never sweep its pack directory.
+  const deadline = strictRetentionDeadline();
+  const sharedObjects = strictSingleLine(
+    strictGit(["-C", target, "rev-parse", "--path-format=absolute", "--git-path", "objects"], target, deadline),
+    "git object directory",
+  );
+  if (!path.isAbsolute(sharedObjects)) throw new Error("invalid Git object directory");
+  const objects = mkdtempSync(path.join(tmpdir(), "cave-retention-"));
+  try {
+    const proof = { ...deadline, objects, sharedObjects };
+    if (githubProof) strictRetainedByMergedGithubPr(target, actualHead, githubProof, proof);
+    else if (remoteBranchProof) strictRetainedByRemoteBranch(target, actualHead, remoteBranchProof, proof);
+    else if (remoteTagProof) strictRetainedByRemoteTag(target, actualHead, remoteTagProof, proof);
+    else strictRetainedOnRemote(target, actualHead, proof);
+  } finally {
+    rmSync(objects, { recursive: true });
+  }
   strictLiveProcesses(target);
   if (strictRecoveryState(target, expectedHead) !== autoMergeIdentity) {
     throw new Error("target has recovery state: AUTO_MERGE changed during retention proof");

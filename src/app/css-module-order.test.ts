@@ -17,7 +17,6 @@ const FACADES: Record<string, string[]> = {
     "../styles/globals/rail-header.css",
     "../styles/globals/workspace-context-switcher.css",
     "../styles/globals/primitives.css",
-    "../styles/globals/command-palette.css",
     "../styles/globals/themes.css",
     "../styles/globals/desktop-chrome.css",
     "../styles/globals/shell-responsive.css",
@@ -27,7 +26,6 @@ const FACADES: Record<string, string[]> = {
     "../styles/globals/surface-chat-overlays.css",
     "../styles/globals/shared-pickers-and-toasts.css",
     "../styles/globals/surface-role-workspaces.css",
-    "../styles/document-reader.css",
   ],
   // session-chrome.css lands LAST on purpose: the Chat.dc.html redesign
   // reshapes rules the earlier modules define (title, follow-up pills, user

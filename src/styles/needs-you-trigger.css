@@ -1,8 +1,8 @@
-/* Needs-you TRIGGER — the always-visible bell in the desktop menu bar.
+/* Needs-you TRIGGER — the raised hand at the top of the chat list.
  *
  * Deliberately a separate sheet from needs-you-inbox.css, which styles the
- * panel. The trigger is mounted on every route, so whatever it imports is paid
- * for on first load; the panel is loaded on demand by needs-you-panel.tsx.
+ * panel. Chat is the landing page, so whatever the trigger imports is paid for
+ * on first load; the panel is loaded on demand by needs-you-panel.tsx.
  * Measured: keeping the panel's rules eager cost 6.1 KB of first-load CSS
  * against 20.2 KB of headroom, and `bundle-budget` warns THIN below ~15 KB.
  *
@@ -28,7 +28,7 @@
    count. */
 .needs-you-trigger__badge {
   color: var(--status-awaiting);
-  background: color-mix(in oklch, var(--status-awaiting) 14%, var(--bg-raised));
-  border: 1px solid color-mix(in oklch, var(--status-awaiting) 40%, var(--bg-raised));
+  background: color-mix(in oklab, var(--status-awaiting) 14%, var(--bg-raised));
+  border: 1px solid color-mix(in oklab, var(--status-awaiting) 40%, var(--bg-raised));
   font-weight: 700;
 }

@@ -417,4 +417,21 @@ assert.equal(
   }
 }
 
+{
+  // #6824: a runtime that keeps a sandbox of its own says so in the boundary,
+  // with every grant layout, so the familiar stops after one refusal and
+  // tells the person what to change instead of retrying.
+  const limit = "Full access doesn’t widen Codex’s sandbox.";
+  const docs = path.join(home, "docs");
+  for (const scope of [
+    { kind: "local", root: repo, permissionMode: "full", runtimeLimits: [limit] },
+    { kind: "local", root: repo, permissionMode: "full", allowedProjectRoots: [docs], runtimeLimits: [limit] },
+  ]) {
+    const preamble = buildRuntimeScopePreamble(scope);
+    assert.ok(preamble.split("\n").includes(`- ${limit}`), preamble);
+  }
+  // Read only already says nothing may be written.
+  assert.doesNotMatch(buildRuntimeScopePreamble({ kind: "local", root: repo, permissionMode: "read", runtimeLimits: [limit] }), /widen/);
+}
+
 console.log("chat-runtime-scope.test.ts: ok");

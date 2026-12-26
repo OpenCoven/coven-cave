@@ -178,6 +178,42 @@ export async function assertProjectApiAccess(args: {
   await assertProjectAccess({ familiarId }, project.id, surface);
 }
 
+/**
+ * Which files the chat's git actions may take from a repository (#7104).
+ * Throws when the chat's familiar has no such access to the project. Answers
+ * whether a repository file lies outside the project's folder, or in another
+ * project inside it that the familiar can't use. A folder that is no
+ * project's was allowed before this is asked, and keeps the whole repository.
+ */
+export async function chatGitScope(args: {
+  familiarId: string | null;
+  projectRoot: string;
+  repoRoot: string;
+  surface: "file-read" | "file-write";
+}): Promise<(relPath: string) => Promise<boolean>> {
+  const roots = (await loadProjects())
+    .map((project) => ({ id: project.id, root: realPathOrNearest(project.root) }))
+    .sort((a, b) => b.root.length - a.root.length);
+  const owner = (at: string) => roots.find(({ root }) => isWithinRoot(at, root));
+  const project = owner(realPathOrNearest(args.projectRoot));
+  if (!project) return async () => false;
+  const { familiarId, surface } = args;
+  if (familiarId) await assertProjectAccess({ familiarId }, project.id, surface);
+  const repo = realPathOrNearest(args.repoRoot);
+  const usable = new Map<string, Promise<boolean>>([[project.id, Promise.resolve(true)]]);
+  return async (relPath) => {
+    const at = path.join(/* turbopackIgnore: true */ repo, relPath);
+    if (!isWithinRoot(at, project.root)) return true;
+    const nearest = owner(at)!;
+    if (!usable.has(nearest.id)) {
+      usable.set(nearest.id, familiarId
+        ? assertProjectAccess({ familiarId }, nearest.id, surface).then(() => true, () => false)
+        : Promise.resolve(true));
+    }
+    return !(await usable.get(nearest.id));
+  };
+}
+
 const MOBILE_READ_FALLBACK_SURFACES: ReadonlySet<ProjectPermissionSurface> = new Set([
   "file-browse",
   "file-read",

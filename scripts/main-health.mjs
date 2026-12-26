@@ -17,7 +17,13 @@ export const DEFAULT_BRANCH = "main";
 export const TRACKING_LABEL = "main-red";
 const TRACKING_LABEL_COLOR = "b60205";
 const TRACKING_LABEL_DESCRIPTION = "main is failing CI; filed by scripts/main-health.mjs";
-const WORKFLOW_FILE = "ci.yml";
+// Nightly validation runs the full release-candidate suite on the tip of main
+// once a day; ci.yml no longer runs on push (#6806). Its earlier push runs
+// stay readable as history for the commits they judged.
+const VERDICT_SOURCES = [
+  { workflow: "nightly-validation.yml", event: null },
+  { workflow: "ci.yml", event: "push" },
+];
 // Deep enough to walk back through a burst of direct pushes (the 2026-08-21
 // burst was seven merges inside 53 minutes) and still find the last green head.
 const MAX_COMMITS = 40;
@@ -79,6 +85,8 @@ export async function runMainHealth({
     branch,
     status: assessment.status,
     head: assessment.head,
+    judged: assessment.judged,
+    pending: assessment.pending,
     culprit: assessment.culprit,
     lastGood: assessment.lastGood,
     unattributed: assessment.unattributed,
@@ -90,30 +98,39 @@ export async function runMainHealth({
   return result;
 }
 
-// Walk newest → oldest. The culprit is the OLDEST commit that CI actually
-// judged failing without a success in between, which is not the same as "the
-// commit at HEAD" — a burst of direct pushes leaves several red heads and only
-// the first one introduced the break.
+// Walk newest → oldest. Validation judges main once a day, so the newest
+// commits usually have no verdict yet: they are pending, and the status comes
+// from the newest commit that was judged. The culprit is the OLDEST commit
+// judged failing without a success in between; the break landed after the last
+// green commit and at or before the culprit.
 function assess(commits, verdicts) {
   const head = describe(commits[0], verdicts);
   // Only `success` is green. Everything that is neither success nor a proven
   // failure — no run yet, `cancelled`, `action_required`, `neutral` — is
-  // unknown, because the alternative is a cancelled head reading as green and
+  // pending, because the alternative is a cancelled run reading as green and
   // retracting a tracking issue that is still true.
-  if (head.conclusion === "success") {
-    return { status: "green", head, culprit: null, lastGood: head, unattributed: [] };
+  const pending = [];
+  let index = 0;
+  for (; index < commits.length; index += 1) {
+    const commit = describe(commits[index], verdicts);
+    if (commit.conclusion === "success" || FAILING_CONCLUSIONS.has(commit.conclusion)) break;
+    pending.push(commit);
   }
-  if (!FAILING_CONCLUSIONS.has(head.conclusion)) {
-    return { status: "unknown", head, culprit: null, lastGood: null, unattributed: [] };
+  if (index === commits.length) {
+    return { status: "unknown", head, judged: null, pending, culprit: null, lastGood: null, unattributed: [] };
+  }
+  const judged = describe(commits[index], verdicts);
+  if (judged.conclusion === "success") {
+    return { status: "green", head, judged, pending, culprit: null, lastGood: judged, unattributed: [] };
   }
 
-  let culprit = head;
+  let culprit = judged;
   let lastGood = null;
   // Commits CI never judged, or only ever cancelled. They cannot be cleared and
   // cannot be blamed, so they are carried into the report rather than dropped:
   // a silent skip here would read as "the streak is fully attributed".
   const unattributed = [];
-  for (const raw of commits.slice(1)) {
+  for (const raw of commits.slice(index + 1)) {
     const commit = describe(raw, verdicts);
     if (commit.conclusion === "success") {
       lastGood = commit;
@@ -126,7 +143,7 @@ function assess(commits, verdicts) {
     unattributed.push(commit);
   }
 
-  return { status: "red", head, culprit, lastGood, unattributed };
+  return { status: "red", head, judged, pending, culprit, lastGood, unattributed };
 }
 
 function describe(commit, verdicts) {
@@ -202,22 +219,26 @@ async function listBranchCommits(context) {
 // Workflow-scoped on purpose: `main` also collects Cave Performance and the CI
 // recovery sweep, and a green run of either says nothing about the tree.
 async function pushVerdicts(context) {
-  const url =
-    `${context.apiUrl}/repos/${context.repositoryPath}/actions/workflows/` +
-    `${encodeURIComponent(WORKFLOW_FILE)}/runs` +
-    `?branch=${encodeURIComponent(context.branch)}&event=push&status=completed&per_page=${MAX_RUNS}`;
-  const payload = await getJson(context, url, "workflow run inventory");
   const verdicts = new Map();
-  // Newest first, so the first entry for a head is its latest verdict — a
-  // re-run of a failed head must be able to clear it.
-  for (const run of asArray(payload?.workflow_runs)) {
-    const sha = String(run?.head_sha ?? "");
-    if (!sha || verdicts.has(sha)) continue;
-    verdicts.set(sha, {
-      id: run?.id,
-      conclusion: typeof run?.conclusion === "string" ? run.conclusion : null,
-      url: run?.html_url ?? null,
-    });
+  // Sources in priority order, each newest first, so the first entry for a
+  // head is its latest verdict from the current source: a re-run of a failed
+  // head must be able to clear it.
+  for (const source of VERDICT_SOURCES) {
+    const url =
+      `${context.apiUrl}/repos/${context.repositoryPath}/actions/workflows/` +
+      `${encodeURIComponent(source.workflow)}/runs` +
+      `?branch=${encodeURIComponent(context.branch)}` +
+      `${source.event ? `&event=${source.event}` : ""}&status=completed&per_page=${MAX_RUNS}`;
+    const payload = await getJson(context, url, `${source.workflow} run inventory`);
+    for (const run of asArray(payload?.workflow_runs)) {
+      const sha = String(run?.head_sha ?? "");
+      if (!sha || verdicts.has(sha)) continue;
+      verdicts.set(sha, {
+        id: run?.id,
+        conclusion: typeof run?.conclusion === "string" ? run.conclusion : null,
+        url: run?.html_url ?? null,
+      });
+    }
   }
   return verdicts;
 }
@@ -298,8 +319,8 @@ async function reconcile(context, assessment, tracking) {
       await commentOnIssue(
         context,
         tracking.number,
-        `\`main\` is green again at ${assessment.head.sha.slice(0, 9)}` +
-          `${assessment.head.runUrl ? ` (${assessment.head.runUrl})` : ""}.`,
+        `\`main\` is green again at ${assessment.judged.sha.slice(0, 9)}` +
+          `${assessment.judged.runUrl ? ` (${assessment.judged.runUrl})` : ""}.`,
       );
       await patchIssue(context, tracking.number, { state: "closed" });
       return [intent];
@@ -315,7 +336,7 @@ function issueTitle(assessment) {
 }
 
 function issueBody(context, assessment) {
-  const { head, culprit, lastGood, unattributed } = assessment;
+  const { head, judged, pending, culprit, lastGood, unattributed } = assessment;
   const lines = [
     `<!-- main-health:culprit=${culprit.sha} -->`,
     "",
@@ -332,9 +353,16 @@ function issueBody(context, assessment) {
     "## Context",
     "",
     `- Current head: ${head.sha.slice(0, 9)} (${head.conclusion ?? "no verdict"})`,
+    `- Newest validated commit: ${judged.sha.slice(0, 9)} (${judged.conclusion})`,
+    pending.length > 0
+      ? `- Not yet validated: ${pending.length} newer commit${pending.length === 1 ? "" : "s"}; nightly validation judges \`${context.branch}\` once a day.`
+      : null,
     lastGood
       ? `- Last green commit: ${lastGood.sha.slice(0, 9)} — ${lastGood.subject}`
       : `- No green commit within the last ${MAX_COMMITS} on \`${context.branch}\`.`,
+    lastGood
+      ? `- The break landed after ${lastGood.sha.slice(0, 9)} and at or before ${culprit.sha.slice(0, 9)}.`
+      : null,
   ];
 
   if (unattributed.length > 0) {
@@ -438,15 +466,15 @@ async function commentOnIssue(context, number, body) {
 }
 
 function report(log, result) {
-  const { status, head, culprit, lastGood } = result;
+  const { status, head, judged, culprit, lastGood } = result;
   if (status === "green") {
-    log(`main-health: ${result.branch} is green at ${head.sha.slice(0, 9)}.`);
+    log(`main-health: ${result.branch} is green at ${judged.sha.slice(0, 9)}.`);
   } else if (status === "unknown") {
     log(
-      `main-health: ${result.branch} head ${head.sha.slice(0, 9)} has no completed CI push run yet.`,
+      `main-health: no commit in the last ${MAX_COMMITS} on ${result.branch} (head ${head.sha.slice(0, 9)}) has a completed validation verdict yet.`,
     );
   } else {
-    log(`main-health: ${result.branch} is RED at ${head.sha.slice(0, 9)}.`);
+    log(`main-health: ${result.branch} is RED at ${judged.sha.slice(0, 9)}.`);
     log(`  oldest failing commit ${culprit.sha.slice(0, 9)} ${culprit.subject}`);
     log(`  landed: ${stripMarkdown(landingSentence(culprit.landing))}`);
     log(
@@ -457,6 +485,9 @@ function report(log, result) {
     for (const commit of result.unattributed) {
       log(`  no verdict ${commit.sha.slice(0, 9)} ${commit.subject}`);
     }
+  }
+  if (result.pending.length > 0) {
+    log(`  ${result.pending.length} newer commit(s) not yet validated, from ${head.sha.slice(0, 9)}`);
   }
   for (const action of result.actions) {
     log(

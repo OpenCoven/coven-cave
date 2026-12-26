@@ -33,6 +33,11 @@ assert.match(
   /@media \(prefers-reduced-transparency: reduce\) \{[\s\S]*?\.cave-chat-linear \.cave-composer-panel[\s\S]*?background:\s*var\(--bg-raised\);[\s\S]*?backdrop-filter:\s*none;/,
   "the chat composer becomes opaque and drops blur for reduced transparency",
 );
+assert.match(
+  transcriptStyles,
+  /\.cave-chat-linear \.cave-composer-panel \{\s*border-radius: var\(--radius-panel\);\s*border-color: var\(--border-hairline\);\s*background: color-mix\(in oklch, var\(--bg-raised\) 88%, var\(--bg-base\)\);[^}]*?backdrop-filter: none;/,
+  "the chat composer's opaque fill carries no blur behind it, which was never seen but cost a composite each frame (#6873)",
+);
 
 console.log("chat-continuation-controls.test.ts OK");
 

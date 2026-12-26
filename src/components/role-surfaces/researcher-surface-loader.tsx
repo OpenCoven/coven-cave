@@ -4,6 +4,7 @@ import { useEffect, useState, type ComponentType, type ReactNode } from "react";
 import type { RoleSurfaceContext } from "@/lib/role-surfaces";
 
 import { EmptyState } from "@/components/ui/empty-state";
+import { hiddenResearchGenerationKinds } from "@/lib/research-generations";
 import type { ResearchCapability } from "@/lib/research-capability";
 
 type ResearcherComponent = ComponentType<{ context: RoleSurfaceContext }>;
@@ -63,5 +64,7 @@ export function ResearcherSurfaceLoader({ context, fallback }: {
     />;
   }
   const Component = capability?.enabled ? state.component : null;
-  return Component ? <Component context={context} /> : fallback;
+  return Component
+    ? <div className="contents" data-hidden-formats={hiddenResearchGenerationKinds().join(" ")}><Component context={context} /></div>
+    : fallback;
 }

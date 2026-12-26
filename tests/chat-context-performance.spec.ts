@@ -79,7 +79,7 @@ test("palette familiar selection opens a composer from Familiar → Projects", a
   await expect(page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Projects", exact: true })).toHaveAttribute("aria-selected", "true", { timeout: 60_000 });
   await expect(page.getByTestId("chat-main")).not.toBeVisible();
   await page.keyboard.press(process.platform === "darwin" ? "Meta+k" : "Control+k");
-  await page.getByPlaceholder("Search Cave…").fill("Cody");
+  await page.getByRole("dialog", { name: "Command palette" }).getByRole("combobox").fill("Cody");
   await page.getByRole("option").filter({ hasText: "Code Familiar" }).click();
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("textbox", { name: "Message", exact: true })).toHaveAttribute("placeholder", "Message Cody…");
@@ -261,7 +261,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   const pendingSend = new Promise<void>((resolve) => { releaseSend = resolve; });
   const sent: boolean[] = [];
   await setup(page, "cody", pendingSessions);
-  await expect(page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar.*Cody/ })).toBeVisible();
+  await expect(page.getByRole("navigation", { name: "Familiars", exact: true }).getByRole("button", { name: "Cody", exact: true })).toHaveAttribute("aria-pressed", "true");
   await page.route("**/api/chat/send", async (route) => {
     const body = route.request().postDataJSON();
     sent.push(!body.noProject && body.projectRoot === "/context/cody");
@@ -328,6 +328,10 @@ test("first send can choose an authorized project after the familiar workspace i
     expect(sends[0]).toMatchObject({ sessionId: null, projectRoot: "/context/cody" });
 
     await picker.selectOption("alpha");
+    // Picking a project restores the message for review; only Send sends (#7104).
+    await expect(composer).toHaveValue("Keep my first message");
+    expect(sends).toHaveLength(1);
+    await chat.getByRole("button", { name: "Send message" }).click();
     await expect(chat.getByText("The project answer arrived.", { exact: true })).toBeVisible();
     expect(sends).toHaveLength(2);
     expect(sends[1]).toMatchObject({ sessionId: null, prompt: sends[0].prompt, projectRoot: "/context/alpha" });
@@ -409,8 +413,8 @@ for (const departure of ["project", "new-chat"] as const) {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Origin message waiting for runtime");
-    await main.getByRole("button", { name: /change runtime/ }).click();
-    await page.getByRole("menu", { name: "Runtime", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
+    await main.getByRole("button", { name: /Choose harness, current selection/ }).click();
+    await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
     await expect.poll(() => saves).toBe(1);
     await page.keyboard.press("Escape");
     await composer.focus();

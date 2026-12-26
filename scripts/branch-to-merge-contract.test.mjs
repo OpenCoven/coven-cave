@@ -216,7 +216,7 @@ test("skill mirrors the protected-main policy that governs its PR lifecycle", ()
   );
   assert.match(skill, /automatic retirement still requires the full maintenance gate/);
   assert.match(skill, /Preserve dirty state, foreign locks, inaccessible paths, and unknown\s+owners/);
-  assert.match(skill, /CodeQL can run[\s\S]*advisory, not required/);
+  assert.match(skill, /CodeQL runs from[\s\S]*not on\s+pull requests[\s\S]*advisory, not required/);
   assert.doesNotMatch(skill, /CodeQL is retired|code scanning is fully off/);
 });
 

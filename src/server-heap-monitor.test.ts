@@ -68,7 +68,7 @@ function harness({ env = {} } = {}) {
   const factory = new Function(
     "process", "console", "setInterval",
     "getHeapStatistics", "writeHeapSnapshot",
-    "mkdirSync", "readdirSync", "unlinkSync", "join", "homedir", "sessions",
+    "mkdirSync", "readdirSync", "unlinkSync", "join", "homedir", "sessions", "activePtySessionCount",
     `${section}\nstartHeapMonitor();\nreturn { logStartupHeapCeiling };`,
   );
   const handles = factory(
@@ -80,6 +80,7 @@ function harness({ env = {} } = {}) {
     join,
     () => state.dir,
     sessions,
+    () => sessions.size,
   );
   Object.assign(state, handles);
   return state;

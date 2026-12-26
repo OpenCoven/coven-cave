@@ -6,7 +6,7 @@ const source = [
   await readFile(new URL("./calendar-view.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./calendar-view-primitives.tsx", import.meta.url), "utf8"),
 ].join("\n");
-const calendarCss = await readFile(new URL("../styles/globals/calendar-agenda.css", import.meta.url), "utf8");
+const calendarCss = await readFile(new URL("../styles/calendar.css", import.meta.url), "utf8");
 
 // ───────── Task 1: AM/PM hour labels ─────────
 assert.match(
@@ -328,5 +328,21 @@ assert.doesNotMatch(
   /\.sort\(\(a, b\) => showPast\s*\n?\s*\? b\.date\.getTime\(\) - a\.date\.getTime\(\)/,
   "showPast no longer reverses the agenda sort",
 );
+
+// ───────── Touch sizing the shared toolbar rules do not reach (#6779) ─────────
+{
+  const pageCss = await readFile(new URL("../styles/calendar-page.css", import.meta.url), "utf8");
+  const touch = pageCss.match(/@media \(hover: none\) and \(pointer: coarse\) \{[\s\S]*?\n\}/)?.[0] ?? "";
+  assert.match(
+    touch,
+    /\.calendar-toolbar-start > \.ui-icon-btn\s*\{[^}]*min-width:\s*var\(--touch-target\);[^}]*min-height:\s*var\(--touch-target\)/,
+    "the agenda toggle takes the touch target on a coarse pointer",
+  );
+  assert.match(
+    touch,
+    /\.calendar-read-status \.ui-btn\s*\{[^}]*min-height:\s*var\(--touch-target\)/,
+    "Retry in a status line takes the touch target on a coarse pointer",
+  );
+}
 
 console.log("calendar-view-polish.test.ts: month click-to-add + familiar colours + cave-4op control primitives ok");

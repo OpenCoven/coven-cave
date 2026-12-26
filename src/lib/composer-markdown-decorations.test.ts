@@ -3,7 +3,9 @@ import test from "node:test";
 
 import {
   composerDecorationText,
+  composerFenceLabel,
   decorateComposerMarkdown,
+  groupComposerFences,
   hasComposerMarkdown,
   type ComposerDecoration,
   type ComposerInlineKind,
@@ -48,6 +50,9 @@ const ADVERSARIAL_DRAFTS: Array<[string, string]> = [
   ["plain prose, no markdown at all", "just a normal sentence about the deploy, nothing fancy."],
   ["nested emphasis", "***all*** of **this _is_ nested** and `**not here**`"],
   ["fence containing markdown", "before\n```md\n# heading\n- **bold** item\n[a](b)\n```\nafter"],
+  ["two fences back to back", "```\na\n```\n```sh\nb\n```\n"],
+  ["a code span in triple backticks", "run ```pnpm build``` then\n```sh``` and more"],
+  ["a fence still open", "look:\n```ts\nconst a = 1;\n"],
   ["tilde fence containing backticks", "~~~\n```js\nconst a = 1;\n```\n~~~"],
   ["link with parentheses in the url", "see [Foo (bar)](https://en.wikipedia.org/wiki/Foo_(bar)) now"],
   ["nested brackets in the label", "[a [b] c](https://example.com)"],
@@ -182,6 +187,67 @@ test("a tilde fence is not closed by a backtick fence", () => {
   // Every inner line stays code: a ``` closer must match the ~~~ opener.
   assert.equal(blockOf(draft, "```js"), "code-block");
   assert.equal(blockOf(draft, "x"), "code-block");
+});
+
+// ── One container per fenced block (issue 7121) ─────────────────────────────
+
+/** The text of each group, fences marked so a test reads like the picture. */
+function groupsOf(source: string): string[] {
+  return groupComposerFences(decorateComposerMarkdown(source)).map((group) => {
+    const text = composerDecorationText(group.decorations);
+    return group.type === "fence" ? `[${group.closed ? "" : "open "}${group.label ?? "-"}]${text}` : text;
+  });
+}
+
+test("a fenced block is one group, its own line breaks included", () => {
+  assert.deepEqual(groupsOf("before\n```sh\ncode\n\nmore\n```\nafter"), [
+    "before\n",
+    "[Shell]```sh\ncode\n\nmore\n```\n",
+    "after",
+  ]);
+  assert.deepEqual(groupsOf("no code here"), ["no code here"]);
+});
+
+test("a block groups from its first backticks and stays open to the end of the draft", () => {
+  assert.deepEqual(groupsOf("```"), ["[open Code]```"]);
+  assert.deepEqual(groupsOf("hi\n```ts\nconst a = 1;\n"), ["hi\n", "[open TypeScript]```ts\nconst a = 1;\n"]);
+});
+
+test("back-to-back blocks stay two containers", () => {
+  assert.deepEqual(groupsOf("```\na\n```\n```sh\nb\n```"), ["[Code]```\na\n```\n", "[Shell]```sh\nb\n```"]);
+});
+
+test("grouping never drops, adds or reorders a character", () => {
+  for (const [name, draft] of ADVERSARIAL_DRAFTS) {
+    for (let i = 0; i <= draft.length; i += 1) {
+      const prefix = draft.slice(0, i);
+      const groups = groupComposerFences(decorateComposerMarkdown(prefix));
+      assert.equal(groups.map((group) => composerDecorationText(group.decorations)).join(""), prefix, `${name} at ${i}`);
+    }
+  }
+});
+
+test("the label names a language it knows, else says Code, and yields to a long info line", () => {
+  assert.equal(composerFenceLabel("sh"), "Shell");
+  assert.equal(composerFenceLabel(" ts title=demo"), "TypeScript");
+  assert.equal(composerFenceLabel("ts:src/a.ts"), "TypeScript");
+  assert.equal(composerFenceLabel(""), "Code");
+  assert.equal(composerFenceLabel("typescri"), "Code");
+  assert.equal(composerFenceLabel("ts filename=src/components/very-long-name.tsx"), null);
+});
+
+test("three backticks around code on one line is a code span, not an open block", () => {
+  // The sent message reads it as a span, so the text after it is not code.
+  const draft = "```pnpm build``` then\nplain";
+  assert.deepEqual(kindsOf(draft, "pnpm build"), ["code"]);
+  assert.equal(blockOf(draft, "pnpm build"), undefined);
+  assert.equal(blockOf(draft, "plain"), undefined);
+});
+
+test("only a bare fence closes a block", () => {
+  const draft = "```md\n```js\nstill code\n```\nafter";
+  assert.equal(blockOf(draft, "still code"), "code-block");
+  assert.equal(blockOf(draft, "after"), undefined);
 });
 
 test("headings, quotes and lists carry their block context onto inline runs", () => {

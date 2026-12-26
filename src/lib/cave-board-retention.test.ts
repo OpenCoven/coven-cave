@@ -67,6 +67,17 @@ const rich = card({
   retryCount: 2,
   maxRetries: 5,
   createdAt: "2026-01-01T00:00:00.000Z",
+  psycheObservation: {
+    pin: {
+      profile: "psyche.experimental.cave-observation.v1",
+      producer: "c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+      projection: "fb0136fe2dd207f7f034a85aa2083766dba80e6d0aae4dcf59159cce06fc1c99",
+      manifest: "3c6a7f3956c01793bb353ea2c50870308a7a9ff9fcc290e1d26e7473a74781e6",
+    },
+    schema: "psyche.graph.v1",
+    reference: "grf_01J00000000000000000000001",
+    observedAt: ISO,
+  },
 });
 await seed([rich]);
 const stored = (await loadBoard()).cards[0];
@@ -86,6 +97,7 @@ assert.equal(back.retryCount, 2);
 assert.equal(back.maxRetries, 5);
 assert.equal(back.steps[0]?.done, true, "step STATE survives, not just step text");
 assert.equal(back.steps[0]?.doneAt, ISO);
+assert.deepEqual(back.psycheObservation, stored.psycheObservation, "the opaque producer reference survives delete and restore without becoming Board state");
 // The strongest statement available: the restored record equals the stored one.
 // Name the offending field — "objects differ" is useless when a card has ~30 of
 // them and the printed dump elides the one that matters.

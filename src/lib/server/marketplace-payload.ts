@@ -156,6 +156,13 @@ export async function marketplacePluginHasDirectory(id: string, directory: "prom
   return Object.hasOwn(index.plugins, id) && index.plugins[id].directories?.includes(directory) === true;
 }
 
+/** Where downloaded payloads live: one directory per asset SHA-256, holding
+ *  `<plugin id>/plugin.json`. Kept after an update, so an older install's
+ *  manifest is still here to compare with (#7149). */
+export function marketplacePayloadCacheRoot(): string {
+  return path.join(/* turbopackIgnore: true */ caveHome(), "marketplace", "payloads");
+}
+
 let store: Promise<ReturnType<typeof createMarketplacePayloadStore>> | undefined;
 export async function ensureMarketplacePlugin(id: string): Promise<string> {
   if (!ID.test(id)) throw new Error("Invalid plugin id");
@@ -166,7 +173,7 @@ export async function ensureMarketplacePlugin(id: string): Promise<string> {
   store ??= payloadIndex()
     .then(index => createMarketplacePayloadStore({
       index,
-      cacheRoot: path.join(/* turbopackIgnore: true */ caveHome(), "marketplace", "payloads"),
+      cacheRoot: marketplacePayloadCacheRoot(),
     })).catch(error => { store = undefined; throw error; });
   return (await store).ensure(id);
 }

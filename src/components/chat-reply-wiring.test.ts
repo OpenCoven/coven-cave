@@ -49,7 +49,7 @@ assert.match(
 );
 assert.match(view, /function replyFor\(turn: Turn\)/, "a gate builds the per-turn Reply action");
 // Pending turns can't be replied to; empty turns produce no action.
-assert.match(view, /if \(turn\.pending\) return undefined;/, "replyFor hides on pending turns");
+assert.match(view, /if \(turn\.pending\) return (?:undefined|false);/, "replyFor hides on pending turns");
 
 // The outgoing prompt is built through buildQuotedPrompt (model sees the quote
 // and it persists) — NOT silently discarded.
@@ -70,7 +70,10 @@ assert.match(view, /aria-label="Cancel reply"/, "the chip has a dismiss control"
 const rowStart = view.indexOf("const renderTurn = (");
 const rowEnd = view.indexOf("const rows = renderGroups.map", rowStart);
 assert.ok(rowStart >= 0 && rowEnd > rowStart);
-assert.match(view.slice(rowStart, rowEnd), /onReply=\{readOnly \? undefined : handlers\(\)\.replyFor\(t\)\}/);
+assert.match(
+  view.slice(rowStart, rowEnd),
+  /onReply=\{(?:readOnly \? undefined : handlers\(\)\.replyFor\(t\)|replyable \? \(\) => handlersRef\.current\.replyFor\(t\)\?\.\(\) : undefined)\}/,
+);
 assert.match(view, /const row = renderTurn\(t, groupIndex, prev\)/);
 assert.match(view, /g\.turns\.map\(\(turn\) => renderTurn\(turn, groupIndex, previousTurn\(turn\)\)\)/);
 

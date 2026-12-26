@@ -176,6 +176,10 @@ try {
       fileURLToPath(new URL("./direct-run.mjs", import.meta.url)),
       path.join(spaced, "direct-run.mjs"),
     );
+    copyFileSync(
+      fileURLToPath(new URL("./bounded-log.mjs", import.meta.url)),
+      path.join(spaced, "bounded-log.mjs"),
+    );
 
     // Reach the script through a symlink so argv[1] and import.meta.url differ.
     const linked = path.join(box, "link");

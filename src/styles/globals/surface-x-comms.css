@@ -30,7 +30,7 @@
   /* The frame's warm off-white for serif headings. It ships there as a raw
      oklch; here it is derived, so the warmth survives all 42 theme/mode
      combinations instead of being one palette's constant. */
-  --x-cream: color-mix(in oklch, var(--text-primary) 92%, var(--color-warning) 8%);
+  --x-cream: color-mix(in oklab, var(--text-primary) 92%, var(--color-warning) 8%);
 
   --x-state-draft: var(--text-secondary);
   --x-state-awaiting: var(--x-accent);
@@ -39,12 +39,12 @@
   --x-state-revoked: var(--color-danger);
   --x-state-failed: var(--color-danger);
 
-  /* Density. The toggle changes rhythm, not type size — AA contrast holds at
-     both, and a smaller body would trade legibility for rows nobody asked for. */
-  --x-row-py: var(--space-2);
-  --x-card-px: var(--space-4);
-  --x-card-py: var(--space-3);
-  --x-gap: var(--space-3);
+  /* The room is always compact: tight rows at full type size, so AA contrast
+     and legibility hold. */
+  --x-row-py: var(--space-1);
+  --x-card-px: var(--space-3);
+  --x-card-py: var(--space-2);
+  --x-gap: var(--space-2);
 
   /* Width of the work queue, dragged between 240 and 360 by the operator. */
   --x-queue-w: 280px;
@@ -54,13 +54,6 @@
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-}
-
-.x-comms[data-density="compact"] {
-  --x-row-py: var(--space-1);
-  --x-card-px: var(--space-3);
-  --x-card-py: var(--space-2);
-  --x-gap: var(--space-2);
 }
 
 /* ── Room shell ──────────────────────────────────────────────────────────── */
@@ -376,8 +369,8 @@
 }
 
 .x-comms-note[data-tone="warn"] {
-  border-color: color-mix(in oklch, var(--x-accent) 35%, var(--border));
-  background: color-mix(in oklch, var(--x-accent) 7%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--x-accent) 35%, var(--border));
+  background: color-mix(in oklab, var(--x-accent) 7%, var(--bg-raised));
 }
 
 .x-comms-note[data-tone="danger"] {
@@ -450,7 +443,7 @@
 
 /* The one group with a decision in it earns a tinted edge. */
 .x-comms-group[data-hot="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 40%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 40%, var(--border));
 }
 
 .x-comms-group-head {
@@ -630,12 +623,12 @@
 }
 
 .x-comms-inline-action[data-variant="approve"] {
-  background: color-mix(in oklch, var(--x-accent) 10%, var(--bg-raised));
+  background: color-mix(in oklab, var(--x-accent) 10%, var(--bg-raised));
   color: var(--x-accent);
 }
 
 .x-comms-inline-action[data-variant="approve"]:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--x-accent) 20%, var(--bg-raised));
+  background: color-mix(in oklab, var(--x-accent) 20%, var(--bg-raised));
 }
 
 .x-comms-inline-action:disabled {
@@ -909,7 +902,7 @@
 }
 
 .x-comms-target[data-invalid="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 55%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 55%, var(--border));
 }
 
 .x-comms-target-label {
@@ -1081,7 +1074,7 @@
 
 .x-comms-counter[data-state="over"] {
   color: var(--color-danger);
-  border-color: color-mix(in oklch, var(--color-danger) 50%, var(--border));
+  border-color: color-mix(in oklab, var(--color-danger) 50%, var(--border));
 }
 
 /* ── Media ───────────────────────────────────────────────────────────────── */
@@ -1114,7 +1107,7 @@
 /* Missing alt text tints the whole attachment, not just its field: the block
    is on the attachment, and the field alone is easy to scroll past. */
 .x-comms-media[data-needs-alt="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 45%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 45%, var(--border));
 }
 
 .x-comms-media-head {
@@ -1199,7 +1192,7 @@
 }
 
 .x-comms-alt-input[data-missing="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 55%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 55%, var(--border));
 }
 
 .x-comms-alt-input::placeholder {
@@ -1281,7 +1274,7 @@
 }
 
 .x-comms-poll-input[data-at-limit="true"] {
-  border-color: color-mix(in oklch, var(--color-danger) 55%, var(--border));
+  border-color: color-mix(in oklab, var(--color-danger) 55%, var(--border));
 }
 
 /* "21/25 chars" — spelled out, because a bare 21/25 next to a poll option
@@ -1400,7 +1393,7 @@
 }
 
 .x-comms-article-title[data-missing="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 45%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 45%, var(--border));
 }
 
 .x-comms-article-title input {
@@ -1446,7 +1439,7 @@
 }
 
 .x-comms-inline-card[data-needs-alt="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 45%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 45%, var(--border));
 }
 
 .x-comms-inline-placed {
@@ -1570,7 +1563,7 @@
 
 .x-comms-rule[data-passing="false"] {
   color: var(--color-danger);
-  border-color: color-mix(in oklch, var(--color-danger) 55%, var(--border));
+  border-color: color-mix(in oklab, var(--color-danger) 55%, var(--border));
 }
 
 .x-comms-rule-dot {
@@ -2090,7 +2083,7 @@
 /* The approval card's edge carries its state — the frame's complaint was that
    approved and draft looked identical until you read the label. */
 .x-comms-card[data-state-tint="true"] {
-  border-color: color-mix(in oklch, var(--x-card-tone) 35%, var(--border));
+  border-color: color-mix(in oklab, var(--x-card-tone) 35%, var(--border));
 }
 
 .x-comms-card-head {
@@ -2897,12 +2890,12 @@
   padding: 0;
   border: 1px solid var(--border);
   border-radius: 3px;
-  background: color-mix(in oklch, var(--x-accent) var(--x-cell-intensity), var(--bg-sunken));
+  background: color-mix(in oklab, var(--x-accent) var(--x-cell-intensity), var(--bg-sunken));
   cursor: pointer;
 }
 
 .x-comms-cell[data-band="true"] {
-  border-color: color-mix(in oklch, var(--x-accent) 50%, var(--border));
+  border-color: color-mix(in oklab, var(--x-accent) 50%, var(--border));
 }
 
 .x-comms-cell[aria-checked="true"] {
@@ -3082,12 +3075,12 @@
 .x-comms-primary[data-emphasis="true"] .ui-btn {
   color: var(--x-accent);
   font-weight: 500;
-  background: color-mix(in oklch, var(--x-accent) 12%, var(--bg-raised));
-  border-color: color-mix(in oklch, var(--x-accent) 45%, var(--border));
+  background: color-mix(in oklab, var(--x-accent) 12%, var(--bg-raised));
+  border-color: color-mix(in oklab, var(--x-accent) 45%, var(--border));
 }
 
 .x-comms-primary[data-emphasis="true"] .ui-btn:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--x-accent) 20%, var(--bg-raised));
+  background: color-mix(in oklab, var(--x-accent) 20%, var(--bg-raised));
 }
 
 /* ── Slot dialog ─────────────────────────────────────────────────────────── */
@@ -3186,8 +3179,8 @@
 /* The demo banner is the room's own disclaimer, not an account-state warning —
    it is deliberately quieter than the danger/rate-limit tones. */
 .x-comms-banner[data-tone="demo"] {
-  --x-banner-border: color-mix(in oklch, var(--x-accent) 30%, var(--border));
-  --x-banner-bg: color-mix(in oklch, var(--x-accent) 6%, var(--bg-raised));
+  --x-banner-border: color-mix(in oklab, var(--x-accent) 30%, var(--border));
+  --x-banner-bg: color-mix(in oklab, var(--x-accent) 6%, var(--bg-raised));
   --x-banner-tone: var(--x-accent);
 }
 
@@ -3207,8 +3200,8 @@
    nothing moves, so they say what holds and what drops rather than just that
    something is wrong. */
 .x-comms-banner[data-tone="warn"] {
-  --x-banner-border: color-mix(in oklch, var(--x-accent) 40%, var(--border));
-  --x-banner-bg: color-mix(in oklch, var(--x-accent) 8%, var(--bg-raised));
+  --x-banner-border: color-mix(in oklab, var(--x-accent) 40%, var(--border));
+  --x-banner-bg: color-mix(in oklab, var(--x-accent) 8%, var(--bg-raised));
   --x-banner-tone: var(--x-accent);
 }
 

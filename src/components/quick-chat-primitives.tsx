@@ -1,3 +1,4 @@
+import "@/styles/quick-chat.css";
 import { Icon, type IconName } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
 import { AuthedImage } from "@/components/ui/authed-image";

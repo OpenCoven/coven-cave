@@ -1,3 +1,6 @@
+import { emptyReplyText } from "../../../../lib/empty-reply.ts";
+
+
 export type OpenClawGatewayRunResult = {
   state: "final" | "aborted" | "error";
   message?: string;
@@ -29,7 +32,7 @@ export function resolveOpenClawGatewayOutcome(
         ? "_The OpenClaw Gateway response was interrupted before returning text._"
         : interrupted
           ? "_The OpenClaw Gateway aborted._"
-        : result.message ?? "_The OpenClaw Gateway returned no text._",
+        : result.message ?? emptyReplyText("openclaw"),
     progressMessage: detached
       ? "The OpenClaw Gateway response was interrupted after the client detached."
       : interrupted

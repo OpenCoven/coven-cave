@@ -19,7 +19,7 @@ import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { Icon } from "@/lib/icon";
 import { useSlashSearchShortcut } from "@/lib/use-slash-search-shortcut";
 import { type Card, type CardStatus, type CardPriority, STATUSES, PRIORITIES } from "@/lib/cave-board-types";
-import { boardProjectKey, boardProjectLabel, compareBoardProjectSections, defaultNewTaskStatus } from "@/lib/board-sections";
+import { NO_PROJECT_KEY, boardProjectKey, boardProjectLabel, compareBoardProjectSections, defaultNewTaskStatus } from "@/lib/board-sections";
 import { cardMatchesBoardSearch } from "@/lib/board-search";
 import { arrayContentEqual } from "@/lib/array-content-equal";
 import { toggleSetMember } from "@/lib/toggle-set-member";
@@ -33,7 +33,7 @@ import { useUndoDelete } from "@/lib/use-undo-delete";
 import { familiarInScope } from "@/lib/familiar-multiselect";
 import { BoardKanban } from "@/components/board-kanban";
 import { BoardGantt } from "@/components/board-gantt";
-import { BoardTable, type GroupBy } from "@/components/board-table";
+import { BoardTable } from "@/components/board-table";
 import { EmptyState } from "@/components/ui/empty-state";
 import { Button } from "@/components/ui/button";
 import { SurfaceToolbar } from "@/components/ui/surface-toolbar";
@@ -42,6 +42,8 @@ import { StandardSelect } from "@/components/ui/select";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import { BoardCardStack } from "@/components/board-card-stack";
 import { BoardTokenSearch } from "@/components/board-token-search";
+import { BoardProjectMenu } from "@/components/board-project-menu";
+import { boardProjectScope, effectiveProjectSelection, readProjectSelection, toggleProject, writeProjectSelection, type ProjectSelection } from "@/lib/board-project-filter";
 import { BoardFilterMenu } from "@/components/board-filter-menu";
 import { BoardInspector } from "@/components/board-inspector";
 import { TaskWorkCockpit } from "@/components/task-work-cockpit";
@@ -82,6 +84,11 @@ type Props = {
   onSlashFromChat?: (command: string, args: string) => boolean;
   onOpenOnboarding?: () => void;
   onOpenUrl?: (url: string) => void;
+  /** Has each assigned familiar review its open tasks. Phones keep this in
+   *  their own top bar, so the toolbar shows it on desktop only. */
+  onEnrichTasks?: () => void;
+  enrichingTasks?: boolean;
+  enrichProgress?: { done: number; total: number } | null;
 };
 
 export function BoardView({
@@ -100,6 +107,9 @@ export function BoardView({
   requestedCardId,
   onRequestedCardHandled,
   initialTab,
+  onEnrichTasks,
+  enrichingTasks = false,
+  enrichProgress = null,
 }: Props) {
   const isMobile = useIsMobile();
   const [storedActiveTab, setStoredActiveTab] = useSurfacePreference(surfacePreferenceSpecs.board.activeTab);
@@ -135,7 +145,6 @@ export function BoardView({
   // Transient feedback when an optimistic mutation fails and is reverted.
   const [actionError, setActionError] = useState<string | null>(null);
   const [viewMode, setViewMode] = useSurfacePreference(surfacePreferenceSpecs.board.viewMode);
-  const [groupBy, setGroupBy] = useSurfacePreference(surfacePreferenceSpecs.board.groupBy);
   // Per-status WIP limits (loaded after mount to avoid SSR localStorage access).
   const [wipLimits, setWipLimits] = useState<WipLimits>({});
   useEffect(() => { setWipLimits(readWipLimits()); }, []);
@@ -146,18 +155,28 @@ export function BoardView({
       return next;
     });
   }, []);
-  // Gantt has its own grouping: by project (one bar per task) or by task (one
-  // bar per checklist step). Separate from the kanban/table groupBy above.
+  // The timeline shows one bar per task, grouped by status, or one bar per
+  // checklist step. Every other view is always grouped by status.
   const [ganttGroup, setGanttGroup] = useSurfacePreference(surfacePreferenceSpecs.board.ganttGroup);
   const [tableSortKey, setTableSortKey] = useSurfacePreference(surfacePreferenceSpecs.board.tableSortKey);
   const [tableSortDir, setTableSortDir] = useSurfacePreference(surfacePreferenceSpecs.board.tableSortDir);
   const [searchQuery, setSearchQuery] = useState("");
   const searchRef = useRef<HTMLInputElement>(null);
-  // Toolbar filter dropdown (redesign): status/project narrowing on top of the
-  // search + grouping. Modelled as EXCLUDED sets so newly-appearing statuses or
-  // projects default to visible; "Select all" clears the exclusions.
+  // Toolbar status filter. An EXCLUDED set, so "Select all" just clears it.
   const [excludedStatus, setExcludedStatus] = useState<ReadonlySet<CardStatus>>(new Set());
-  const [excludedProject, setExcludedProject] = useState<ReadonlySet<string>>(new Set());
+  // The projects shown, remembered per familiar (see board-project-filter).
+  const projectScope = boardProjectScope(activeFamiliarId, scopeFamiliarIds);
+  const [projectRevision, setProjectRevision] = useState(0);
+  const savedProjects = useMemo(
+    // Storage is unread until mount, so server and first client render agree.
+    () => (projectRevision === 0 ? null : readProjectSelection(projectScope)),
+    [projectScope, projectRevision],
+  );
+  useEffect(() => { setProjectRevision(1); }, []);
+  const saveProjects = useCallback((next: ProjectSelection) => {
+    writeProjectSelection(projectScope, next);
+    setProjectRevision((revision) => revision + 1);
+  }, [projectScope]);
   // Inline confirm for the toolbar's Delete-selected button (redesign).
   const [toolbarDeleteConfirm, setToolbarDeleteConfirm] = useState(false);
   const [selectedCardId, setSelectedCardId] = useState<string | null>(null);
@@ -401,31 +420,6 @@ export function BoardView({
   }, [cards]);
 
   const familiarsById = useMemo(() => new Map(familiars.map((f) => [f.id, f])), [familiars]);
-  const filtered = useMemo(() => {
-    // Hide cards whose delete is pending in the undo window (restored on Undo).
-    const hidden = new Set((deletePending?.item ?? []).map((c) => c.id));
-    return cards.filter(
-      (c) =>
-        !hidden.has(c.id) &&
-        (scopeFamiliarIds
-          ? familiarInScope(scopeFamiliarIds, c.familiarId)
-          : activeFamiliarId === null || c.familiarId === activeFamiliarId) &&
-        !excludedStatus.has(c.status) &&
-        // The same key the project lanes and table groups use, so an
-        // unchecked project section disappears entirely (#6561).
-        !excludedProject.has(boardProjectKey(c)) &&
-        cardMatchesBoardSearch(c, searchQuery, familiarsById),
-    );
-  }, [cards, familiarsById, searchQuery, activeFamiliarId, scopeFamiliarIds, deletePending, excludedStatus, excludedProject]);
-
-  // ── Toolbar filter dropdown options ─────────────────────────────────────────
-  // The menu narrows by the dimension the board is grouped by (status by
-  // default, project when grouping by project). Project options are the distinct
-  // labels present in the current (familiar-scoped, pre-filter) card set.
-  const STATUS_TOOLBAR_LABELS: Record<CardStatus, string> = {
-    backlog: "Backlog", inbox: "Inbox", running: "Running",
-    review: "Review", blocked: "Blocked", done: "Done",
-  };
   const scopedCards = useMemo(
     () => cards.filter((c) =>
       scopeFamiliarIds
@@ -433,17 +427,46 @@ export function BoardView({
         : activeFamiliarId === null || c.familiarId === activeFamiliarId),
     [cards, scopeFamiliarIds, activeFamiliarId],
   );
-  const projectFilterSections = useMemo(
-    () => [...new Set(scopedCards.map(boardProjectKey))]
-      .map((key) => ({ key, label: boardProjectLabel(key, projects) }))
-      .sort(compareBoardProjectSections),
-    [scopedCards, projects],
+  // The projects that have tasks here, with how many.
+  const projectOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    for (const card of scopedCards) {
+      const key = boardProjectKey(card);
+      counts.set(key, (counts.get(key) ?? 0) + 1);
+    }
+    return [...counts]
+      .map(([key, count]) => ({ key, count, label: boardProjectLabel(key, projects) }))
+      .sort(compareBoardProjectSections);
+  }, [scopedCards, projects]);
+  const projectKeys = useMemo(() => projectOptions.map((option) => option.key), [projectOptions]);
+  const shownProjects = useMemo(
+    () => effectiveProjectSelection(savedProjects, projectKeys),
+    [savedProjects, projectKeys],
   );
-  const filterCount = excludedStatus.size + excludedProject.size;
+  const filtered = useMemo(() => {
+    // Hide cards whose delete is pending in the undo window (restored on Undo).
+    const hidden = new Set((deletePending?.item ?? []).map((c) => c.id));
+    return scopedCards.filter(
+      (c) =>
+        !hidden.has(c.id) &&
+        !excludedStatus.has(c.status) &&
+        (!shownProjects || shownProjects.has(boardProjectKey(c))) &&
+        cardMatchesBoardSearch(c, searchQuery, familiarsById),
+    );
+  }, [scopedCards, familiarsById, searchQuery, deletePending, excludedStatus, shownProjects]);
+
+  // ── Toolbar filter dropdown options ─────────────────────────────────────────
+  const STATUS_TOOLBAR_LABELS: Record<CardStatus, string> = {
+    backlog: "Backlog", inbox: "Inbox", running: "Running",
+    review: "Review", blocked: "Blocked", done: "Done",
+  };
+  const hiddenStatusCount = excludedStatus.size;
+  const isNarrowed = hiddenStatusCount > 0 || shownProjects !== null;
+  const showAllStatuses = useCallback(() => setExcludedStatus(new Set()), []);
   const clearFilters = useCallback(() => {
     setExcludedStatus(new Set());
-    setExcludedProject(new Set());
-  }, []);
+    saveProjects(null);
+  }, [saveProjects]);
   const newTaskStatus = defaultNewTaskStatus(STATUSES, excludedStatus);
   const newTaskAction = {
     id: "new-task", label: "New task", placement: "primary", icon: "ph:list-plus", iconOnly: true,
@@ -453,8 +476,8 @@ export function BoardView({
     setExcludedStatus((prev) => toggleSetMember(prev, id));
   }, []);
   const toggleProjectFilter = useCallback((id: string) => {
-    setExcludedProject((prev) => toggleSetMember(prev, id));
-  }, []);
+    saveProjects(toggleProject(shownProjects, id, projectKeys));
+  }, [projectKeys, saveProjects, shownProjects]);
 
   // The undo banner is transient — auto-dismiss ~5s after a clear.
   useEffect(() => {
@@ -469,16 +492,6 @@ export function BoardView({
     const t = window.setTimeout(() => setRescheduleUndo(null), 5000);
     return () => window.clearTimeout(t);
   }, [rescheduleUndo]);
-
-  // The shell already owns familiar scope. Re-expose Familiar grouping only
-  // when the selected set contains multiple familiars and grouping that union
-  // adds information; hide it for All and single-familiar scopes.
-  const showFamiliarGrouping = (scopeFamiliarIds?.size ?? 0) > 1;
-  const effectiveGroupBy: GroupBy = !showFamiliarGrouping && groupBy === "familiar" ? "status" : groupBy;
-  const effectiveGanttGroup = ganttGroup === "familiar" && !showFamiliarGrouping ? "project" : ganttGroup;
-  // Grouping applies to both the kanban (swimlanes) and table views; hidden on
-  // phones, where BoardCardStack replaces both surfaces.
-  const showGroupToggle = !isMobile;
 
   const selectedCard = useMemo(() => cards.find((c) => c.id === selectedCardId) ?? null, [cards, selectedCardId]);
   const workCard = useMemo(() => cards.find((c) => c.id === workCardId) ?? null, [cards, workCardId]);
@@ -643,6 +656,9 @@ export function BoardView({
       if (!json.ok) throw new Error(json.error ?? "create failed");
       invalidateSurfaceResources("board:cards");
       setActionError(null);
+      // A new task is never hidden by the projects chosen earlier.
+      const newKey = boardProjectKey(draft);
+      if (shownProjects && !shownProjects.has(newKey)) saveProjects(new Set([...shownProjects, newKey]));
       announce(`Created task '${draft.title.trim()}'.`);
       await load();
     } catch (err) {
@@ -655,25 +671,21 @@ export function BoardView({
     }
   };
 
-  // Inline quick-add from a kanban column: title-only card in that column's
-  // status, scoped to the swimlane it was dropped under (familiar/project) or
-  // the active familiar when ungrouped. Project lanes deliberately begin
-  // unassigned: the active familiar may use a different harness/runtime and
-  // lack that project's session-launch grant, so the dependent picker must
-  // choose an authorized familiar first.
-  const quickAdd = async (
-    status: CardStatus,
-    title: string,
-    lane: { familiarId?: string | null; projectId?: string | null },
-  ) => {
+  // Inline quick-add from a kanban column: a title-only card in that column's
+  // status, for the active familiar. With one project showing, the card joins
+  // it: the picker only lists projects this familiar already has tasks in, and
+  // starting the work still checks the familiar's grant.
+  const quickAdd = async (status: CardStatus, title: string) => {
+    const onlyProject = shownProjects?.size === 1 ? [...shownProjects][0] : NO_PROJECT_KEY;
+    const projectId = onlyProject === NO_PROJECT_KEY ? null : onlyProject;
     await create({
       title: title.trim(),
       notes: "",
       status,
       priority: "medium",
-      familiarId: lane.projectId ? null : (lane.familiarId !== undefined ? lane.familiarId : (activeFamiliarId ?? null)),
+      familiarId: activeFamiliarId ?? null,
       sessionId: null,
-      projectId: lane.projectId !== undefined ? lane.projectId : null,
+      projectId,
       cwd: null,
       links: [],
       labels: [],
@@ -1259,71 +1271,19 @@ export function BoardView({
           <>
             {activeTab === "tasks" ? (
               <>
-          {/* Grouping drives status columns (kanban) / status rows (table) when
-              "Status", and swimlanes / grouped rows when "Familiar" or
-              "Project". The Familiar option is dropped while the board is
-              already scoped to one familiar, where it would be redundant. */}
-          {showGroupToggle ? (
-            <div className="board-group-toggle" role="group" aria-label={viewMode === "gantt" ? "Group Gantt by" : "Group tasks by"}>
-            {viewMode === "gantt" ? (
-              <>
+          {!isMobile && viewMode === "gantt" ? (
+            <div className="board-group-toggle" role="group" aria-label="Timeline shows">
+              {([["status", "Tasks"], ["task", "Steps"]] as const).map(([mode, label]) => (
                 <button
+                  key={mode}
                   type="button"
-                  className={`board-group-toggle-btn${effectiveGanttGroup === "project" ? " board-group-toggle-btn--active" : ""}`}
-                  onClick={() => setGanttGroup("project")}
-                  aria-pressed={effectiveGanttGroup === "project"}
+                  className={`board-group-toggle-btn${ganttGroup === mode ? " board-group-toggle-btn--active" : ""}`}
+                  onClick={() => setGanttGroup(mode)}
+                  aria-pressed={ganttGroup === mode}
                 >
-                  Project
+                  {label}
                 </button>
-                <button
-                  type="button"
-                  className={`board-group-toggle-btn${effectiveGanttGroup === "task" ? " board-group-toggle-btn--active" : ""}`}
-                  onClick={() => setGanttGroup("task")}
-                  aria-pressed={effectiveGanttGroup === "task"}
-                >
-                  Task
-                </button>
-                {showFamiliarGrouping ? (
-                  <button
-                    type="button"
-                    className={`board-group-toggle-btn${effectiveGanttGroup === "familiar" ? " board-group-toggle-btn--active" : ""}`}
-                    onClick={() => setGanttGroup("familiar")}
-                    aria-pressed={effectiveGanttGroup === "familiar"}
-                  >
-                    Familiar
-                  </button>
-                ) : null}
-              </>
-            ) : (
-              <>
-            <button
-              type="button"
-              className={`board-group-toggle-btn${effectiveGroupBy === "status" ? " board-group-toggle-btn--active" : ""}`}
-              onClick={() => setGroupBy("status")}
-              aria-pressed={effectiveGroupBy === "status"}
-            >
-              Status
-            </button>
-            {showFamiliarGrouping ? (
-              <button
-                type="button"
-                className={`board-group-toggle-btn${effectiveGroupBy === "familiar" ? " board-group-toggle-btn--active" : ""}`}
-                onClick={() => setGroupBy("familiar")}
-                aria-pressed={effectiveGroupBy === "familiar"}
-              >
-                Familiar
-              </button>
-            ) : null}
-            <button
-              type="button"
-              className={`board-group-toggle-btn${effectiveGroupBy === "project" ? " board-group-toggle-btn--active" : ""}`}
-              onClick={() => setGroupBy("project")}
-              aria-pressed={effectiveGroupBy === "project"}
-            >
-              Project
-            </button>
-              </>
-            )}
+              ))}
             </div>
           ) : null}
 
@@ -1347,18 +1307,17 @@ export function BoardView({
             </button>
           </div>
 
-          {/* Filter dropdown. Status sections are always listed, since every
-              Kanban and phone layout draws status columns. Project sections
-              are listed while grouped by project, or while one is hidden, so
-              a hidden section can always be brought back (#6561). */}
+          <BoardProjectMenu
+            options={projectOptions}
+            selection={shownProjects}
+            onToggle={toggleProjectFilter}
+            onSelectAll={() => saveProjects(null)}
+          />
           <BoardFilterMenu
-            showProjects={(!isMobile && effectiveGroupBy === "project") || excludedProject.size > 0}
             statusOptions={STATUSES.map((st) => ({ id: st, label: STATUS_TOOLBAR_LABELS[st], checked: !excludedStatus.has(st) }))}
-            projectOptions={projectFilterSections.map((p) => ({ id: p.key, label: p.label, checked: !excludedProject.has(p.key) }))}
             onToggleStatus={toggleStatusFilter}
-            onToggleProject={toggleProjectFilter}
-            onSelectAll={clearFilters}
-            hiddenCount={filterCount}
+            onSelectAll={showAllStatuses}
+            hiddenCount={hiddenStatusCount}
           />
           {toolbarDeleteConfirm && hasSelection ? (
             <div className="board-icon-wrap">
@@ -1380,6 +1339,20 @@ export function BoardView({
         trailingControl={<SurfaceFocusButton />}
         actions={activeTab === "tasks" ? [
           newTaskAction,
+          ...(!isMobile && onEnrichTasks ? [{
+            id: "enhance-tasks",
+            // The running count is information, so it replaces the icon.
+            label: enrichingTasks
+              ? enrichProgress ? `Enhancing ${enrichProgress.done}/${enrichProgress.total}` : "Enhancing…"
+              : "Enhance tasks",
+            title: "Enhance every open task: each assigned familiar reviews its tasks, then updates or closes them",
+            placement: "visible" as const,
+            icon: "ph:sparkle" as const,
+            iconOnly: !enrichingTasks,
+            outlined: true,
+            disabled: enrichingTasks,
+            onSelect: onEnrichTasks,
+          }] : []),
           ...(!isMobile && (viewMode === "kanban" || viewMode === "table") ? [{
             id: "select-tasks",
             label: cardSelect.selectMode ? "Stop selecting" : "Select tasks",
@@ -1411,7 +1384,7 @@ export function BoardView({
       {error && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-danger)_35%,transparent)] bg-[color-mix(in_oklch,var(--color-danger)_10%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-danger)]"
+          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-danger)_35%,transparent)] bg-[color-mix(in_oklab,var(--color-danger)_10%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-danger)]"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
@@ -1425,7 +1398,7 @@ export function BoardView({
       {!error && stale && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
+          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklab,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon name="ph:clock-countdown" width={13} className="shrink-0" aria-hidden />
@@ -1439,7 +1412,7 @@ export function BoardView({
       {chatLinkError && (
         <div
           role="alert"
-          className="flex flex-wrap items-center gap-1.5 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
+          className="flex flex-wrap items-center gap-1.5 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklab,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
         >
           <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
           <span className="min-w-0 flex-1 truncate">{chatLinkError}</span>
@@ -1467,7 +1440,7 @@ export function BoardView({
       {clearedBanner && (
         <div
           role="status"
-          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-success)_30%,transparent)] bg-[color-mix(in_oklch,var(--color-success)_10%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--text-secondary)]"
+          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-success)_30%,transparent)] bg-[color-mix(in_oklab,var(--color-success)_10%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--text-secondary)]"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon name="ph:check-circle" width={13} className="shrink-0" aria-hidden />
@@ -1499,7 +1472,7 @@ export function BoardView({
       {actionError && (
         <div
           role="alert"
-          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
+          className="flex items-center justify-between gap-3 border-b border-[color-mix(in_oklch,var(--color-warning)_35%,transparent)] bg-[color-mix(in_oklab,var(--color-warning)_12%,var(--bg-base))] px-5 py-1.5 text-xs text-[var(--color-warning)]"
         >
           <span className="flex min-w-0 items-center gap-1.5">
             <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
@@ -1629,7 +1602,7 @@ export function BoardView({
               <button
                 type="button"
                 onClick={() => { setModalDefaultStatus("backlog"); setModalOpen(true); }}
-                className="mt-4 inline-flex h-8 items-center gap-1.5 rounded-md bg-[var(--accent-presence)] px-3 text-[length:var(--text-sm)] font-medium text-[var(--accent-presence-foreground)] transition-opacity hover:opacity-85"
+                className="cave-action-primary mt-4 inline-flex h-8 items-center gap-1.5 rounded-md px-3 text-[length:var(--text-sm)] font-medium"
               >
                 <Icon name="ph:list-plus" width={12} />
                 New task
@@ -1641,17 +1614,17 @@ export function BoardView({
           // Every view mode lands here so the kanban no longer silently shows
           // empty columns when nothing matches.
           <div className="flex h-full items-center justify-center p-6">
-            {filterCount > 0 ? (
+            {isNarrowed ? (
               <EmptyState
                 icon="ph:funnel"
                 headline="No tasks match your filters"
                 subtitle={searchQuery.trim()
-                  ? `Nothing in the sections you’re showing matches “${searchQuery.trim()}”.`
-                  : "The Filter menu is hiding every section that has tasks in it."}
+                  ? `Nothing in the statuses and projects you’re showing matches “${searchQuery.trim()}”.`
+                  : "Every task here is in a status or project you’ve hidden."}
                 actions={
                   <>
                     <Button leadingIcon="ph:funnel" onClick={clearFilters}>
-                      Show all sections
+                      Show all tasks
                     </Button>
                     {searchQuery.trim() ? (
                       <Button variant="ghost" leadingIcon="ph:x" onClick={() => setSearchQuery("")}>
@@ -1702,7 +1675,7 @@ export function BoardView({
           <BoardKanban cards={filtered} familiars={familiars} projects={projects} sessions={sessions}
             hiddenStatuses={excludedStatus}
             onClearDone={handleClearDone}
-            groupBy={effectiveGroupBy} selectedCardId={selectedCardId}
+            selectedCardId={selectedCardId}
             onSelect={setSelectedCardId} onMoveStatus={moveCardToStatus}
             selectMode={cardSelect.selectMode} isSelected={cardSelect.isSelected} onToggleSelect={cardSelect.toggle}
             onNewCard={(status) => { setModalDefaultStatus(status); setModalOpen(true); }}
@@ -1720,14 +1693,14 @@ export function BoardView({
             onOpenTaskChat={openTaskWork}
             chatLinkingId={chatLinkingId} />
         ) : viewMode === "gantt" ? (
-          <BoardGantt cards={filtered} familiars={familiars} projects={projects}
+          <BoardGantt cards={filtered} familiars={familiars}
             selectedCardId={selectedCardId}
             onSelect={setSelectedCardId}
             onPatch={patchCard}
-            groupMode={effectiveGanttGroup} />
+            groupMode={ganttGroup} />
         ) : (
-          <BoardTable cards={filtered} familiars={familiars} projects={projects}
-            groupBy={effectiveGroupBy} selectedCardId={selectedCardId}
+          <BoardTable cards={filtered} familiars={familiars}
+            selectedCardId={selectedCardId}
             sortKey={tableSortKey} sortDir={tableSortDir}
             onSortChange={(key, direction) => { setTableSortKey(key); setTableSortDir(direction); }}
             onSelect={setSelectedCardId}

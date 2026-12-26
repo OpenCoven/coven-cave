@@ -212,8 +212,8 @@ const menusHook = await readFile(new URL("./use-inline-slash-menus.ts", import.m
 assert.match(menusHook, /skillSlashOptions\(activeInvocation\?\.input \?\? "", skills\)/, "the shared hook computes the caret-scoped inline /skill options");
 assert.match(menusHook, /const menuOpen = modelMenuActive \|\| skillMenuActive \|\| promptMenuActive \|\| slashSuggestions\.length > 0 \|\| skillCommandRows\.length > 0;/, "menuOpen includes the skill picker and the Skills group");
 assert.match(chatView, /command === "\/skill" \|\| command === "\/skills"/, "chat-view dispatches /skill and /skills");
-assert.match(chatView, /sendRaw\(buildSkillPrompt\(skill, skillArgs\)\)/, "typed /skill arguments are forwarded into the invocation");
-assert.match(chatView, /sendRaw\(buildSkillPrompt\(s, "", carried\)\)/, "picking a skill sends the invocation directive with the composer text carried");
+assert.match(chatView, /sendRaw\(buildSkillPrompt\(skill, skillArgs\), \[\], \[\], \{ draftText: trimmed \}\)/, "typed /skill arguments are forwarded into the invocation");
+assert.match(chatView, /sendRaw\(buildSkillPrompt\(s, "", carried\), \[\], \[\], \{ draftText: /, "picking a skill sends the invocation directive with the composer text carried");
 assert.match(chatView, /const carried = skillCarryOverText\(input\);/, "chat-view reads the operator's own text out of the composer before invoking");
 assert.match(chatView, /const invokeSkillOption = \(s: SkillOption\)/, "chat-view shares one skill-invoke helper across picker, menu and clicks");
 assert.match(chatView, /onPickSkill: \(s\) => invokeSkillOption\(s\)/, "the hook's skill picks route through chat-view's invoke helper");

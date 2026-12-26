@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 
 import { familiarWorkspaceProjects, projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-workspace-projects";
+import { canonicalPathForOverlap, cavePrivateStatePath, overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { createProject } from "@/lib/cave-projects";
 import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import {
@@ -37,9 +38,14 @@ export async function GET(req: Request) {
       valid: (await validateCaveProjectRootAsync(project.root)).ok,
     })),
   );
-  const launchableProjects = validatedProjects.flatMap(({ project, access, valid }) =>
-    valid ? [access ? { ...project, access } : project] : [],
-  );
+  // A folder holding Cave's private state can't be given Write (#6451), so a
+  // familiar's list says so and Chat offers no grant there (#7104).
+  const privateState = familiarId ? canonicalPathForOverlap(cavePrivateStatePath()) : null;
+  const launchableProjects = validatedProjects.flatMap(({ project, access, valid }) => {
+    if (!valid) return [];
+    const listed = access ? { ...project, access } : project;
+    return [privateState && overlapsCavePrivateState(listed.root, privateState) ? { ...listed, privateState: true as const } : listed];
+  });
   return NextResponse.json({
     ok: true,
     projects: launchableProjects,

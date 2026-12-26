@@ -302,7 +302,7 @@ test.describe("code rail beside chat", () => {
     await expect(rail).toBeVisible({ timeout: RAIL_MOUNT_TIMEOUT });
 
     await rail.getByRole("button", { name: "Changes", exact: true }).click();
-    const review = rail.getByRole("button", { name: "Review changes in a new session" });
+    const review = rail.getByRole("button", { name: "Review in new session", exact: true });
     await expect(review).toBeVisible({ timeout: 15_000 });
     await expect(review).toBeEnabled();
 
@@ -323,5 +323,43 @@ test.describe("code rail beside chat", () => {
     expect(prompt).toContain("Changed files (2):");
     expect(prompt).toContain("src/file-0.ts");
     expect(prompt).toContain("git diff");
+  });
+
+  test("Chat's changes panel keeps neighbouring file names distinguishable (#6914)", async ({ page }) => {
+    await page.route("**/api/changes**", (route) =>
+      route.fulfill({
+        json: {
+          ok: true,
+          repo: true,
+          repoRoot: REPO_CHAT_ROOT,
+          files: [
+            { path: "src/components/session-changes-panel.tsx", status: "modified", insertions: 120, deletions: 30 },
+            { path: "src/components/session-changes-rows.tsx", status: "modified", insertions: 4, deletions: 1 },
+          ],
+        },
+      }),
+    );
+    await openCodeRailChat(page, [REPO_CHAT_SESSION]);
+    await openRailSession(page, "Refactor auth flow");
+    await page.locator(".workspace-rail-reopen").click({ timeout: 30_000 });
+    const rail = page.locator(".workspace-rail");
+    await expect(rail).toBeVisible({ timeout: RAIL_MOUNT_TIMEOUT });
+    await rail.getByRole("button", { name: "Changes", exact: true }).click();
+    const names = rail.locator(".session-changes-table-row bdi").filter({ hasText: /\.tsx$/ });
+    await expect(names).toHaveCount(2, { timeout: 15_000 });
+    // Names are cut from the start, so what shows is each name's tail. A
+    // monospace label shows about (visible width / glyph width) characters.
+    const shown = await names.evaluateAll((labels) =>
+      labels.map((bdi) => {
+        const label = bdi.parentElement!;
+        const text = bdi.textContent ?? "";
+        const glyph = label.scrollWidth / text.length;
+        const visible = Math.min(text.length, Math.floor(label.clientWidth / glyph));
+        return text.slice(text.length - visible);
+      }),
+    );
+    expect(shown[0].length, `shows ${shown[0]}`).toBeGreaterThanOrEqual(10);
+    expect(shown[1].length, `shows ${shown[1]}`).toBeGreaterThanOrEqual(10);
+    expect(shown[0]).not.toBe(shown[1]);
   });
 });

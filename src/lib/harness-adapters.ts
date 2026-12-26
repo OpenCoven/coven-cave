@@ -165,6 +165,18 @@ const CURATED_ADAPTERS: CompatibilityAdapter[] = [
     source: "bundled",
   },
   {
+    id: "agy",
+    label: "Antigravity CLI",
+    binary: "agy",
+    chatSupported: true,
+    versionArgs: ["--version"],
+    installHint:
+      "Install the Antigravity CLI from antigravity.google, run `agy` in a terminal to sign in, then verify with `agy models`. Cave launches it directly; in Cave it edits files only in granted folders and runs no shell commands.",
+    // Cave runs chat turns directly; the accepted registry entry (#6860)
+    // supplies the adapter manifest Coven uses for daemon surfaces.
+    source: "bundled",
+  },
+  {
     id: "openclaw",
     label: "OpenClaw",
     binary: "openclaw",
@@ -199,7 +211,8 @@ export const COMPATIBILITY_ADAPTERS: CompatibilityAdapter[] = [
 // The familiar creation flow can only complete local/SSH summoning for the
 // runtimes it has explicit setup/copy/model behavior for today. OpenClaw is a
 // separate agent vessel, and registry additions stay hidden here until the
-// circle grows first-class support for their install and binding flow.
+// circle grows first-class support for their install and binding flow. The
+// Antigravity CLI is host-only, like Grok, so the circle hides it for SSH.
 export const SUMMONABLE_LOCAL_HARNESS_IDS = [
   "codex",
   "codex-ollama",
@@ -208,14 +221,15 @@ export const SUMMONABLE_LOCAL_HARNESS_IDS = [
   "copilot",
   "hermes",
   "grok",
+  "agy",
 ] as const;
 
-// Runtimes that run only on the Cave host, never over SSH: Grok Build has no
-// native remote launcher yet, and Codex local mode uses this computer's
-// inference server (#6049).
+// Runtimes that run only on the Cave host, never over SSH: Grok Build and the
+// Antigravity CLI have no native remote launcher yet, and Codex local mode
+// uses this computer's inference server (#6049).
 export function isHostOnlyHarness(harness: string): boolean {
   const id = canonicalHarnessId(harness);
-  return id === "grok" || localCodexBackendInfo(id) !== null;
+  return id === "grok" || id === "agy" || localCodexBackendInfo(id) !== null;
 }
 
 const SUMMONABLE_LOCAL_HARNESSES = new Set<string>(SUMMONABLE_LOCAL_HARNESS_IDS);
@@ -343,6 +357,11 @@ export function covenRunSupportsWriteScopeFlag(helpText: string): boolean {
   return typeof helpText === "string" && /(^|\s)--write-scope(?![\w-])/m.test(helpText);
 }
 
+/** Persistent multi-turn JSONL stdin streaming (`coven run --stream-json --stream-json-input`). */
+export function covenRunSupportsStreamJsonInputFlag(helpText: string): boolean {
+  return typeof helpText === "string" && /(^|\s)--stream-json-input(?![\w-])/m.test(helpText);
+}
+
 // Gated-forwarding probe for `coven run --add-dir <DIR>` (repeatable). Granted
 // project roots are only real grants if the spawned harness also trusts those
 // directories — the runtime-scope preamble alone leaves the harness denying
@@ -360,6 +379,13 @@ export function covenRunSupportsAddDirFlag(helpText: string): boolean {
 export function covenRunSupportsSpeedFlag(helpText: string): boolean {
   if (typeof helpText !== "string" || !helpText) return false;
   return /(^|\s)--speed(?![\w-])/m.test(helpText);
+}
+
+// Gated-forwarding probe for `coven run --fast-mode`, which turns on Claude
+// Code's fast mode for one run (#7104).
+export function covenRunSupportsFastModeFlag(helpText: string): boolean {
+  if (typeof helpText !== "string" || !helpText) return false;
+  return /(^|\s)--fast-mode(?![\w-])/m.test(helpText);
 }
 
 export function mergeAdapterReports(

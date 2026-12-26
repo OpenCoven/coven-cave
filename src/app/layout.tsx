@@ -19,6 +19,7 @@ import { ThemeScript } from "@/components/theme-script";
 import { ShellBannersProvider } from "@/lib/shell-banners";
 import { LiveRegionProvider } from "@/components/ui/live-region";
 import { ConfirmProvider } from "@/components/ui/confirm-dialog";
+import { NavigationHistoryTracker } from "@/components/navigation-history-tracker";
 import { PwaRegister } from "@/components/pwa-register";
 import { FileEditDraftGuard } from "@/components/file-edit-draft-guard";
 import { DevCacheResetScript } from "@/components/dev-cache-reset-script";
@@ -108,6 +109,7 @@ export default function RootLayout({
             <AppearancePreferencesController />
             <SplashCursorController />
             <RemoteThemeController />
+            <NavigationHistoryTracker />
             <TauriTitlebarMarker />
             <TauriWindowsTheme />
             <PwaRegister />

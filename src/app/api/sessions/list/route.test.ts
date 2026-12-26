@@ -376,6 +376,15 @@ try {
       ],
       activeLeafId: "swept-assistant",
     };
+    // Still waiting on a person's answer, so the sweep must leave it (#7104).
+    const asking = JSON.parse(JSON.stringify(sweptConversation).replaceAll("route-swept", "route-asking"));
+    await saveConversation(asking);
+    await writeFile(
+      path.join(covenHome, "cave", "conversations", "route-asking.json"),
+      JSON.stringify({ ...asking, updatedAt: "2026-08-01T11:00:00.000Z" }),
+    );
+    // The same age, but it asked for nothing: left hanging, not waiting on anyone.
+    delete (sweptConversation.turns[1].responseMetadata as { attentionRequest?: unknown }).attentionRequest;
     await saveConversation(sweptConversation);
     await writeFile(
       path.join(covenHome, "cave", "conversations", "route-swept.json"),
@@ -640,6 +649,9 @@ try {
       },
       "a row archived by the sweep drops any pre-sweep attention in the same response",
     );
+    const askingRow = sweptArchived.sessions.find((row: { id: string }) => row.id === "route-asking");
+    assert.equal(askingRow?.archived_at, null, "a chat waiting for approval is not swept");
+    assert.equal(askingRow?.attention.reason, "approval");
 
     // #5571: an unchanged list answers a matching If-None-Match with a
     // bodiless 304; a stale tag gets the full list and the current tag.

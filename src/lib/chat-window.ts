@@ -4,8 +4,8 @@ import { isTauri } from "./tauri-platform.ts";
 import type { SessionRow } from "./types.ts";
 
 /**
- * The detached Chat window: the right Chat panel popped out of the main
- * window into a window of its own (`/quick-chat?view=window`).
+ * The detached Chat window opens a conversation in its own window
+ * (`/quick-chat?view=window`).
  *
  * This module is the hand-off between the two windows and nothing else. The
  * main window calls {@link openChatWindow}; the detached window reads where to
@@ -87,60 +87,6 @@ export function chatWindowTargetFromEvent(event: Event): ChatWindowTarget | null
  *  it to do something only the main window can, such as familiar settings. */
 export const CHAT_WINDOW_MAIN_REQUEST_EVENT = "cave:chat-window-main-request";
 
-type DraftStorage = Pick<Storage, "length" | "key" | "getItem" | "setItem" | "removeItem">;
-
-/**
- * Move the docked panel's composer draft for a popped-out target into this
- * window's draft namespace, so popping out mid-sentence keeps the sentence.
- *
- * Draft keys are `<namespace>:scoped:<json tuple>` (chatComposerDraftKey in
- * use-composer-draft.ts): `["session", familiar, session]`, or
- * `["compose", familiar, project, host]` for a chat not yet sent. The tuple is
- * kept verbatim, so the window's composer finds it under its own namespace.
- * A draft already typed in this window wins and the panel keeps its own.
- * Returns how many drafts moved.
- */
-export function adoptPanelComposerDrafts(
-  storage: DraftStorage,
-  panelNamespace: string,
-  windowNamespace: string,
-  familiarId: string,
-  sessionId: string,
-): number {
-  const fromScope = `${panelNamespace}:scoped:`;
-  const candidates: string[] = [];
-  try {
-    for (let index = 0; index < storage.length; index += 1) {
-      const key = storage.key(index);
-      if (!key?.startsWith(fromScope)) continue;
-      let tuple: unknown;
-      try {
-        tuple = JSON.parse(key.slice(fromScope.length));
-      } catch {
-        continue;
-      }
-      if (!Array.isArray(tuple) || tuple[1] !== familiarId) continue;
-      const wanted =
-        sessionId === CHAT_WINDOW_NEW_CHAT ? tuple[0] === "compose" : tuple[0] === "session" && tuple[2] === sessionId;
-      if (wanted) candidates.push(key);
-    }
-    let moved = 0;
-    for (const from of candidates) {
-      const text = storage.getItem(from);
-      if (!text) continue;
-      const to = `${windowNamespace}:scoped:${from.slice(fromScope.length)}`;
-      if (storage.getItem(to)) continue;
-      storage.setItem(to, text);
-      storage.removeItem(from);
-      moved += 1;
-    }
-    return moved;
-  } catch {
-    // Storage unavailable or full: the draft stays where it was.
-    return 0;
-  }
-}
-
 /** Same-origin path of the detached window for `target`. */
 export function chatWindowHref(target: ChatWindowTarget): string {
   const clean = normalizeChatWindowTarget(target);
@@ -220,10 +166,8 @@ export function resolveChatWindowFamiliarId(
 let browserPopup: Window | null = null;
 
 /**
- * Pop the Chat panel out. Resolves true once the window is open (or already
- * was, and has been handed the target), false when it could not be opened —
- * a blocked popup, or a shell too old to know the command — so the caller can
- * leave the panel where it is.
+ * Open or retarget the detached Chat window. Returns false if the browser
+ * blocks the popup or the desktop command fails.
  */
 export async function openChatWindow(target: ChatWindowTarget): Promise<boolean> {
   if (typeof window === "undefined") return false;

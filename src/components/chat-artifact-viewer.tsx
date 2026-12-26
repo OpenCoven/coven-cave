@@ -881,7 +881,7 @@ export function ChatArtifactViewer({
             <span className="chat-artifact__spacer" />
             <button
               type="button"
-              className="chat-artifact__comments-apply"
+              className="chat-artifact__comments-apply cave-action-primary"
               disabled={contentConflict || applyingComments || generating || !familiarId || !annotations.some((annotation) => annotation.note.trim())}
               onClick={() => void applyComments()}
             >

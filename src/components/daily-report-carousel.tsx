@@ -15,6 +15,7 @@ import { type CSSProperties, useState } from "react";
 
 import { clockLabel, type DayModel, type DayTone, type Swimlane } from "@/lib/daily-report-day";
 import { Icon } from "@/lib/icon";
+import { WeekBars, weekGapNote } from "@/components/daily-report-week-bars";
 
 import "@/styles/daily-report-carousel.css";
 
@@ -338,8 +339,8 @@ function HeatCell({ hour, intensity, count }: { hour: number; intensity: number;
 function GraphsView({ model }: { model: DayModel }) {
   // The real merge counts for the trailing week — a boolean shipped/not series
   // draws a flat line that says nothing about the shape of the week.
-  const trendSeries = model.trend.map((point) => point.merges);
   const trendHasData = model.trend.some((point) => point.hasReport);
+  const gapNote = weekGapNote(model.trend);
   return (
     <div className="drd-car-view drd-car-view-graphs">
       <section className="drd-car-heat">
@@ -413,28 +414,15 @@ function GraphsView({ model }: { model: DayModel }) {
         </section>
 
         <section className="drd-car-streak">
-          <div className="drd-car-kicker">MERGES · LAST 7 DAYS</div>
+          <div className="drd-car-kicker">LAST 7 DAYS</div>
           {trendHasData ? (
             <div className="drd-car-streak-body">
-              <svg
-                className="drd-car-streak-chart"
-                viewBox="0 0 300 72"
-                preserveAspectRatio="none"
-                style={toneStyle("accent")}
-                aria-hidden
-              >
-                <polygon className="drd-car-spark-area" points={areaPoints(trendSeries, 300, 72)} />
-                <polyline className="drd-car-spark-line" points={linePoints(trendSeries, 300, 72)} />
-              </svg>
-              <div className="drd-car-streak-foot">
-                <span>{model.trend[0]?.label}</span>
-                <span className="drd-car-streak-best">
-                  {num(Math.max(...trendSeries))} peak · {num(model.shipped.total)} today
-                </span>
-              </div>
+              <WeekBars trend={model.trend} measure="merges" />
+              <WeekBars trend={model.trend} measure="sessions" />
+              {gapNote ? <p className="drd-car-week-note">{gapNote}</p> : null}
             </div>
           ) : (
-            <p className="drd-car-empty-note">No recent history yet.</p>
+            <p className="drd-car-empty-note">No counts for this week yet. Refresh this report to record today&apos;s.</p>
           )}
         </section>
 

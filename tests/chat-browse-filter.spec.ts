@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { setup, openThread, now } from "./chat-context-fixture";
-import { chatFilterAtAllChats, chatFilterTitleBar, openChatFilter } from "./fixtures/chat-filter";
+import { chatFilterAtAllChats, chooseFamiliar, columnFamiliar, familiarColumn, openChatFilter } from "./fixtures/chat-filter";
 
 const projects = ["alpha", "beta"].map((id) => ({ id, name: `Context ${id}`, root: `/context/${id}`, access: "write", createdAt: now, updatedAt: now }));
 const familiars = [
@@ -38,28 +38,19 @@ async function fixture(page: Page) {
 
 /** Leaves the narrow-width popover open, so callers can assert on it. */
 async function filterFamiliar(page: Page, name: string, multi = false) {
-  const filter = await openChatFilter(page);
-  await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
-  const option = page.getByRole("option").filter({ hasText: name });
-  if (multi) {
-    await option.locator(".familiar-switcher__checkbox").click();
-    await page.keyboard.press("Escape");
-  } else {
-    await option.click();
-  }
-  return filter;
+  return chooseFamiliar(page, name, { add: multi });
 }
 
-test("Chat's filter sits in the title bar at desktop widths, uses shared All scope, and keeps historical reads and draft identity", async ({ page }) => {
+test("Chat's filter is the familiar column at desktop widths, uses shared All scope, and keeps historical reads and draft identity", async ({ page }) => {
   await fixture(page);
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Untagged chat"]')).toBeVisible();
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Context thread B"]')).toBeVisible();
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Read-only historical chat"]')).toBeVisible();
-  // Same row and form as the shared selectors on every other page (#6478),
-  // with the shared All-projects/All-familiars selection explicitly seeded above.
-  const titleBar = chatFilterTitleBar(page);
-  await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
-  await expect(titleBar.getByRole("button", { name: "Switch familiar — scope: all familiars", exact: true })).toBeVisible();
+  // The familiar column is the selector on every page, with the shared
+  // All-familiars selection explicitly seeded above. The title bar holds no
+  // copy of it.
+  await expect(columnFamiliar(page, "All familiars")).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".workspace-titlebar-context")).toHaveCount(0);
   // One copy per width: the header funnel is for windows below 1024px.
   await expect(page.getByRole("button", { name: /^Filter chats:/ })).toBeHidden();
   await page.screenshot({ path: test.info().outputPath("all-chats.png") });
@@ -70,11 +61,10 @@ test("Chat's filter sits in the title bar at desktop widths, uses shared All sco
   const hash = await page.evaluate(() => location.hash);
   await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
   await filterFamiliar(page, "Sage", true);
-  await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
-  await titleBar.getByRole("button", { name: /^Switch familiar/ }).click();
-  await expect(page.getByRole("option", { name: /Cody/ })).toBeVisible();
-  await expect(page.getByRole("option", { name: /Sage/ })).toBeVisible();
-  await page.keyboard.press("Escape");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  // Every familiar stays one click away while the filter narrows the list.
+  await expect(columnFamiliar(page, "Cody")).toHaveAttribute("aria-pressed", "false");
+  await expect(columnFamiliar(page, "All familiars")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
   await expect(composer).toHaveValue("Draft belongs to B");
   expect(await page.evaluate(() => location.hash)).toBe(hash);
@@ -83,30 +73,27 @@ test("Chat's filter sits in the title bar at desktop widths, uses shared All sco
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Read-only historical chat"]')).toBeVisible();
   await page.screenshot({ path: test.info().outputPath("familiar-filter-open-chat.png") });
 
-  // All familiars clears the filter from the title bar.
-  await titleBar.getByRole("button", { name: /^Switch familiar/ }).click();
-  await page.getByRole("option").filter({ hasText: "All familiars" }).click();
-  await expect(titleBar.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
+  // All familiars clears the filter from the column.
+  await chooseFamiliar(page, "All familiars");
+  await expect(columnFamiliar(page, "All familiars")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
   await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
   await expect(composer).toHaveValue("Draft belongs to B");
   expect(await page.evaluate(() => location.hash)).toBe(hash);
 });
 
-test("Chat's title-bar selection stays synchronized on other pages", async ({ page }) => {
+test("Chat's familiar selection stays synchronized on other pages", async ({ page }) => {
   await fixture(page);
   await filterFamiliar(page, "Sage");
-  const titleBar = chatFilterTitleBar(page);
-  await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
 
   const navigation = page.getByRole("navigation", { name: "Primary", exact: true });
   await navigation.getByRole("button", { name: "Tasks", exact: true }).click();
-  const shared = page.locator(".workspace-titlebar-context");
-  await expect(titleBar).toHaveCount(0);
-  await expect(shared.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
-  await expect(shared.getByRole("button", { name: /Switch project/ })).toHaveCount(0);
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
+  await expect(columnFamiliar(page, "Cody")).toHaveAttribute("aria-pressed", "false");
 
   await navigation.getByRole("button", { name: "Chat", exact: true }).click();
-  await expect(titleBar.getByRole("button", { name: /Switch familiar — current: Sage/ })).toBeVisible();
+  await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
 });
 
 for (const appearance of ["dark", "light", "claymorphism"] as const) {
@@ -151,21 +138,18 @@ for (const appearance of ["dark", "light", "claymorphism"] as const) {
 
 test("familiar filtering spans projects and All familiars restores All chats", async ({ page }) => {
   await fixture(page);
-  const familiars = page.getByRole("dialog", { name: "Familiars", exact: true });
-  const titleBar = chatFilterTitleBar(page);
-  await titleBar.getByRole("button", { name: /^Switch familiar/ }).click();
-  await familiars.getByRole("option").filter({ hasText: "Sage" }).click();
+  await chooseFamiliar(page, "Sage");
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Read-only historical chat"]')).toBeVisible();
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Context thread B"]')).toHaveCount(0);
-  await titleBar.getByRole("button", { name: /^Switch familiar/ }).click();
-  await familiars.getByRole("option").filter({ hasText: "All familiars" }).click();
+  await chooseFamiliar(page, "All familiars");
   await expect(page.locator('.chat-inner-rail .cnav__thread-title[title="Context thread B"]')).toBeVisible();
 });
 
 test("below 1024px the header filter still filters and Clear filters restores All chats", async ({ page }) => {
   await fixture(page);
   await page.setViewportSize({ width: 900, height: 800 });
-  await expect(chatFilterTitleBar(page)).toBeHidden();
+  // The column is desktop chrome; narrow windows filter from the header.
+  await expect(familiarColumn(page)).toHaveCount(0);
   const filter = await openChatFilter(page);
   await filter.controls.getByRole("button", { name: /^Switch familiar/ }).click();
   await page.getByRole("dialog", { name: "Familiars", exact: true }).getByRole("option").filter({ hasText: "Sage" }).click();

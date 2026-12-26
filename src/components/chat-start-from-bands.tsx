@@ -28,7 +28,9 @@ export type StartFromTile = {
   title: string;
   /** Short right-hand token: "resume", "P1", "open", an age. One, never two. */
   badge?: string | null;
-  /** Quiet mono second line — where the work lives, then its state. */
+  /** The project the work lives in, marked with a folder. */
+  place?: string | null;
+  /** Quiet second line: the work's state or age. */
   sub?: string | null;
   /** Full sentence for screen readers; falls back to the title. */
   ariaLabel?: string;
@@ -117,7 +119,7 @@ export function ChatStartFromBands({
         {note && <span className="cave-sf__head-note">{note}</span>}
       </div>
 
-      <div className="cave-sf__sources" role="tablist" aria-label="Start-from sources">
+      <div className="cave-sf__sources" role="tablist" aria-label="Start-from sources" data-kind={activeBand.meta.kind}>
         {bands.map(({ meta }, index) => {
           const active = meta.kind === activeBand.meta.kind;
           return (
@@ -187,12 +189,24 @@ export function ChatStartFromBands({
                     <span className="cave-sf__tile-badge">{item.tile.badge}</span>
                   ) : null}
                 </span>
-                {item.tile.sub ? (
-                  <span className="cave-sf__tile-sub">
-                    <span className="cave-sf__tile-dot" aria-hidden />
-                    <span className="cave-sf__tile-sub-text">{item.tile.sub}</span>
+                <span className="cave-sf__tile-foot">
+                  {item.tile.place || item.tile.sub ? (
+                    <span className="cave-sf__tile-sub">
+                      {item.tile.place ? (
+                        <>
+                          <Icon name="ph:folder" width={12} height={12} aria-hidden />
+                          <span className="cave-sf__tile-place">{item.tile.place}</span>
+                        </>
+                      ) : (
+                        <span className="cave-sf__tile-dot" aria-hidden />
+                      )}
+                      {item.tile.sub ? <span className="cave-sf__tile-sub-text">{item.tile.sub}</span> : null}
+                    </span>
+                  ) : null}
+                  <span className="cave-sf__tile-go" aria-hidden>
+                    <Icon name="ph:arrow-right" width={12} height={12} />
                   </span>
-                ) : null}
+                </span>
               </button>
             ) : (
               <button
@@ -203,7 +217,7 @@ export function ChatStartFromBands({
               >
                 <span className="cave-sf__tile-more-label">
                   {item.viewAll.label}
-                  <Icon name="ph:arrow-right-bold" width={11} height={11} aria-hidden />
+                  <Icon name="ph:arrow-right" width={12} height={12} aria-hidden />
                 </span>
               </button>
             )

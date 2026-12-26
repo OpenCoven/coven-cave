@@ -1,6 +1,6 @@
 {
   "name": "browserbase",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "description": "Drive cloud headless browsers for automation, scraping, and end-to-end checks.",
   "author": {
     "name": "OpenCoven"
@@ -36,6 +36,9 @@
       "codex": true,
       "mcp": true,
       "rolePatch": false
+    },
+    "withdrawn": {
+      "reason": "Its publisher archived this server, and has also retired the package that replaced it. It holds a Browserbase API key, and known high-severity flaws in what it depends on will not be fixed."
     }
   },
   "mcpServers": {
@@ -43,7 +46,8 @@
       "command": "npx",
       "args": [
         "-y",
-        "@browserbasehq/mcp-server-browserbase"
+        "--before=2026-12-17T00:00:00Z",
+        "@browserbasehq/mcp-server-browserbase@2.4.3"
       ],
       "type": "stdio",
       "env": {

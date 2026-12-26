@@ -1,0 +1,136 @@
+/* A project's first chat (issue 7128): an invitation, not a dashed box. The
+   Overview gets the same thing as one row. */
+
+.cave-first-chat {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-4);
+  padding: var(--space-12) var(--space-5);
+  text-align: center;
+}
+
+.cave-first-chat__face {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: calc(var(--space-12) + var(--space-3));
+  height: calc(var(--space-12) + var(--space-3));
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 5%, var(--bg-raised)), var(--bg-raised));
+  box-shadow: 0 16px 32px -20px color-mix(in oklch, var(--shadow-color) 60%, transparent);
+  color: var(--text-secondary);
+}
+
+/* Without a familiar to show, the glyph fills the tile like a face would. */
+.cave-first-chat__face > svg {
+  width: var(--icon-xl);
+  height: var(--icon-xl);
+}
+
+.cave-first-chat[data-compact] .cave-first-chat__face > svg {
+  width: var(--icon-lg);
+  height: var(--icon-lg);
+}
+
+/* The chat that is about to begin, tucked into the corner. */
+.cave-first-chat__mark {
+  position: absolute;
+  right: calc(-1 * var(--space-1));
+  bottom: calc(-1 * var(--space-1));
+  display: grid;
+  place-items: center;
+  width: var(--space-5);
+  height: var(--space-5);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  color: var(--accent-presence);
+}
+
+.cave-first-chat__text {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+  max-width: 26rem;
+  font-size: var(--text-sm);
+  color: var(--text-secondary);
+  text-wrap: pretty;
+}
+
+.cave-first-chat__text p { margin: 0; }
+
+.cave-first-chat__text > .cave-first-chat__title {
+  font-family: var(--font-serif);
+  font-size: var(--text-xl);
+  font-weight: 500;
+  line-height: var(--leading-tight);
+  color: var(--text-primary);
+}
+
+.cave-first-chat__text > .cave-first-chat__error { color: var(--color-danger); }
+
+.cave-first-chat__actions,
+.cave-first-chat__others {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.cave-first-chat__actions { flex-wrap: wrap; justify-content: center; }
+
+.cave-first-chat__others { font-size: var(--text-xs); color: var(--text-muted); }
+
+.cave-first-chat__other {
+  display: grid;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  padding: 0;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary);
+  cursor: pointer;
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+.cave-first-chat__other:hover {
+  border-color: color-mix(in oklch, var(--accent-presence) 44%, var(--border-hairline));
+  background: color-mix(in oklch, var(--accent-presence) 10%, transparent);
+}
+
+/* ── One row, on the Overview ─────────────────────────────────────────────── */
+.cave-first-chat[data-compact] {
+  flex-flow: row wrap;
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) 0;
+  text-align: start;
+}
+
+.cave-first-chat[data-compact] .cave-first-chat__face {
+  width: var(--space-10);
+  height: var(--space-10);
+  box-shadow: none;
+}
+
+.cave-first-chat[data-compact] .cave-first-chat__text { flex: 1 1 12rem; gap: 0; }
+
+.cave-first-chat[data-compact] .cave-first-chat__title {
+  font-family: inherit;
+  font-size: var(--text-base);
+  line-height: var(--leading-snug);
+}
+
+@media (pointer: coarse) {
+  .cave-first-chat__other { width: var(--touch-target); height: var(--touch-target); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cave-first-chat__other { transition: none; }
+}

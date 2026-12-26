@@ -6,7 +6,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const chatRoute = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+const chatRoute = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(
   chatRoute,

@@ -11,6 +11,8 @@ import {
   isHumanSession,
   rankCollaborators,
   subjectSessions,
+  sessionsLabel,
+  weekOfLabel,
   weeklySeries,
 } from "@/lib/profile-card";
 import type { SessionRow } from "@/lib/types";
@@ -178,6 +180,22 @@ describe("streaks + busiest day + series", () => {
     const best = busiestDay(buildProfileHeatmap(rows, NOW));
     assert.deepEqual(best, { key: "2026-07-13", count: 2 });
     assert.equal(busiestDay(buildProfileHeatmap([], NOW)), null);
+  });
+
+  it("names a week column in words, the same in every engine", () => {
+    assert.equal(weekOfLabel("2026-11-15"), "week of Nov 15");
+    assert.equal(weekOfLabel("2026-09-01"), "week of Sep 1");
+    assert.equal(weekOfLabel("2027-01-03"), "week of Jan 3");
+    // Not a day key: returned as it came, never "week of undefined".
+    assert.equal(weekOfLabel(""), "");
+    assert.equal(weekOfLabel("2026-13-01"), "2026-13-01");
+    assert.equal(weekOfLabel("Nov 15"), "Nov 15");
+  });
+
+  it("counts sessions with the right noun", () => {
+    assert.equal(sessionsLabel(0), "0 sessions");
+    assert.equal(sessionsLabel(1), "1 session");
+    assert.equal(sessionsLabel(1200), "1,200 sessions");
   });
 
   it("sums weekly columns", () => {

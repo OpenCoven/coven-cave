@@ -1,4 +1,6 @@
 "use client";
+
+import "@/styles/document-reader.css";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";

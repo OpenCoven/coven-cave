@@ -11,8 +11,8 @@ assert.match(
 );
 assert.match(
   carousel,
-  /className="block h-full w-full object-cover"/,
-  "inline carousel images fill the complete slide frame",
+  /className="absolute inset-0 block h-full w-full object-cover"/,
+  "inline carousel images fill the complete slide frame, out of flow so WebKit lays the chat out once",
 );
 assert.match(
   carousel,

@@ -20,8 +20,8 @@ assert.match(
 
 assert.match(
   source,
-  /function openClawToolStatus[\s\S]*return !normalized[\s\S]*: "error";[\s\S]*function extractToolEvent[\s\S]*status: openClawToolStatus\(msg\.status\)/,
-  "OpenClaw JSONL fallback should preserve non-success tool terminal states as errors",
+  /function openClawToolStatus[\s\S]*"failed"[\s\S]*return "error";[\s\S]*return "unknown";[\s\S]*function extractToolEvent[\s\S]*status: openClawToolStatus\(msg\.status\)/,
+  "OpenClaw JSONL fallback should keep failures as errors, and never guess a missing outcome (tool-status-truth.test.ts runs it)",
 );
 
 assert.match(

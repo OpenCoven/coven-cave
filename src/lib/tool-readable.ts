@@ -82,6 +82,16 @@ const LABEL_OVERRIDES: Record<string, string> = {
   subagent_type: "Agent",
   glob: "Glob",
   output_mode: "Output mode",
+  filePath: "File",
+  target_file: "File",
+  AbsolutePath: "File",
+  TargetFile: "File",
+  CommandLine: "Command",
+  cmd: "Command",
+  Cwd: "Folder",
+  cwd: "Folder",
+  workdir: "Folder",
+  exit_code: "Exit code",
 };
 
 // Acronyms that should stay upper-cased after humanisation.
@@ -111,8 +121,9 @@ function labelFor(key: string): string {
 }
 
 const URL_RE = /^(https?:\/\/|www\.)/i;
-const CODE_KEYS = new Set(["old_string", "new_string", "old_str", "new_str", "content", "new_source"]);
-const PATH_KEYS = new Set(["file_path", "path", "notebook_path", "cwd", "directory"]);
+const CODE_KEYS = new Set(["old_string", "new_string", "old_str", "new_str", "oldString", "newString", "content", "new_source", "file_text", "patch", "patchText", "CodeContent", "TargetContent", "ReplacementContent"]);
+const PATH_KEYS = new Set(["file_path", "path", "notebook_path", "cwd", "directory", "filePath", "target_file", "Path", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "Cwd", "workdir"]);
+const COMMAND_KEYS = new Set(["command", "CommandLine", "cmd"]);
 
 function kindFor(key: string, value: unknown): ReadableFieldKind {
   if (typeof value === "number") return "number";
@@ -120,7 +131,7 @@ function kindFor(key: string, value: unknown): ReadableFieldKind {
   if (value !== null && typeof value === "object") return "json";
   const str = typeof value === "string" ? value : String(value ?? "");
   if (CODE_KEYS.has(key)) return "code";
-  if (key === "command") return "command";
+  if (COMMAND_KEYS.has(key)) return "command";
   if (PATH_KEYS.has(key)) return "path";
   if (URL_RE.test(str.trim())) return "url";
   return "text";

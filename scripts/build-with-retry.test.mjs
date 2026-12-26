@@ -156,6 +156,8 @@ test("every pnpm build retry in CI goes through this script (#6087)", () => {
   }
   assert.deepEqual(users.sort(), [
     "ci.yml:frontend-bundle",
+    "ci.yml:frontend-e2e-build",
+    "full-validation.yml:e2e-build",
     "validate-web.yml:web",
   ]);
 });

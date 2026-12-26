@@ -114,6 +114,7 @@ export function normalizeInferenceRoute(value: unknown): InferenceRoute | null {
     !id ||
     !ROUTE_ID_RE.test(id) ||
     id.startsWith("native:") ||
+    id.startsWith("chat-key:") ||
     !label ||
     !rawHarness ||
     !provider ||
@@ -187,11 +188,35 @@ export function resolveInferenceRoute(
     } {
   const harness = canonicalHarnessId(binding.harness);
   const routeId = binding.inferenceRouteId?.trim();
+  if (routeId === `native:pinned:${harness}`) {
+    return {
+      ok: true,
+      route: { ...implicitNativeInferenceRoute(harness), id: routeId },
+      source: "implicit-native",
+    };
+  }
   if (!routeId || routeId === `native:${harness}`) {
     return {
       ok: true,
       route: implicitNativeInferenceRoute(harness),
       source: "implicit-native",
+    };
+  }
+  if (routeId === `chat-key:${harness}` && (harness === "codex" || harness === "claude")) {
+    const openai = harness === "codex";
+    return {
+      ok: true,
+      source: "configured",
+      route: {
+        id: routeId,
+        label: openai ? "OpenAI API key" : "Anthropic API key",
+        harness,
+        provider: openai ? "openai" : "anthropic",
+        protocol: openai ? "openai-responses" : "anthropic-messages",
+        supportTier: "native-byok",
+        credentialRef: openai ? "vault:OPENAI_API_KEY" : "vault:ANTHROPIC_API_KEY",
+        enabled: true,
+      },
     };
   }
   const route = routes[routeId];

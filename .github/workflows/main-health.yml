@@ -1,23 +1,25 @@
 # Branch protection gates pull requests, not pushes, and `enforce_admins` is off
-# by the owner's standing instruction. A push that breaks `main` therefore still
-# runs CI — it just fails with nobody reading the verdict. This workflow reads
-# it, and files one deduplicated tracking issue naming the commit that did it.
+# by the owner's standing instruction. Nightly validation judges the tip of
+# `main` once a day (#6806); a failure there would otherwise go unread. This
+# workflow reads it, and files one deduplicated tracking issue naming the
+# oldest failing validated commit and the range the break landed in.
 #
 # It is observation only: no revert, no push, no branch-protection change.
 
 name: Main health
 
 on:
-  # Precise trigger: the moment CI finishes on a push to main.
+  # Precise trigger: the moment nightly validation finishes on main.
   workflow_run:
-    workflows: [CI]
+    workflows: [Nightly validation]
     types: [completed]
   # GitHub drops workflow_run deliveries often enough that ci-recovery.yml
-  # exists for the same reason. An hourly sweep re-reads the same state, and the
-  # tracking issue is deduplicated by culprit SHA, so a duplicate delivery and a
-  # missed one both settle on the same single issue.
+  # exists for the same reason. A six-hourly sweep re-reads the same state (the
+  # verdict changes about once a day), and the tracking issue is deduplicated
+  # by culprit SHA, so a duplicate delivery and a missed one both settle on the
+  # same single issue.
   schedule:
-    - cron: "23 * * * *"
+    - cron: "23 */6 * * *"
   workflow_dispatch:
 
 concurrency:
@@ -32,10 +34,10 @@ permissions:
 jobs:
   assess:
     name: Assess main
-    # A CI run on a PR head says nothing about main. Kept on ONE line: a folded
+    # A validation run on another branch says nothing about main. Kept on ONE line: a folded
     # scalar does not fold a more-indented continuation, so wrapping this would
     # smuggle a literal newline into the expression.
-    if: "github.event_name != 'workflow_run' || (github.event.workflow_run.head_branch == 'main' && github.event.workflow_run.event == 'push')"
+    if: "github.event_name != 'workflow_run' || github.event.workflow_run.head_branch == 'main'"
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

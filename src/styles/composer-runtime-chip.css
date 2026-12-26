@@ -40,3 +40,27 @@
   white-space: normal;
   overflow-wrap: anywhere;
 }
+
+/* The saved-model note rides inside the disabled current-selection item: a
+   menu holds only items, so it is a second line rather than a paragraph. The
+   shared button is a fixed-height, no-wrap row, so this one item grows. */
+.ui-popover-item:has(.composer-model-missing-note) {
+  height: auto;
+  white-space: normal;
+}
+
+/* Disabled rows fade to half opacity; this one carries an instruction, so it
+   keeps full opacity and reads as quiet text instead (as composer-plus rows do). */
+.ui-popover-item:disabled:has(.composer-model-missing-note) {
+  opacity: 1;
+  color: var(--text-muted);
+}
+
+.composer-model-missing-note {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  white-space: normal;
+}

@@ -13,27 +13,24 @@ import { useAnnouncer } from "@/components/ui/live-region";
 import type { CardPatch } from "@/lib/board-card-ops";
 import { useKeySymbols } from "@/lib/platform-keys";
 
-type ProjectLike = { id: string; name: string };
-
 type Props = {
   cards: Card[];
   familiars?: Familiar[];
-  projects?: ProjectLike[];
   selectedCardId: string | null;
   onSelect: (id: string) => void;
   /** Persist a card change — used to drag a bar to reschedule its dates. */
   onPatch?: (id: string, patch: CardPatch) => void;
   /**
-   * "project" (default): one bar per scheduled task, grouped by project.
+   * "status" (default): one bar per scheduled task, grouped by status.
    * "task": one group per task, one bar per checklist step (using step dates,
    * falling back to the task's own range for undated steps).
    */
-  groupMode?: "project" | "task" | "familiar";
+  groupMode?: "status" | "task";
 };
 
 type GanttCategory = "done" | "in-progress" | "pending" | "at-risk";
 
-// A single timeline bar. In project mode it's a task; in task mode it's a step.
+// A single timeline bar. A task, or one of its steps in task mode.
 type GanttRow = {
   rowId: string;        // unique within the chart
   cardId: string;       // the task this row belongs to (selected on click)
@@ -42,8 +39,6 @@ type GanttRow = {
   start: Date;
   end: Date;
   category: GanttCategory;
-  /** Per-familiar bar colour, set only when grouping by familiar. */
-  color?: string;
   /** Attachment count on the underlying card (task rows only). */
   attachmentCount?: number;
   /**
@@ -77,6 +72,11 @@ const CATEGORY_CHIPS: Array<[GanttCategory, string, string]> = [
   ["in-progress", "Running", "Running"],
   ["pending", "Pending", "Backlog · Inbox · Review"],
   ["at-risk", "Blocked", "Blocked"],
+];
+
+const STATUS_GROUPS: Array<[Card["status"], string]> = [
+  ["backlog", "Backlog"], ["inbox", "Inbox"], ["running", "Running"],
+  ["review", "Review"], ["blocked", "Blocked"], ["done", "Done"],
 ];
 
 function parseDate(value: string | null | undefined): Date | null {
@@ -155,7 +155,7 @@ function cardRange(card: Card): { start: Date; end: Date } | null {
   return a <= b ? { start: a, end: b } : { start: b, end: a };
 }
 
-export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelect, onPatch, groupMode = "project" }: Props) {
+export function BoardGantt({ cards, familiars, selectedCardId, onSelect, onPatch, groupMode = "status" }: Props) {
   const keys = useKeySymbols();
   const { announce } = useAnnouncer();
   // Click a group header to focus it (hide the others); click again to show all.
@@ -319,26 +319,6 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
       (id ? familiars?.find((f) => f.id === id)?.display_name : undefined) ?? "—",
     [familiars],
   );
-  const projectName = useCallback(
-    (id: string | null | undefined): string =>
-      (id ? projects?.find((p) => p.id === id)?.name : undefined) ?? "No project",
-    [projects],
-  );
-  // A stable per-familiar colour for by-familiar bars: the familiar's own
-  // colour when set, otherwise a hue derived from its id so distinct familiars
-  // stay visually distinct. Unassigned rows keep their status colour.
-  const familiarColor = useCallback(
-    (id: string | null): string | undefined => {
-      if (!id) return undefined;
-      const set = familiars?.find((f) => f.id === id)?.color;
-      if (set) return set;
-      let h = 0;
-      for (let i = 0; i < id.length; i++) h = (h * 31 + id.charCodeAt(i)) % 360;
-      return `hsl(${h} 52% 52%)`;
-    },
-    [familiars],
-  );
-
   // Build the grouped row model. Memoised so a drag/keyboard reschedule (which
   // re-renders on every pointer move) doesn't rebuild and re-sort every group.
   const { groups, allRows, unscheduledCards } = useMemo(() => {
@@ -388,35 +368,26 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
         groups.push({ key: card.id, name: card.title, rows, firstStart: Math.min(...rows.map((r) => r.start.getTime())) });
       }
     } else {
-      // One group per project (or familiar); one bar per scheduled task.
-      const byFamiliar = groupMode === "familiar";
-      const groupMap = new Map<string, Group>();
-      for (const card of cards) {
-        const cr = cardRange(card);
-        if (!cr) continue;
-        placedCardIds.add(card.id);
-        const key = byFamiliar ? (card.familiarId ?? "__unassigned__") : (card.projectId ?? "__none__");
-        let group = groupMap.get(key);
-        if (!group) {
-          const name = byFamiliar
-            ? (card.familiarId ? ownerName(card.familiarId) : "Unassigned")
-            : projectName(card.projectId);
-          group = { key, name, rows: [], firstStart: cr.start.getTime() };
-          groupMap.set(key, group);
+      // One group per status, in board order; one bar per scheduled task.
+      for (const [status, name] of STATUS_GROUPS) {
+        const rows: GanttRow[] = [];
+        for (const card of cards) {
+          if (card.status !== status) continue;
+          const cr = cardRange(card);
+          if (!cr) continue;
+          placedCardIds.add(card.id);
+          rows.push({
+            rowId: card.id,
+            cardId: card.id,
+            label: card.title,
+            start: cr.start,
+            end: cr.end,
+            category: statusCategory(card.status),
+            attachmentCount: card.attachments?.length || undefined,
+          });
         }
-        group.rows.push({
-          rowId: card.id,
-          cardId: card.id,
-          label: card.title,
-          start: cr.start,
-          end: cr.end,
-          category: statusCategory(card.status),
-          color: byFamiliar ? (familiarColor(card.familiarId) ?? "var(--text-muted)") : undefined,
-          attachmentCount: card.attachments?.length || undefined,
-        });
-        group.firstStart = Math.min(group.firstStart, cr.start.getTime());
+        if (rows.length > 0) groups.push({ key: status, name, rows, firstStart: 0 });
       }
-      groups.push(...groupMap.values());
     }
 
     groups.sort((a, b) => a.firstStart - b.firstStart);
@@ -429,7 +400,7 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
       allRows: groups.flatMap((g) => g.rows),
       unscheduledCards: cards.filter((c) => !placedCardIds.has(c.id)),
     };
-  }, [cards, groupMode, ownerName, projectName, familiarColor]);
+  }, [cards, groupMode]);
   const unscheduledCount = unscheduledCards.length;
 
   // Auto-center on today once the timeline can be drawn (keyed on the clock +
@@ -829,7 +800,7 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
                         ) : (
                           <span
                             className={barClass(`board-gantt-row__bar board-gantt-row__bar--${cat} cg-bar`)}
-                            style={{ left: `${left}px`, width: `${Math.max(DAY_W, previewDur * DAY_W - 3)}px`, touchAction: "none", ...(row.color ? { background: row.color } : {}) }}
+                            style={{ left: `${left}px`, width: `${Math.max(DAY_W, previewDur * DAY_W - 3)}px`, touchAction: "none", }}
                             {...handlers}
                           >
                             {draggable ? resizeHandle("start") : null}
@@ -851,27 +822,14 @@ export function BoardGantt({ cards, familiars, projects, selectedCardId, onSelec
             ))}
           </div>
 
-          {/* Legend: per-familiar colour swatches when grouped by familiar
-              (matching the bars' encoding); otherwise the status categories.
-              The four status colours collapse the six statuses — Running,
+          {/* Legend: the status categories. The four status colours collapse the six statuses — Running,
               Blocked and Done map 1:1; Backlog, Inbox and Review share the
               "pending" colour. */}
           <div className="cg-legend">
-            {groupMode === "familiar" ? (
-              groups.map((g) => (
-                <span key={g.key} className="cg-leg">
-                  <span className="cg-sw" style={{ background: familiarColor(g.key === "__unassigned__" ? null : g.key) ?? "var(--text-muted)" }} aria-hidden />
-                  {g.name}
-                </span>
-              ))
-            ) : (
-              <>
-                <span className="cg-leg"><span className="cg-sw cg-sw--done" aria-hidden />Done</span>
-                <span className="cg-leg"><span className="cg-sw cg-sw--in-progress" aria-hidden />Running</span>
-                <span className="cg-leg" title="Backlog, Inbox and Review tasks"><span className="cg-sw cg-sw--pending" aria-hidden />Backlog · Inbox · Review</span>
-                <span className="cg-leg"><span className="cg-sw cg-sw--at-risk" aria-hidden />Blocked</span>
-              </>
-            )}
+            <span className="cg-leg"><span className="cg-sw cg-sw--done" aria-hidden />Done</span>
+            <span className="cg-leg"><span className="cg-sw cg-sw--in-progress" aria-hidden />Running</span>
+            <span className="cg-leg" title="Backlog, Inbox and Review tasks"><span className="cg-sw cg-sw--pending" aria-hidden />Backlog · Inbox · Review</span>
+            <span className="cg-leg"><span className="cg-sw cg-sw--at-risk" aria-hidden />Blocked</span>
             <span className="cg-leg"><span className="cg-diamond cg-diamond--leg" aria-hidden />Milestone</span>
             <span className="cg-leg"><span className="cg-today-sw" aria-hidden />Today</span>
           </div>

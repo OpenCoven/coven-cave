@@ -4,6 +4,7 @@ import { toggleSetMember } from "@/lib/toggle-set-member";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { CodeReviewQueueControls } from "@/components/code-review-queue-controls";
+import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { HiddenUnicodeText } from "@/components/ui/hidden-unicode-text";
 import { IconButton } from "@/components/ui/icon-button";
 import { StandardSelect } from "@/components/ui/select";
@@ -12,6 +13,7 @@ import { Icon, type IconName } from "@/lib/icon";
 import { copyText } from "@/lib/clipboard";
 import { CODE_TRACKER_DETAIL_MIN_WIDTH_PX, codeSessionBranch, codeSessionWorkRoot, type CodeWorkbenchTab } from "@/lib/code-surface";
 import { useWorktreeChanges } from "@/lib/use-worktree-changes";
+import { resolveFamiliar, type ResolvedFamiliar } from "@/lib/familiar-resolve";
 import type { CodeQueueMode, CodeReviewQueue } from "@/lib/code-review-queue";
 import type { SessionRow } from "@/lib/types";
 import "@/styles/code-tracker.css";
@@ -49,6 +51,9 @@ type TrackerProps = {
   onNew: () => void;
   onRetry?: () => void;
   familiar?: { id: string; display_name: string };
+  /** Resolved familiars, for their avatars. A familiar missing here still
+   *  gets its glyph, named by its label. */
+  familiars?: readonly ResolvedFamiliar[];
   loading?: boolean;
   failed?: boolean;
 };
@@ -203,6 +208,7 @@ export function CodeTracker({
   onNew,
   onRetry,
   familiar,
+  familiars,
   loading,
   failed,
 }: TrackerProps) {
@@ -221,6 +227,12 @@ export function CodeTracker({
     Array.from(new Set(queue.sessions.map((row) => fieldValue(row, field)).filter(Boolean)))
       .sort()
       .map((value) => ({ value, label: labelFor(field, value) }));
+  // The familiar's avatar, not two letters of its name ("Nova" read as "NO", #6916).
+  const avatarFor = (id: string) =>
+    familiars?.find((candidate) => candidate.id === id) ??
+    resolveFamiliar({ id, display_name: labelFor("familiar", id), role: "" }, { archived: false });
+  // One familiar filters nothing, so its filter only shows with two or more.
+  const familiarOptions = options("familiar");
   const matches = (row: SessionRow, current = filters) =>
     fields.every((field) => !current[field] || fieldValue(row, field) === current[field]);
   function apply(field: Field, value: string) {
@@ -289,7 +301,7 @@ export function CodeTracker({
               apply(key.slice(0, i) as Field, key.slice(i + 1));
             }}
           />
-          {options("familiar").map((actor) => (
+          {familiarOptions.length > 1 && familiarOptions.map((actor) => (
             <Button
               key={actor.value}
               className="code-tracker__avatar"
@@ -299,7 +311,7 @@ export function CodeTracker({
               aria-pressed={filters.familiar === actor.value}
               onClick={() => apply("familiar", filters.familiar === actor.value ? "" : actor.value)}
             >
-              {actor.label.slice(0, 2).toUpperCase()}
+              <FamiliarAvatar familiar={avatarFor(actor.value)} size="sm" />
             </Button>
           ))}
           <span className="code-tracker__spacer" />
@@ -397,9 +409,18 @@ export function CodeTracker({
                     <small title={codeSessionBranch(row) || undefined}>
                       <HiddenUnicodeText text={codeSessionBranch(row) || ""} />
                     </small>
-                    <span title={labelFor("familiar", row.familiarId || "")}>
-                      {row.familiarId ? labelFor("familiar", row.familiarId).slice(0, 2).toUpperCase() : ""}
-                    </span>
+                    {row.familiarId ? (
+                      // Named here, so the row reads its familiar whether the
+                      // avatar is an image or a glyph.
+                      <span
+                        className="code-tracker__familiar"
+                        role="img"
+                        aria-label={labelFor("familiar", row.familiarId)}
+                        title={labelFor("familiar", row.familiarId)}
+                      >
+                        <FamiliarAvatar familiar={avatarFor(row.familiarId)} size="md" />
+                      </span>
+                    ) : null}
                   </Button>
                 ))}
             </section>

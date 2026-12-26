@@ -21,6 +21,7 @@ const fixture = vi.hoisted(() => ({
   gatewayAuth: false,
   openClawEnv: { NODE_ENV: "test", PATH: "" } as NodeJS.ProcessEnv,
   openClawLaunch: { command: "openclaw", fixedArgs: [] } as { command: string; fixedArgs: string[]; requiredFiles?: string[] },
+  agyLaunch: { command: "/synthetic/missing/agy", fixedArgs: [] } as { command: string; fixedArgs: string[] },
 }));
 vi.mock("@/lib/cave-projects", () => ({ loadProjects: async () => [{ id: "p", name: "Practice", root: fixture.projectRoot }] }));
 vi.mock("@/lib/project-permissions", async (original) => ({
@@ -35,6 +36,10 @@ vi.mock("@/lib/server/project-paths", () => ({ validateCaveProjectRootAsync: asy
 vi.mock("@/lib/harness-spawn-env", () => ({ harnessSpawnEnv: () => fixture.env, warmHarnessSpawnPath: async () => {} }));
 vi.mock("@/lib/openclaw-gateway", () => ({ openClawGatewayPairedDeviceAuthStatus: () => ({ available: fixture.gatewayAuth }) }));
 vi.mock("@/lib/openclaw-bin", () => ({ openClawLaunchCommand: () => fixture.openClawLaunch, openClawSpawnEnv: () => fixture.openClawEnv }));
+vi.mock("@/lib/agy-bin", async (original) => ({
+  ...await original<typeof import("@/lib/agy-bin")>(),
+  agyLaunchCommand: () => fixture.agyLaunch,
+}));
 vi.mock("@/lib/server/first-use-store", async (original) => ({
   ...await original<typeof import("@/lib/server/first-use-store")>(),
   readFirstUseState: async () => ({ ...createFirstUseState(), revision: 2, step: "access", defaults: { projectId: "p", familiarIds: ["nova"], actingFamiliarId: "nova" } }),
@@ -58,6 +63,7 @@ beforeEach(() => {
   fixture.projectValid = true;
   fixture.gatewayAuth = false;
   fixture.openClawEnv = { NODE_ENV: "test", PATH: "" };
+  fixture.agyLaunch = { command: "/synthetic/missing/agy", fixedArgs: [] };
   fixture.openClawLaunch = { command: "openclaw", fixedArgs: [] };
   vi.stubEnv("OPENCLAW_GATEWAY_DISPATCH", "0");
   vi.stubEnv("OPENCLAW_GATEWAY_URL", "");
@@ -202,6 +208,21 @@ test("an unsupported SSH binding remains unavailable even without checking a loc
   fixture.config.defaults.harness = "grok";
   fixture.config.defaults.runtime = { kind: "ssh", host: "practice-host", cwd: "/remote/practice", command: "coven" };
   expect(await (await GET(runtimeRequest())).json()).toEqual({ ok: true, runtime: { familiarId: "nova", harness: "grok", transport: "ssh", state: "unavailable" } });
+});
+
+test("an AGY familiar over SSH is unavailable, as chat refuses it (#6857)", async () => {
+  fixture.config.defaults.harness = "agy";
+  fixture.config.defaults.runtime = { kind: "ssh", host: "practice-host", cwd: "/remote/practice", command: "coven" };
+  expect(await (await GET(runtimeRequest())).json()).toEqual({ ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "ssh", state: "unavailable" } });
+});
+
+test("a local AGY familiar is ready only when its own launcher resolves, never through coven (#6857)", async () => {
+  fixture.config.defaults.harness = "agy";
+  // A coven on PATH does not make AGY ready.
+  fixture.env = { NODE_ENV: "test", PATH: path.dirname(process.execPath), COVEN_BIN: process.execPath };
+  expect(await (await GET(runtimeRequest())).json()).toEqual({ ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "local", state: "unavailable" } });
+  fixture.agyLaunch = { command: process.execPath, fixedArgs: [] };
+  expect(await (await GET(runtimeRequest())).json()).toEqual({ ok: true, runtime: { familiarId: "nova", harness: "agy", transport: "local", state: "ready" } });
 });
 
 test.each(["../nova", "unknown"])("runtime selection rejects invalid or invisible actors (%s)", async (id) => {

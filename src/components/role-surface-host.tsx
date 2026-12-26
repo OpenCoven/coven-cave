@@ -17,8 +17,6 @@
 
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Component, createContext, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { createPortal } from "react-dom";
-import { useSurfaceExpanded } from "@/components/ui/surface-focus";
 
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
@@ -69,12 +67,10 @@ export function RoleSurfaceHost({
   context,
   visibleSurfaces,
   rolesLoaded,
-  headerTarget,
   contextPending = false,
   onLeave,
 }: {
   surfaceId: string;
-  headerTarget?: HTMLElement | null;
   context: RoleSurfaceContext | null;
   visibleSurfaces: readonly RoleSurface[];
   rolesLoaded: boolean;
@@ -84,7 +80,6 @@ export function RoleSurfaceHost({
   onLeave: () => void;
 }) {
   const surface = getRoleSurface(surfaceId);
-  const expanded = useSurfaceExpanded();
   const [headerElement, setHeaderElement] = useState<HTMLElement | null>(null);
   // A room this build doesn't ship is registered and role-matchable but never
   // reaches `visibleSurfaces`. Distinguish it so the closed door tells the
@@ -265,7 +260,7 @@ export function RoleSurfaceHost({
   );
   return (
     <div className="role-surface-host" data-surface-id={surface.id}>
-      {headerTarget && !expanded ? createPortal(header, headerTarget) : header}
+      {header}
       {notifications.length > 0 && (
         <div className="role-surface-notices">
           {notifications.map((notice) => (

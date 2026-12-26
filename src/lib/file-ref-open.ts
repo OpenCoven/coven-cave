@@ -16,37 +16,43 @@ export function isMarkdownRefPath(path: string): boolean {
  * when a listener called preventDefault(), i.e. a surface claimed the open.
  */
 export type FileRefDispatch = (
-  name: "cave:open-markdown-document" | "cave:open-project-file",
-  init: { detail: FileRef; cancelable?: boolean },
+  name: "cave:open-chat-file" | "cave:open-project-file" | "cave:open-file-diff",
+  init: { detail: FileRef & { view?: "changes" }; cancelable?: boolean },
 ) => boolean;
 
 export type FileRefOpenDestination = "chat-reader" | "code-workspace";
 
 /**
- * A `.md` ref is offered to the chat's own reader first, as a cancelable
- * event. A surface that will render the document claims it with
- * preventDefault(); everywhere else — and for every non-markdown ref — the
- * click still lands in the Code workspace, so no surface loses the affordance
- * it already had.
+ * A ref is offered to the chat's own reader first, as a cancelable event. A
+ * surface that will show the file claims it with preventDefault(); everywhere
+ * else the click still lands in the Code workspace, so no surface loses the
+ * affordance it already had. Every file, not only documents (#7104): a
+ * released build has no Code workspace, and a code file clicked in chat
+ * opened nothing.
  */
 export function openFileRef(
   ref: FileRef,
   dispatch: FileRefDispatch,
 ): FileRefOpenDestination {
   const detail: FileRef = { path: ref.path, line: ref.line };
-  if (isMarkdownRefPath(ref.path)) {
-    const claimed = !dispatch("cave:open-markdown-document", {
-      detail,
-      cancelable: true,
-    });
-    if (claimed) return "chat-reader";
-  }
+  if (!dispatch("cave:open-chat-file", { detail, cancelable: true })) return "chat-reader";
   dispatch("cave:open-project-file", { detail });
   return "code-workspace";
 }
 
-/** Tooltip for the linkified ref — it must name where the click actually goes. */
+/** The same for a tool call's file: one it edited opens on what changed. */
+export function openToolFile(path: string, edited: boolean, dispatch: FileRefDispatch): FileRefOpenDestination {
+  const view = edited ? "changes" : undefined;
+  if (!dispatch("cave:open-chat-file", { detail: { path, view }, cancelable: true })) return "chat-reader";
+  dispatch(edited ? "cave:open-file-diff" : "cave:open-project-file", { detail: { path } });
+  return "code-workspace";
+}
+
+/** Raise the decision on the real window. */
+export const dispatchFileRefEvent: FileRefDispatch = (name, init) =>
+  window.dispatchEvent(new CustomEvent(name, init));
+
+/** Tooltip for the linkified ref. */
 export function fileRefLinkTitle(ref: FileRef): string {
-  if (isMarkdownRefPath(ref.path)) return `Open ${ref.path} in the chat reader`;
-  return `Open ${ref.path}${ref.line ? `:${ref.line}` : ""} in the Code workspace`;
+  return `Open ${ref.path}${ref.line ? `:${ref.line}` : ""}`;
 }

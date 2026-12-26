@@ -5,16 +5,17 @@ import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { BottomTerminal, terminalThreadMounted } from "./bottom-terminal";
 import { HarnessAuthTerminal } from "./harness-auth-terminal";
 
-const fixture = vi.hoisted(() => ({ platform: "desktop", start: null, bridges: [], stop: vi.fn(), invoke: vi.fn(), announce: vi.fn() }));
+const fixture = vi.hoisted(() => ({ platform: "desktop", start: null, bridges: [], stop: vi.fn(), invoke: vi.fn(), announce: vi.fn(), listeners: {} }));
 vi.mock("@/lib/tauri-platform", () => ({ useTauriPlatform: () => fixture.platform }));
 vi.mock("@/lib/use-viewport", () => ({ useIsCoarsePointer: () => false }));
 vi.mock("@/lib/use-prefers-reduced-motion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: fixture.announce }) }));
 vi.mock("@/components/ui/modal", () => ({ Modal: ({ children }) => children }));
+vi.mock("@/components/ui/button", () => ({ Button: ({ size, ...props }) => <button {...props} /> }));
 vi.mock("@/components/terminal-key-bar", () => ({ TerminalKeyBar: () => null }));
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args) => fixture.invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: async () => () => {} }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: async (event, handler) => { fixture.listeners[event] = handler; return () => {}; } }));
 vi.mock("@xterm/xterm", () => ({ Terminal: class {
   cols = 80; rows = 24; options = {}; element = {};
   loadAddon() {} attachCustomKeyEventHandler() {} open() {} write() {} focus() {} dispose() {} reset() {}
@@ -140,7 +141,7 @@ async function mountReadyTerminal(element, startCommand) {
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
 }
 
-test("a native ephemeral terminal runs its ready callback once per replacement shell after Retry", async () => {
+test("a native ephemeral terminal runs its ready callback once per replacement shell after Reconnect", async () => {
   fixture.platform = "desktop";
   await mountReadyTerminal(<BottomTerminal threadId="cave.auth.fixture" disposeOnUnmount onReady={(writer) => writer.write("codex login\r")} />, "pty_start");
   const startedIds = () => fixture.invoke.mock.calls.filter(([cmd]) => cmd === "pty_start").map(([, args]) => args.options.thread_id);
@@ -150,10 +151,10 @@ test("a native ephemeral terminal runs its ready callback once per replacement s
   }));
   expect(loginWrites()).toEqual([{ id: startedIds()[0], text: "codex login\r" }]);
 
-  // The desktop health probe finds no shell; Retry creates a new ephemeral PTY.
+  // The desktop health probe finds no shell; Reconnect creates a new ephemeral PTY.
   for (let retry = 0; retry < 2; retry++) {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    const button = renderer.root.findAllByType("button").find((node) => node.props.children === "Retry");
+    const button = renderer.root.findAllByType("button").find((node) => node.props.children === "Reconnect");
     expect(button).toBeDefined();
     await act(async () => button.props.onClick());
     await vi.waitFor(() => expect(startedIds()).toHaveLength(retry + 2));
@@ -198,3 +199,19 @@ for (const platform of ["desktop", "browser", "ios"]) {
     expect(fixture.stop).toHaveBeenCalledTimes(1);
   });
 }
+
+// #7104: on desktop an ended shell left a pane that ignored every key.
+test("desktop: a shell that ended says so, and a new one starts from the pane", async () => {
+  fixture.platform = "desktop";
+  await mountReadyTerminal(<BottomTerminal threadId="cave.rail.ended" />, "pty_start");
+  const starts = () => fixture.invoke.mock.calls.filter(([cmd]) => cmd === "pty_start").length;
+  expect(starts()).toBe(1);
+  await act(async () => fixture.listeners["pty:exit"]({ payload: { thread_id: "cave.rail.ended", code: 0 } }));
+  expect(JSON.stringify(renderer.toJSON())).toContain("The shell ended.");
+  const button = renderer.root.findAllByType("button").find((node) => JSON.stringify(node.props.children).includes("Start a new shell"));
+  await act(async () => button.props.onClick());
+  await vi.waitFor(() => expect(starts()).toBe(2));
+  await act(async () => { await vi.advanceTimersByTimeAsync(0); });
+  expect(JSON.stringify(renderer.toJSON())).not.toContain("The shell ended.");
+  expect(fixture.stop).not.toHaveBeenCalled();
+});

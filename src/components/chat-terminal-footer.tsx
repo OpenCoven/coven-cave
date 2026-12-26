@@ -1,9 +1,13 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { RailTerminalPanel } from "@/components/lazy-surfaces";
 import { createPortal } from "react-dom";
 import { Button } from "@/components/ui/button";
+import { SeparatorHandle } from "@/components/ui/separator-handle";
+import { CHAT_TERMINAL_MIN_HEIGHT_PX, clampChatTerminalHeight } from "@/lib/chat-terminal-height";
+import { keepChatTerminal } from "@/lib/chat-terminal-keep";
+import { useChatTerminalHeight } from "@/lib/use-chat-terminal-height";
 import "@/styles/chat-terminal-footer.css";
 
 export function ChatTerminalFooter({
@@ -23,6 +27,11 @@ export function ChatTerminalFooter({
   const trigger = useRef<HTMLButtonElement>(null);
   const host = useRef<HTMLElement>(null);
   const returnTo = useRef<HTMLElement | null>(null);
+  const { height, room, grip } = useChatTerminalHeight(host, open);
+  // The shell is the person's from here on: no other view may stop it.
+  useEffect(() => {
+    if (open && sessionId) keepChatTerminal(sessionId);
+  }, [open, sessionId]);
   const toggle = useCallback(() => {
     if (open) {
       setOpen(false);
@@ -94,7 +103,22 @@ export function ChatTerminalFooter({
         data-terminal-host=""
         tabIndex={-1}
         hidden={!open}
+        style={height === null ? undefined : ({ "--chat-terminal-height": `${height}px` } as CSSProperties)}
       >
+        {open && (
+          <SeparatorHandle
+            orientation="row"
+            className="chat-terminal-footer__grip focus-ring-inset"
+            aria-label="Resize the terminal"
+            aria-controls={id}
+            aria-valuemin={clampChatTerminalHeight(CHAT_TERMINAL_MIN_HEIGHT_PX, room)}
+            aria-valuemax={room ?? undefined}
+            aria-valuenow={height ?? undefined}
+            tabIndex={0}
+            title="Drag to resize. Double-click to reset."
+            {...grip}
+          />
+        )}
         {(open || (sessionId && openedSession === sessionId)) && (
           <RailTerminalPanel key={sessionId} sessionId={sessionId} projectRoot={projectRoot} active={open} />
         )}

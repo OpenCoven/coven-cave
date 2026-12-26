@@ -133,6 +133,12 @@ export type CavePreferences = {
      * takes that key away from every other app while it is on (#5980).
      */
     quickChatShortcut: boolean;
+    /**
+     * Opt-in: the "Build a workflow with your familiar" studio (#6821) in
+     * Routines and ⌘K. Off by default while the Smaller Cave MVP keeps new
+     * surfaces behind an explicit choice (#6396).
+     */
+    workflowBuilder: boolean;
   };
   phone: {
     mobileMode: boolean;
@@ -299,7 +305,7 @@ export function createDefaultPreferences(initialized = false): CavePreferences {
         image: { present: false, mime: null, updatedAt: "" },
       },
     },
-    general: { stopPhrase: DEFAULT_STOP_PHRASE, celebrations: true, quickChatShortcut: false },
+    general: { stopPhrase: DEFAULT_STOP_PHRASE, celebrations: true, quickChatShortcut: false, workflowBuilder: false },
     phone: { mobileMode: true },
     github: { orgScope: [], reviewOwnPrs: true },
     voice: { defaultProvider: "", defaultModel: "", defaultVoice: "" },
@@ -596,6 +602,7 @@ export function normalizeCavePreferences(input: unknown): CavePreferences {
       stopPhrase: normalizeStopPhrase(general.stopPhrase),
       celebrations: general.celebrations !== false,
       quickChatShortcut: general.quickChatShortcut === true,
+      workflowBuilder: general.workflowBuilder === true,
     },
     phone: { mobileMode: phone.mobileMode !== false },
     github: {
@@ -842,13 +849,16 @@ export function validatePreferencesPatch(value: unknown): CavePreferencesPatch {
 
   if (Object.hasOwn(input, "general")) {
     const general = strictRecord(input.general, "general");
-    assertAllowedKeys(general, ["stopPhrase", "celebrations", "quickChatShortcut"], "general");
+    assertAllowedKeys(general, ["stopPhrase", "celebrations", "quickChatShortcut", "workflowBuilder"], "general");
     const generalPatch: NonNullable<CavePreferencesPatch["general"]> = {};
     if (Object.hasOwn(general, "celebrations")) {
       generalPatch.celebrations = strictBoolean(general.celebrations, "general.celebrations");
     }
     if (Object.hasOwn(general, "quickChatShortcut")) {
       generalPatch.quickChatShortcut = strictBoolean(general.quickChatShortcut, "general.quickChatShortcut");
+    }
+    if (Object.hasOwn(general, "workflowBuilder")) {
+      generalPatch.workflowBuilder = strictBoolean(general.workflowBuilder, "general.workflowBuilder");
     }
     if (Object.hasOwn(general, "stopPhrase")) {
       if (typeof general.stopPhrase !== "string") fail("general.stopPhrase", "must be a string");

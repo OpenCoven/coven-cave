@@ -1,8 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
+import { Suspense, lazy, useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 
-import { DirectoryPickerModal } from "@/components/directory-picker-modal";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -27,6 +26,12 @@ function isAbsolutePath(p: string): boolean {
   const trimmed = p.trim();
   return trimmed.startsWith("/") || trimmed.startsWith("\\\\") || /^[A-Za-z]:[\\/]/.test(trimmed);
 }
+
+// The folder browser opens only when someone chooses Browse, so the gate
+// fetches it then instead of carrying it in Home's first load (#6813).
+const DirectoryPickerModal = lazy(() =>
+  import("@/components/directory-picker-modal").then((module) => ({ default: module.DirectoryPickerModal })),
+);
 
 type FirstProjectGateProps = {
   open: boolean;
@@ -80,6 +85,10 @@ export function FirstProjectGate({
     setSubmitErrorCode(null);
   }, []);
   const [pickerOpen, setPickerOpen] = useState(false);
+  // Mounted from its first opening onward, as it was when it was always
+  // mounted, so a reopened browser keeps its place.
+  const [pickerMounted, setPickerMounted] = useState(false);
+  if (pickerOpen && !pickerMounted) setPickerMounted(true);
   const [selectedExistingProjectId, setSelectedExistingProjectId] = useState("");
   const nameInputRef = useRef<HTMLInputElement | null>(null);
   const submitButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -440,14 +449,18 @@ export function FirstProjectGate({
         </div>
       </section>
 
-      <DirectoryPickerModal
-        open={pickerOpen}
-        onClose={() => setPickerOpen(false)}
-        onSelect={(dir) => {
-          setPickerOpen(false);
-          applyPickedRoot(dir);
-        }}
-      />
+      {pickerMounted ? (
+        <Suspense fallback={null}>
+          <DirectoryPickerModal
+            open={pickerOpen}
+            onClose={() => setPickerOpen(false)}
+            onSelect={(dir) => {
+              setPickerOpen(false);
+              applyPickedRoot(dir);
+            }}
+          />
+        </Suspense>
+      ) : null}
     </>
   );
 }

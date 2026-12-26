@@ -735,6 +735,73 @@
           "status": "unknown"
         }
       ]
+    },
+    {
+      "id": "a-named-refusal-corrects-its-error",
+      "events": [
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "requested"
+        },
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "error",
+          "durationMs": 8
+        },
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "rejected",
+          "durationMs": 8
+        },
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "error",
+          "durationMs": 9
+        }
+      ],
+      "expected": [
+        {
+          "id": "one",
+          "name": "Write",
+          "status": "rejected",
+          "durationMs": 8
+        }
+      ]
+    },
+    {
+      "id": "a-refusal-cannot-undo-a-success",
+      "events": [
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "ok",
+          "durationMs": 8
+        },
+        {
+          "kind": "tool_use",
+          "id": "one",
+          "name": "Write",
+          "status": "rejected",
+          "durationMs": 9
+        }
+      ],
+      "expected": [
+        {
+          "id": "one",
+          "name": "Write",
+          "status": "ok",
+          "durationMs": 8
+        }
+      ]
     }
   ],
   "reasoningScenarios": [

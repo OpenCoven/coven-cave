@@ -11,7 +11,12 @@ const pkg = JSON.parse(await readFile(new URL("../../package.json", import.meta.
 
 // Deps are present and pinned exact (dependency-policy guards the pinning).
 assert.ok(pkg.dependencies["@uiw/react-codemirror"], "react-codemirror dep present");
-assert.ok(pkg.dependencies["@uiw/codemirror-extensions-langs"], "codemirror langs dep present");
+assert.ok(pkg.dependencies["@codemirror/lang-javascript"], "lazy codemirror lang deps present");
+assert.equal(
+  Object.hasOwn(pkg.dependencies, "@uiw/codemirror-extensions-langs"),
+  false,
+  "eager 100+ language bundle @uiw/codemirror-extensions-langs is removed",
+);
 assert.match(pkg.dependencies["@uiw/react-codemirror"], /^\d+\.\d+\.\d+$/, "react-codemirror pinned exact");
 
 // Editor selects a grammar by file extension and falls back to plain text.
@@ -91,9 +96,8 @@ assert.match(editor, /from "@\/components\/code-editor-theme"/, "the editor cons
 assert.match(editor, /theme=\{appTheme\}/, "the editor uses the app theme");
 
 // The rail file preview (the app's live file viewer) uses CodeEditor in edit
-// mode — the plain textarea is gone. (Pinned via ComuxView before its
-// deletion, cave-c3yt.)
-assert.match(railPreview, /import \{ CodeEditor \} from "@\/components\/code-editor"/, "rail file preview imports CodeEditor");
+// mode via next/dynamic so read/diff mode stays CodeMirror-free.
+assert.match(railPreview, /import\("@\/components\/code-editor"\)\.then\(\(m\) => m\.CodeEditor\)/, "rail file preview lazy-loads CodeEditor");
 assert.match(railPreview, /const saveEdit = useCallback/, "rail file preview wires a save handler for the editor");
 assert.doesNotMatch(railPreview, /<textarea[\s\S]*?value=\{editValue\}/, "the plain edit textarea is replaced");
 

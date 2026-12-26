@@ -34,7 +34,9 @@ export function mergeDegradedSessionList(
 
 export type ChatDeepLinkResolution =
   | { kind: "open"; familiarId: string | null }
-  | { kind: "missing" };
+  | { kind: "missing" }
+  /** It exists, but this person can no longer read it. */
+  | { kind: "denied" };
 
 type ConversationLookup = (sessionId: string) => Promise<{
   ok?: boolean;
@@ -50,8 +52,9 @@ function conversationFamiliarId(conversation: unknown): string | null {
 /**
  * Resolve a `#chat-<id>` target. The loaded list is scoped to the active
  * familiar and can be failed or partial, so a miss there is not proof the chat
- * is gone: ask the conversation endpoint. Only a 404 means missing; any other
- * failure still opens the chat, whose view has its own error and Retry state.
+ * is gone: ask the conversation endpoint. Only a 404 or 410 means missing, and a
+ * 403 means no access; any other failure still opens the chat, whose view has its
+ * own error and Retry state.
  */
 export async function resolveChatDeepLink(
   sessionId: string,
@@ -66,7 +69,8 @@ export async function resolveChatDeepLink(
     return { kind: "open", familiarId: conversationFamiliarId(payload.conversation) };
   } catch (error) {
     const status = (error as { status?: unknown } | null)?.status;
-    if (status === 404) return { kind: "missing" };
+    if (status === 404 || status === 410) return { kind: "missing" };
+    if (status === 403) return { kind: "denied" };
     return { kind: "open", familiarId: null };
   }
 }

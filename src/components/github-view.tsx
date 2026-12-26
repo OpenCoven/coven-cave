@@ -6,6 +6,7 @@
 // board-view, so opening GitHub first left this surface unstyled.
 import { GitHubLoginDialog } from "./github-login-dialog";
 import { SearchInput } from "@/components/ui/search-input";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import "@/styles/board.css";
 import {
   createContext,
@@ -156,6 +157,145 @@ function LinkedTaskChip({
 
 // ── Open-chat action ──────────────────────────────────────────────────────────
 
+async function postBoardCardChatRequest(
+  cardId: string,
+  familiarId: string | null,
+): Promise<{ ok: true; json: Record<string, unknown> } | { ok: false; error: string }> {
+  try {
+    const res = await fetch(`/api/board/${cardId}/chat`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ familiarId }),
+    });
+    const json = (await res.json().catch(() => null)) as Record<string, unknown> | null;
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: typeof json?.error === "string" ? json.error : "Failed to open chat" };
+    }
+    return { ok: true, json };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+  }
+}
+
+async function postGitHubWorktreeRequest(payload: {
+  projectRoot: string;
+  kind: GitHubItem["kind"];
+  number: number | null;
+  title: string;
+}): Promise<
+  | { ok: true; worktree?: string; branch?: string; created?: boolean }
+  | { ok: false; error: string }
+> {
+  try {
+    const res = await fetch("/api/github/worktree", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(payload),
+    });
+    const json = (await res.json().catch(() => null)) as {
+      ok?: boolean;
+      worktree?: string;
+      branch?: string;
+      created?: boolean;
+      error?: string;
+    } | null;
+    if (!res.ok || !json?.ok) {
+      return { ok: false, error: json?.error ?? `worktree HTTP ${res.status}` };
+    }
+    return { ok: true, worktree: json.worktree, branch: json.branch, created: json.created };
+  } catch (err) {
+    return { ok: false, error: err instanceof Error ? err.message : "safe merge setup failed" };
+  }
+}
+
+async function postGitHubResolveThreadRequest(threadId: string, resolved: boolean): Promise<boolean> {
+  try {
+    const res = await fetch("/api/github/resolve-thread", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ threadId, resolved }),
+    });
+    const json = await res.json().catch(() => null);
+    return Boolean(res.ok && json?.ok);
+  } catch {
+    return false;
+  }
+}
+
+async function postGitHubCommentRequest(
+  repo: string,
+  number: number,
+  body: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+  try {
+    const res = await fetch("/api/github/comment", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ repo, number, body }),
+    });
+    const json = await res.json().catch(() => null);
+    if (!res.ok || !json?.ok) {
+      return {
+        ok: false,
+        error: json?.error === "auth_required" ? "Sign in to GitHub to comment." : json?.error ?? "Failed to post.",
+      };
+    }
+    return { ok: true };
+  } catch (e) {
+    return { ok: false, error: e instanceof Error ? e.message : "Network error" };
+  }
+}
+
+function writeDetailCollapsedPref(next: boolean): void {
+  try {
+    window.localStorage.setItem(GH_DETAIL_COLLAPSED_KEY, next ? "1" : "0");
+  } catch { /* ignore */ }
+}
+
+async function fetchGitHubSubscriptionsWatched(repo: string): Promise<boolean | null> {
+  try {
+    const res = await fetch("/api/github/subscriptions", { cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    if (!data?.ok) return null;
+    return Array.isArray(data.prefs?.repos) && data.prefs.repos.includes(repo);
+  } catch {
+    return null;
+  }
+}
+
+async function readGitHubActivityResource(
+  force: boolean,
+): Promise<{ ok: true; data: ActivityPayload } | { ok: false; error: unknown }> {
+  try {
+    const { data } = await readSurfaceResource<ActivityPayload>("github:activity", force);
+    return { ok: true, data };
+  } catch (error) {
+    return { ok: false, error };
+  }
+}
+
+async function toggleGitHubRepoWatchRequest(repo: string, watched: boolean): Promise<boolean> {
+  try {
+    const res = await fetch("/api/github/subscriptions", { cache: "no-store" });
+    const data = await res.json().catch(() => null);
+    if (!res.ok || !data?.ok) {
+      return false;
+    }
+    const repos: string[] = Array.isArray(data?.prefs?.repos) ? data.prefs.repos : [];
+    const next = watched ? repos.filter((r) => r !== repo) : [...new Set([...repos, repo])];
+    const body = watched ? { repos: next } : { repos: next, enabled: true };
+    const patch = await fetch("/api/github/subscriptions", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify(body),
+    });
+    const patched = await patch.json().catch(() => null);
+    return Boolean(patch.ok && patched?.ok);
+  } catch {
+    return false;
+  }
+}
+
 function OpenChatAction({
   item,
   linkedCards,
@@ -192,32 +332,22 @@ function OpenChatAction({
     const target = cards.find((c) => c.id === cardId);
     setBusy(true);
     setError(null);
-    try {
-      const res = await fetch(`/api/board/${cardId}/chat`, {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ familiarId: target?.familiarId ?? null }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) {
-        setError(json?.error ?? "Failed to open chat");
-        return;
-      }
-      onAfterLink();
-      // A native task chat still owes its first prompt; only the Board's work
-      // view sends it once and dispatches the task (#6562).
-      const handoff = taskWorkHandoffFrom(cardId, json);
-      if (handoff) {
-        openTaskWorkOnBoard(handoff);
-        return;
-      }
-      onJumpToSession?.(json.sessionId as string, json.familiarId as string | null);
-    } catch (e) {
-      setError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setBusy(false);
-      setPickerOpen(false);
+    const result = await postBoardCardChatRequest(cardId, target?.familiarId ?? null);
+    setBusy(false);
+    setPickerOpen(false);
+    if (!result.ok) {
+      setError(result.error);
+      return;
     }
+    onAfterLink();
+    // A native task chat still owes its first prompt; only the Board's work
+    // view sends it once and dispatches the task (#6562).
+    const handoff = taskWorkHandoffFrom(cardId, result.json);
+    if (handoff) {
+      openTaskWorkOnBoard(handoff);
+      return;
+    }
+    onJumpToSession?.(result.json.sessionId as string, result.json.familiarId as string | null);
   }
 
   function handleClick(e: React.MouseEvent) {
@@ -359,16 +489,6 @@ function SafeMergeAction({
   // whichever one happens to sort first (cave-26sg4).
   const linkedFamiliarId = linkedCard?.familiarId ?? null;
 
-  function handleClick(e: React.MouseEvent) {
-    e.stopPropagation();
-    setError(null);
-    if (linkedFamiliarId) {
-      void startSafeMerge(linkedFamiliarId);
-      return;
-    }
-    setPickerOpen((v) => !v);
-  }
-
   async function startSafeMerge(familiarId: string) {
     setPickerOpen(false);
     setBusy(true);
@@ -377,54 +497,50 @@ function SafeMergeAction({
     let worktreeLine =
       "Worktree: no linked local project root was available; resolve the repo root before editing.";
 
-    try {
-      if (linkedCard?.cwd) {
-        const res = await fetch("/api/github/worktree", {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            projectRoot: linkedCard.cwd,
-            kind: item.kind,
-            number: item.number ?? null,
-            title: item.title,
-          }),
-        });
-        const json = (await res.json().catch(() => null)) as {
-          ok?: boolean;
-          worktree?: string;
-          branch?: string;
-          created?: boolean;
-          error?: string;
-        } | null;
-        if (!res.ok || !json?.ok) {
-          throw new Error(json?.error ?? `worktree HTTP ${res.status}`);
-        }
-        safeMergeRoot = typeof json.worktree === "string" && json.worktree ? json.worktree : linkedCard.cwd;
-        worktreeLine = `Worktree: ${json.worktree} (${json.created ? "created" : "reused"}). Branch: ${json.branch}.`;
-        announce(`Worktree ${json.created ? "created" : "reused"} for the safe merge.`);
+    if (linkedCard?.cwd) {
+      const json = await postGitHubWorktreeRequest({
+        projectRoot: linkedCard.cwd,
+        kind: item.kind,
+        number: item.number ?? null,
+        title: item.title,
+      });
+      if (!json.ok) {
+        setError(json.error);
+        setBusy(false);
+        return;
       }
-
-      const initialPrompt = [
-        `**Safely merge this PR: ${item.title}**`,
-        `Repo: \`${item.repo}\`${item.number != null ? ` #${item.number}` : ""}`,
-        `URL: ${item.url}`,
-        worktreeLine,
-        "",
-        "Prefer the worktree path over switching branches in the shared checkout.",
-        "Fetch latest refs, inspect the diff, verify mergeability, run the relevant checks, and only merge after verification evidence is clear.",
-        "Use the repository's PR merge flow when available; do not push directly to main unless explicitly instructed.",
-      ].join("\n");
-
-      window.dispatchEvent(
-        new CustomEvent("cave:agents-new-chat", {
-          detail: { familiarId, projectRoot: safeMergeRoot ?? undefined, initialPrompt },
-        }),
-      );
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "safe merge setup failed");
-    } finally {
-      setBusy(false);
+      safeMergeRoot = typeof json.worktree === "string" && json.worktree ? json.worktree : linkedCard.cwd;
+      worktreeLine = `Worktree: ${json.worktree} (${json.created ? "created" : "reused"}). Branch: ${json.branch}.`;
+      announce(`Worktree ${json.created ? "created" : "reused"} for the safe merge.`);
     }
+
+    const initialPrompt = [
+      `**Safely merge this PR: ${item.title}**`,
+      `Repo: \`${item.repo}\`${item.number != null ? ` #${item.number}` : ""}`,
+      `URL: ${item.url}`,
+      worktreeLine,
+      "",
+      "Prefer the worktree path over switching branches in the shared checkout.",
+      "Fetch latest refs, inspect the diff, verify mergeability, run the relevant checks, and only merge after verification evidence is clear.",
+      "Use the repository's PR merge flow when available; do not push directly to main unless explicitly instructed.",
+    ].join("\n");
+
+    window.dispatchEvent(
+      new CustomEvent("cave:agents-new-chat", {
+        detail: { familiarId, projectRoot: safeMergeRoot ?? undefined, initialPrompt },
+      }),
+    );
+    setBusy(false);
+  }
+
+  function handleClick(e: React.MouseEvent) {
+    e.stopPropagation();
+    setError(null);
+    if (linkedFamiliarId) {
+      void startSafeMerge(linkedFamiliarId);
+      return;
+    }
+    setPickerOpen((v) => !v);
   }
 
   return (
@@ -601,6 +717,29 @@ type DetailState =
  * Re-fetches whenever the selected repo/number changes; in-flight responses for
  * a since-changed selection are dropped.
  */
+const GITHUB_ITEM_CACHE_TTL_MS = 60_000;
+const GITHUB_ITEM_CACHE_MAX = 64;
+const itemDetailCache = new Map<string, { at: number; value: ItemDetail }>();
+const itemCommentsCache = new Map<string, { at: number; value: CommentsResult }>();
+const itemChecksCache = new Map<string, { at: number; value: ChecksResult }>();
+
+function getGitHubCached<T>(map: Map<string, { at: number; value: T }>, key: string): T | null {
+  const hit = map.get(key);
+  if (!hit) return null;
+  if (Date.now() - hit.at >= GITHUB_ITEM_CACHE_TTL_MS) return null;
+  return hit.value;
+}
+
+function setGitHubCached<T>(map: Map<string, { at: number; value: T }>, key: string, value: T): void {
+  if (map.has(key)) map.delete(key);
+  map.set(key, { at: Date.now(), value });
+  while (map.size > GITHUB_ITEM_CACHE_MAX) {
+    const oldest = map.keys().next().value;
+    if (oldest === undefined) break;
+    map.delete(oldest);
+  }
+}
+
 function useGitHubItemDetail(item: GitHubItem | null): DetailState {
   const [state, setState] = useState<DetailState>({ status: "idle" });
   const repo = item?.repo ?? null;
@@ -611,22 +750,33 @@ function useGitHubItemDetail(item: GitHubItem | null): DetailState {
       setState({ status: "idle" });
       return;
     }
+    const key = `${repo}#${number}`;
+    const cached = getGitHubCached(itemDetailCache, key);
+    if (cached) {
+      setState({ status: "ready", detail: cached });
+    } else {
+      setState({ status: "loading" });
+    }
     // AbortController (not a cancelled flag): arrowing through the list must
     // actually cancel the left-behind request, not just ignore its response —
     // uncancelled fetches burn the 60/hr unauthenticated rate limit (cave-b8ba).
     const ctl = new AbortController();
-    setState({ status: "loading" });
     // `pull=1` adds mergeability, the review tally and the diff size — the
     // three things the landing gates report. Issues ignore the flag.
     fetch(`/api/github/item?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}&pull=1`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((data) => {
         if (ctl.signal.aborted) return;
-        if (data?.ok) setState({ status: "ready", detail: data as ItemDetail });
-        else setState({ status: "error" });
+        if (data?.ok) {
+          const detail = data as ItemDetail;
+          setGitHubCached(itemDetailCache, key, detail);
+          setState({ status: "ready", detail });
+        } else if (!cached) {
+          setState({ status: "error" });
+        }
       })
       .catch(() => {
-        if (!ctl.signal.aborted) setState({ status: "error" });
+        if (!ctl.signal.aborted && !cached) setState({ status: "error" });
       });
     return () => ctl.abort();
   }, [repo, number]);
@@ -1135,8 +1285,14 @@ function GitHubComments({
       setState({ status: "idle" });
       return;
     }
+    const key = `${repo}#${number}:${isPull ? "pr" : "issue"}`;
+    const cached = getGitHubCached(itemCommentsCache, key);
+    if (cached) {
+      setState({ status: "ready", data: cached });
+    } else {
+      setState({ status: "loading" });
+    }
     const ctl = new AbortController();
-    setState({ status: "loading" });
     fetch(
       `/api/github/comments?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}${isPull ? "&isPull=1" : ""}`,
       { signal: ctl.signal },
@@ -1158,11 +1314,14 @@ function GitHubComments({
               return { ...t, isResolved: want };
             });
           }
+          setGitHubCached(itemCommentsCache, key, result);
           setState({ status: "ready", data: result });
-        } else setState({ status: "error" });
+        } else if (!cached) {
+          setState({ status: "error" });
+        }
       })
       .catch(() => {
-        if (!ctl.signal.aborted) setState({ status: "error" });
+        if (!ctl.signal.aborted && !cached) setState({ status: "error" });
       });
     return () => ctl.abort();
   }, [repo, number, isPull, tick]);
@@ -1213,15 +1372,8 @@ function GitHubComments({
         ),
       },
     });
-    try {
-      const res = await fetch("/api/github/resolve-thread", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ threadId: thread.id, resolved: next }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) throw new Error(json?.error ?? "failed");
-    } catch {
+    const ok = await postGitHubResolveThreadRequest(thread.id, next);
+    if (!ok) {
       // Revert by refetching the authoritative state (and stop overriding).
       pendingResolveRef.current.delete(thread.id);
       setTick((n) => n + 1);
@@ -1233,25 +1385,15 @@ function GitHubComments({
     if (!text || number == null || posting) return;
     setPosting(true);
     setPostError(null);
-    try {
-      const res = await fetch("/api/github/comment", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ repo, number, body: text }),
-      });
-      const json = await res.json().catch(() => null);
-      if (!res.ok || !json?.ok) {
-        setPostError(json?.error === "auth_required" ? "Sign in to GitHub to comment." : json?.error ?? "Failed to post.");
-        return;
-      }
-      setDraft("");
-      setTick((n) => n + 1);
-      announce("Comment posted.");
-    } catch (e) {
-      setPostError(e instanceof Error ? e.message : "Network error");
-    } finally {
-      setPosting(false);
+    const result = await postGitHubCommentRequest(repo, number, text);
+    setPosting(false);
+    if (!result.ok) {
+      setPostError(result.error);
+      return;
     }
+    setDraft("");
+    setTick((n) => n + 1);
+    announce("Comment posted.");
   }
 
   if (number == null) return null;
@@ -1484,18 +1626,25 @@ function useGitHubChecks(item: GitHubItem | null, enabled: boolean): ChecksState
       return;
     }
     const key = `${repo}#${number}`;
+    const cached = getGitHubCached(itemChecksCache, key);
     const silent = keyRef.current === key;
     keyRef.current = key;
+    if (cached) setState({ status: "ready", data: cached });
+    else if (!silent) setState({ status: "loading" });
     const ctl = new AbortController();
-    if (!silent) setState({ status: "loading" });
     fetch(`/api/github/checks?repo=${encodeURIComponent(repo)}&number=${encodeURIComponent(String(number))}`, { signal: ctl.signal })
       .then((r) => r.json())
       .then((data) => {
         if (ctl.signal.aborted) return;
-        if (data?.ok) setState({ status: "ready", data: data as ChecksResult });
-        else if (!silent) setState({ status: "error" }); // a failed refresh keeps the last good list
+        if (data?.ok) {
+          const result = data as ChecksResult;
+          setGitHubCached(itemChecksCache, key, result);
+          setState({ status: "ready", data: result });
+        } else if (cached) {
+          /* keep cached checks snapshot */
+        } else if (!silent) setState({ status: "error" }); // a failed refresh keeps the last good list
       })
-      .catch(() => { if (!ctl.signal.aborted && !silent) setState({ status: "error" }); });
+      .catch(() => { if (!ctl.signal.aborted && !silent && !cached) setState({ status: "error" }); });
     return () => ctl.abort();
   }, [enabled, repo, number, tick]);
 
@@ -1731,9 +1880,7 @@ function GhWorkspace({ detail, children }: { detail: ReactNode; children: ReactN
   const persistCollapsed = useCallback((next: boolean) => {
     collapsedRef.current = next;
     setCollapsed(next);
-    try {
-      window.localStorage.setItem(GH_DETAIL_COLLAPSED_KEY, next ? "1" : "0");
-    } catch { /* ignore */ }
+    writeDetailCollapsedPref(next);
   }, []);
   const toggleCollapsed = useCallback(() => {
     const next = !collapsedRef.current;
@@ -1884,17 +2031,9 @@ function WatchRepoChip({ repo }: { repo: string }) {
   useEffect(() => {
     let cancelled = false;
     setWatched(null);
-    (async () => {
-      try {
-        const res = await fetch("/api/github/subscriptions", { cache: "no-store" });
-        const data = await res.json().catch(() => null);
-        if (!cancelled && data?.ok) {
-          setWatched(Array.isArray(data.prefs?.repos) && data.prefs.repos.includes(repo));
-        }
-      } catch {
-        /* leave null — the chip stays hidden rather than guessing */
-      }
-    })();
+    void fetchGitHubSubscriptionsWatched(repo).then((isWatched) => {
+      if (!cancelled && isWatched !== null) setWatched(isWatched);
+    });
     return () => {
       cancelled = true;
     };
@@ -1903,38 +2042,18 @@ function WatchRepoChip({ repo }: { repo: string }) {
   const toggle = async () => {
     if (watched === null || busy) return;
     setBusy(true);
-    try {
-      const res = await fetch("/api/github/subscriptions", { cache: "no-store" });
-      const data = await res.json().catch(() => null);
-      if (!res.ok || !data?.ok) {
-        // Refresh failed — deriving repos from a failed read could PATCH the
-        // user's whole watch list away (empty repos). Keep state, tell them.
-        announce(`Could not update the watch list for ${repo} — try again.`);
-        return;
-      }
-      const repos: string[] = Array.isArray(data?.prefs?.repos) ? data.prefs.repos : [];
-      const next = watched ? repos.filter((r) => r !== repo) : [...new Set([...repos, repo])];
-      const body = watched ? { repos: next } : { repos: next, enabled: true };
-      const patch = await fetch("/api/github/subscriptions", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify(body),
-      });
-      const patched = await patch.json().catch(() => null);
-      if (patch.ok && patched?.ok) {
-        setWatched(!watched);
-        announce(
-          watched
-            ? `Unwatched ${repo}.`
-            : `Watching ${repo} — new PRs and CI results land in your Inbox.`,
-        );
-      } else {
-        announce(`Could not update the watch list for ${repo} — try again.`);
-      }
-    } catch {
+    const ok = await toggleGitHubRepoWatchRequest(repo, watched);
+    setBusy(false);
+    if (ok) {
+      setWatched(!watched);
+      announce(
+        watched
+          ? `Unwatched ${repo}.`
+          : `Watching ${repo} — new PRs and CI results land in your Inbox.`,
+      );
+    } else {
+      // Refresh/patch failed — keep state and tell the user rather than guessing.
       announce(`Could not update the watch list for ${repo} — try again.`);
-    } finally {
-      setBusy(false);
     }
   };
 
@@ -2547,11 +2666,7 @@ function GhSyncPill({ syncedAt, failing }: { syncedAt: number | null; failing: b
   // pill renders nothing, and a ticker behind it is a timer plus a re-render
   // per 15s for no pixels.
   const ticking = syncedAt !== null;
-  useEffect(() => {
-    if (!ticking) return;
-    const id = window.setInterval(() => setTick((n) => n + 1), 15_000);
-    return () => window.clearInterval(id);
-  }, [ticking]);
+  useVisibleInterval(() => setTick((n) => n + 1), 15_000, ticking);
 
   if (syncedAt === null && !failing) return null;
   const ageMs = syncedAt === null ? Number.POSITIVE_INFINITY : Date.now() - syncedAt;
@@ -2626,10 +2741,10 @@ export function GitHubView({
   // Host-driven filter (Coding Desk's PRs/Issues/Reviews tabs): follow the
   // prop whenever it changes so switching tabs re-filters the same mounted view.
   useEffect(() => {
-    if (initialFilter && initialFilter !== filter) setFilter(initialFilter);
-    // Only react to the host's prop, not the user's own later chip changes.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [initialFilter]);
+    if (initialFilter) {
+      setFilter((prev) => (prev === initialFilter ? prev : initialFilter));
+    }
+  }, [initialFilter, setFilter]);
   const [orgFilter, setOrgFilter] = useSurfacePreference(surfacePreferenceSpecs.github.organization);
   const [repoFilter, setRepoFilter] = useSurfacePreference(surfacePreferenceSpecs.github.repository);
   const [query, setQuery] = useState("");
@@ -2673,6 +2788,7 @@ export function GitHubView({
       : null);
   }, [activity?.items, setSelectedTarget]);
   const timerRef = useRef<number | null>(null);
+  const fetchActivityRef = useRef<(silent?: boolean, force?: boolean) => void>(() => {});
   const retryUnlockTimerRef = useRef<number | null>(null);
   const retryBlockedUntilRef = useRef(0);
   // Guards against setState after unmount from an in-flight fetch (mirrors useCards).
@@ -2710,7 +2826,7 @@ export function GitHubView({
     if (typeof document !== "undefined" && document.hidden) return;
     timerRef.current = window.setTimeout(() => {
       timerRef.current = null;
-      void fetchActivity(true, true);
+      fetchActivityRef.current(true, true);
     }, ms);
   }
 
@@ -2735,60 +2851,68 @@ export function GitHubView({
     // screen must not unmount the list (and any open composer draft with it).
     if (!silent && !activity) setLoading(true);
     setError(null);
-    try {
-      const { data } = await readSurfaceResource<ActivityPayload>("github:activity", force);
-      if (!mountedRef.current) return;
-      if (!data.ok) {
-        const retryDelayMs = (data.retryAfterSeconds ?? 0) * 1000;
-        applyRetryCooldown(retryDelayMs);
-        if (data.error === "no_user") {
-          setError("no_user");
-          return;
-        }
-        setError(data.error ?? "GitHub activity unavailable");
-        schedulePoll(Math.max(60_000, retryDelayMs));
-        return;
-      }
-      const nextActivity = data;
-      setActivity((prev) => {
-        const mergedItems = prev
-          && prev.login === nextActivity.login
-          && prev.authed === nextActivity.authed
-          && prev.patInvalid === nextActivity.patInvalid
-          ? mergeFailedActivityItems(prev.items, nextActivity.items, nextActivity.collections)
-          : nextActivity.items;
-        const mergedActivity = mergedItems === nextActivity.items
-          ? nextActivity
-          : { ...nextActivity, items: mergedItems };
-        return prev && prev.authed === mergedActivity.authed
-          && prev.patInvalid === mergedActivity.patInvalid
-          && prev.warning === mergedActivity.warning
-          && prev.retryAfterSeconds === mergedActivity.retryAfterSeconds
-          && arrayContentEqual(prev.organizations, mergedActivity.organizations)
-          && activityCollectionsEqual(prev.collections, mergedActivity.collections)
-          && arrayContentEqual(prev.items, mergedActivity.items)
-          ? prev
-          : mergedActivity;
-      });
-      setError(null);
-      setLastSyncedAt(Date.now());
-      const basePollMs = nextActivity.authed ? 90_000 : 120_000;
-      const retryDelayMs = Math.max(
-        activityRetryAfterSeconds(nextActivity.collections),
-        nextActivity.retryAfterSeconds ?? 0,
-      ) * 1000;
-      applyRetryCooldown(retryDelayMs);
-      schedulePoll(Math.max(basePollMs, retryDelayMs));
-    } catch (e) {
-      if (!mountedRef.current) return;
+    const result = await readGitHubActivityResource(force);
+    if (!mountedRef.current) return;
+    if (!result.ok) {
+      const e = result.error;
       const retryDelayMs = surfaceWarmupRetryAfterSeconds(e) * 1000;
       applyRetryCooldown(retryDelayMs);
       setError(e instanceof Error ? e.message : "Failed to load GitHub activity");
       schedulePoll(Math.max(60_000, retryDelayMs));
-    } finally {
-      if (mountedRef.current) setLoading(false);
+      setLoading(false);
+      return;
     }
+    const { data } = result;
+    if (!data.ok) {
+      const retryDelayMs = (data.retryAfterSeconds ?? 0) * 1000;
+      applyRetryCooldown(retryDelayMs);
+      if (data.error === "no_user") {
+        setError("no_user");
+        setLoading(false);
+        return;
+      }
+      setError(data.error ?? "GitHub activity unavailable");
+      schedulePoll(Math.max(60_000, retryDelayMs));
+      setLoading(false);
+      return;
+    }
+    const nextActivity = data;
+    setActivity((prev) => {
+      const mergedItems = prev
+        && prev.login === nextActivity.login
+        && prev.authed === nextActivity.authed
+        && prev.patInvalid === nextActivity.patInvalid
+        ? mergeFailedActivityItems(prev.items, nextActivity.items, nextActivity.collections)
+        : nextActivity.items;
+      const mergedActivity = mergedItems === nextActivity.items
+        ? nextActivity
+        : { ...nextActivity, items: mergedItems };
+      return prev && prev.authed === mergedActivity.authed
+        && prev.patInvalid === mergedActivity.patInvalid
+        && prev.warning === mergedActivity.warning
+        && prev.retryAfterSeconds === mergedActivity.retryAfterSeconds
+        && arrayContentEqual(prev.organizations, mergedActivity.organizations)
+        && activityCollectionsEqual(prev.collections, mergedActivity.collections)
+        && arrayContentEqual(prev.items, mergedActivity.items)
+        ? prev
+        : mergedActivity;
+    });
+    setError(null);
+    setLastSyncedAt(Date.now());
+    const basePollMs = nextActivity.authed ? 90_000 : 120_000;
+    const retryDelayMs = Math.max(
+      activityRetryAfterSeconds(nextActivity.collections),
+      nextActivity.retryAfterSeconds ?? 0,
+    ) * 1000;
+    applyRetryCooldown(retryDelayMs);
+    schedulePoll(Math.max(basePollMs, retryDelayMs));
+    setLoading(false);
   }
+  useEffect(() => {
+    fetchActivityRef.current = (silent = false, force = false) => {
+      void fetchActivity(silent, force);
+    };
+  });
 
   // Manual refresh: cancel the pending scheduled poll first so we never spawn a
   // second self-scheduling timer chain (the error-state Retry used to skip this
@@ -3386,7 +3510,15 @@ export function GitHubView({
             ) : (
               <EmptyState
                 icon="ph:check-circle"
-                headline={filter === "all" ? "Nothing open right now" : `No open ${filter === "review_request" ? "review requests" : filter + "s"}`}
+                headline={
+                  filter === "all"
+                    ? "Nothing open right now"
+                    : filter === "pr"
+                      ? "No open PRs"
+                      : filter === "issue"
+                        ? "No open issues"
+                        : "No open review requests"
+                }
                 subtitle={filter === "all" ? "Pull requests, reviews, and issues that need you will show up here." : undefined}
               />
             )}

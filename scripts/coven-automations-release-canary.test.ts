@@ -4,6 +4,8 @@ import path from "node:path";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
+import { laneClosures, VALIDATION_MATRIX } from "./ci-paths.mjs";
+
 import {
   parseCanaryArguments,
   pinnedReleaseVersion,
@@ -328,8 +330,13 @@ test("pins one exact CLI release, at registry integrity, and CI runs the canary"
     assert.equal(entry.resolved, `https://registry.npmjs.org/${packageName}/-/${packageName.split("/")[1]}-${version}.tgz`, name);
     assert.match(entry.integrity ?? "", /^sha512-[A-Za-z0-9+/]{86}==$/u, name);
   }
-  const workflow = readFileSync(path.join(repositoryRoot, ".github", "workflows", "ci.yml"), "utf8");
-  assert.match(workflow, /- name: Automations release canary\n\s+command: canary:automations-release\n/u);
+  // Pull requests run the canary when a file it imports changes; every
+  // candidate and release runs it in web validation (#6805).
+  assert.deepEqual(VALIDATION_MATRIX.find((lane) => lane.lane === "canary"),
+    { lane: "canary", name: "Automations release canary", command: "canary:automations-release" });
+  assert.ok(laneClosures().canary.has("scripts/coven-automations-release-canary.ts"));
+  const webValidation = readFileSync(path.join(repositoryRoot, ".github", "workflows", "validate-web.yml"), "utf8");
+  assert.match(webValidation, /^ {6}- run: pnpm canary:automations-release$/mu);
   const manifest = JSON.parse(readFileSync(path.join(repositoryRoot, "package.json"), "utf8")) as { scripts: Record<string, string> };
   assert.equal(manifest.scripts["canary:automations-release"],
     "node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/coven-automations-release-canary.ts");

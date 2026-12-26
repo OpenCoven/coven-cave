@@ -1,6 +1,6 @@
 {
   "name": "github",
-  "version": "0.1.0",
+  "version": "0.1.3",
   "description": "Repository, issue, and pull request context for implementation, review, release, and triage workflows.",
   "author": {
     "name": "OpenCoven"
@@ -35,6 +35,9 @@
       "codex": true,
       "mcp": true,
       "rolePatch": false
+    },
+    "withdrawn": {
+      "reason": "Its publisher archived this server and no longer maintains it. It holds a GitHub token, and known high-severity flaws in what it depends on will not be fixed."
     }
   },
   "mcpServers": {
@@ -42,7 +45,8 @@
       "command": "npx",
       "args": [
         "-y",
-        "@modelcontextprotocol/server-github"
+        "--before=2026-12-17T00:00:00Z",
+        "@modelcontextprotocol/server-github@2025.4.8"
       ],
       "type": "stdio",
       "env": {

@@ -8,9 +8,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { blockAfter } from "./ios-source-block.mjs";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 
 // -- Client ---------------------------------------------------------------
@@ -89,7 +90,7 @@ assert.match(
 );
 
 // Only sessions the thread actually owns are touched.
-const owned = blockAfter(model, "private func serverSessionIds(_ thread: ChatThread) -> [String] {");
+const owned = blockAfter(model, "func serverSessionIds(_ thread: ChatThread) -> [String] {");
 assert.ok(owned, "serverSessionIds must exist");
 assert.match(
   owned,

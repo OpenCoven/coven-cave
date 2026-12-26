@@ -1,0 +1,10 @@
+name: Install the workflow YAML parser
+description: Install the one locked parser dependency on a clean workflow checkout.
+runs:
+  using: composite
+  steps:
+    - shell: bash
+      run: |
+        npm ci --prefix "$GITHUB_ACTION_PATH" --ignore-scripts --no-audit --no-fund
+        mkdir -p node_modules
+        ln -s "$GITHUB_ACTION_PATH/node_modules/yaml" node_modules/yaml

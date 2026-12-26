@@ -2,7 +2,8 @@ import { createHash, randomUUID } from "node:crypto";
 import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
 import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
-import { isKnownToolOutcome, isToolActive, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
+import { isKnownToolOutcome, isToolActive, namesRefusal, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
+import { capToolInput } from "./tool-input-cap.ts";
 
 // Tool-call event tracking for the native chat SSE stream.
 //
@@ -95,7 +96,12 @@ function projectLiveToolPayload(value: string | undefined, cap: number): string 
   if (value === undefined) return undefined;
   if (utf8Bytes(value) > 256 * 1024) return "[tool payload omitted: disclosure limit exceeded]";
   const projected = projectDisplayText(value, { classification: cap === LIVE_TOOL_INPUT_CAP ? "tool-input" : "tool-output", complete: true });
-  return projected === undefined ? "[tool payload omitted: could not safely inspect]" : capLiveToolPayload(projected, cap);
+  if (projected === undefined) return "[tool payload omitted: could not safely inspect]";
+  if (cap === LIVE_TOOL_INPUT_CAP && utf8Bytes(projected) > cap) {
+    // Cut an input's long values, not its JSON: the card reads its file and diff from it.
+    return capToolInput(projected, cap, utf8Bytes) ?? capLiveToolPayload(projected, cap);
+  }
+  return capLiveToolPayload(projected, cap);
 }
 
 function decodeUtf8Prefix(encoded: Uint8Array, byteLimit: number): string {
@@ -274,8 +280,9 @@ export class ToolCallTracker {
   private open = new Map<string, OpenCall[]>();
   /** Open calls addressable by native envelope tool_use id. */
   private byEnvelopeId = new Map<string, OpenCall>();
-  /** Envelope ids whose calls were already settled (dedup tool_result). */
-  private settledEnvelopeIds = new Set<string>();
+  /** Envelope ids whose calls were already settled (dedup tool_result), with
+   * the stream id each was recorded under. */
+  private settledEnvelopeIds = new Map<string, string>();
   /** Results observed before their matching tool_use block. JSONL transports
    * normally preserve order, but retaining one result prevents an out-of-order
    * pair from leaving a newly announced call running for the whole turn. */
@@ -331,20 +338,20 @@ export class ToolCallTracker {
     }
     if (call.envelopeId) {
       this.byEnvelopeId.delete(call.envelopeId);
-      this.rememberSettledEnvelopeId(call.envelopeId);
+      this.rememberSettledEnvelopeId(call.envelopeId, call.id);
     }
   }
 
-  private rememberSettledEnvelopeId(id: string): void {
-    // Set iteration preserves insertion order. Refresh a retransmitted id and
+  private rememberSettledEnvelopeId(id: string, streamId: string): void {
+    // Map iteration preserves insertion order. Refresh a retransmitted id and
     // evict the oldest terminal id before the tracker can grow for a long run.
     this.settledEnvelopeIds.delete(id);
     while (this.settledEnvelopeIds.size >= MAX_SETTLED_ENVELOPE_IDS) {
-      const oldest = this.settledEnvelopeIds.values().next().value;
+      const oldest = this.settledEnvelopeIds.keys().next().value;
       if (oldest === undefined) break;
       this.settledEnvelopeIds.delete(oldest);
     }
-    this.settledEnvelopeIds.add(id);
+    this.settledEnvelopeIds.set(id, streamId);
   }
 
   private rememberSettledHookCall(call: OpenCall): void {
@@ -506,6 +513,28 @@ export class ToolCallTracker {
       settled.push(ev);
     }
     return settled;
+  }
+
+  /** Settle a call its runtime reported finished but that may not have run
+   * (#7104): AGY reports DONE for calls cut short by a refusal in the same
+   * batch. The outcome is Cave's inference, so it stays unknown and carries
+   * the reason, like a call that never settled. */
+  envelopeToolUnconfirmed(toolUseId: string, note: string): ToolStreamEvent | null {
+    const call = this.byEnvelopeId.get(toolUseId);
+    if (!call || this.settledEnvelopeIds.has(toolUseId)) return null;
+    const ev: ToolStreamEvent = {
+      id: call.id,
+      name: call.name,
+      output: projectLiveToolPayload(note, LIVE_TOOL_OUTPUT_CAP),
+      status: "unknown",
+      durationMs: this.now() - call.startedAt,
+    };
+    this.settle(call);
+    this.rememberUnknownEnvelopeCall(call);
+    this.rememberSettledHookCall(call);
+    this.rememberSettledEnvelopeCall(call);
+    this.record(ev, undefined, "application");
+    return ev;
   }
 
   /** Shift tool positions after an authoritative stream-text correction. */
@@ -711,7 +740,7 @@ export class ToolCallTracker {
     if (settledHookCall) {
       settledHookCall.envelopeId = id;
       settledHookCall.inputFingerprint ??= inputFingerprint;
-      this.rememberSettledEnvelopeId(id);
+      this.rememberSettledEnvelopeId(id, settledHookCall.id);
       this.pendingEnvelopeResults.take(id);
       const prev = this.recorded.get(settledHookCall.id);
       if (prev && prev.input === undefined && input !== undefined) {
@@ -861,6 +890,8 @@ export class ToolCallTracker {
     output: string | undefined,
     isError: boolean,
     outcome: ToolOutcome = isError ? "error" : "ok",
+    /** The runtime's own measurement, for one that reports a call only once. */
+    reportedMs?: number,
   ): ToolStreamEvent | null {
     this.pendingEnvelopeResults.prune();
     if (utf8Bytes(toolUseId) > 512 || (this.settledEnvelopeIds.has(toolUseId) && !this.unknownEnvelopeCalls.has(toolUseId))) return null;
@@ -877,7 +908,7 @@ export class ToolCallTracker {
       this.pendingEnvelopeResults.store(toolUseId, { output: boundedOutput, isError, outcome }, pendingBytes);
       return null;
     }
-    const durationMs = this.now() - call.startedAt;
+    const durationMs = reportedMs ?? this.now() - call.startedAt;
     this.unknownEnvelopeCalls.delete(toolUseId);
     this.rememberSettledHookCall(call);
     this.rememberSettledEnvelopeCall(call);
@@ -894,6 +925,26 @@ export class ToolCallTracker {
     return ev;
   }
 
+  /**
+   * The runtime's own record says it refused this call. Settles a call that is
+   * still open, or corrects one the runtime had reported as an error. A call
+   * that finished, or an id this stream never announced, is left alone.
+   */
+  envelopeToolRefused(toolUseId: string): ToolStreamEvent | null {
+    if (this.hasOpenEnvelopeCall(toolUseId)) return this.envelopeToolResult(toolUseId, undefined, true, "rejected");
+    const id = this.settledEnvelopeIds.get(toolUseId);
+    const previous = id === undefined ? undefined : this.recorded.get(id);
+    if (!previous || !namesRefusal(previous.status, "rejected")) return null;
+    const event: ToolStreamEvent = { id: previous.id, name: previous.name, status: "rejected" };
+    this.record(event);
+    return event;
+  }
+
+  /** True while an envelope call has started and not yet settled. */
+  hasOpenEnvelopeCall(id: string): boolean {
+    return this.byEnvelopeId.has(id) && !this.settledEnvelopeIds.has(id);
+  }
+
   /** True after an envelope completion has already been recorded. */
   hasSettledEnvelopeId(id: string): boolean {
     return this.settledEnvelopeIds.has(id);
@@ -905,6 +956,11 @@ export class ToolCallTracker {
  *  is where errors live); input keeps the head (commands lead with intent). */
 export const PERSIST_INPUT_CAP = 2_000;
 export const PERSIST_OUTPUT_CAP = 4_000;
+
+function persistedToolInput(input: string): string {
+  if (input.length <= PERSIST_INPUT_CAP) return input;
+  return capToolInput(input, PERSIST_INPUT_CAP) ?? input.slice(0, PERSIST_INPUT_CAP);
+}
 
 /**
  * Shape a tracker snapshot for the saved ChatTurn.
@@ -929,7 +985,7 @@ export function toPersistedTools(
       id: ev.id,
       name: ev.name,
       status: stillRunning ? "unknown" : ev.status,
-      ...(ev.input !== undefined ? { input: ev.input.slice(0, PERSIST_INPUT_CAP) } : {}),
+      ...(ev.input !== undefined ? { input: persistedToolInput(ev.input) } : {}),
       ...(output !== undefined ? { output: output.slice(-PERSIST_OUTPUT_CAP) } : {}),
       ...(ev.durationMs !== undefined ? { durationMs: ev.durationMs } : {}),
       ...(ev.activity ? { activity: stillRunning ? { ...ev.activity, phase: "unknown" as const, source: "application" as const } : ev.activity } : {}),

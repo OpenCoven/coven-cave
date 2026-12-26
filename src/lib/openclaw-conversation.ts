@@ -3,6 +3,7 @@ import { homedir } from "node:os";
 import path from "node:path";
 import { defaultChatTitleForSession } from "./cave-chat-titles.ts";
 import type { ChatTurn, ConversationFile } from "./cave-conversations";
+import type { ToolStatus } from "./chat-tool-state.ts";
 
 /**
  * OPENCLAW .jsonl message record format.
@@ -51,11 +52,15 @@ function stringifyUnknown(value: unknown): string | undefined {
   }
 }
 
-function openClawToolStatus(status: string | undefined): "ok" | "error" {
-  const normalized = status?.trim().toLowerCase();
-  return !normalized || ["ok", "success", "completed", "done"].includes(normalized)
-    ? "ok"
-    : "error";
+/** A transcript row that carries no status, or one Cave doesn't know, proves
+ * neither success nor failure (#7104). */
+function openClawToolStatus(status: string | undefined): ToolStatus {
+  const normalized = status?.trim().toLowerCase() ?? "";
+  if (["ok", "success", "completed", "done"].includes(normalized)) return "ok";
+  if (["error", "failed", "failure", "timeout", "timed_out"].includes(normalized)) return "error";
+  if (["rejected", "declined", "denied", "blocked"].includes(normalized)) return "rejected";
+  if (["cancelled", "canceled", "aborted", "interrupted"].includes(normalized)) return "cancelled";
+  return "unknown";
 }
 
 function extractToolEvent(

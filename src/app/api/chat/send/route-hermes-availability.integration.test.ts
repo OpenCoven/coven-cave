@@ -240,10 +240,11 @@ try {
     const done = events.findLast((event) => event.kind === "done");
     assert.equal(done?.isError, true);
     const text = events.filter((event) => event.kind === "assistant_chunk").map((event) => event.text).join("");
-    assert.match(text, /produced no output/);
+    assert.match(text, /^Hermes finished without sending a reply\./);
+    assert.doesNotMatch(text, /harness|"hermes"|\d+ms/, "no internal id or timing (#7104)");
     assert.doesNotMatch(text, /installed but not authenticated/, "an empty response cannot diagnose authentication");
-    assert.match(text, /Try `\/doctor`/);
-    if (hasDiagnostic) assert.match(text, /diagnostic output was withheld/i);
+    assert.match(text, /Retry, or type `\/doctor` to check its setup\./);
+    if (hasDiagnostic) assert.match(text, /It reported a problem, but Cave keeps that text private/);
     const saved = await loadConversation(done.sessionId);
     assert.equal(saved.turns.at(-1).text, text);
     const replay = subscribeRunStream(runId, 0, () => {}, () => {});

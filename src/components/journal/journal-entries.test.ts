@@ -347,7 +347,7 @@ assert.match(auto, /label: "Custom schedule"/, "a custom schedule is shown as on
 assert.match(auto, /onRunFinishedRef\.current\?\.\(next\.kind === "ready" \? next\.lastRunEntry : null\)/, "a finished run reports the day it wrote");
 assert.match(entries, /if \(entry\?\.written && entry\.date !== current\.date\) selectDay\(entry\.date, current\.familiar\);/, "and the journal opens that day");
 assert.match(auto, /json\.available === false \|\| res\.status === 503/, "an unreachable daemon is detected");
-assert.match(auto, /Automations service isn&apos;t reachable/, "and said precisely, with no fallback");
+assert.match(auto, /Scheduling is unavailable/, "and said precisely, with no fallback");
 assert.match(auto, /Last run: <span data-run-status=\{wroteNothing \? "empty" : lastRun\.status\}>/, "the last run's status is shown");
 // A signed-out harness exits 0 ("Login expired"), so "succeeded" alone is not
 // proof; the pane trusts the server's check that the entry file landed.

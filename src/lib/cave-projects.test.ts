@@ -305,6 +305,20 @@ try {
     "shared project sorting is alphabetical by name, then root",
   );
 
+  const mixedNames = ["Repo 10", "répo 2", "Repo 2", "工程 10", "工程 2", "REPO 2"]
+    .map((name, index) => ({
+      name, id: String(index), root: `/work/${[8, 10, 2, 3, 4, 1][index]}`,
+      createdAt: "", updatedAt: "",
+    }));
+  const original = structuredClone(mixedNames);
+  const options = { sensitivity: "base", numeric: true } as const;
+  const expected = [...original].sort((a, b) =>
+    a.name.localeCompare(b.name, undefined, options) ||
+    a.root.localeCompare(b.root, undefined, options),
+  );
+  assert.deepEqual(sortProjectsAlphabetically(mixedNames), expected);
+  assert.deepEqual(mixedNames, original, "sorting keeps the caller's order intact");
+
   const duplicateRootProjects = [
     {
       id: "old",

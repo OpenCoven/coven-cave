@@ -100,16 +100,16 @@ describe("groupProjectedRunsByDay", () => {
 });
 
 describe("projectionSummary", () => {
-  it("names how many crons reach this calendar, and agrees with itself", () => {
+  it("names how many scheduled jobs reach this calendar, and agrees with itself", () => {
     const one = projectCronRuns([cron("a", DAILY_9)], START, END);
-    assert.equal(projectionSummary(one), "1 active cron projects onto this calendar");
+    assert.equal(projectionSummary(one), "1 active scheduled job shown on this calendar");
 
     const many = projectCronRuns(
       [cron("a", DAILY_9), cron("b", "RRULE:FREQ=DAILY;BYHOUR=17;BYMINUTE=0")],
       START,
       END,
     );
-    assert.equal(projectionSummary(many), "2 active crons project onto this calendar");
+    assert.equal(projectionSummary(many), "2 active scheduled jobs shown on this calendar");
   });
 
   it("says when the view is partial", () => {

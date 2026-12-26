@@ -40,19 +40,22 @@ assert.match(
 );
 assert.match(
   view,
-  /inStatusColumn &&\s*\n\s*!card\.needsHuman &&/,
-  "needs-human always shows; only status-grouped columns hide the echo",
+  /const lifecycleRedundant =\s*\n\s*!card\.needsHuman &&/,
+  "a card waiting on a person always shows its badge",
 );
 assert.match(
   view,
   /\{!lifecycleRedundant && <LifecycleBadge/,
   "the badge renders only when informative",
 );
-assert.match(
-  view,
-  /inStatusColumn=\{groupBy === "status"\}/,
-  "the column context flows from the active grouping",
-);
+// Waiting on a person: the plain status word in red with an icon, and the
+// reason in the tooltip and for screen readers, not as a second label.
+const badge = readFileSync(new URL("./ui/lifecycle-badge.tsx", import.meta.url), "utf8");
+assert.match(badge, /queued: "Queued"/);
+assert.match(badge, /needsHuman \? <Icon name="ph:warning-circle-fill"/);
+assert.match(badge, /<span className="sr-only">, needs your attention<\/span>/);
+assert.doesNotMatch(badge, /ui-lifecycle-needs-human|needs human/);
+assert.match(view, /card\.needsHuman \? "needs your attention" : null/, "the card's own name says it too");
 // Blocked columns keep the badge: failed vs cancelled vs waiting matters there.
 assert.doesNotMatch(
   view,

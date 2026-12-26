@@ -1,11 +1,29 @@
 .chat-terminal-footer__panel {
   display: flex;
-  flex: 0 1 clamp(8rem, 30vh, 24rem);
+  /* Chosen by the resize handle, and measured to leave the composer room. */
+  flex: 0 1 var(--chat-terminal-height, clamp(8rem, 30vh, 24rem));
   flex-direction: column;
   min-height: 0;
   overflow: hidden;
-  border-block-start: 1px solid var(--border-hairline);
   background: var(--bg-base);
+}
+/* The seam is the handle: a hairline to look at, a full strip to grab. */
+.chat-terminal-footer__grip.ui-sep-handle--row {
+  flex: none;
+  height: var(--space-2);
+  touch-action: none;
+}
+.chat-terminal-footer__grip.ui-sep-handle--row::before { bottom: auto; height: 1px; }
+.chat-terminal-footer__grip.ui-sep-handle--row::after {
+  inset: 50% auto auto 50%;
+  width: var(--space-8);
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: var(--border-strong);
+  transform: translate(-50%, -50%);
+}
+@media (pointer: coarse) {
+  .chat-terminal-footer__grip.ui-sep-handle--row { height: var(--space-6); }
 }
 .chat-terminal-footer__panel[hidden] { display: none; }
 .chat-terminal-footer__tab { flex: none; font-weight: 500; }

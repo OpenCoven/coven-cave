@@ -50,6 +50,40 @@ test("local preview card opens the Browser split callback", async () => {
   expect(textContent(renderer.root)).toContain("127.0.0.1:3000/demo");
 });
 
+async function renderCard(props) {
+  let renderer;
+  await act(async () => {
+    renderer = create(<ChatPreviewCard preview={{ url: "http://127.0.0.1:41761/", title: "Coven House" }} {...props} />);
+  });
+  return renderer.root;
+}
+
+test("the card has one button, described by the page it opens (issue 7123)", async () => {
+  const root = await renderCard({ onOpenPreview: vi.fn() });
+  const buttons = root.findAllByType("button");
+  expect(buttons).toHaveLength(1);
+  expect(textContent(buttons[0].children).trim()).toBe("Open beside chat");
+  const title = root.findByProps({ id: buttons[0].props["aria-describedby"] });
+  expect(textContent(title.children)).toBe("Coven House");
+  // The address alone explains nothing to most people.
+  expect(textContent(root)).toContain("Local page");
+  expect(textContent(root)).toContain("127.0.0.1:41761");
+});
+
+test("the drawing shows a split only when the page opens beside the chat", async () => {
+  const scene = (root) => root.findByProps({ className: "cave-page-card__scene" });
+  const beside = scene(await renderCard({ onOpenPreview: vi.fn() }));
+  expect(beside.props["aria-hidden"]).toBe(true);
+  expect(beside.props["data-beside"]).toBe(true);
+  const alone = scene(await renderCard({ onOpenUrl: vi.fn() }));
+  expect(alone.props["data-beside"]).toBeUndefined();
+});
+
+test("a card with nowhere to open says so by being off", async () => {
+  const root = await renderCard({});
+  expect(root.findByType("button").props.disabled).toBe(true);
+});
+
 test("canonical live runs expose only the backend-supported cancel action", async () => {
   let renderer;
   await act(async () => {

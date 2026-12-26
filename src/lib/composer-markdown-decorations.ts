@@ -24,6 +24,8 @@
  * and desynchronise the caret from the textarea that still contains it.
  */
 
+import { resolveLangLabel, resolveShikiLang } from "./code-lang.ts";
+
 /** Inline role of a run of characters. */
 export type ComposerInlineKind =
   | "text"
@@ -33,6 +35,8 @@ export type ComposerInlineKind =
   | "emphasis"
   | "strong-emphasis"
   | "code"
+  /** The language (and any attributes) after an opening fence. */
+  | "code-info"
   | "strike"
   | "link-text"
   | "link-url";
@@ -52,6 +56,8 @@ export type ComposerBlockKind =
 export type ComposerDecoration = {
   kind: ComposerInlineKind;
   block?: ComposerBlockKind;
+  /** Which fenced block this run belongs to, counting from 0. */
+  fence?: number;
   text: string;
 };
 
@@ -314,28 +320,38 @@ export function decorateComposerMarkdown(source: string): ComposerDecoration[] {
   const out: ComposerDecoration[] = [];
   const lines = source.split("\n");
   let fence: string | null = null;
+  let fenceId = -1;
+  let previousLineFence: number | undefined;
 
   lines.forEach((line, index) => {
-    if (index > 0) out.push({ kind: "text", text: "\n" });
+    // A line break belongs to the line it ends, so a fenced block carries its
+    // own breaks and the paragraph before it keeps its last one.
+    if (index > 0) {
+      out.push(previousLineFence === undefined ? { kind: "text", text: "\n" } : { kind: "text", fence: previousLineFence, text: "\n" });
+    }
+    previousLineFence = undefined;
+    const pushFenceLine = (...runs: [ComposerInlineKind, string][]) => {
+      previousLineFence = fenceId;
+      for (const [kind, text] of runs) out.push({ kind, block: "code-block", fence: fenceId, text });
+    };
 
     const fenceMatch = FENCE_RE.exec(line);
     if (fence) {
-      // Only a fence of the same character (and at least as long) closes.
-      if (fenceMatch && fenceMatch[2][0] === fence[0] && fenceMatch[2].length >= fence.length) {
+      // Only a bare fence of the same character (and at least as long) closes.
+      if (fenceMatch && fenceMatch[2][0] === fence[0] && fenceMatch[2].length >= fence.length && !fenceMatch[3].trim()) {
         fence = null;
-        out.push({ kind: "text", block: "code-block", text: fenceMatch[1] });
-        out.push({ kind: "marker", block: "code-block", text: fenceMatch[2] });
-        out.push({ kind: "code", block: "code-block", text: fenceMatch[3] });
+        pushFenceLine(["text", fenceMatch[1]], ["marker", fenceMatch[2]], ["text", fenceMatch[3]]);
         return;
       }
-      out.push({ kind: "code", block: "code-block", text: line });
+      pushFenceLine(["code", line]);
       return;
     }
-    if (fenceMatch) {
+    // Backticks after a backtick fence make the line a code span (CommonMark),
+    // which is how the sent message reads it too.
+    if (fenceMatch && !(fenceMatch[2][0] === "`" && fenceMatch[3].includes("`"))) {
       fence = fenceMatch[2];
-      out.push({ kind: "text", block: "code-block", text: fenceMatch[1] });
-      out.push({ kind: "marker", block: "code-block", text: fenceMatch[2] });
-      out.push({ kind: "code", block: "code-block", text: fenceMatch[3] });
+      fenceId += 1;
+      pushFenceLine(["text", fenceMatch[1]], ["marker", fenceMatch[2]], ["code-info", fenceMatch[3]]);
       return;
     }
 
@@ -370,6 +386,49 @@ export function decorateComposerMarkdown(source: string): ComposerDecoration[] {
   });
 
   return out.filter((decoration) => decoration.text.length > 0);
+}
+
+/** Longest info line that still leaves room for the label beside it. */
+const FENCE_LABEL_MAX_INFO = 24;
+
+/**
+ * The name shown on a code container's header row: the language when it is one
+ * Cave knows, "Code" otherwise (a half-typed name must not flicker through
+ * guesses), and null when the info line needs that room itself.
+ */
+export function composerFenceLabel(info: string): string | null {
+  const text = info.trim();
+  if (text.length > FENCE_LABEL_MAX_INFO) return null;
+  const token = text.split(/[\s:,{]/)[0];
+  return token && resolveShikiLang(token) !== "text" ? resolveLangLabel(token) : "Code";
+}
+
+export type ComposerDecorationGroup =
+  | { type: "runs"; decorations: ComposerDecoration[] }
+  | { type: "fence"; label: string | null; closed: boolean; decorations: ComposerDecoration[] };
+
+/**
+ * Split decorations into ordinary runs and whole fenced blocks, so the layer
+ * can draw one container per block. Every decoration lands in exactly one
+ * group, in order.
+ */
+export function groupComposerFences(decorations: ComposerDecoration[]): ComposerDecorationGroup[] {
+  const groups: ComposerDecorationGroup[] = [];
+  let current: number | undefined;
+  for (const decoration of decorations) {
+    const last = groups.at(-1);
+    if (last && decoration.fence === current) last.decorations.push(decoration);
+    else if (decoration.fence === undefined) groups.push({ type: "runs", decorations: [decoration] });
+    else groups.push({ type: "fence", label: null, closed: false, decorations: [decoration] });
+    current = decoration.fence;
+  }
+  for (const group of groups) {
+    if (group.type !== "fence") continue;
+    group.label = composerFenceLabel(group.decorations.find((d) => d.kind === "code-info")?.text ?? "");
+    // The opening line has one marker; a second one is the closing fence.
+    group.closed = group.decorations.filter((d) => d.kind === "marker").length > 1;
+  }
+  return groups;
 }
 
 /** Re-join decorations into the source they came from. Used by the fidelity tests. */

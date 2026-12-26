@@ -1,9 +1,9 @@
 import { parseStoredStringArray, readStoredStringArray } from "./local-json-storage.ts";
 import type { ChatProjectGroup } from "./chat-projects.ts";
 
-/** localStorage key for the Cave-local pinned-session set. Pins are a pure
- *  UI preference — the daemon never learns about them — so they persist the
- *  same way as the chat project sidebar state (see chat-project-selection). */
+/** localStorage key for this browser's pinned-session set. The lists here draw
+ *  from it; each change is also saved to Cave (savePin), because auto-archive
+ *  runs on the server and must leave a pinned chat alone (#7104). */
 export const PINNED_SESSIONS_KEY = "cave:chat:pinned-sessions";
 
 /** Read the pinned session ids; survives SSR (no window) and corrupt values. */
@@ -55,8 +55,48 @@ export function getPinnedSessionsSnapshot(): string[] {
   return cachedPinned;
 }
 
+// Pins on their way to Cave, newest choice per chat, and the ones it has.
+const pinsToSave = new Map<string, boolean>();
+const pinsSaving = new Set<string>();
+const pinsSaved = new Set<string>();
+
+/** Save one pin to Cave. A quick pin-then-unpin sends both, in order. A failure
+ *  is left for savePinsMissingFrom to notice on a later list refresh. */
+async function savePin(sessionId: string, pinned: boolean): Promise<void> {
+  pinsToSave.set(sessionId, pinned);
+  if (pinsSaving.has(sessionId)) return;
+  pinsSaving.add(sessionId);
+  try {
+    for (let next = pinsToSave.get(sessionId); next !== undefined; next = pinsToSave.get(sessionId)) {
+      pinsToSave.delete(sessionId);
+      const response = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
+        method: "PATCH",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ pinned: next }),
+      });
+      if (response.ok && next) pinsSaved.add(sessionId);
+      else pinsSaved.delete(sessionId);
+    }
+  } catch {
+    pinsSaved.delete(sessionId);
+  } finally {
+    pinsSaving.delete(sessionId);
+  }
+}
+
+/** Save this browser's pins that Cave does not have yet: ones made before pins
+ *  were saved there, and any save that failed. */
+export function savePinsMissingFrom(rows: ReadonlyArray<{ id: string; pinned?: boolean }>): void {
+  const pinned = new Set(getPinnedSessionsSnapshot());
+  if (pinned.size === 0) return;
+  for (const row of rows) {
+    if (!row.pinned && pinned.has(row.id) && !pinsSaved.has(row.id) && !pinsSaving.has(row.id)) void savePin(row.id, true);
+  }
+}
+
 /** Persist a new pin list and notify every subscribed surface. */
 export function writePinnedSessions(ids: readonly string[]): void {
+  const before = new Set(getPinnedSessionsSnapshot());
   const unique = Array.from(new Set(ids.filter((id) => typeof id === "string" && id.length > 0)));
   // Update the in-memory snapshot first so subscribers stay consistent even
   // when localStorage is full/disabled (the pin just won't survive reload).
@@ -77,6 +117,9 @@ export function writePinnedSessions(ids: readonly string[]): void {
     }
   }
   notifyPinnedSessions();
+  if (typeof window === "undefined") return;
+  for (const id of unique) if (!before.delete(id)) void savePin(id, true);
+  for (const id of before) void savePin(id, false);
 }
 
 /** Toggle a pin against the shared store (persists + notifies). */

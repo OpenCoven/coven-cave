@@ -7,12 +7,13 @@
    Everything sits on the type/space token scales (design-token drift gate).
    ──────────────────────────────────────────────── */
 
-/* The card absorbs leftover section height; the row list scrolls inside. */
+/* The section scrolls; the card is as tall as its skills. A second scroller in
+   here was squeezed to nothing whenever the header took the room. */
 .familiar-tab__card.familiar-skills {
   display: flex;
-  flex: 1 1 auto;
+  flex: none;
   flex-direction: column;
-  min-height: 0;
+  margin-bottom: var(--space-6);
 }
 
 /* ── Header band ── */
@@ -22,28 +23,14 @@
   flex: none;
   flex-wrap: wrap;
   align-items: center;
-  gap: var(--space-4);
-  padding: var(--space-3) var(--space-5);
+  gap: var(--space-3) var(--space-4);
+  padding: var(--space-3) var(--space-4);
 }
 
 .familiar-skills__title-group {
   display: flex;
-  align-items: baseline;
-  gap: var(--space-2);
-}
-
-.familiar-skills__title {
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
-}
-
-.familiar-skills__total {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-xs);
-  color: var(--text-muted);
+  align-items: center;
+  gap: var(--space-3);
 }
 
 .familiar-skills__note {
@@ -59,42 +46,53 @@
 
 .familiar-skills__search {
   width: 220px;
+  margin-left: auto;
+}
+
+@container (max-width: 640px) {
+  .familiar-skills__search { width: 100%; margin-left: 0; }
 }
 
 /* ── Skill rows ── */
 
-.familiar-skills__list {
-  flex: 1;
-  min-height: 0;
-  overflow-y: auto;
-  overscroll-behavior: contain;
+.familiar-skills__group + .familiar-skills__group { border-top: 1px solid var(--border-hairline); }
+
+.familiar-skills__group-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-4) var(--space-4) var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+  color: var(--text-muted);
 }
+.familiar-skills__group + .familiar-skills__group .familiar-skills__group-head { border-top: 0; }
+.familiar-skills__group-head h3 { margin: 0; font-size: var(--text-sm); font-weight: 600; color: var(--text-secondary); }
+.familiar-skills__group-head p { margin: 0; min-width: 0; font-size: var(--text-xs); color: var(--text-muted); }
 
 .familiar-skills__row {
   display: flex;
-  align-items: flex-start;
-  justify-content: space-between;
-  gap: var(--space-4);
+  align-items: center;
+  gap: var(--space-3);
   width: 100%;
-  padding: var(--space-3) var(--space-5);
+  min-height: 56px;
+  padding: var(--space-2) var(--space-4);
   border: none;
-  border-top: 1px solid var(--border-hairline);
   background: transparent;
   color: var(--text-primary);
   font: inherit;
   text-align: left;
   cursor: pointer;
+  transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
-.familiar-skills__row:hover {
-  background: color-mix(in oklch, var(--text-primary) 4%, transparent);
-}
+.familiar-skills__row:hover { background: var(--bg-hover); }
+.familiar-skills__row:last-child { margin-bottom: var(--space-2); }
 
 .familiar-skills__row-main {
   display: flex;
   flex: 1;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: 2px;
   min-width: 0;
 }
 
@@ -106,26 +104,36 @@
 }
 
 .familiar-skills__row-name {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-base);
-  font-weight: 600;
   overflow: hidden;
+  font-size: var(--text-base);
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* Neutral kind metadata — uppercase mono pill, hairline only (accent is
-   reserved for presence/provenance). */
+.familiar-skills__row-end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+}
+.familiar-skills__row-end > .familiar-skills__source-pill { margin-left: var(--space-1); }
+.familiar-skills__tag-more { font-size: var(--text-xs); color: var(--text-muted); }
+
+/* Tags are extra: a narrow pane keeps the name and what the skill does. */
+@container (max-width: 760px) {
+  .familiar-skills__row-end > :is(.familiar-skills__tag-chip, .familiar-skills__tag-more) { display: none; }
+  .familiar-skills__group-head p { display: none; }
+}
+
+/* Neutral kind metadata: hairline only, accent stays with provenance. */
 .familiar-skills__kind-pill {
   flex: none;
   padding: 0 var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   line-height: 1.6;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -138,11 +146,7 @@
   white-space: nowrap;
 }
 
-.familiar-skills__row-tags {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-}
+.familiar-skills__row-desc--none { color: var(--text-muted); }
 
 /* Provenance pill: role grants carry the accent (presence), familiar/global
    stay quiet. */
@@ -151,9 +155,8 @@
   padding: 0 var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  line-height: 1.8;
+  font-size: var(--text-xs);
+  line-height: 1.7;
   white-space: nowrap;
 }
 
@@ -192,11 +195,8 @@
   grid-template-columns: minmax(220px, 300px) minmax(0, 1fr);
   gap: var(--space-6);
   align-content: start;
-  min-height: 0;
-  padding: var(--space-5);
+  padding: var(--space-5) var(--space-4);
   border-top: 1px solid var(--border-hairline);
-  overflow-y: auto;
-  overscroll-behavior: contain;
 }
 
 @container (max-width: 640px) {
@@ -273,38 +273,35 @@
 }
 
 .familiar-skills__recs-title {
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: var(--text-muted);
+  color: var(--text-secondary);
 }
 
 .familiar-skills__recs-count {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
 .familiar-skills__recs-grid {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 230px), 1fr));
   gap: var(--space-3);
 }
 
 .familiar-skills__rec-card {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
-  padding: var(--space-3) var(--space-4);
+  gap: var(--space-3);
+  padding: var(--space-4);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
-  background: var(--bg-base);
+  background: color-mix(in oklch, var(--bg-base) 55%, transparent);
+  transition: border-color var(--duration-fast) var(--ease-standard), translate var(--duration-fast) var(--ease-standard);
 }
 
-.familiar-skills__rec-card:hover {
-  border-color: var(--border-strong);
-}
+.familiar-skills__rec-card:hover { border-color: var(--border-strong); translate: 0 -1px; }
+@media (prefers-reduced-motion: reduce) { .familiar-skills__rec-card:hover { translate: none; } }
 
 /* First pick gets the accent tint (featured). */
 .familiar-skills__rec-card--featured {
@@ -321,8 +318,7 @@
 
 .familiar-skills__rec-name {
   overflow: hidden;
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-sm);
+  font-size: var(--text-base);
   font-weight: 600;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -330,7 +326,7 @@
 
 .familiar-skills__rec-desc {
   flex: 1;
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   line-height: 1.5;
   color: var(--text-secondary);
 }
@@ -343,8 +339,8 @@
 }
 
 .familiar-skills__rec-installs {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   color: var(--text-muted);
 }
 
@@ -375,7 +371,8 @@
 .familiar-skills__modal-head {
   display: flex;
   flex-direction: column;
-  gap: var(--space-1);
+  gap: var(--space-2);
+  font-size: var(--text-sm);
   min-width: 0;
 }
 
@@ -384,12 +381,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-2);
-}
-
-.familiar-skills__modal-name {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-lg);
-  font-weight: 600;
 }
 
 .familiar-skills__modal-desc {
@@ -411,8 +402,6 @@
   grid-template-columns: 220px minmax(0, 1fr);
   gap: var(--space-4);
   align-items: stretch;
-  border-top: 1px solid var(--border-hairline);
-  padding-top: var(--space-4);
 }
 
 .familiar-skills__files-rail {
@@ -422,11 +411,12 @@
 }
 
 .familiar-skills__files-label {
+  display: flex;
+  align-items: center;
+  min-height: var(--space-8);
   margin-bottom: var(--space-2);
-  font-size: var(--text-xs);
+  font-size: var(--text-sm);
   font-weight: 600;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
   color: var(--text-muted);
 }
 
@@ -440,21 +430,11 @@
   background: var(--bg-base);
 }
 
-.familiar-skills__files-dir {
-  overflow: hidden;
-  padding: var(--space-1) var(--space-2);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
 .familiar-skills__file-row {
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-4);
+  padding: var(--space-2);
   border: none;
   border-radius: var(--radius-control);
   background: transparent;
@@ -499,8 +479,9 @@
 
 .familiar-skills__file-pane-head {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--space-8);
   margin-bottom: var(--space-2);
 }
 
@@ -511,8 +492,8 @@
 }
 
 .familiar-skills__file-pane-meta {
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
+  margin-right: auto;
+  font-size: var(--text-xs);
   color: var(--text-muted);
 }
 
@@ -534,6 +515,19 @@
   word-break: break-word;
 }
 
+/* The skill as it reads, with its settings block left to Source. */
+.familiar-skills__file-preview {
+  flex: 1;
+  height: 280px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: var(--space-4);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-base);
+  font-size: var(--text-sm);
+}
+
 .familiar-skills__dir-list {
   flex: 1;
   margin: 0;
@@ -550,42 +544,23 @@
   list-style: none;
 }
 
-/* Meta footer: provenance · tags · on-disk path. */
-
-.familiar-skills__modal-meta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2) var(--space-5);
-  border-top: 1px solid var(--border-hairline);
-  padding-top: var(--space-3);
-  font-size: var(--text-sm);
-}
-
 .familiar-skills__meta-label {
   color: var(--text-muted);
-}
-
-.familiar-skills__meta-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1);
 }
 
 .familiar-skills__tag-chip {
   padding: 0 var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
-  line-height: 1.8;
+  font-size: var(--text-xs);
+  line-height: 1.7;
   color: var(--text-secondary);
   white-space: nowrap;
 }
 
 .familiar-skills__meta-path {
-  flex: 1;
-  min-width: 120px;
+  min-width: 0;
+  margin: 0;
   overflow: hidden;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-2xs);

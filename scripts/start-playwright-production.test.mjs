@@ -24,6 +24,22 @@ test("CI builds before serving and a failed build cannot launch a stale server",
   assert.equal(config.webServer.env.NEXT_PUBLIC_CAVE_ROOMS, "all",
     "production fixtures must retain the dev suite's registered-room coverage");
 
+  // Multi-shard CI can opt into reusing a prebuilt standalone bundle.
+  const prevCi = process.env.CI;
+  const prevSkip = process.env.CAVE_E2E_SKIP_BUILD;
+  process.env.CI = "true";
+  process.env.CAVE_E2E_SKIP_BUILD = "1";
+  let prebuiltConfig;
+  try {
+    prebuiltConfig = (await import("../playwright.config.ts?prebuilt-server-test")).default;
+  } finally {
+    if (prevCi === undefined) delete process.env.CI;
+    else process.env.CI = prevCi;
+    if (prevSkip === undefined) delete process.env.CAVE_E2E_SKIP_BUILD;
+    else process.env.CAVE_E2E_SKIP_BUILD = prevSkip;
+  }
+  assert.match(prebuiltConfig.webServer.command, /^node scripts\/start-playwright-production\.mjs \d+$/);
+
   const root = mkdtempSync(path.join(tmpdir(), "cave-e2e-build-failure-"));
   try {
     writeFileSync(path.join(root, "pnpm"), '#!/bin/sh\n[ "$*" = "build" ] || exit 99\nexit 23\n');

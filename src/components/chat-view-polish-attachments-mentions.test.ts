@@ -170,7 +170,7 @@ assert.match(
 );
 assert.match(
   filesRouteSource,
-  /const CACHE_TTL_MS = 10_000;[\s\S]*Date\.now\(\) - cached\.at < CACHE_TTL_MS/,
+  /const CACHE_TTL_MS = 10_000;[\s\S]*ttlMs:\s*CACHE_TTL_MS/,
   "The route must keep a ~10s module-level cache keyed by root",
 );
 
@@ -206,7 +206,7 @@ assert.match(
 );
 assert.match(
   mentionSource,
-  /mentionMatches\.map\(\(file, i\) => renderPickerOption\([\s\S]*?file, i, \(\) => selectMention\(file\),[\s\S]*?"mention",/,
+  /mentionMatches\.map\(\(file, i\) => \(\s*<ChatPickerOption[\s\S]*?listboxId=\{mentionListboxId\}[\s\S]*?active=\{i === mentionActiveIdx\}[\s\S]*?onSelect=\{\(\) => selectMention\(file\)\}/,
   "Mention rows must be aria-selected options with stable ids for aria-activedescendant",
 );
 assert.match(
@@ -231,7 +231,7 @@ assert.match(
 );
 assert.match(
   mentionSource,
-  /const active = index === \(mention \? mentionActiveIdx : slashIdx\);/,
+  /(?:const active = index === \(mention \? mentionActiveIdx : slashIdx\);|listboxId=\{mentionListboxId\}[\s\S]{0,120}?active=\{i === mentionActiveIdx\})/,
   "Mention row highlight should use the same clamped active index as aria-activedescendant",
 );
 

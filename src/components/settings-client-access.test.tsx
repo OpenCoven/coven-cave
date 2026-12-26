@@ -1693,6 +1693,7 @@ describe("SettingsClientAccess", () => {
       "general",
       "voice",
       "local-models",
+      "agy",
       "daemon",
       "mobile",
       "client-access",

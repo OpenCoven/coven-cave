@@ -2,7 +2,7 @@
 
 import { FamiliarHealCard } from "@/components/familiar-heal-card";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { memo, useCallback, useEffect, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ANALYTICS_WINDOWS,
   DEFAULT_WINDOW,
@@ -11,14 +11,15 @@ import {
 } from "@/lib/analytics-window";
 import type { FamiliarAnalyticsModel } from "@/components/familiar-analytics-data";
 import { DisclosurePanel, disclosureCount } from "@/components/ui/disclosure";
-import { PulseBars } from "@/components/ui/pulse-bars";
+import { PulseChart } from "@/components/familiar-pulse-chart";
 import { RelativeTime } from "@/components/ui/relative-time";
 import { Icon } from "@/lib/icon";
 import type { SelfHealRequest } from "@/lib/familiar-heal-requests";
 import type { FamiliarOutcomeCounts } from "@/lib/familiar-outcomes";
 import { pulseTotal, type PulseDay } from "@/lib/session-pulse";
+import { pulseSeriesForWindow } from "@/lib/session-pulse-series";
 import { FamiliarActivityLattice } from "@/components/familiar-activity-lattice";
-import type { ActivityLattice } from "@/lib/activity-lattice";
+import { comparePeriods, describeComparison, type ActivityLattice } from "@/lib/activity-lattice";
 import type { SessionRow } from "@/lib/types";
 
 // ─── Scope: one lens and one time window for the whole stage ─────────────────
@@ -61,6 +62,7 @@ export const ScopeBar = memo(function ScopeBar({
   healRequests,
   sessionCount,
   reportCount,
+  showLens = true,
 }: {
   lens: LensId;
   window: WindowId;
@@ -70,8 +72,10 @@ export const ScopeBar = memo(function ScopeBar({
   healRequests: SelfHealRequest[];
   sessionCount: number;
   reportCount: number;
+  /** The lens narrows the open requests, so a tab without them offers the window alone. */
+  showLens?: boolean;
 }) {
-  const active = lens !== DEFAULT_LENS || windowId !== DEFAULT_WINDOW;
+  const active = (showLens && lens !== DEFAULT_LENS) || windowId !== DEFAULT_WINDOW;
   const windowTitle = ANALYTICS_WINDOWS.find((entry) => entry.id === windowId)?.title ?? "";
   const scoped = healRequests.filter((request) => matchesLens(request, lens)).length;
   const lensLabel = LENS_DEFS.find((entry) => entry.id === lens)?.label;
@@ -80,14 +84,14 @@ export const ScopeBar = memo(function ScopeBar({
       className="fa-scope"
       role="group"
       aria-label="Analytics scope"
-      summary={<><Icon name="ph:sliders-horizontal" width={14} aria-hidden /><span>Filters</span><span className="fa-scope__selection">{lensLabel} · {windowTitle}</span></>}
+      summary={<><Icon name="ph:sliders-horizontal" width={14} aria-hidden /><span>Filters</span><span className="fa-scope__selection">{showLens ? `${lensLabel} · ` : ""}{windowTitle}</span></>}
       preview={<>
-        {lens !== DEFAULT_LENS && <span>{scoped} of {disclosureCount(healRequests.length, "request")}</span>}
+        {showLens && lens !== DEFAULT_LENS && <span>{scoped} of {disclosureCount(healRequests.length, "request")}</span>}
         <span>{disclosureCount(sessionCount, "session")}</span>
         <span>{disclosureCount(reportCount, "report")}</span>
       </>}
     >
-      <div className="fa-scope__field" role="group" aria-label="Lens">
+      {showLens ? <div className="fa-scope__field" role="group" aria-label="Lens">
         <span className="fa-scope__label" aria-hidden="true">Lens</span>
         <div className="fa-scope__options">
           {LENS_DEFS.map((def) => (
@@ -106,7 +110,7 @@ export const ScopeBar = memo(function ScopeBar({
             </button>
           ))}
         </div>
-      </div>
+      </div> : null}
       <div className="fa-scope__field" role="group" aria-label="Time window">
         <span className="fa-scope__label" aria-hidden="true">Window</span>
         <div className="fa-scope__options fa-scope__options--window">
@@ -171,13 +175,22 @@ function FlipStat({
   );
 }
 
-function StatHead({ label, icon }: { label: string; icon: Parameters<typeof Icon>[0]["name"] }) {
+type IconName = Parameters<typeof Icon>[0]["name"];
+
+/** A card's heading: what it measures, and in the corner what pressing it does. */
+function StatHead({ label, icon, hint }: { label: string; icon?: IconName; hint: IconName }) {
   return (
     <span className="fa-stat__head">
-      {label}
-      <Icon name={icon} className="fa-stat__hint" width={11} aria-hidden />
+      {icon ? <span className="fa-stat__crest" aria-hidden><Icon name={icon} width={12} /></span> : null}
+      <span className="fa-stat__label">{label}</span>
+      <Icon name={hint} className="fa-stat__hint" width={11} aria-hidden />
     </span>
   );
+}
+
+/** The window's length in words, for "than the … before". */
+function spanWords(days: number): string {
+  return days % 7 === 0 && days > 14 ? `${days / 7} weeks` : `${days} days`;
 }
 
 const OUTCOME_SOURCES: { key: keyof FamiliarOutcomeCounts["bySource"]; label: string; full: string }[] = [
@@ -236,9 +249,16 @@ export const StatBand = memo(function StatBand({
     setFlipped((prev) => ({ ...prev, [key]: !prev[key] }));
   }, []);
 
-  const pulse = model.sessionPulse;
-  const pulseSessions = pulseTotal(pulse);
+  // The pulse follows the page's window. Its points are the activity lattice's
+  // own days (weeks, for ALL), so the tile and the year grid cannot disagree.
+  const pulse = useMemo(
+    () => pulseSeriesForWindow(model.activityLattice, windowDays),
+    [model.activityLattice, windowDays],
+  );
   const { activeNow, busiest, lastActive, perWeek } = deriveScopedActivityCadence(sessions, now, windowDays);
+  const change = windowDays === null
+    ? null
+    : describeComparison(comparePeriods(model.activityLattice, windowDays), spanWords(windowDays));
   const failed = sessions.filter(isFailed).length;
   const completed = sessions.length - failed;
 
@@ -271,17 +291,18 @@ export const StatBand = memo(function StatBand({
         onFlip={() => flip("activity")}
         front={
           <>
-            <StatHead label="Activity" icon="ph:arrows-clockwise" />
+            <StatHead label="Activity" icon="ph:pulse" hint="ph:arrows-clockwise" />
             {/* Activity is a state, not a pass/fail: it stays neutral (issue 6357). */}
             <b className="fa-stat__value">{activeNow ? "Active" : "Idle"}</b>
             <span className="fa-stat__sub">
               {sessions.length} session{sessions.length === 1 ? "" : "s"} in window
             </span>
+            {change ? <span className="fa-stat__change">{change}</span> : null}
           </>
         }
         back={
           <>
-            <StatHead label="Cadence" icon="ph:arrow-u-up-left" />
+            <StatHead label="Cadence" hint="ph:arrow-u-up-left" />
             <span className="fa-stat__row">Per week<b>{perWeek}</b></span>
             <span className="fa-stat__row">
               Busiest day<b>{busiest && busiest.count > 0 ? `${busiest.label} · ${busiest.count}` : "—"}</b>
@@ -307,13 +328,20 @@ export const StatBand = memo(function StatBand({
         onFlip={() => flip("contract")}
         front={
           <>
-            <StatHead label="Contract" icon="ph:arrows-clockwise" />
+            <StatHead label="Contract" icon="ph:file-text" hint="ph:arrows-clockwise" />
             <b className={`fa-stat__value${contract ? (contract.pass ? " is-good" : " is-warn") : ""}`}>
               {contract ? `${passCount}/${contract.properties.length}` : "—"}
             </b>
             <span className="fa-stat__sub">
-              {contract ? (contract.pass ? "passing" : "needs review") : "not evaluated"}
+              {contract ? (contract.pass ? "All properties pass" : "Needs review") : "Not evaluated"}
             </span>
+            {contract ? (
+              <span className="fa-stat__pips" aria-hidden>
+                {contract.properties.map((property) => (
+                  <i key={property.property} className={property.pass ? "is-pass" : "is-fail"} />
+                ))}
+              </span>
+            ) : null}
           </>
         }
         back={
@@ -324,7 +352,7 @@ export const StatBand = memo(function StatBand({
                   ? `${failing.length} failing propert${failing.length === 1 ? "y" : "ies"}`
                   : "All properties pass"
               }
-              icon="ph:arrow-u-up-left"
+              hint="ph:arrow-u-up-left"
             />
             {failing.slice(0, 3).map((property) => (
               <span key={property.property} className="fa-stat__row fa-stat__row--fail">
@@ -370,12 +398,12 @@ export const StatBand = memo(function StatBand({
         onFlip={() => flip("outcomes")}
         front={
           <>
-            <StatHead label="Outcomes" icon="ph:seal-check" />
+            <StatHead label="Outcomes" icon="ph:seal-check" hint="ph:arrows-clockwise" />
             <b className={`fa-stat__value${outcomeTone}`}>
               {acceptPercent === null ? "—" : `${acceptPercent}%`}
             </b>
             <span className="fa-stat__sub">
-              {outcomeTotal > 0 ? `${outcomes.accepted} of ${outcomeTotal} accepted` : "no outcomes yet"}
+              {outcomeTotal > 0 ? `${outcomes.accepted} of ${outcomeTotal} accepted` : "No outcomes yet"}
             </span>
             {outcomeTotal > 0 ? (
               <span
@@ -394,7 +422,7 @@ export const StatBand = memo(function StatBand({
         }
         back={
           <>
-            <StatHead label="By source" icon="ph:arrow-u-up-left" />
+            <StatHead label="By source" hint="ph:arrow-u-up-left" />
             {OUTCOME_SOURCES.map((source) => {
               const split = outcomes.bySource[source.key];
               const seen = split.accepted + split.rejected > 0;
@@ -420,18 +448,28 @@ export const StatBand = memo(function StatBand({
         onFlip={() => flip("heal")}
         front={
           <>
-            <StatHead label="Self-heal" icon="ph:arrows-clockwise" />
+            <StatHead label="Self-heal" icon="ph:wrench-bold" hint="ph:arrows-clockwise" />
             <b className={`fa-stat__value${healRequests.length === 0 ? "" : " is-warn"}`}>
               {healRequests.length}
             </b>
-            <span className="fa-stat__sub">open request{healRequests.length === 1 ? "" : "s"}</span>
+            <span className="fa-stat__sub">
+              {healRequests.length === 0 ? "Nothing open" : `open request${healRequests.length === 1 ? "" : "s"}`}
+            </span>
+            {healRequests.length > 0 ? (
+              <span className="fa-stat__severity" aria-hidden>
+                {bySeverity.flatMap((severity) =>
+                  healRequests
+                    .filter((request) => request.severity === severity.key)
+                    .map((request) => <i key={request.id} className={`is-${severity.key}`} />))}
+              </span>
+            ) : null}
           </>
         }
         back={
           <>
             <StatHead
-              label={`${healRequests.filter((request) => request.severity === "crit").length} critical first`}
-              icon="ph:arrow-u-up-left"
+              label="By severity"
+              hint="ph:arrow-u-up-left"
             />
             {bySeverity.map((severity) => {
               const n = healRequests.filter((request) => request.severity === severity.key).length;
@@ -455,18 +493,20 @@ export const StatBand = memo(function StatBand({
         type="button"
         className="fa-stat fa-stat--link focus-ring"
         onClick={onOpenSignals}
-        title="Open thread signals"
+        title="Open the Signals tab"
       >
-        <StatHead label="Signals" icon="ph:arrows-out" />
+        <StatHead label="Signals" icon="ph:waveform-bold" hint="ph:arrow-right" />
         <b className="fa-stat__value">{reportCount}</b>
         <span className="fa-stat__sub">
-          report{reportCount === 1 ? "" : "s"} · {queueCount} queued
+          report{reportCount === 1 ? "" : "s"} in window
         </span>
+        <span className="fa-stat__change">{queueCount > 0 ? `${queueCount} to review` : "Nothing to review"}</span>
       </button>
 
-      <section className="fa-stat fa-stat--pulse" aria-label="14-day pulse">
+      <section className="fa-stat fa-stat--pulse" aria-label="Session pulse">
         <span className="fa-stat__head">
-          14-day pulse
+          <span className="fa-stat__crest" aria-hidden><Icon name="ph:chart-line-up" width={12} /></span>
+          <span className="fa-stat__label">Pulse</span>
           <CovenButton
             variant="ghost"
             density="compact"
@@ -474,6 +514,7 @@ export const StatBand = memo(function StatBand({
             type="button"
             className="fa-icon-btn focus-ring"
             onClick={onTogglePulse}
+            data-activity-toggle=""
             aria-expanded={pulseOpen}
             title={pulseOpen ? "Collapse the activity detail" : "Expand the activity detail"}
             aria-label={pulseOpen ? "Collapse the activity detail" : "Expand the activity detail"}
@@ -486,18 +527,13 @@ export const StatBand = memo(function StatBand({
           </CovenButton>
         </span>
         <div className="fa-pulse-reading">
-          <b className="fa-stat__value">{pulseSessions}</b>
-          <span>session{pulseSessions === 1 ? "" : "s"}</span>
+          <b className="fa-stat__value">{pulse.total}</b>
+          <span>
+            session{pulse.total === 1 ? "" : "s"} · {pulse.span}{pulse.unit === "week" ? ", by week" : ""}
+          </span>
           {lastActive && <span className="fa-pulse-reading__last">Last active <RelativeTime iso={lastActive} /></span>}
         </div>
-        <PulseBars
-          pulse={pulse}
-          label={`14-day activity: ${pulseSessions} session${pulseSessions === 1 ? "" : "s"}. Select a day to filter recent sessions.`}
-          size="md"
-          showTips
-          onSelectDay={onSelectDay}
-          selectedKey={selectedDayKey}
-        />
+        <PulseChart series={pulse} onSelectDay={onSelectDay} selectedDayKey={selectedDayKey} />
       </section>
     </div>
   );
@@ -510,7 +546,7 @@ export const StatBand = memo(function StatBand({
 const HEAL_PAGE_SIZE = 5;
 
 /**
- * The self-heal strip — every open request, laid out as one horizontally
+ * The Requests tab, shown while any request is open. Every open request, laid out as one horizontally
  * scrolling track instead of a truncated grid. It is drag-scrollable (a real
  * grab-and-throw, with a 4px threshold so a drag never fires a card's click),
  * arrow- and dot-pageable, and the dots reflect the true scroll position
@@ -603,9 +639,7 @@ export const SelfHealStrip = memo(function SelfHealStrip({
         </div>
         <p className="fa-heal-band__empty">
           <Icon name="ph:check-circle-bold" width={15} aria-hidden />
-          {totalRequests > 0
-            ? "Nothing matches this lens — widen it to see the rest."
-            : "Nothing needs attention right now."}
+          Nothing matches this lens. Widen it to see all {totalRequests}.
         </p>
       </section>
     );
@@ -698,9 +732,10 @@ export const SelfHealStrip = memo(function SelfHealStrip({
 // ─── Activity detail overlay ────────────────────────────────────────────────
 
 /**
- * The pulse blown up: every day in the window with its count, plus the four
- * readings the bar chart implies but never states — peak, mean, the quiet day,
- * and how long since the last session.
+ * The activity detail: the year, the last eight weeks and the last fortnight,
+ * then the four readings the charts imply but never state. It opens beside the
+ * stage at half the screen's width, or in the page's own flow where there is
+ * no room beside it, so the sessions a day filters to stay in view.
  */
 export const PulseOverlay = memo(function PulseOverlay({
   pulse,
@@ -710,75 +745,77 @@ export const PulseOverlay = memo(function PulseOverlay({
   onClose,
   onSelectDay,
   selectedDayKey,
+  inline = false,
 }: {
   pulse: PulseDay[];
-  /** All three time views. The stats below still read the fortnight, because
-   *  "peak day" and "sessions per day" are fortnight questions — the lattice
-   *  adds the year and the quarter beside it, it does not restate them. */
+  /** All three time views. The readings below the charts stay on the fortnight,
+   *  because "busiest day" and "sessions per day" are fortnight questions. */
   lattice: ActivityLattice;
   lastActive: string | null;
   streakDays: number;
   onClose: () => void;
   onSelectDay: (day: PulseDay) => void;
   selectedDayKey: string | null;
+  /** In the page's flow instead of beside it. */
+  inline?: boolean;
 }) {
   const total = pulseTotal(pulse);
   const peak = pulse.reduce<PulseDay | null>(
     (best, day) => (best === null || day.count > best.count ? day : best),
     null,
   );
-  const quiet = pulse.reduce<PulseDay | null>(
-    (worst, day) => (worst === null || day.count < worst.count ? day : worst),
-    null,
-  );
+  const activeDays = pulse.filter((day) => day.count > 0).length;
+  const quietDays = pulse.length - activeDays;
   const mean = pulse.length > 0 ? total / pulse.length : 0;
-  // A region, not a dialog: this expands in flow inside the stage, takes no
-  // focus and traps none. role="dialog" would have AT announce a modal that
-  // never arrives.
+  // A region, not a dialog: it covers nothing, takes no focus and traps none.
   return (
-    <section className="fa-pulse-panel" aria-label="Activity — year, quarter and fortnight">
+    <section
+      className={`fa-pulse-panel${inline ? " fa-pulse-panel--inline" : ""}`}
+      aria-label="Activity: year, last eight weeks and last fortnight"
+    >
       <div className="fa-pulse-panel__head">
-        <Icon name="ph:chart-line-up" width={15} aria-hidden />
-        <b>Activity</b>
-        <span className="fa-band-count">
-          {total} session{total === 1 ? "" : "s"}
-          {peak && peak.count > 0 ? ` · peak ${peak.label}` : ""}
-        </span>
-
-        <CovenButton variant="ghost" density="compact" type="button" className="fa-ghost-btn focus-ring" onClick={onClose} title="Collapse · Esc">
-          <Icon name="ph:arrows-in" width={12} aria-hidden />
-          Collapse
+        <span className="fa-stat__crest" aria-hidden><Icon name="ph:chart-line-up" width={13} /></span>
+        <h2>Activity</h2>
+        <CovenButton
+          variant="ghost"
+          density="compact"
+          size="icon"
+          type="button"
+          className="fa-icon-btn focus-ring"
+          onClick={onClose}
+          title="Close activity · Esc"
+          aria-label="Close activity"
+        >
+          <Icon name="ph:x" width={12} aria-hidden />
         </CovenButton>
       </div>
+      {total > 0 && <div className="fa-pulse-panel__stats"><div className="fa-readings">
+        <span className="fa-reading">
+          <span className="fa-reading__label">Busiest day</span>
+          <b>{peak?.count ?? 0}</b>
+          <small>{peak?.label}, {(peak!.count / mean).toFixed(1)}× the average</small>
+        </span>
+        <span className="fa-reading">
+          <span className="fa-reading__label">Per day</span>
+          <b>{mean.toFixed(1)}</b>
+          <small>{total} over {pulse.length} days</small>
+        </span>
+        <span className="fa-reading">
+          <span className="fa-reading__label">Active days</span>
+          <b>{activeDays}<i>/{pulse.length}</i></b>
+          <small>{quietDays === 0 ? "No quiet days" : `${quietDays} quiet day${quietDays === 1 ? "" : "s"}`}</small>
+        </span>
+        <span className="fa-reading">
+          <span className="fa-reading__label">Last session</span>
+          <b>{lastActive ? <RelativeTime iso={lastActive} /> : "—"}</b>
+          <small>{streakDays > 0 ? `${streakDays}-day streak` : "No streak running"}</small>
+        </span>
+      </div></div>}
       {lattice.total === 0 ? <p className="fa-activity-empty">No sessions recorded in the last {lattice.year.length} weeks.</p> : <FamiliarActivityLattice
         lattice={lattice}
         onSelectDay={onSelectDay}
         selectedDayKey={selectedDayKey}
       />}
-      {total > 0 && <div className="fa-pulse-panel__stats">
-        <span className="fa-pulse-stat fa-pulse-stat--neutral">
-          <b>{peak?.count ?? 0}</b>
-          <span>Peak day{peak && peak.count > 0 ? ` · ${peak.label}` : ""}</span>
-          <small>
-            {mean > 0 && peak ? `${(peak.count / mean).toFixed(1)}× the ${pulse.length}-day mean` : "no sessions yet"}
-          </small>
-        </span>
-        <span className="fa-pulse-stat fa-pulse-stat--neutral">
-          <b>{mean.toFixed(1)}</b>
-          <span>Sessions per day</span>
-          <small>{total} over {pulse.length} days</small>
-        </span>
-        <span className="fa-pulse-stat fa-pulse-stat--neutral">
-          <b>{quiet?.count ?? 0}</b>
-          <span>Quiet day{quiet ? ` · ${quiet.label}` : ""}</span>
-          <small>{pulse.filter((day) => day.count === 0).length} empty days in the window</small>
-        </span>
-        <span className="fa-pulse-stat">
-          <b>{lastActive ? <RelativeTime iso={lastActive} /> : "—"}</b>
-          <span>Since last session</span>
-          <small>{streakDays > 0 ? `${streakDays}-day streak alive` : "no streak running"}</small>
-        </span>
-      </div>}
     </section>
   );
 });

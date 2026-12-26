@@ -7,6 +7,7 @@ import { createPortal } from "react-dom";
 import { Icon } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
 import { useFocusTrap } from "@/lib/use-focus-trap";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
 import { getVoiceProvider } from "@/lib/voice/registry";
 import {
@@ -258,13 +259,9 @@ export function VoiceCallOverlay({ familiar: initialFamiliar, sessionId: initial
     liveRef.current?.setMuted(state.muted);
   }, [state.muted]);
 
-  // Tick every second while live so the rendered duration advances.
+  // Tick every second while live and visible so the rendered duration advances.
   const [, setTick] = useState(0);
-  useEffect(() => {
-    if (state.state !== "live") return;
-    const id = setInterval(() => setTick((t) => t + 1), 1000);
-    return () => clearInterval(id);
-  }, [state.state]);
+  useVisibleInterval(() => setTick((t) => t + 1), 1000, state.state === "live");
 
   // A retry starts a genuinely fresh call — the previous attempt's transcript
   // and staged reply must not bleed into it.

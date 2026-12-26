@@ -47,7 +47,7 @@ assert.match(
 );
 assert.match(
   vault,
-  /<EmptyState[\s\S]*?No environment variables added[\s\S]*?Add environment variable/,
+  /const addLabel = familiarId \? "Add key" : "Add environment variable";[\s\S]*?<EmptyState[\s\S]*?No environment variables added[\s\S]*?setAdding\(true\)[\s\S]*?\{addLabel\}/,
   "Vault panel empty state has an Add environment variable action, not bare text",
 );
 

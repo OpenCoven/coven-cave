@@ -43,3 +43,19 @@ assert.deepEqual(normalizeCopilotModels({ models: [{ id: "x".repeat(257), name: 
 ]);
 
 console.log("copilot-models.test.ts: ok");
+
+// `models.list` reports each model's reasoning levels and default (1.0.125).
+assert.deepEqual(normalizeCopilotModels({
+  models: [
+    { id: "gpt-6-sol", name: "GPT-6 Sol", supportedReasoningEfforts: ["none", "low", "medium", "high", "xhigh", "max"], defaultReasoningEffort: "medium" },
+    { id: "gpt-5.3-codex", name: "GPT-5.3 Codex", supportedReasoningEfforts: ["low", "medium", "high", "xhigh"], defaultReasoningEffort: "max" },
+    { id: "claude-haiku-4.5", name: "Claude Haiku 4.5", capabilities: { supports: { reasoningEffort: false } } },
+    { id: "older-model", name: "Older" },
+  ],
+}), [
+  { id: "github/auto", label: "Auto (Copilot picks)" },
+  { id: "github/gpt-6-sol", label: "GPT-6 Sol", efforts: ["none", "low", "medium", "high", "xhigh", "max"], defaultEffort: "medium" },
+  { id: "github/gpt-5.3-codex", label: "GPT-5.3 Codex", efforts: ["low", "medium", "high", "xhigh"] },
+  { id: "github/claude-haiku-4.5", label: "Claude Haiku 4.5", efforts: [] },
+  { id: "github/older-model", label: "Older" },
+]);

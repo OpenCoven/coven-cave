@@ -330,7 +330,7 @@ function StreamRow({
             <span className="gh-stream-peek-actions">
               <button
                 type="button"
-                className="gh-stream-peek-primary focus-ring"
+                className="gh-stream-peek-primary cave-action-primary focus-ring"
                 onClick={(e) => { e.stopPropagation(); onOpen(row.id); }}
                 onDoubleClick={stopRowActivation}
               >

@@ -130,7 +130,29 @@ assert.match(
 );
 assert.match(source, /openFamiliarStudioListView\(\)/, "Manage opens the familiars manager (Settings → Familiars)");
 assert.match(source, /setReordering\(true\)/, "Reorder enables drag mode");
-assert.match(source, /setFamiliarOrder\(arrayMove\(/, "reorder persists the new familiar order");
+// The reorder list is its own module so the drag-and-drop library loads only
+// when reorder mode opens, not with every surface that shows the switcher
+// (#6814).
+const reorderSource = readFileSync(new URL("./familiar-switcher-reorder-list.tsx", import.meta.url), "utf8");
+assert.match(reorderSource, /setFamiliarOrder\(arrayMove\(/, "reorder persists the new familiar order");
+assert.match(reorderSource, /useSensor\(PointerSensor[\s\S]{0,120}useSensor\(KeyboardSensor/, "reordering works by pointer and by keyboard");
+assert.match(reorderSource, /aria-label=\{`Drag to reorder \$\{familiar\.display_name\}`\}/, "each reorder row names the familiar it moves");
+assert.doesNotMatch(source, /from "@dnd-kit\//, "the switcher itself does not import the drag-and-drop library");
+assert.match(
+  source,
+  /lazy\(\(\) =>\s*loadReorderList\(\)/,
+  "the reorder list is loaded on demand",
+);
+assert.match(
+  source,
+  /if \(popoverOpen\) void loadReorderList\(\)/,
+  "opening the menu warms the reorder list so Reorder does not wait on a request",
+);
+assert.match(
+  source,
+  /<Suspense fallback=\{<ReorderListPending familiars=\{familiars\} \/>\}>\s*<FamiliarSwitcherReorderList familiars=\{familiars\} \/>/,
+  "the same rows show, not yet draggable, until the reorder list arrives",
+);
 
 // Rows read as a clean dropdown: the checkbox zone keeps its slot but only
 // fades in on hover/focus, when checked, or while a multiselect scope is live.

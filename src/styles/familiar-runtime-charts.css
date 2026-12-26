@@ -12,14 +12,10 @@
   min-width: 0;
 }
 
-/* The charts sit on the foot panel and on the full-view overlay, not on a
-   card, so the centre of a line's point and the ring round a hovered one take
-   that surface. */
-.fa-foot-panel .fa-chart-block .cave-chart {
-  --cave-chart-surface: var(--bg-elevated);
-}
-.fa-overlay .fa-chart-block .cave-chart {
-  --cave-chart-surface: var(--bg-base);
+/* The charts sit on the page's card, so the centre of a line's point and the
+   ring round a hovered one take that surface. */
+.fa-runtime-performance .cave-chart {
+  --cave-chart-surface: var(--bg-raised);
 }
 
 /* ── Runs per day ──────────────────────────────────────────────────────────── */
@@ -29,6 +25,10 @@
   display: flex;
   min-width: 0;
   min-height: 352px;
+}
+/* A window with no day series has no plot coming, so it keeps no room for one. */
+.fa-run-days__frame[data-state="no-series"] {
+  min-height: 0;
 }
 .fa-run-days__frame > * {
   flex: 1;

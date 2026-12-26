@@ -29,10 +29,10 @@ const SESSIONS = [...novaSessionsForDay(NOW, 3, 2), ...novaSessionsForDay(NOW, 0
 async function openPanel(page: Page, routes: FamiliarAnalyticsRoutes) {
   await installFamiliarAnalyticsRoutes(page, routes);
   await page.goto("/dashboard/familiars/nova/analytics", { waitUntil: "domcontentloaded" });
-  const toggle = page.getByRole("button", { name: /^Runtime performance/ });
-  await expect(toggle).toBeVisible({ timeout: 30_000 });
-  await toggle.click();
-  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  const tab = page.getByRole("tab", { name: "Runtime" });
+  await expect(tab).toBeVisible({ timeout: 30_000 });
+  await tab.click();
+  await expect(tab).toHaveAttribute("aria-selected", "true");
 }
 
 async function openRuntime(page: Page, execution = novaExecutionAnalytics(NOW)) {
@@ -54,20 +54,12 @@ async function setTheme(page: Page, mode: "dark" | "light", theme = "coven") {
 const daily = (page: Page) => page.getByTestId("runs-per-day");
 const scope = (page: Page) => page.getByRole("group", { name: "Analytics scope" });
 
-/**
- * Pick a window in the page's Filters. The runtime panel is a sheet over the
- * stage, so it is folded while the filter is changed and reopened after.
- */
+/** Pick a window in the page's Filters, which stay above the Runtime tab. */
 async function pickWindow(page: Page, label: "7D" | "14D" | "8W" | "ALL") {
-  const toggle = page.getByRole("button", { name: /^Runtime performance/ });
-  const wasOpen = (await toggle.getAttribute("aria-expanded")) === "true";
-  if (wasOpen) await toggle.click();
   const windows = scope(page).getByRole("group", { name: "Time window" });
   if (!(await windows.isVisible())) await scope(page).getByRole("button", { name: /Filters/ }).click();
   await windows.getByRole("button", { name: label, exact: true }).click();
   await expect(windows.getByRole("button", { name: label, exact: true })).toHaveAttribute("aria-pressed", "true");
-  if (wasOpen) await toggle.click();
-  if (wasOpen) await expect(toggle).toHaveAttribute("aria-expanded", "true");
 }
 
 async function showLast14Days(page: Page) {
@@ -231,14 +223,14 @@ test("telemetry that failed to load says so, and Retry loads the charts", async 
   // No execution analytics route: the page gets a 503 for it and everything else loads.
   const routes: FamiliarAnalyticsRoutes = { now: NOW, sessions: SESSIONS, outcomes: [] };
   await openPanel(page, routes);
-  const state = page.locator(".fa-foot-panel").getByRole("status").filter({ hasText: "Execution telemetry unavailable." });
+  const state = page.locator(".fa-tabpanel").getByRole("status").filter({ hasText: "Execution telemetry unavailable." });
   await expect(state).toContainText("Runtime evidence could not be loaded.");
   await expect(daily(page)).toHaveCount(0);
 
   routes.execution = novaExecutionAnalytics(NOW);
   await state.getByRole("button", { name: "Retry" }).click();
   await expect(daily(page)).toHaveAttribute("data-state", "no-series");
-  await expect(page.locator(".fa-foot-panel").getByTestId("runtime-slices-model")).toBeVisible();
+  await expect(page.locator(".fa-tabpanel").getByTestId("runtime-slices-model")).toBeVisible();
 });
 
 test("reduced motion draws the bars without animation", async ({ page }, testInfo) => {

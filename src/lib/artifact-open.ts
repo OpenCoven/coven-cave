@@ -1,3 +1,4 @@
+import { escapeHtml as escapeHtmlAttribute } from "./string-literals.ts";
 /**
  * Open-in-tab carrier for untrusted chat artifacts (cave-e3ia).
  *
@@ -22,14 +23,7 @@
 /** Escape a string for safe embedding inside a double-quoted HTML attribute.
  *  `&` must be escaped first; `<`/`>` are escaped too so the value can never
  *  terminate the surrounding tag even if a parser mishandles quotes. */
-export function escapeHtmlAttribute(value: string): string {
-  return value
-    .replace(/&/g, "&amp;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#39;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
-}
+export { escapeHtmlAttribute };
 
 /** Sandbox grants for the carried artifact — kept identical to the inline
  *  preview iframe in chat-artifact-viewer.tsx. Never add allow-same-origin:

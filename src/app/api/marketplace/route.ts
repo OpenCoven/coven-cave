@@ -14,6 +14,8 @@ import path from "node:path";
 import { loadConfig } from "@/lib/cave-config";
 import { hasConfiguredSecretMetadata } from "@/lib/vault";
 import { readCraftDrafts } from "@/lib/server/craft-drafts";
+import { launchChanges } from "@/lib/server/marketplace-launch-change";
+import { marketplacePayloadCacheRoot } from "@/lib/server/marketplace-payload";
 import {
   mergeCatalog,
   sanitizeMarketplaceCatalogCards,
@@ -69,11 +71,20 @@ export async function GET() {
     renderableCatalog,
     cfg.marketplace.installed,
   );
+  // A tool server whose command changed since it was installed says so, because
+  // the command its owner copied then keeps running as it was (#7149).
+  const changes = await launchChanges(
+    cfg.marketplace.installed,
+    manifests,
+    new Set(marketplaceSafePlugins.filter((plugin) => !plugin.withdrawn).map((plugin) => plugin.name)),
+    marketplacePayloadCacheRoot(),
+  );
   const plugins = [
     ...drafts.map((draft) => draft.plugin),
     ...ownedCatalog,
   ].map((plugin) => ({
     ...plugin,
+    ...(changes[plugin.id] ? { launchChange: changes[plugin.id] } : {}),
     logo: marketplaceLogoForTransport(
       plugin.logo ?? resolveMarketplaceLogo(plugin.id, plugin.displayName),
     ),

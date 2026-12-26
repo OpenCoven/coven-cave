@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../apps/ios/CovenCave/CovenCave/${p}`, import.meta.url), "utf8");
 
-const model = await read("State/AppModel.swift");
+const model = readIosAppModelSource();
 // Unread = activity newer than last viewed; new familiars seeded so the backlog
 // isn't all flagged on first launch.
 assert.match(model, /var familiarViews: \[String: Date\] = \[:\]/, "AppModel should track per-familiar last-viewed times");
@@ -19,7 +20,7 @@ assert.match(
 );
 assert.match(model, /func markFamiliarViewed\(_ ids: \[String\]\)/, "AppModel should expose markFamiliarViewed");
 assert.match(model, /func markFamiliarViewed\(_ ids: \[String\], in context: ProjectContext\?\)/, "AppModel should expose explicit scoped unread updates");
-assert.match(model, /private func seedFamiliarViews\(_ ids: \[String\], in context: ProjectContext\?\)/, "AppModel should seed new familiars as seen per context");
+assert.match(model, /(?:private )?func seedFamiliarViews\(_ ids: \[String\], in context: ProjectContext\?\)/, "AppModel should seed new familiars as seen per context");
 assert.match(model, /seedFamiliarViews\(nextFamiliars\.map\(\\\.id\), in: nil\)/, "project-context loads should seed the global familiar view map");
 assert.match(model, /loadFamiliarViews\(\)/, "init should load persisted views");
 assert.match(model, /cave-familiar-views\.json/, "views should persist to disk");

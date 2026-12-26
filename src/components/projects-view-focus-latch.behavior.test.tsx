@@ -8,6 +8,7 @@
 // set before mount, rows that arrive later, and the scroll that must follow.
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { resetSurfaceHistoryForTest } from "@/lib/surface-history";
 
 import { PROJECTS_FOCUS_PROJECT_EVENT, consumeProjectFocusRequest, markProjectFocusPending } from "@/lib/familiar-projects-events";
 import { ProjectsView } from "./projects-view";
@@ -61,6 +62,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 let scrolled: string[] = [];
 
 beforeEach(() => {
+  resetSurfaceHistoryForTest();
   state.loading = true;
   state.projects = [];
   scrolled = [];
@@ -77,7 +79,9 @@ beforeEach(() => {
     addEventListener: () => undefined,
     removeEventListener: () => undefined,
   });
-  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({}) } as Response));
+  // A readable, empty access snapshot. An empty object is a malformed read,
+  // which hides the Access rows these cases look for (#6710).
+  globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ grants: [], accessGroups: [] }) } as Response));
 });
 
 afterEach(() => {

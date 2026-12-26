@@ -1,6 +1,35 @@
-import { requestAgentsNewChat, type AgentsNewChatRequest, type AgentsNewChatDispatchResult } from "./agents-new-chat";
+import { requestAgentsNewChat, resolveSourceChatProjectRoot, SourceChatProjectMissingError, type AgentsNewChatRequest } from "./agents-new-chat";
+import { startBackgroundChat } from "./background-chat";
 import { signalSweepIdentity } from "./signal-sweep-identity";
 import type { ThreadSignalReviewItem } from "./thread-self-report";
+
+/** `sessionId` names a fix running in its own chat. Without one, the request
+ * went to Chat, which opens it. `sent: false` proves that nothing ran. */
+type FixDispatch = { ok: true; sessionId?: string } | { ok: false; error: string; sent: boolean };
+export type SignalSweepLaunch = (FixDispatch | { ok: false; error: string }) & { requestId?: string; accepted?: string[] };
+
+/** Fixes run in a new chat behind the current page (#7061). That needs the
+ * source thread's project. When the thread is gone, or the report never named
+ * one, Chat opens and uses the current project instead. */
+async function dispatchFix(request: AgentsNewChatRequest & { familiarId: string; initialPrompt: string }, canDispatch: () => boolean): Promise<FixDispatch> {
+  const changed: FixDispatch = { ok: false, sent: false, error: "The signal selection changed. No fix thread was requested." };
+  let projectRoot: string | null = request.projectRoot ?? null;
+  if (!projectRoot && request.sourceSessionId) {
+    try { projectRoot = await resolveSourceChatProjectRoot(request); }
+    catch (error) {
+      if (!(error instanceof SourceChatProjectMissingError)) {
+        return { ok: false, sent: false, error: "Couldn’t load the source thread’s project. Try again." };
+      }
+    }
+  }
+  if (!canDispatch()) return changed;
+  if (!projectRoot) {
+    const { sourceSessionId: _missing, ...rest } = request;
+    const opened = requestAgentsNewChat(rest);
+    return opened.ok ? { ok: true } : { ...opened, sent: false };
+  }
+  return startBackgroundChat({ familiarId: request.familiarId, projectRoot, prompt: request.initialPrompt, permissionMode: "full", origin: request.origin });
+}
 
 export type SignalSweepAccess = { available: boolean; error?: string };
 const observedReceipts = new Map<string, string>();
@@ -26,18 +55,9 @@ export async function launchSignalSweep(
   canDispatch: () => boolean = () => true,
   scope = request.sourceSessionId ?? "",
   sourceReportId = "",
-): Promise<AgentsNewChatDispatchResult & { requestId?: string; accepted?: string[] }> {
+): Promise<SignalSweepLaunch> {
   const keyOf = (item: ThreadSignalReviewItem) => signalSweepIdentity(item, scope);
-  // Reserve a standalone analytics tab while the click still has user
-  // activation. Opening it after the async preflight is blocked by browsers.
-  let reservedWindow: Window | null = null;
-  let handedOff = false;
   try {
-    if (typeof window !== "undefined" && window.location?.pathname && window.location.pathname !== "/") {
-      reservedWindow = window.open("about:blank", "_blank");
-      if (!reservedWindow) return { ok: false, error: "Allow pop-ups to open the Chat panel in a new tab." };
-      reservedWindow.opener = null;
-    }
     const response = await fetch("/api/chat/signal-sweeps", { method: "POST", signal: AbortSignal.timeout(8_000), headers: { "content-type": "application/json" },
       body: JSON.stringify({ action: "prepare", familiarId, sourceReportId, identities: items.map(keyOf),
         ...(retry ? { expectedPrevious: Object.fromEntries(items.flatMap((item) => {
@@ -56,22 +76,17 @@ export async function launchSignalSweep(
     }
     const accepted = items.filter((item) => body.accepted.includes(keyOf(item)));
     if (!accepted.length) return { ok: false, error: "No new signals need a fix thread." };
-    const result: AgentsNewChatDispatchResult = canDispatch()
-      ? requestAgentsNewChat({ ...request, familiarId, requestId: body.requestId,
-          initialPrompt: prompt(accepted), initialControls: { ...request.initialControls, permissionMode: "full" } },
-          reservedWindow ? { reservedWindow } : undefined)
-      : { ok: false, error: "The signal selection changed. No fix thread was requested." };
-    handedOff = result.ok;
-    if (!result.ok) {
-      // A rejected synchronous handoff dispatched nothing. Uncertain network
-      // or later async failures keep their receipt to avoid duplicate work.
+    const result = await dispatchFix({ ...request, familiarId, requestId: body.requestId,
+      initialPrompt: prompt(accepted), initialControls: { ...request.initialControls, permissionMode: "full" } }, canDispatch);
+    if (!result.ok && !result.sent) {
+      // Nothing ran, so the same signal can be requested again. Uncertain
+      // sends and later failures keep their receipt to avoid duplicate work.
       await fetch("/api/chat/signal-sweeps", { method: "POST", signal: AbortSignal.timeout(8_000), headers: { "content-type": "application/json" },
         body: JSON.stringify({ action: "release", familiarId, requestId: body.requestId }) }).catch(() => {});
     } else {
       await fetch("/api/chat/signal-sweeps", { method: "POST", signal: AbortSignal.timeout(8_000), headers: { "content-type": "application/json" },
-        body: JSON.stringify({ action: "commit", familiarId, requestId: body.requestId }) }).catch(() => {});
+        keepalive: true, body: JSON.stringify({ action: "commit", familiarId, requestId: body.requestId }) }).catch(() => {});
     }
     return { ...result, requestId: body.requestId, accepted: body.accepted };
-  } catch { return { ok: false, error: "Couldn’t confirm the signal fix request. Review the Chat panel before checking again." }; }
-  finally { if (!handedOff) reservedWindow?.close(); }
+  } catch { return { ok: false, error: "Couldn’t confirm the signal fix request. Review Chat before checking again." }; }
 }

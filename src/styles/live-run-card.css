@@ -26,7 +26,7 @@
 }
 
 .live-run-card--failed {
-  border-color: color-mix(in oklch, var(--color-danger) 40%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 40%, var(--border-hairline));
 }
 
 /* A cancelled run is a deliberate stop — quieter than failed/succeeded, but a

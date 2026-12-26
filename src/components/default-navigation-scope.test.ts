@@ -15,9 +15,10 @@ const workspace = read("./workspace.tsx");
 const composerMenu = read("./composer-add-menu.tsx");
 const familiarSkills = read("./familiar-tab-skills.tsx");
 
+// Projects joined the retained set as its own page (#6811).
 assert.deepEqual(
   sidebarDestinations().map(({ id }) => id),
-  ["chat", "familiar", "board", "calendar", "inbox", "browser", "canvas", "grimoire"],
+  ["chat", "familiar", "projects", "board", "calendar", "inbox", "browser", "canvas", "grimoire"],
   "the default sidebar is exactly the retained set",
 );
 

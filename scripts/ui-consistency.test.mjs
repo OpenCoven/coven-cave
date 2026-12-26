@@ -1,3 +1,4 @@
+import { resolveThemeColor, themeTokens } from "../src/lib/theme-contrast.ts";
 import assert from "node:assert/strict";
 import ts from "typescript";
 import { spawnSync } from "node:child_process";
@@ -201,13 +202,6 @@ function tokenValue(css, name) {
   return m[1].trim();
 }
 
-/** Same lookup, scoped to the light-mode override block. */
-function lightTokenValue(css, name) {
-  const lightStart = css.indexOf(':root[data-mode="light"]');
-  assert.ok(lightStart > 0, "foundations.css has the light-mode override");
-  return tokenValue(css.slice(lightStart), name);
-}
-
 // 1. Every repo path the doc cites exists (line-number suffixes stripped;
 //    glob patterns skipped). Citations must not point at deleted/renamed files.
 for (const [, cited] of designLanguage.matchAll(/`((?:src|docs|scripts)\/[^`\s]+)`/g)) {
@@ -253,32 +247,28 @@ assert.ok(
   "AGENTS.md points to the canonical palette roster instead of copying its count",
 );
 
-// 4. Quoted token values match the live token contract.
-for (const [token, docAlias] of [
-  ["--bg-panel", "--bg-panel"],
-  ["--background", "--bg-base"],
-  ["--card", "--bg-raised"],
-  ["--bg-elevated", "--bg-elevated"],
-  ["--bg-hover", "--bg-hover"],
-  ["--code-surface", "--code-surface"],
-  ["--muted-foreground", "--text-secondary"],
-]) {
-  const value = tokenValue(foundations, token);
-  assert.ok(
-    designLanguage.includes(`\`${value}\``),
-    `doc quotes ${docAlias} as a stale value — foundations.css now defines ${token}: ${value}`,
-  );
+// 4. Quoted token values match the live token contract: what Coven, the
+//    documented default, resolves to in each mode.
+const themesCss = readFileSync(new URL("src/styles/globals/themes.css", repoRoot), "utf8");
+const toHex = ({ r, g, b }) => `#${[r, g, b].map((channel) => Math.round(channel * 255).toString(16).padStart(2, "0")).join("")}`;
+for (const mode of ["dark", "light"]) {
+  const coven = themeTokens(`${foundations}\n${themesCss}`, "coven", mode);
+  for (const token of [
+    "--bg-panel", "--bg-base", "--bg-raised", "--popover", "--bg-elevated", "--bg-hover",
+    "--text-primary", "--text-secondary", "--text-muted", "--border-hairline", "--border-strong",
+    "--accent-presence", "--ring-focus",
+  ]) {
+    const value = toHex(resolveThemeColor(coven, token));
+    assert.ok(
+      designLanguage.includes(`\`${value}\``),
+      `doc quotes a stale ${mode} ${token} — foundations.css now gives Coven ${value}`,
+    );
+  }
 }
-
-const accentDark = tokenValue(foundations, "--accent-presence");
-const accentLight = lightTokenValue(foundations, "--accent-presence");
+const codeSurface = tokenValue(foundations, "--code-surface");
 assert.ok(
-  designLanguage.toLowerCase().includes(accentDark.toLowerCase()),
-  `doc states the dark accent hex (${accentDark})`,
-);
-assert.ok(
-  designLanguage.toLowerCase().includes(accentLight.toLowerCase()),
-  `doc states the light accent hex (${accentLight})`,
+  designLanguage.includes(`\`${codeSurface}\``),
+  `doc quotes --code-surface as a stale value — foundations.css now defines ${codeSurface}`,
 );
 
 const mutedPct = (css) => {

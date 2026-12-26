@@ -358,6 +358,14 @@ const THEME_FORK_SNAPSHOT_KEYS = [
   "--border",
   "--foreground",
   "--muted-foreground",
+  // Coven sets its own state colours, and keeps its charts off them.
+  "--color-success",
+  "--color-warning",
+  "--color-danger",
+  "--color-danger-foreground",
+  "--chart-from-success",
+  "--chart-from-warning",
+  "--chart-from-danger",
 ] as const;
 
 /** Companion tokens that must follow an edited core token so the theme stays

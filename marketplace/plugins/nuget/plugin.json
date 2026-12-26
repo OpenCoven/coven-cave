@@ -1,6 +1,6 @@
 {
   "name": "nuget",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Real-time NuGet package info, vulnerability remediation, and upgrade planning for .NET.",
   "author": {
     "name": "OpenCoven"
@@ -41,7 +41,7 @@
     "nuget": {
       "command": "dnx",
       "args": [
-        "NuGet.Mcp.Server",
+        "NuGet.Mcp.Server@1.4.23",
         "--source",
         "https://api.nuget.org/v3/index.json",
         "--yes"

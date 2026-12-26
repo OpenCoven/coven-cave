@@ -708,8 +708,8 @@ assert.match(
 );
 assert.match(
   shellSource,
-  /\{showPicker \? null : \(\s*<div className="min-w-0">\s*<span className="surface-compact-title block truncate">/,
-  "the header band drops its title on the mobile picker and keeps Back (#6243)",
+  /\{showPicker \? <h1 className="sr-only">Settings<\/h1> : \(\s*<div className="min-w-0">\s*<span className="surface-compact-title block truncate">/,
+  "the header band drops its visible title on the mobile picker, keeps Back (#6243) and carries the page heading (#6780)",
 );
 
 console.log("settings-shell-polish.test.ts OK");

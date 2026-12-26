@@ -46,9 +46,8 @@
 //     model; existence is the cheap, decisive half.
 //   - The one scope case worth resolving is carved out separately below as
 //     THEME-SCOPED-ONLY: a token whose every definition sits behind
-//     `[data-theme=…]` / `[data-mode=…]` is undefined on the palettes that do
-//     not define it, including the default Coven palette, which has no
-//     `[data-theme]` block at all.
+//     `[data-theme=…]` / `[data-mode=…]` is undefined on every palette that
+//     does not define it.
 //   - Runtime-constructed names (`var(${cssVar})`, `setProperty(name, …)`).
 //     A static scan cannot resolve either side. Both are COUNTED and banked
 //     per file, so an existing gallery keeps working while a new dynamic site
@@ -449,9 +448,8 @@ export const BANKED_UNDEFINED_WITH_FALLBACK = new Map([
 
 /**
  * Defined ONLY behind `[data-theme=…]` / `[data-mode=…]`, referenced anyway.
- * The default Coven palette has no `[data-theme]` block, so on that palette —
- * the one a fresh profile gets — these resolve to nothing exactly like an
- * undefined token.
+ * On every palette that does not define them, these resolve to nothing exactly
+ * like an undefined token.
  *
  * No theme-scoped-only references remain. Keep the empty bank so new
  * references still fail the gate instead of silently inheriting old allowance.
@@ -516,8 +514,8 @@ const BANKS = [
     bank: BANKED_THEME_SCOPED_ONLY,
     label: "token defined only inside a [data-theme]/[data-mode] block",
     remedy:
-      "Undefined on every palette that does not define it, including the default Coven palette, " +
-      "which has no [data-theme] block. Add a base definition in foundations.css.",
+      "Undefined on every palette that does not define it. " +
+      "Add a base definition to :root in foundations.css.",
   },
 ];
 

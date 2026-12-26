@@ -177,6 +177,32 @@ export function formatBoundaryNotice(violations: BoundaryViolation[]): string {
   return violations.map((v) => `${v.path} (${v.tool})`).join("\n");
 }
 
+/**
+ * The notice in plain words: what was used, where, and the way on (#7104).
+ * The id tells the app whether Projects can help. Cave's private folder is
+ * never shared, so a notice about that alone offers no grant.
+ */
+export function boundaryNotice(
+  violations: BoundaryViolation[],
+  { home, privateRoot }: { home: string; privateRoot: string },
+): { id: "boundary-sentinel" | "boundary-private"; label: string; detail: string } {
+  const shown = (p: string) => isPathWithinRoot(home, p) ? `~/${path.relative(home, p).split(path.sep).join("/")}` : p;
+  const kept = violations.filter((v) => isPathWithinRoot(privateRoot, v.path)).length;
+  const others = violations.length - kept;
+  return {
+    id: others ? "boundary-sentinel" : "boundary-private",
+    label: violations.length === 1
+      ? `Used ${shown(violations[0]!.path)}, outside this chat’s folders`
+      : `Used ${violations.length} paths outside this chat’s folders`,
+    detail: [
+      formatBoundaryNotice(violations.map((v) => ({ ...v, path: shown(v.path) }))),
+      ...(others ? ["Add the folder in Projects, or give this familiar access to it there, to allow this."] : []),
+      ...(kept ? ["Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats."] : []),
+      "Cave reminds the familiar of its folders with your next message.",
+    ].join("\n\n"),
+  };
+}
+
 // ---------------------------------------------------------------------------
 // Next-turn steering — per-conversation reminder registry.
 //

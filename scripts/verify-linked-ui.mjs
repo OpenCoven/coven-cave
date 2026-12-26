@@ -12,9 +12,9 @@ const beforeButton = await readFile(button, "utf8");
 const beforeCss = await readFile(stylesheet, "utf8");
 const afterButton = beforeButton.replace('data-slot="button"', 'data-slot="button" data-contract-proof="true" style={{ outline: "3px dashed magenta" }}');
 const popoverDeclaration = /(:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{[^}]*?--popover:\s*)([^;]+)/;
-const originalToken = beforeCss.match(popoverDeclaration)?.[2].trim();
-if (!originalToken) throw new Error("Missing dark Coven popover token");
-const setPopover = value => beforeCss.replace(popoverDeclaration, (_, prefix) => prefix + value);
+if (!popoverDeclaration.test(beforeCss)) throw new Error("Missing dark Coven popover token");
+// Cave's own Coven palette outranks this sheet, so the probe has to insist.
+const setPopover = value => beforeCss.replace(popoverDeclaration, (_, prefix) => `${prefix}${value} !important`);
 const afterCss = setPopover("#30485b");
 if (beforeButton === afterButton || beforeCss === afterCss) throw new Error("The probe needs a distinct button and dark surface value");
 const readinessTokens = ["#30485a", "#30485c", "#30485d", "#30485e"];
@@ -66,6 +66,9 @@ try {
   const attempts = [];
   const controls = [specimenButton, caveButton];
   const popoverToken = control => control.evaluate(el => getComputedStyle(el).getPropertyValue("--popover").trim());
+  await Promise.all(controls.map(control => expect(control).toBeEnabled({ timeout: 30_000 })));
+  // Each app paints its own menu surface, so each returns to its own value.
+  const originalTokens = await Promise.all(controls.map(popoverToken));
   for (const [index, label] of readinessLabels.entries()) {
     if (label === "reconnected") await Promise.all([specimen.reload(), cave.reload()]);
     await Promise.all(controls.map(control => expect(control).toBeEnabled({ timeout: 30_000 })));
@@ -73,12 +76,12 @@ try {
       throw new Error("Concurrent source edit preserved during preview initialization");
     }
     let phase = "stylesheet update";
-    const verifyToken = value => Promise.all(controls.map(control =>
-      expect.poll(() => popoverToken(control), { timeout: 10_000 }).toBe(value),
+    const verifyTokens = values => Promise.all(controls.map((control, app) =>
+      expect.poll(() => popoverToken(control), { timeout: 10_000 }).toBe(values[app]),
     ));
     try {
       await writeSource(stylesheet, readinessStyles[index]);
-      await verifyToken(readinessTokens[index]);
+      await verifyTokens(controls.map(() => readinessTokens[index]));
       phase = "component update";
       await writeSource(button, readinessSources[index]);
       await Promise.all(controls.map(control =>
@@ -86,7 +89,7 @@ try {
       ));
       phase = "stylesheet restoration";
       await restore(stylesheet, beforeCss, readinessStyles[index]);
-      await verifyToken(originalToken);
+      await verifyTokens(originalTokens);
       phase = "component restoration";
       await restore(button, beforeButton, readinessSources[index]);
       await Promise.all(controls.map(control =>
@@ -150,8 +153,8 @@ try {
   await expect(caveButton).not.toHaveAttribute("data-contract-proof", "true");
   await expect(specimenButton).not.toHaveAttribute("data-contract-proof", "true");
   await restore(stylesheet, beforeCss, afterCss);
-  await Promise.all(controls.map(control =>
-    expect.poll(() => popoverToken(control), { timeout: 30_000 }).toBe(originalToken),
+  await Promise.all(controls.map((control, app) =>
+    expect.poll(() => popoverToken(control), { timeout: 30_000 }).toBe(originalTokens[app]),
   ));
   await expect(portal).toHaveCSS("background-color", baseline.fill, { timeout: 30_000 });
   const restored = await capture("restored");

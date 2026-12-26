@@ -58,6 +58,30 @@ test("a superseded validation read cannot return cached readiness as fresh admis
   expect(context.payload?.resolution.kind).toBe("repair");
 });
 
+test("a verify overtaken by a window focus asks again instead of failing", async () => {
+  const requests: Array<{ resolve: (response: Response) => void }> = [];
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("fetch", () => new Promise<Response>((resolve) => requests.push({ resolve })));
+  await act(async () => { renderer = create(createElement(LiveRegionProvider, null, createElement(FirstUseProvider, null, createElement(Probe)))); });
+  await act(async () => requests.shift()!.resolve(Response.json({ ok: true, ...payload(8) })));
+  let settled: FirstUsePayload | null | undefined;
+  await act(async () => { void context.verify().then((value) => { settled = value; }); });
+  const overtaken = requests.shift()!;
+  await act(async () => { window.dispatchEvent(new Event("focus")); });
+  const focusRead = requests.shift()!;
+  await act(async () => overtaken.resolve(Response.json({ ok: true, ...payload(8) })));
+  expect(settled, "an overtaken read is neither an answer nor a failure").toBeUndefined();
+  const again = requests.shift()!;
+  await act(async () => { focusRead.resolve(Response.json({ ok: true, ...payload(8) })); again.resolve(Response.json({ ok: true, ...payload(9) })); });
+  expect(settled?.state.revision).toBe(9);
+  // A read the server refuses is a real failure, with no silent retries.
+  settled = undefined;
+  await act(async () => { void context.verify().then((value) => { settled = value; }); });
+  await act(async () => requests.shift()!.resolve(Response.json({ ok: false, error: "Unavailable" }, { status: 503 })));
+  expect(settled).toBeNull();
+  expect(requests).toHaveLength(0);
+});
+
 test("suppressing setup persists across visits and leaves execution gated", async () => {
   const storage = new Map<string, string>();
   vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: {

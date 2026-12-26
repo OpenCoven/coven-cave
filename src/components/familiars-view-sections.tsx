@@ -233,7 +233,7 @@ export function FamiliarRosterCard({
         <Link
           href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
           aria-label={`Open profile for ${familiar.display_name}`}
-          className="focus-ring shrink-0 rounded-[var(--radius-sm)] text-[var(--text-muted)] transition-colors hover:text-[var(--accent-presence)]"
+          className="focus-ring shrink-0 rounded-[var(--radius-sm)] px-2 text-[var(--text-muted)] transition-colors hover:text-[var(--accent-presence)]"
         >
           Profile
         </Link>

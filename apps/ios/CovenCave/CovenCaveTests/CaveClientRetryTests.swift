@@ -43,6 +43,29 @@ final class CaveClientRetryTests: XCTestCase {
         )
     }
 
+    func testContinuationOnlyQueuesForDesktopAndNeverRetries() async throws {
+        for status in [202, 409, 200, 502, -1] {
+            var attempts = 0
+            CaveClientRetryURLProtocol.handler = { [self] request in
+                attempts += 1
+                XCTAssertEqual(request.httpMethod, "PATCH")
+                XCTAssertEqual(request.url?.path, "/api/chat/conversation/example/attribution")
+                XCTAssertEqual(request.url?.query, "turnId=answer")
+                if status == -1 { throw URLError(.networkConnectionLost) }
+                return (try response(for: request, status: status), Data(#"{"delivery":"awaiting_desktop"}"#.utf8))
+            }
+            do {
+                let queued = try await client().proposeContinuation(sessionId: "example", turnId: "answer",
+                    citation: String(repeating: "a", count: 64), prompt: "Next step?")
+                XCTAssertTrue(status == 202 || status == 409)
+                XCTAssertEqual(queued, status == 202)
+            } catch {
+                XCTAssertTrue([200, 502, -1].contains(status), "Unexpected failure for status \(status)")
+            }
+            XCTAssertEqual(attempts, 1)
+        }
+    }
+
     func testDeleteRetriesTransientFailureAndAcceptsAlreadyDeletedResource() async throws {
         var attempts = 0
         CaveClientRetryURLProtocol.handler = { [self] request in

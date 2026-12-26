@@ -82,16 +82,11 @@ test("2a ③ — the row is presentation over a pure model and never renders emp
     /<div className="cave-chat-context-row" role="group" aria-label="Session context">/,
     "the context row exposes its accessible name through a semantic group",
   );
-  assert.match(
-    contextRow,
-    /function StatPopover[\s\S]*aria-haspopup="dialog"[\s\S]*<Popover/,
-    "interactive metrics use the shared accessible popover",
-  );
-  assert.match(
-    contextRow,
-    /aria-label=\{`\$\{stat\.detail\.heading\} details`\}[\s\S]*ariaLabel=\{`\$\{stat\.detail\.heading\} details`\}/,
-    "every metric trigger and card derives an accessible name from its heading",
-  );
+  // #6927 item 4: one popover for the run, opened from the run summary. The
+  // row's facts open nothing of their own.
+  assert.doesNotMatch(contextRow, /<Popover|<button/, "usage facts carry no second popover");
+  assert.match(contextRow, /export function RunTotalsBreakdown\(/, "the chat's breakdown renders inside the run summary");
+  assert.match(chatView, /<h3 id=\{`\$\{panelId\}-chat`\}[^>]*>This chat<\/h3>\s*<RunTotalsBreakdown totals=\{totals\} \/>/, "under its own This chat heading");
 });
 
 test("2a ③ — the instrument strip keeps every metric reachable at narrow widths", () => {
@@ -100,8 +95,6 @@ test("2a ③ — the instrument strip keeps every metric reachable at narrow wid
     /\.cave-chat-context-row\s*\{[\s\S]*?overflow-x:\s*auto/,
     "the detail row scrolls horizontally instead of deleting metrics",
   );
-  assert.match(styles, /\.cave-chat-context-stat--action/, "detail metrics have trigger styling");
-  assert.match(styles, /\.cave-chat-context-popover/, "breakdown cards have a scoped surface");
   // Context fill has one home, the composer meter (#5944). The strip and the
   // title line used to repeat it, and on a run total each read a different red.
   assert.doesNotMatch(contextRow, /stat\.id === "context"/, "the strip carries no context card");

@@ -16,6 +16,7 @@ import {
   resolveBrowsableDir,
   resolveWithinRoot,
   sanitizeRelSegments,
+  warmWindowsBrowseProbesAsync,
 } from "./home-browse.ts";
 
 const ROOT = path.resolve("/home/alice");
@@ -368,4 +369,10 @@ test("isHiddenDirName keys on the dot prefix alone", () => {
   assert.equal(isHiddenDirName("git"), false);
   assert.equal(isHiddenDirName("a.b"), false, "an interior dot does not hide a folder");
   assert.equal(isHiddenDirName(""), false);
+});
+
+test("warmWindowsBrowseProbesAsync resolves cleanly before listing places", async () => {
+  await warmWindowsBrowseProbesAsync();
+  const groups = listPlaceGroups();
+  assert.deepEqual(groups.map((group) => group.id), ["quick", "this-pc"]);
 });

@@ -9,6 +9,7 @@ import {
   METRIC_PROBE_TOLERANCE_PX,
   MIRRORED_LAYER_STYLE_PROPERTIES,
   composerLayerAligned,
+  composerLayerTolerance,
   emphasisIsMetricSafe,
 } from "./composer-markdown-layer.ts";
 
@@ -87,6 +88,27 @@ test("the mirrored property list covers every metric that moves a wrap point", (
   }
 });
 
+test("a long draft may drift by the browser's per-line rounding, never by a wrap", () => {
+  // WebKit measured 4191 against 4193 for the same 180 line breaks.
+  const line = 23.2;
+  assert.equal(composerLayerAligned(4191, 4193, composerLayerTolerance(4191, line)), true);
+  // A single extra wrap is a whole line, at any length.
+  for (const height of [63, 4191, 400_000]) {
+    assert.equal(composerLayerAligned(height, height + line, composerLayerTolerance(height, line)), false);
+  }
+  // A short draft is held to the old one-pixel rule, and so is an unreadable line height.
+  assert.ok(composerLayerTolerance(87, line) < 1.1);
+  assert.equal(composerLayerTolerance(4191, Number.NaN), 1);
+});
+
+test("the text box turns off kerning, which WebKit drops between painted runs", () => {
+  for (const property of ["fontKerning", "fontVariantLigatures"]) {
+    assert.ok((MIRRORED_LAYER_STYLE_PROPERTIES as readonly string[]).includes(property), `${property} is mirrored`);
+  }
+  const box = parseRules(COMPOSER_CSS).filter((rule) => rule.selector === ".cave-composer-input");
+  assert.ok(box.some((rule) => /font-kerning:\s*none/.test(rule.body) && /font-variant-ligatures:\s*none/.test(rule.body)));
+});
+
 // ── The stylesheet contract ─────────────────────────────────────────────────
 
 type CssRule = { selector: string; body: string };
@@ -116,9 +138,13 @@ const COMPOSER_CSS = readFileSync(
   "utf8",
 );
 
+/** A code container's panel and label (issue 7121): generated boxes, no text. */
+const isFenceChrome = (selector: string) => /cave-md-fence[^,]*::(?:before|after)/.test(selector);
+
 /** Rules that paint the decoration layer's own text. */
-const LAYER_RULES = parseRules(COMPOSER_CSS).filter((rule) =>
-  /cave-composer-md-layer|cave-md-tok|cave-md-blk/.test(rule.selector),
+const LAYER_RULES = parseRules(COMPOSER_CSS).filter(
+  (rule) =>
+    /cave-composer-md-layer|cave-md-tok|cave-md-blk|cave-md-fence/.test(rule.selector) && !isFenceChrome(rule.selector),
 );
 
 test("the decoration layer's rules exist at all", () => {
@@ -138,6 +164,15 @@ test("no decoration-layer rule sets a property that changes text metrics", () =>
     }
   }
   assert.deepEqual(violations, []);
+});
+
+test("a code container's panel and label are out of flow, so they cannot move text", () => {
+  const chrome = parseRules(COMPOSER_CSS).filter((rule) => isFenceChrome(rule.selector));
+  for (const pseudo of ["::before", "::after"]) {
+    const drawn = chrome.filter((rule) => rule.selector.includes(pseudo) && declaredProperties(rule.body).includes("content"));
+    assert.equal(drawn.length, 1, `one rule draws ${pseudo}`);
+    assert.match(drawn[0].body, /position:\s*absolute/, `${pseudo} is out of flow`);
+  }
 });
 
 test("slant is only ever applied behind the metric-safe measurement", () => {

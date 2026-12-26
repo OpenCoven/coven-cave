@@ -57,6 +57,7 @@ test.beforeAll(async () => {
     format: "iife",
     jsx: "automatic",
     tsconfig: "tsconfig.json",
+    loader: { ".css": "empty" },
     define: { "process.env.NODE_ENV": '"production"' },
   });
   reader = result.outputFiles[0].text;

@@ -313,7 +313,6 @@ export function Popover({
     // scrollHeight = natural content height, stable regardless of the maxHeight we
     // apply below (so the flip decision doesn't oscillate on reflow).
     const popH = pop?.scrollHeight ?? 0;
-    const popW = pop?.offsetWidth ?? minWidth ?? r.width;
     const MARGIN = 8;
 
     // Measure against the VISUAL viewport, not the layout viewport, so the
@@ -327,6 +326,10 @@ export function Popover({
     const viewH = vv?.height ?? window.innerHeight;
     const viewW = vv?.width ?? window.innerWidth;
     const visibleBottom = viewTop + viewH;
+    // The first pass measures the panel before its minWidth applies. Clamp with
+    // the width it is about to have, or it grows past the edge it was clamped to.
+    const appliedMinWidth = Math.min(minWidth ?? r.width, Math.max(0, viewW - 2 * MARGIN));
+    const popW = Math.max(pop?.offsetWidth ?? 0, appliedMinWidth);
 
     // Vertical auto-flip: honor the requested side, but flip to the opposite side
     // when the popover can't fit there and the other side has more room. Keeps it
@@ -346,7 +349,7 @@ export function Popover({
 
     const next: CSSProperties = {
       position: "absolute",
-      minWidth: Math.min(minWidth ?? r.width, Math.max(0, viewW - 2 * MARGIN)),
+      minWidth: appliedMinWidth,
       // Never exceed the chosen side's visible space; scroll inside if it must. Floor
       // low (120px) rather than 160 so a keyboard-shrunk viewport still clamps inside
       // the visible band instead of disappearing under the keyboard.
@@ -367,6 +370,26 @@ export function Popover({
   useLayoutEffect(() => {
     if (!open) return;
     compute();
+  }, [open, compute]);
+
+  // Re-clamp when the popover's own size changes after it opens. The first
+  // measurement can be narrower than the settled menu (content that lays out a
+  // moment later), which left a phone menu running past the screen's edge
+  // (issue 7164). One frame later, so the new position never loops the observer.
+  useEffect(() => {
+    if (!open || typeof ResizeObserver === "undefined") return;
+    const pop = popoverRef.current;
+    if (!pop) return;
+    let frame = 0;
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(compute);
+    });
+    observer.observe(pop);
+    return () => {
+      observer.disconnect();
+      cancelAnimationFrame(frame);
+    };
   }, [open, compute]);
 
   useEffect(() => {

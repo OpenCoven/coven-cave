@@ -33,6 +33,9 @@ await mkdir(covenBinDir, { recursive: true });
 await mkdir(claudeBinDir, { recursive: true });
 await mkdir(familiarWorkspace, { recursive: true });
 
+const vaultEnv = Object.fromEntries(["COVEN_VAULT_FILE", "COVEN_CAVE_LOCAL_VAULT_FILE", "COVEN_CAVE_LOCAL_VAULT_KEY_FILE"].map(name => [name, process.env[name]]));
+for (const name of Object.keys(vaultEnv)) process.env[name] = path.join(home, name);
+
 const previousHome = process.env.COVEN_HOME;
 const previousCaveHome = process.env.COVEN_CAVE_HOME;
 const previousOsHome = process.env.HOME;
@@ -80,6 +83,14 @@ const shim = [
   "  process.exit(0);",
   "}",
   "if (process.argv[2] === 'run' && process.argv[3] === 'claude') {",
+  "  if (process.env.CLAUDE_USAGE_LIMIT_TEST_MODE === 'key') {",
+  "    const value = process.env.ANTHROPIC_API_KEY;",
+  "    if (value && process.argv.some(arg => arg.includes(value))) process.exit(2);",
+  "    const receipt = value === 'synthetic-fixture-one' ? 'first' : value === 'synthetic-fixture-two' ? 'replacement' : value ? 'unexpected' : 'runtime receipt';",
+  "    const session_id = '19b7c9da-0467-4610-af0c-f8478aa720bb';",
+  "    for (const frame of [{ ...frames[0], session_id }, {type:'assistant', session_id, message:{role:'assistant', content:[{type:'text',text:receipt}]}}, {type:'result', subtype:'success', session_id, is_error:false, result:receipt}]) console.log(JSON.stringify(frame));",
+  "    process.exit(0);",
+  "  }",
   "  if (process.env.CLAUDE_USAGE_LIMIT_TEST_MODE === 'rate') {",
   "    process.stdout.write(JSON.stringify(frames[0]) + '\\n');",
   "    process.stdout.write(JSON.stringify({ type: 'result', subtype: 'success', duration_ms: 90, is_error: true, num_turns: 1, result: " + JSON.stringify(RATE_TEXT) + ", session_id: frames[0].session_id }) + '\\n');",
@@ -153,11 +164,12 @@ try {
   assert.equal(resolution.stale, false);
 
   const MODEL = "anthropic/claude-fable-5-1";
-  const send = (prompt) => POST(new Request("http://localhost/api/chat/send", {
+  const send = (prompt, selection = {}) => POST(new Request("http://localhost/api/chat/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
       familiarId: "sage",
+      ...selection,
       prompt,
       modelOverride: MODEL,
       modelOverrideScope: "next-message",
@@ -205,8 +217,40 @@ try {
   assert.equal(rate.events.some((event) => event.kind === "error" && event.code === "runtime_process_failed"), false);
   assert.equal(rate.events.findLast((event) => event.kind === "done")?.isError, true);
 
+  process.env.CLAUDE_USAGE_LIMIT_TEST_MODE = "key";
+  const { saveVaultMap } = await import("@/lib/vault");
+  const { setLocalEncryptedSecret, deleteLocalEncryptedSecret } = await import("@/lib/local-encrypted-vault");
+  const { loadConversation } = await import("@/lib/cave-conversations");
+  saveVaultMap({ ANTHROPIC_API_KEY: { storage: "encrypted", scope: ["sage"] } });
+  setLocalEncryptedSecret("ANTHROPIC_API_KEY", "  synthetic-fixture-one\n");
+  const first = await readSse(await send("fixture", { credentialMode: "api-key" }));
+  const firstDone = first.events.findLast(event => event.kind === "done");
+  assert.equal(firstDone?.isError, false, first.body);
+  assert.match(first.body, /"text":"first"/);
+  const sessionId = firstDone.sessionId;
+  const saved = await loadConversation(sessionId);
+  assert.equal(saved.inferenceRouteId, "chat-key:claude");
+  setLocalEncryptedSecret("ANTHROPIC_API_KEY", "synthetic-fixture-two");
+  const resumed = await readSse(await send("resume fixture", { sessionId }));
+  assert.match(resumed.body, /"text":"replacement"/);
+  assert.doesNotMatch(JSON.stringify(await loadConversation(sessionId)) + first.body + resumed.body, /synthetic-fixture-(one|two)/);
+  saveVaultMap({ ANTHROPIC_API_KEY: { storage: "encrypted", scope: ["other"] } });
+  const revoked = await readSse(await send("revoked fixture", { sessionId }));
+  assert.equal(revoked.events.find(event => event.kind === "error")?.code, "harness_auth_configuration_required", revoked.body);
+  saveVaultMap({ ANTHROPIC_API_KEY: { storage: "encrypted", scope: ["sage"] } });
+  const account = await readSse(await send("explicit runtime fixture", { sessionId, credentialMode: "runtime" }));
+  assert.match(account.body, /runtime receipt/);
+  assert.equal((await loadConversation(sessionId)).inferenceRouteId, "native:pinned:claude");
+  deleteLocalEncryptedSecret("ANTHROPIC_API_KEY");
+  const removed = await readSse(await send("removed fixture", { sessionId, credentialMode: "api-key" }));
+  assert.equal(removed.events.find(event => event.kind === "error")?.code, "harness_auth_configuration_required", removed.body);
+
   console.log("route-claude-usage-limit.integration.test.ts OK");
 } finally {
+  for (const [name, value] of Object.entries(vaultEnv)) {
+    if (value === undefined) delete process.env[name];
+    else process.env[name] = value;
+  }
   if (previousTestMode === undefined) delete process.env.CLAUDE_USAGE_LIMIT_TEST_MODE;
   else process.env.CLAUDE_USAGE_LIMIT_TEST_MODE = previousTestMode;
   process.env.COVEN_HOME = previousHome;

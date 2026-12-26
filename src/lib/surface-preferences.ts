@@ -88,7 +88,6 @@ export function readLegacySurfacePreferences(storage: Pick<Storage, "getItem"> |
     if (value !== null) values[preferenceKey] = value;
   };
   copy("cave:board:viewMode", "board.viewMode");
-  copy("cave:board:groupBy", "board.groupBy");
   copy("cave:board:ganttGroup", "board.ganttGroup");
   const lastSelectedFamiliar = read("cave:agents.lastSelected");
   if (lastSelectedFamiliar !== null) {

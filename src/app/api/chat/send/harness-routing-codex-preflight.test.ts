@@ -10,8 +10,8 @@ assert.match(
 );
 assert.match(
   route,
-  /const availability =[\s\S]*?runner: localPlan\.runner,[\s\S]*?command: localPlan\.command,[\s\S]*?env: localPlan\.env,[\s\S]*?const command = openCodeLaunchCommand[\s\S]*?command: localPlan\.command,[\s\S]*?args: \[\.\.\.localPlan\.fixedArgs, \.\.\.spawnArgs\],[\s\S]*?env: localPlan\.env/,
-  "the Codex child reuses the command and environment preflight inspected",
+  /const availability =[\s\S]*?runner: localPlan\.runner,[\s\S]*?command: localPlan\.command,[\s\S]*?env: localPlan\.env,[\s\S]*?const command = openCodeLaunchCommand[\s\S]*?command: localPlan\.command,[\s\S]*?args: \[\.\.\.localPlan\.fixedArgs, \.\.\.spawnArgs\],[\s\S]*?let launchEnv = localPlan\.env;[\s\S]*?const spawnOptions = \{[\s\S]*?env: launchEnv,/,
+  "the Codex child starts from the preflight command and environment before applying the selected authentication mode",
 );
 assert.match(
   route,

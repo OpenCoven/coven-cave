@@ -1004,7 +1004,7 @@ test("the ACL probe is spawned without this process's environment", async () => 
   const ALLOWED = new Set(["NODE_ENV", "SystemRoot", "windir", "PATHEXT", "TEMP", "TMP"]);
   const blocks: [string, RegExp][] = [
     ["src/lib/server/client-v1/path-ownership.ts", /function windowsProbeEnv\([\s\S]*?\n}/],
-    ["server.ts", /const probeEnv: NodeJS\.ProcessEnv = \{[\s\S]*?\n {2}\};/],
+    ["src/lib/server/standalone-client-v1-discovery.ts", /const probeEnv: NodeJS\.ProcessEnv = \{[\s\S]*?\n {2}\};/],
   ];
   for (const [file, pattern] of blocks) {
     const source = await readFile(resolve(process.cwd(), file), "utf8");

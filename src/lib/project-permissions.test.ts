@@ -165,6 +165,7 @@ try {
 
   assert.equal(requiredAccessLevel("file-write"), "write", "file-write demands write");
   assert.equal(requiredAccessLevel("shell"), "write", "shell demands write");
+  assert.equal(requiredAccessLevel("project-sources"), "write", "project sources are for Full access only");
   for (const surface of ["chat", "session-launch", "file-browse", "file-read", "project-api", "mobile", "project-picker"]) {
     assert.equal(requiredAccessLevel(surface), "read", `${surface} demands only read`);
   }
@@ -190,6 +191,12 @@ try {
   assert.deepEqual(migrated.accessGroups, [], "v1 file gains an empty accessGroups list");
   assert.equal(migrated.projectGrants[0]?.access, "write", "v1 grants are stamped write on load");
   await assertProjectAccess({ familiarId: "old" }, "cave", "file-write");
+  for (const invalid of ["{", JSON.stringify({ projectGrants: null })]) {
+    await writeRaw(v1Path, invalid);
+    await assert.rejects(loadProjectPermissions);
+    await assert.rejects(grantProjectToFamiliar({ familiarId: "old", projectId: "cave", source: "human" }));
+    assert.equal(await (await import("node:fs/promises")).readFile(v1Path, "utf8"), invalid);
+  }
   process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = path.join(tmp, "permissions.json");
 
   await grantProjectToFamiliar({ familiarId: "quill", projectId: "docs", source: "human", access: "read" });

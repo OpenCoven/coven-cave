@@ -131,7 +131,12 @@ assert.match(flow, /meta\.sourceCursor/, "freshness footer present");
 assert.match(flow, /searchParams.*proposal|get\("proposal"\)/, "a deep-linked proposal id selects its row");
 
 // chrome: breadcrumb back through Weaves to Memories
-assert.match(chrome, /href="\/weaves"/, "proposal decisions breadcrumb back to Weaves");
+assert.match(chrome, /weavesHref = "\/weaves"/, "proposal decisions breadcrumb back to Weaves");
+// #6746: the way back carries the weave and thread the operator came from,
+// re-parsed so only Weaves' own keys survive.
+assert.match(flow, /weavesHrefFrom\(searchParams\.get\("from"\)\)/, "back links restore the Weaves state");
+assert.match(flow, /const searchParams = useSearchParams\(\)/, "the deep link is read through the router, not a stale window.location");
+assert.match(chrome, /href=\{weavesHref\}/, "every way back to Weaves uses the carried href");
 assert.match(chrome, /MEMORIES_HREF = "\/\?mode=grimoire"/, "proposal decisions preserve the Memories parent path");
 
 // page: never applies edits itself, daemon re-validates

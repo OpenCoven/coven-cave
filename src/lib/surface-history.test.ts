@@ -1,17 +1,15 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import {
-  CHAT_SESSION_LEVEL,
   canMoveSurfaceHistory,
   moveSurfaceHistory,
   recordSurfaceHistory,
-  registerSurfaceHistoryDelegate,
-  registerSurfaceHistoryGate,
   registerSurfaceHistoryLevel,
   resetSurfaceHistoryForTest,
   subscribeSurfaceHistory,
-  surfaceHistoryGateOpen,
-  surfaceHistoryJournalForTest,
 } from "./surface-history";
+
+// The window's own history: what tabs, sections and filters record through.
+// Pages, chats and browser entries are covered in navigation-history.test.ts.
 
 afterEach(() => resetSurfaceHistoryForTest());
 
@@ -22,7 +20,7 @@ function level(id: string) {
   return { id, applied, unregister };
 }
 
-describe("surface history journal", () => {
+describe("tabs, sections and filters", () => {
   it("reports nothing movable when nothing was recorded", () => {
     expect(canMoveSurfaceHistory(-1)).toBe(false);
     expect(canMoveSurfaceHistory(1)).toBe(false);
@@ -30,8 +28,7 @@ describe("surface history journal", () => {
   });
 
   it("steps back the most recent move, across levels", () => {
-    // The reason this is one journal and not a stack per level: Back must undo
-    // what the user did last, not whichever level is consulted first.
+    // Back must undo what the person did last, not whichever level comes first.
     const tab = level("board:tab");
     const filter = level("board:filter");
     recordSurfaceHistory("board:filter", "all", "mine");
@@ -60,15 +57,15 @@ describe("surface history journal", () => {
     expect(canMoveSurfaceHistory(1)).toBe(false);
   });
 
-  it("truncates the forward trail when a new move is recorded", () => {
-    level("board:tab");
+  it("drops the forward trail when a new move is recorded", () => {
+    const tab = level("board:tab");
     recordSurfaceHistory("board:tab", "tasks", "queue");
     recordSurfaceHistory("board:tab", "queue", "archive");
     moveSurfaceHistory(-1);
     recordSurfaceHistory("board:tab", "queue", "shipped");
-
     expect(canMoveSurfaceHistory(1)).toBe(false);
-    expect(surfaceHistoryJournalForTest().entries).toHaveLength(2);
+    moveSurfaceHistory(-1);
+    expect(tab.applied).toEqual(["queue", "queue"]);
   });
 
   it("ignores a move to the value already showing", () => {
@@ -77,176 +74,95 @@ describe("surface history journal", () => {
     expect(canMoveSurfaceHistory(-1)).toBe(false);
   });
 
-  it("drops a level's entries when it unmounts, and pulls the cursor back", () => {
-    const chat = level("chat:scope");
-    recordSurfaceHistory("chat:scope", "conversation", "projects");
-    recordSurfaceHistory("chat:scope", "projects", "canvas");
-    expect(canMoveSurfaceHistory(-1)).toBe(true);
-
-    // Leaving Chat unmounts the strip. Back must fall through to the mode
-    // history rather than trying to restore a surface that is gone.
-    chat.unregister();
-    expect(canMoveSurfaceHistory(-1)).toBe(false);
-    expect(canMoveSurfaceHistory(1)).toBe(false);
-    expect(surfaceHistoryJournalForTest().entries).toHaveLength(0);
-  });
-
-  it("keeps other levels' entries when one unmounts", () => {
-    const board = level("board:tab");
-    const chat = level("chat:scope");
-    recordSurfaceHistory("board:tab", "tasks", "queue");
-    recordSurfaceHistory("chat:scope", "conversation", "projects");
-
-    chat.unregister();
-    expect(moveSurfaceHistory(-1)).toBe(true);
-    expect(board.applied).toEqual(["tasks"]);
-  });
-
   it("keeps a remount's registration when the previous cleanup runs late", () => {
-    const first = registerSurfaceHistoryLevel({ id: "chat:scope", apply: () => {} });
+    const first = registerSurfaceHistoryLevel({ id: "board:tab", apply: () => {} });
     const applied: unknown[] = [];
-    registerSurfaceHistoryLevel({ id: "chat:scope", apply: (v) => applied.push(v) });
-    // React can run the previous effect's cleanup after the replacement
-    // registered. Dropping the entry here would silently disable the level.
+    registerSurfaceHistoryLevel({ id: "board:tab", apply: (v) => applied.push(v) });
     first();
-
-    recordSurfaceHistory("chat:scope", "conversation", "projects");
+    recordSurfaceHistory("board:tab", "tasks", "queue");
     expect(moveSurfaceHistory(-1)).toBe(true);
-    expect(applied).toEqual(["conversation"]);
+    expect(applied).toEqual(["tasks"]);
   });
 
-  describe("coalescing", () => {
-    it("collapses a burst on one level into a single entry", () => {
+  it("collapses a burst on one level, and only on that level", () => {
+    const filter = level("gh:filter");
+    level("gh:tab");
+    recordSurfaceHistory("gh:tab", "a", "b", 700);
+    recordSurfaceHistory("gh:filter", "all", "pr", 700);
+    recordSurfaceHistory("gh:filter", "pr", "issue", 700);
+    recordSurfaceHistory("gh:filter", "issue", "review", 700);
+    expect(moveSurfaceHistory(-1)).toBe(true);
+    expect(filter.applied).toEqual(["all"]);
+    expect(canMoveSurfaceHistory(-1)).toBe(true);
+    expect(moveSurfaceHistory(-1)).toBe(true);
+    expect(canMoveSurfaceHistory(-1)).toBe(false);
+  });
+
+  it("tells subscribers after a move, and stays quiet when nothing moved", () => {
+    // The shell enables the arrows from these flags.
+    level("a");
+    recordSurfaceHistory("a", 1, 2);
+    const listener = vi.fn();
+    const stop = subscribeSurfaceHistory(listener);
+    moveSurfaceHistory(-1);
+    expect(listener).toHaveBeenCalledTimes(1);
+    expect(moveSurfaceHistory(-1)).toBe(false);
+    expect(listener).toHaveBeenCalledTimes(1);
+    stop();
+    moveSurfaceHistory(1);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  // #7204, findings 5-8. Each of these failed against the journal it replaced.
+  describe("issue 7204", () => {
+    afterEach(() => vi.useRealTimers());
+
+    const backs = () => {
+      let count = 0;
+      while (count < 50_000 && moveSurfaceHistory(-1)) count += 1;
+      return count;
+    };
+
+    it("coalesces by elapsed milliseconds, not by number of moves", () => {
+      vi.useFakeTimers({ now: 1_000 });
       const filter = level("gh:filter");
       recordSurfaceHistory("gh:filter", "all", "pr", 700);
+      vi.advanceTimersByTime(1_600);
       recordSurfaceHistory("gh:filter", "pr", "issue", 700);
+      vi.advanceTimersByTime(1_600);
       recordSurfaceHistory("gh:filter", "issue", "review", 700);
 
-      expect(surfaceHistoryJournalForTest().entries).toHaveLength(1);
-      expect(moveSurfaceHistory(-1)).toBe(true);
-      // Back lands where the burst started, not one chip earlier.
-      expect(filter.applied).toEqual(["all"]);
+      expect(backs()).toBe(3);
+      expect(filter.applied).toEqual(["issue", "pr", "all"]);
     });
 
-    it("does not coalesce across levels", () => {
+    it("leaves nothing behind when a burst ends where it began", () => {
       level("gh:filter");
-      level("gh:tab");
       recordSurfaceHistory("gh:filter", "all", "pr", 700);
-      recordSurfaceHistory("gh:tab", "a", "b", 700);
-      expect(surfaceHistoryJournalForTest().entries).toHaveLength(2);
+      recordSurfaceHistory("gh:filter", "pr", "all", 700);
+      expect(canMoveSurfaceHistory(-1)).toBe(false);
     });
 
-    it("does not coalesce a tab strip, where every pick is a destination", () => {
-      level("chat:scope");
-      recordSurfaceHistory("chat:scope", "conversation", "projects");
-      recordSurfaceHistory("chat:scope", "projects", "canvas");
-      expect(surfaceHistoryJournalForTest().entries).toHaveLength(2);
+    it("keeps at most 100 places", () => {
+      level("board:tab");
+      for (let i = 0; i < 20_100; i += 1) recordSurfaceHistory("board:tab", i, i + 1);
+      expect(backs()).toBe(99);
     });
-  });
 
-  describe("delegates", () => {
-    /** A stack-owning level, like the browser pane's per-tab page history. */
-    function delegate(id: string, depth: number) {
-      const state = { idx: depth, moves: [] as number[] };
-      registerSurfaceHistoryDelegate({
-        id,
-        canMove: (d) => (d === -1 ? state.idx > 0 : false),
-        move: (d) => {
-          if (d === -1 && state.idx > 0) {
-            state.idx -= 1;
-            state.moves.push(d);
-            return true;
-          }
-          return false;
+    it("moves on when a surface fails to restore, instead of sticking", () => {
+      const applied: unknown[] = [];
+      registerSurfaceHistoryLevel({ id: "good", apply: (v) => applied.push(v) });
+      registerSurfaceHistoryLevel({
+        id: "bad",
+        apply: () => {
+          throw new Error("this surface cannot restore");
         },
       });
-      return state;
-    }
-
-    it("takes the press before the journal, then falls through at its root", () => {
-      const pane = delegate("browser:page", 1);
-      const tabs = level("browser:tab");
-      recordSurfaceHistory("browser:tab", "a", "b");
-
-      // Pane-first: the embedded page is what Back means in this surface.
+      recordSurfaceHistory("good", 1, 2);
+      recordSurfaceHistory("bad", "a", "b");
+      expect(() => moveSurfaceHistory(-1)).not.toThrow();
       expect(moveSurfaceHistory(-1)).toBe(true);
-      expect(pane.moves).toEqual([-1]);
-      expect(tabs.applied).toEqual([]);
-
-      // Root of the pane stack — now the press reaches the journal.
-      expect(moveSurfaceHistory(-1)).toBe(true);
-      expect(tabs.applied).toEqual(["a"]);
-    });
-
-    it("reports canMove through the delegate", () => {
-      const pane = delegate("browser:page", 1);
-      expect(canMoveSurfaceHistory(-1)).toBe(true);
-      pane.idx = 0;
-      expect(canMoveSurfaceHistory(-1)).toBe(false);
-    });
-
-    it("unregisters on cleanup", () => {
-      const unregister = registerSurfaceHistoryDelegate({
-        id: "browser:page",
-        canMove: () => true,
-        move: () => true,
-      });
-      expect(canMoveSurfaceHistory(-1)).toBe(true);
-      unregister();
-      expect(canMoveSurfaceHistory(-1)).toBe(false);
-    });
-  });
-
-  describe("gates", () => {
-    it("treats an ungated level as reachable", () => {
-      expect(surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)).toBe(true);
-    });
-
-    it("honours a registered gate, and forgets it on cleanup", () => {
-      let scope = "projects";
-      const unregister = registerSurfaceHistoryGate(
-        CHAT_SESSION_LEVEL,
-        () => scope === "conversation",
-      );
-      expect(surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)).toBe(false);
-      scope = "conversation";
-      expect(surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)).toBe(true);
-      unregister();
-      expect(surfaceHistoryGateOpen(CHAT_SESSION_LEVEL)).toBe(true);
-    });
-  });
-
-  describe("subscribers", () => {
-    it("notifies after a traversal", () => {
-      // The shell disables Back/Forward off these flags. Without a notify here
-      // the Forward button stayed dead after the first Back.
-      level("a");
-      recordSurfaceHistory("a", 1, 2);
-      const listener = vi.fn();
-      subscribeSurfaceHistory(listener);
-      moveSurfaceHistory(-1);
-      expect(listener).toHaveBeenCalledTimes(1);
-    });
-
-    it("stays quiet when nothing moved", () => {
-      const listener = vi.fn();
-      subscribeSurfaceHistory(listener);
-      expect(moveSurfaceHistory(-1)).toBe(false);
-      expect(listener).not.toHaveBeenCalled();
-    });
-
-    it("notifies on record, registration, and unregistration", () => {
-      const listener = vi.fn();
-      const unsubscribe = subscribeSurfaceHistory(listener);
-      const a = level("a");
-      expect(listener).toHaveBeenCalledTimes(1);
-      recordSurfaceHistory("a", 1, 2);
-      expect(listener).toHaveBeenCalledTimes(2);
-      a.unregister();
-      expect(listener).toHaveBeenCalledTimes(3);
-      unsubscribe();
-      recordSurfaceHistory("a", 2, 3);
-      expect(listener).toHaveBeenCalledTimes(3);
+      expect(applied).toEqual([1]);
     });
   });
 });

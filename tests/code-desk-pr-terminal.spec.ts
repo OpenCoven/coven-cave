@@ -274,21 +274,98 @@ test.describe("Coding Desk PR tab and terminal (#5795)", () => {
     const rail = await openPrTab(page);
     // The composer's branch chip listens for this to read the PR again (item 22).
     await page.evaluate(() => {
-      const w = window as unknown as { __prChanged: number };
+      const w = window as unknown as { __prChanged: number; __chipAtMerge?: string | null };
       w.__prChanged = 0;
       window.addEventListener("cave:branch-pr-changed", () => (w.__prChanged += 1));
+      // The header chip is read in the same DOM update the merged notice
+      // lands in (#6913): it used to say "open" while the tab said merged.
+      const observer = new MutationObserver(() => {
+        const notices = document.querySelectorAll('[data-testid="code-review-rail"] [role="status"]');
+        if (![...notices].some((node) => node.textContent?.includes("PR #7 squash-merged."))) return;
+        w.__chipAtMerge = document.querySelector('[data-testid="code-desk-pr"]')?.getAttribute("data-state") ?? null;
+        observer.disconnect();
+      });
+      observer.observe(document.body, { subtree: true, childList: true, characterData: true });
     });
+    const chip = page.getByTestId("code-desk-pr");
+    await expect(chip).toHaveAttribute("data-state", "open");
+    // An open PR takes a review.
+    await expect(rail.getByRole("textbox", { name: "Review comment" })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Comment", exact: true })).toBeVisible();
+    await expect(rail.getByRole("button", { name: "Approve", exact: true })).toBeVisible();
     await rail.getByRole("button", { name: "Squash merge" }).click();
     await rail.getByRole("button", { name: "Confirm squash merge" }).click();
     await expect(rail.getByRole("status").filter({ hasText: "PR #7 squash-merged." })).toBeVisible();
     expect(await page.evaluate(() => (window as unknown as { __prChanged: number }).__prChanged)).toBe(1);
+    expect(
+      await page.evaluate(() => (window as unknown as { __chipAtMerge?: string | null }).__chipAtMerge),
+      "the header chip says merged in the same render as the tab (#6913)",
+    ).toBe("merged");
     // The sessions poll still says "open"; the tab knows better.
     await expect(rail.getByText("merged", { exact: true })).toBeVisible();
     await expect(rail.getByRole("button", { name: /Squash merge/ })).toHaveCount(0);
+    // A merged PR takes no review (#6913).
+    await expect(rail.getByRole("textbox", { name: "Review comment" })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     await page.waitForTimeout(1500);
     await expect(rail.getByText("PR #7 squash-merged.")).toBeVisible();
     await expect(rail.getByRole("button", { name: /Squash merge/ })).toHaveCount(0);
+    await expect(chip).toHaveAttribute("data-state", "merged");
+    await expect(chip).toContainText("merged");
+    await expect(rail.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
     expect(posts.filter((post) => post.path.endsWith("/merge"))).toHaveLength(1);
+  });
+
+  test("18b. a closed PR offers no review actions", async ({ page }) => {
+    await base(page, [
+      { ...NEWEST, pullRequest: { repo: "acme/alpha", number: 7, url: "https://github.com/acme/alpha/pull/7", state: "closed", attribution: "branch" } },
+      OLDER,
+    ]);
+    await githubMocks(page, {
+      checks: () => ({ ok: true, authed: true, sha: SHA("a"), rollup: "passing", runs: [run("ci")], statuses: [] }),
+    });
+    const rail = await openPrTab(page);
+    await expect(rail.getByText("closed", { exact: true })).toBeVisible();
+    await expect(rail.getByRole("link", { name: "Open on GitHub" })).toBeVisible();
+    await expect(rail.getByRole("textbox", { name: "Review comment" })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Comment", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: "Approve", exact: true })).toHaveCount(0);
+    await expect(rail.getByRole("button", { name: /Squash merge/ })).toHaveCount(0);
+  });
+
+  test("18c. the review rail's tab strip stays on one line at 1280px", async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await base(page);
+    await githubMocks(page, {
+      checks: () => ({ ok: true, authed: true, sha: SHA("a"), rollup: "passing", runs: [run("ci")], statuses: [] }),
+    });
+    const rail = await openPrTab(page);
+    const full = rail.getByRole("button", { name: "Full PR view" });
+    await expect(full).toBeVisible();
+    // "Full PR view" sits in the strip like a tab (#6913): it had no rule,
+    // rendered at body size and wrapped to two lines.
+    const tabBox = (await rail.getByRole("tab", { name: "Pull request" }).boundingBox())!;
+    const fullBox = (await full.boundingBox())!;
+    expect(Math.abs(fullBox.height - tabBox.height), "Full PR view is one line, as tall as a tab").toBeLessThanOrEqual(1);
+    expect(Math.abs(fullBox.y - tabBox.y), "Full PR view sits on the tabs' line").toBeLessThanOrEqual(1);
+    const fonts = await page.evaluate(() => {
+      const tab = document.querySelector('[data-testid="code-review-rail"] [role="tab"]');
+      const button = document.querySelector('[data-testid="code-review-rail"] .code-rail__full');
+      return [tab && getComputedStyle(tab).fontSize, button && getComputedStyle(button).fontSize];
+    });
+    expect(fonts[1], "Full PR view takes the tabs' type size").toBe(fonts[0]);
+    const strip = await rail.locator(".code-rail__bar").evaluate((bar) => ({
+      overflow: bar.scrollWidth - bar.clientWidth,
+      tops: [...bar.children]
+        .filter((child) => !child.classList.contains("code-rail__spacer"))
+        .map((child) => {
+          const box = child.getBoundingClientRect();
+          return Math.round(box.top + box.height / 2);
+        }),
+    }));
+    expect(strip.overflow, "nothing in the strip spills past the rail").toBeLessThanOrEqual(0);
+    expect(Math.max(...strip.tops) - Math.min(...strip.tops), "the strip is one line").toBeLessThanOrEqual(2);
   });
 
   test("19. a failing commit status is listed and counted, and the full PR view's gate holds", async ({ page }) => {

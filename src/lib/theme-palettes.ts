@@ -38,8 +38,8 @@ export const THEME_META: Record<ThemeId, ThemeMeta> = {
   coven: {
     name: "Coven",
     description: "Lavender-inked grimoire. The house default; mind the runes.",
-    hue: 291, accentDark: "#9386d0", accentLight: "#6859ac",
-    bgDark: "#121212", bgLight: "#f5f5f5",
+    hue: 291, accentDark: "#b3a7e6", accentLight: "#5d4d9f",
+    bgDark: "#131313", bgLight: "#f7f6f8",
   },
   ember: {
     name: "Vintage Paper",

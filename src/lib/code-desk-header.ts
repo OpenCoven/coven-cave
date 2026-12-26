@@ -89,12 +89,22 @@ export function codeDeskDiff(
     : null;
 }
 
-export function codeDeskIdentity(row: SessionRow, live?: CodeDeskLiveChanges | null): CodeDeskIdentity {
+/**
+ * `mergedPrKey` is the PR the desk merged, `repo#number` (#6913): the sessions
+ * poll can say "open" for a while after, and the chip read "#7 open" beside a
+ * Pull request tab that said merged. The tab's override wins here too.
+ */
+export function codeDeskIdentity(
+  row: SessionRow,
+  live?: CodeDeskLiveChanges | null,
+  mergedPrKey?: string | null,
+): CodeDeskIdentity {
   const activityKind = codeSessionActivity(row);
   const branchName = codeSessionBranch(row);
   const pr = row.pullRequest ?? null;
   const diff = codeDeskDiff(row.diff, live);
-  const prState = codeDeskPrState(pr);
+  const mergedHere = Boolean(pr && mergedPrKey && pr.number != null && mergedPrKey === `${pr.repo}#${pr.number}`);
+  const prState = mergedHere ? "merged" : codeDeskPrState(pr);
   return {
     activity: { kind: activityKind, ...CODE_DESK_ACTIVITY[activityKind] },
     branch: branchName ? { name: branchName, worktree: Boolean(row.git?.isWorktree) } : null,

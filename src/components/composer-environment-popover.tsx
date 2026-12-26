@@ -10,16 +10,17 @@ import "@/styles/composer-environment-popover.css";
 //   ⇄ Changes                 +128 −42
 //   🖥 Local                   · wt-name
 //   ⎇ fix/some-branch                ▸
-//   ◦ Commit or push
+//   ◦ Commit…
 //   ⑂ Create pull request / Pull request #N
 //
 // Design constraints:
 // - No fetch here. The data is the composer chip's own hooks (useChangesSummary
 //   through the shared /api/changes gate, useBranchPr), passed in as props.
 // - Rows LAUNCH existing surfaces instead of duplicating them: Changes /
-//   Commit / Create-PR dispatch "cave:changes-open" through the caller's
-//   onOpenChanges (the code rail's Changes tab owns the diff list, commit
-//   composer and PR form); the Branch row chains into the shared branch list
+//   Create-PR dispatch "cave:changes-open" through the caller's onOpenChanges
+//   (the code rail's Changes tab owns the whole-tree list and the PR form);
+//   Commit opens the stage-and-commit sheet (#7104) through onOpenCommit; the
+//   Branch row chains into the shared branch list
 //   on the same anchor via onOpenBranchMenu.
 // - Each outbound row closes the popover first, then acts, so a chained
 //   menu's open state wins the batch over this close (runtime → model parity).
@@ -72,6 +73,8 @@ type Props = {
   pr: EnvPanelPr | null;
   onOpenPr: (url: string) => void;
   onOpenChanges: () => void;
+  /** Opens the sheet that stages and commits (#7104). */
+  onOpenCommit: () => void;
   onOpenBranchMenu: () => void;
   /** Re-reads the summary (the "Retry" action when it couldn't load). */
   onReload?: () => void;
@@ -105,6 +108,7 @@ export function ComposerEnvironmentPopover({
   pr,
   onOpenPr,
   onOpenChanges,
+  onOpenCommit,
   onOpenBranchMenu,
   onReload,
 }: Props) {
@@ -207,10 +211,10 @@ export function ComposerEnvironmentPopover({
             <PopoverItem
               semantic="button"
               icon="ph:git-commit"
-              title="Open the Changes panel to commit or push"
-              onSelect={() => closeThen(onOpenChanges)}
+              title="Choose files, write a message and commit them"
+              onSelect={() => closeThen(onOpenCommit)}
             >
-              Commit or push
+              Commit…
             </PopoverItem>
             <PopoverItem
               semantic="button"

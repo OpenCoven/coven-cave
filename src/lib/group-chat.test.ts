@@ -72,7 +72,7 @@ test("tool requests are visible and counted once across execution and replay", (
     reply = applyGroupEvent(reply, { kind: "tool_use", id: "one", name: "read", status });
   }
   assert.deepEqual(reply.toolCalls, ["read"]);
-  assert.equal(reply.activity, "read · Outcome unknown");
+  assert.equal(reply.activity, "read · No result reported");
 });
 
 test("applyGroupEvent: session captures the session id", () => {

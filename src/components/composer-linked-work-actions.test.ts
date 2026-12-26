@@ -73,7 +73,7 @@ assert.match(
 );
 assert.match(
   source,
-  /onSelect=\{\(\) => \{\s*onCloseMenu\?\.\(\);\s*openExternalUrl\(item\.url\);/,
+  /onSelect=\{\(\) => \{\s*onCloseMenu\?\.\(\);\s*openChatLink\(item\.url\);/,
   "opening GitHub context should close the parent menu first",
 );
 assert.match(

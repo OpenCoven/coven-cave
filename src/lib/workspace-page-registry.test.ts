@@ -76,7 +76,7 @@ test("literal definitions classify palette and status context explicitly", () =>
   assert.equal(workspacePageDefinition("marketplace")?.palette, "secondary");
   assert.equal(workspacePageDefinition("browser")?.palette, "primary");
   assert.equal(workspacePageDefinition("home")?.statusContext, "persistent");
-  assert.equal(workspacePageDefinition("inbox")?.statusContext, "persistent");
+  assert.equal(workspacePageDefinition("inbox")?.statusContext, "contextual");
   assert.equal(workspacePageDefinition("settings")?.statusContext, "contextual");
   assert.equal(workspacePageDefinition("memory")?.statusContext, "hidden");
   assert.equal(workspacePageDefinition("terminal")?.statusContext, "hidden");
@@ -107,4 +107,18 @@ test("legacy Home addresses resolve to Chat without a discoverable Home page", (
   assert.equal(legacy.nav, "hidden");
   assert.equal(legacy.palette, "hidden");
   assert.equal(workspacePageKey(legacy), workspacePageKey(chat));
+});
+
+test("surfaces that draw their own visible h1 own the page heading (#6781)", () => {
+  // The shell names every other surface with a visually hidden h1. Memories,
+  // Routines and the Chats list draw a visible one, so the shell steps aside
+  // for them while the surface holds a claim (see page-heading.tsx).
+  const owners = new Set(["chat", "home", "grimoire", "inbox"]);
+  for (const id of BUILT_IN_WORKSPACE_PAGE_IDS) {
+    const definition = workspacePageDefinition(id);
+    assert.ok(definition);
+    assert.equal(definition.heading, owners.has(id) ? "surface" : "shell", `${id} heading owner`);
+  }
+  assert.equal(workspacePageDefinition("surface:research")?.heading, "shell");
+  assert.equal(workspacePageDefinition("home")?.heading, workspacePageDefinition("chat")?.heading);
 });

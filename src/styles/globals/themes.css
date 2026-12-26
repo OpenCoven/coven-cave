@@ -180,14 +180,7 @@
   white-space: nowrap;
 }
 .vault-btn:hover { color: var(--text-primary); background: var(--bg-hover); }
-.vault-btn--primary {
-  background: var(--accent-presence);
-  border-color: var(--accent-presence);
-  color: var(--text-primary);
-}
-.vault-btn--primary:hover {
-  background: color-mix(in oklch, var(--accent-presence) 88%, white);
-}
+/* .vault-btn--primary is painted by the shared quiet primary (primitives.css). */
 .vault-btn--primary:disabled { opacity: 0.5; cursor: default; }
 
 .vault-err {
@@ -204,7 +197,8 @@
 }
 
 /* ============================================================
-   Theme palettes — preset themes (Coven default lives in :root).
+   Theme palettes — preset themes. The shared base is :root in
+   foundations.css, and the default Coven palette has its own blocks there.
    Each theme ships a DARK and a LIGHT palette. Hue is held constant
    per theme; chroma is low on surfaces and saved for the accent.
    Border / input / text-muted derive from --foreground (set in :root)

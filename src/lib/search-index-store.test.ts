@@ -78,7 +78,7 @@ assert.notEqual(
   const again = await openSearchIndex(file);
   assert.equal(again.documentCount(), 0);
   again.close();
-  assert.equal(SEARCH_INDEX_SCHEMA_VERSION, 1);
+  assert.equal(SEARCH_INDEX_SCHEMA_VERSION, 2);
 }
 
 // A symlinked path is a redirection of where we write. Refuse, do not follow.

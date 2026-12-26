@@ -407,9 +407,8 @@ request"). The surfaces offer only what GitHub accepts:
   gives the reason and offers the proposal's text as a review comment instead.
   An unknown answer keeps the verdict.
 
-**Automatic review when marked ready is not built yet.** The trigger rules are
-pinned as a pure function, `planOwnPrAutoReviews` in
-`src/lib/own-pr-auto-review.ts`:
+**Automatic review when marked ready is not built yet.** When wired, the
+planned trigger rules are:
 
 - Turning it on records a baseline, so PRs that are already ready do not fire.
 - A PR fires when it goes from draft to ready, or when it first appears

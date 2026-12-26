@@ -9,13 +9,14 @@
 //    `gh pr view` enrichment) — GitHub-task lifecycle words never match.
 //  - Only fires on branch-attributed PR context: transcript-derived
 //    attribution (chat-pr-link.ts) is badge-only and never sweeps.
-//  - Never touches rows that look like they may still be doing work.
+//  - Never touches rows that look like they may still be doing work, or that
+//    are waiting on a person.
 //  - One-shot per (session, PR): a session the sweep already archived for a
 //    given PR is recorded in cave state (`mergedPrAutoArchived`), so summoning
 //    (unarchiving) it sticks — the sweep won't re-archive it for the same PR.
 //  - Honors the shared auto-archive opt-outs: keep-marked chats
-//    (`sessionKeep`, "never auto-archive") and chats inside an extension
-//    window (`sessionArchiveExtendedUntil` — explicit extensions and the
+//    (`sessionKeep`, "never auto-archive"), pinned chats and chats inside an
+//    extension window (`sessionArchiveExtendedUntil` — explicit extensions and the
 //    summon grace) are never swept.
 //  - Gated by the chat auto-archive policy: the Settings tab's master switch
 //    and `archiveOnPrMerge` toggle both must be on (see the sweep wiring).
@@ -23,7 +24,8 @@
 
 import {
   ACTIVE_SESSION_STATUSES,
-  underExtension,
+  heldByPerson,
+  waitingOnPerson,
   type AutoArchiveContext,
 } from "./chat-auto-archive.ts";
 import type { SessionPullRequestContext, SessionRow } from "@/lib/types";
@@ -33,12 +35,12 @@ export const MERGED_AUTO_ARCHIVE_DISABLE_ENV = "COVEN_CAVE_NO_MERGED_AUTO_ARCHIV
 export type MergedAutoArchiveRow = Pick<
   SessionRow,
   "id" | "status" | "archived_at" | "pullRequest"
->;
+> & Partial<Pick<SessionRow, "attention">>;
 
 /** Shared per-session opt-out state, same shape the policy sweep consumes. */
 export type MergedAutoArchiveContext = Pick<
   AutoArchiveContext,
-  "keep" | "extendedUntil" | "now"
+  "keep" | "pinned" | "extendedUntil" | "now"
 >;
 
 export type MergedAutoArchiveDecision = {
@@ -68,9 +70,9 @@ export function mergedChatAutoArchiveDecisions(
   const decisions: MergedAutoArchiveDecision[] = [];
   for (const row of rows) {
     if (row.archived_at) continue;
-    if (context.keep[row.id]) continue;
+    if (heldByPerson(context, row.id, context.now)) continue;
     if (ACTIVE_SESSION_STATUSES.has((row.status ?? "").toLowerCase())) continue;
-    if (underExtension(context.extendedUntil, row.id, context.now)) continue;
+    if (waitingOnPerson(row.attention)) continue;
     const pr = row.pullRequest;
     if (!pr || (pr.state ?? "").toLowerCase() !== "merged") continue;
     // Transcript-derived attribution is badge-only: a long-lived familiar

@@ -30,7 +30,7 @@ function gate() {
 function packagedLease(platform: "darwin" | "win32", terminateDirectRuns?: () => Promise<void>) {
   const source = readFileSync("server.ts", "utf8");
   const start = source.indexOf("const PACKAGED_CHILD_SHUTDOWN_BUDGET_MS");
-  const end = source.indexOf("// Recent-output ring replayed", start);
+  const end = source.indexOf("function parseCookies", start);
   expect(start).toBeGreaterThan(-1);
   expect(end).toBeGreaterThan(start);
   const stdin = Object.assign(new EventEmitter(), { resume: vi.fn() });
@@ -42,9 +42,17 @@ function packagedLease(platform: "darwin" | "win32", terminateDirectRuns?: () =>
     kill: vi.fn(),
     exit: vi.fn(),
   };
+  const sessions = new Map<string, { pty: { kill: () => void } }>();
+  const terminatePtySessions = () => {
+    for (const session of sessions.values()) {
+      try { session.pty.kill(); } catch { /* already exited */ }
+    }
+    sessions.clear();
+  };
   const sandbox = {
     process,
-    sessions: new Map(),
+    sessions,
+    terminatePtySessions,
     coordinateStartupWorkerShutdown,
     cleanupStandaloneClientV1Discovery: vi.fn(),
     console: { warn: vi.fn(), error: vi.fn() },
@@ -168,11 +176,11 @@ test("on Windows an unfinished drain exits unsuccessfully at the lease without c
 test("the watchdog is not installed without the packaged lease environment", () => {
   const source = readFileSync("server.ts", "utf8");
   const start = source.indexOf("const PACKAGED_CHILD_SHUTDOWN_BUDGET_MS");
-  const end = source.indexOf("// Recent-output ring replayed", start);
+  const end = source.indexOf("function parseCookies", start);
   const stdin = Object.assign(new EventEmitter(), { resume: vi.fn() });
   runInNewContext(transformSync(source.slice(start, end), { loader: "ts", format: "esm", target: "node24" }).code, {
     process: { platform: "win32", env: {}, stdin, pid: 1, kill: vi.fn(), exit: vi.fn() },
-    sessions: new Map(), coordinateStartupWorkerShutdown, cleanupStandaloneClientV1Discovery: vi.fn(),
+    sessions: new Map(), terminatePtySessions: vi.fn(), coordinateStartupWorkerShutdown, cleanupStandaloneClientV1Discovery: vi.fn(),
     console: { warn: vi.fn(), error: vi.fn() }, setTimeout, clearTimeout,
   });
   expect(stdin.resume).not.toHaveBeenCalled();

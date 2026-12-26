@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 
 const workspace = readFileSync(new URL("../components/workspace.tsx", import.meta.url), "utf8");
 const topBar = readFileSync(new URL("../components/top-bar.tsx", import.meta.url), "utf8");
-const familiarMenuBar = readFileSync(new URL("../components/familiar-menu-bar.tsx", import.meta.url), "utf8");
+const shell = readFileSync(new URL("../components/shell.tsx", import.meta.url), "utf8");
 const lazySurfaces = readFileSync(new URL("../components/lazy-surfaces.tsx", import.meta.url), "utf8");
 const indexStore = readFileSync(new URL("./search-index-store.ts", import.meta.url), "utf8");
 const rootLayout = (() => {
@@ -22,7 +22,7 @@ const rootLayout = (() => {
 // The root shell never statically imports the search engine modules. They
 // enter the client only through the palette (itself dynamic) or the server
 // API route.
-const shellSources = [workspace, topBar, familiarMenuBar, rootLayout].join("\n");
+const shellSources = [workspace, topBar, shell, rootLayout].join("\n");
 for (const moduleName of [
   "search-index-store",
   "search-coordinator",

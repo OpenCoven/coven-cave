@@ -254,8 +254,8 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /binding\.harness !== "grok" &&\s*binding\.harness !== "hermes" &&\s*\(\(await probeCovenCapability\(covenRunSupportsAddDir\)\) \?\? false\)/,
-  "Direct Grok and Hermes paths must not wait for an unrelated ready-plan-gated coven run --add-dir probe",
+  /binding\.harness !== "grok" &&\s*binding\.harness !== "agy" &&\s*binding\.harness !== "hermes" &&\s*\(\(await probeCovenCapability\(covenRunSupportsAddDir\)\) \?\? false\)/,
+  "Direct Grok, AGY and Hermes paths must not wait for an unrelated ready-plan-gated coven run --add-dir probe",
 );
 assert.match(
   chatRoute,

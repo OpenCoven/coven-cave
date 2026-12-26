@@ -58,7 +58,7 @@ assert.ok(workspaceSidebar.includes("renderProjectRows(rows)") && workspaceSideb
 assert.match(workspaceSidebar, /const sessionProjectById = useMemo\(\(\) => \{[\s\S]*?for \(const group of groups\)/, "recent-row project lookup derives from override-aware groups");
 assert.match(workspaceSidebar, /sessionProjectById\.get\(session\.id\)/, "recent rows pass project identity");
 assert.match(workspaceSidebar, /cnav__project-heading[\s\S]*?<ProjectAvatar name=\{name\} root=\{project\.projectRoot\} color=\{project\.projectColor\} size="sm"/, "renders ProjectAvatar tile in flat rows with the explicit project color");
-assert.match(workspaceSidebar, /<ul aria-label=\{name\}>/, "project lists remain accessible when the tile collapses");
+assert.match(workspaceSidebar, /<ul id=\{listId\} aria-label=\{name\}>/, "project lists remain accessible when the tile collapses");
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "should not render user plan footer");
 assert.doesNotMatch(workspaceSidebar, /cnav__group-name|cnav__group-meta|renderProjectGroup/, "the redundant project grouping branch is removed");
 // Quick actions are New chat alone: the Scheduled/Plugins icon chips and the
@@ -159,7 +159,7 @@ assert.match(workspace, /onNewChat=\{startWorkspaceChat\}/, "the sidebar delegat
 // Home is a destination row now, so its mobile dismissal rides the shared
 // onModeChange handler rather than a bespoke onNavigate callback.
 assert.match(workspace, /onModeChange=\{\(m\) => \{[\s\S]*?dismissNavMobile\(\);/, "sidebar destination taps dismiss the mobile nav drawer");
-assert.match(workspace, /onOpenUrl=\{\(url\) => \{[\s\S]*?dismissNavMobile\(\);[\s\S]*?openUrlInApp\(url\);[\s\S]*?\}\}/, "sidebar PR links dismiss the mobile nav drawer before opening");
+assert.match(workspace, /onOpenUrl=\{openChatLinkBeside\}/, "sidebar PR links dismiss the mobile nav drawer before opening");
 assert.match(workspace, /onOpenSettings=\{\(\) => \{[\s\S]*?dismissNavMobile\(\);[\s\S]*?nextRouter\.push\("\/settings"\);[\s\S]*?\}\}/, "chat sidebar settings dismisses the mobile nav drawer");
 assert.doesNotMatch(workspace, /hideThreadRail/, "ChatSurface shows its docked thread rail — suppressing it left the chat page with no list");
 assert.doesNotMatch(workspace, /const exitChatMode = useCallback/, "workspace should not keep an unused chat-exit helper");

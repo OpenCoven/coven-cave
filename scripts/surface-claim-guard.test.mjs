@@ -1,14 +1,14 @@
-// Tests for the surface-claim PreToolUse hook (scripts/surface-claim-guard.mjs).
+// Tests for the surface-claim PreToolUse and SessionEnd hooks (scripts/surface-claim-guard.mjs).
 // The hook must: record a session's claim on edited shared-checkout files, warn
 // on cross-session collisions, prune expired claims, canonicalise worktree paths, and —
 // above all — NEVER block or fail a tool (always exit 0, even on garbage input).
 
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, existsSync, symlinkSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const script = path.join(root, "scripts", "surface-claim-guard.mjs");
@@ -30,8 +30,14 @@ function runHook({ projectDir, sessionId, filePath, tool = "Edit" }) {
   return res;
 }
 
+const fixtures = [];
+process.on("exit", () => {
+  for (const dir of fixtures) rmSync(dir, { recursive: true, force: true });
+});
+
 function freshProject() {
   const dir = mkdtempSync(path.join(tmpdir(), "claim-guard-"));
+  fixtures.push(dir);
   mkdirSync(path.join(dir, ".claude"), { recursive: true });
   mkdirSync(path.join(dir, "src"), { recursive: true });
   return dir;
@@ -167,4 +173,89 @@ function readClaims(dir) {
   }
 }
 
+function endSession(dir, id, overrides = {}) {
+  const result = spawnSync(process.execPath, [script, "--session-end"], {
+    cwd: dir,
+    input: JSON.stringify({ hook_event_name: "SessionEnd", session_id: id, reason: "other", cwd: dir, ...overrides }),
+    env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    encoding: "utf8",
+  });
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout, "");
+}
+
+{
+  const dir = freshProject();
+  const linked = path.join(dir, ".worktrees", "unit");
+  mkdirSync(linked, { recursive: true });
+  const file = path.join(dir, ".claude", "claims.json");
+  endSession(dir, "owner");
+  assert.equal(existsSync(file), false);
+  runHook({ projectDir: linked, sessionId: "owner", filePath: path.join(linked, "test.ts") });
+  const ledger = readClaims(dir);
+  ledger.other = { started: "2020-01-01T00:00:00Z", surfaces: ["test.ts"], intent: "preserve" };
+  writeFileSync(file, JSON.stringify(ledger));
+  for (const id of [undefined, "", " ", "unknown", "_protocol", "__proto__", "absent", 3]) endSession(dir, id);
+  endSession(dir, "owner", { hook_event_name: "Stop" });
+  assert.equal(readFileSync(file, "utf8"), JSON.stringify(ledger));
+  const lock = path.join(dir, ".claude", ".claims.lock");
+  mkdirSync(lock);
+  endSession(linked, "owner");
+  assert.equal(readFileSync(file, "utf8"), JSON.stringify(ledger), "never steal a busy lock");
+  rmSync(lock, { recursive: true });
+  endSession(linked, "owner");
+  delete ledger.owner;
+  assert.deepEqual(readClaims(dir), ledger, "exit only removes its own claim, preserving even expired peers");
+  assert.equal(existsSync(path.join(linked, ".claude", "claims.json")), false);
+  endSession(dir, "other");
+  assert.equal(Object.hasOwn(readClaims(dir), "other"), false);
+  endSession(dir, "other");
+}
+
+{
+  const dir = freshProject();
+  const file = path.join(dir, ".claude", "claims.json");
+  for (const bad of ["{", "[]", "null", '{"owner":null}', '{"owner":{"surfaces":[3]}}']) {
+    writeFileSync(file, bad);
+    endSession(dir, "owner");
+    runHook({ projectDir: dir, sessionId: "editor", filePath: "file.ts" });
+    assert.equal(readFileSync(file, "utf8"), bad);
+  }
+  if (process.platform !== "win32") {
+    const other = freshProject();
+    runHook({ projectDir: other, sessionId: "owner", filePath: "file.ts" });
+    const original = readClaims(other);
+    rmSync(file);
+    symlinkSync(path.join(other, ".claude", "claims.json"), file);
+    endSession(dir, "owner");
+    assert.deepEqual(readClaims(dir), original);
+    rmSync(path.dirname(file), { recursive: true });
+    symlinkSync(path.join(other, ".claude"), path.dirname(file));
+    endSession(dir, "owner");
+    assert.deepEqual(readClaims(other), original);
+  }
+}
+
+{
+  const dir = freshProject();
+  const ids = Array.from({ length: 8 }, (_, i) => "s" + i);
+  for (const id of ids) runHook({ projectDir: dir, sessionId: id, filePath: "a.ts" });
+  await Promise.all(ids.map((id, i) => new Promise((resolve, reject) => {
+    const exit = i % 2 === 0;
+    const child = spawn(process.execPath, [script, ...(exit ? ["--session-end"] : [])], {
+      cwd: dir, env: { ...process.env, CLAUDE_PROJECT_DIR: dir },
+    });
+    child.on("error", reject);
+    child.on("close", (code) => code === 0 ? resolve() : reject(new Error("hook failed")));
+    child.stdin.end(JSON.stringify({ session_id: id, cwd: dir, ...(exit
+      ? { hook_event_name: "SessionEnd", reason: "other" }
+      : { hook_event_name: "PreToolUse", tool_input: { file_path: "b.ts" } }) }));
+  })));
+  const ledger = readClaims(dir);
+  for (const [i, id] of ids.entries()) assert.deepEqual(ledger[id]?.surfaces, i % 2 ? ["a.ts", "b.ts"] : undefined);
+}
+
+const settings = JSON.parse(readFileSync(path.join(root, ".claude", "settings.json"), "utf8"));
+assert.equal(settings.hooks.SessionEnd[0].hooks[0].command,
+  'node "$CLAUDE_PROJECT_DIR/scripts/surface-claim-guard.mjs" --session-end');
 console.log("surface-claim-guard.test.mjs passed");

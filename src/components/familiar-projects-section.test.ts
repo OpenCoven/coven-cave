@@ -30,11 +30,7 @@ assert.doesNotMatch(
 assert.doesNotMatch(surface, /ProjectsView/, "Chat does not mount the Projects console");
 assert.doesNotMatch(surface, /\{\s*id:\s*"projects",\s*label:\s*"Projects"\s*\}/, "Chat has no Projects tab");
 assert.doesNotMatch(surface, /startProjectChat/, "the console's unused new-chat bridge is gone with it");
-assert.match(
-  surface,
-  /const CHAT_SECTION_ITEMS[^=]*= \[\s*\{\s*id:\s*"conversation",\s*label:\s*"Chats"\s*\},?\s*\];/,
-  "Chats is the only Chat section",
-);
+assert.doesNotMatch(surface, /CHAT_SECTION_ITEMS|PageTabs/, "with one section left, Chat has no section tablist");
 assert.match(
   surface,
   /if \(scope === "projects"\) \{\s*setScope\("conversation"\);\s*openFamiliarProjects\(\);/,
@@ -56,8 +52,8 @@ assert.match(
 assert.match(familiar, /type FamiliarSectionId = "identity" \| "skills" \| "mcp" \| "projects" \| "settings";/, "Projects is a Familiar section");
 assert.match(
   familiar,
-  /\{ id: "mcp", label: "MCP" \},\s*\{ id: "projects", label: "Projects" \},\s*\{ id: "settings", label: "Settings" \},/,
-  "the Projects tab sits between MCP and Settings",
+  /\{ id: "mcp", label: "MCP" \},\s*\{ id: "projects", label: "Projects" \},\s*\{ id: "settings", label: "Studio" \},/,
+  "the Projects tab sits between MCP and Studio",
 );
 assert.match(familiar, /import \{ ProjectsView \} from "@\/components\/lazy-surfaces"/, "the console stays a lazy chunk");
 assert.match(

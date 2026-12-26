@@ -9,7 +9,10 @@ import { readFile } from "node:fs/promises";
 
 const host = await readFile(new URL("./chat-split-host.tsx", import.meta.url), "utf8");
 const router = await readFile(new URL("./chat-router.tsx", import.meta.url), "utf8");
-const css = await readFile(new URL("../app/globals.css", import.meta.url), "utf8");
+const css = [
+  await readFile(new URL("../app/globals.css", import.meta.url), "utf8"),
+  await readFile(new URL("../styles/cave-chat/auxiliary-surfaces.css", import.meta.url), "utf8"),
+].join("\n");
 
 // ── Drop host ────────────────────────────────────────────────────────────────
 

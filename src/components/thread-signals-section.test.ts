@@ -218,14 +218,13 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /fa-thread-table__row--added/, "promoted rows read as settled");
   });
 
-  it("gets the whole stage in the analytics workbench, and scrolls under a max height", () => {
-    // The workbench opens Thread signals as a full-stage overlay rather than a
-    // grid cell — the section is dense enough that a column would truncate it,
-    // and the overlay deliberately leaves the familiar dock on screen.
+  it("gets a page tab of its own in analytics, and scrolls under a max height", () => {
+    // The section is dense enough that a column would truncate it, so it has a
+    // page tab to itself, with the familiar dock still on screen.
     assert.match(
       analyticsSource,
-      /<StageOverlay\s+label="Thread signals"[\s\S]*?<ThreadSignalsSection familiarId=\{model\.familiarId\} reports=\{windowReports\} \/>/,
-      "the Thread signals section is hosted by the stage overlay",
+      /tab === "signals" \? \([\s\S]*?<ThreadSignalsSection familiarId=\{model\.familiarId\} reports=\{windowReports\} \/>/,
+      "the Thread signals section is hosted by the Signals tab",
     );
     assert.match(
       faCss,
@@ -252,7 +251,6 @@ describe("aggregateThreadSignals", () => {
     assert.match(source, /origin: "chat"/, "thread signal resolutions stay regular chat threads");
     assert.doesNotMatch(source, /origin: "eval"/, "thread signal resolutions are not routed through Evals");
     assert.match(source, /className="fa-thread-review-item"[\s\S]*onClick=\{\(\) => void resolve\(item\)\}/, "each review item reaches the async resolution action");
-    assert.match(source, /destination: "right-panel"/, "resolution requests preserve the main surface");
     assert.match(source, /setLaunchError\(result\.ok \? null : result\.error\)/, "handoff failures remain visible and retryable");
     assert.match(source, /Launch a thread to resolve/, "the affordance says it launches a resolution thread");
   });

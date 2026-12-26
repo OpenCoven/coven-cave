@@ -26,7 +26,7 @@ assert.match(
 );
 assert.match(
   view,
-  /if \(timerRef\.current !== null\) window\.clearTimeout\(timerRef\.current\);[\s\S]{0,240}?timerRef\.current = null;[\s\S]{0,120}?fetchActivity\(true, true\)/,
+  /if \(timerRef\.current !== null\) window\.clearTimeout\(timerRef\.current\);[\s\S]{0,240}?timerRef\.current = null;[\s\S]{0,120}?fetchActivity(?:Ref\.current)?\(true, true\)/,
   "poll scheduling replaces the prior timer and clears its id before fetching",
 );
 assert.match(

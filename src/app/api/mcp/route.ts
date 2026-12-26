@@ -4,12 +4,19 @@
  * Lists the MCP servers available to attach to a workflow, read from the
  * marketplace registry (`marketplace/exports/mcp/mcp.json`). Each entry is the
  * server's id plus its transport and target (command or url) for display in the
- * attach picker. Read-only; never returns env/secret values.
+ * attach picker. `withdrawn` names the servers the Marketplace no longer offers
+ * and why, so a search for one can explain its absence. `launchChange` marks a
+ * server someone installed whose command changed since, so they copy it again
+ * (#7149). Read-only; never returns env/secret values.
  */
 
 import { NextResponse } from "next/server";
 import { readFile } from "node:fs/promises";
 import path from "node:path";
+import { loadConfig } from "@/lib/cave-config";
+import type { LaunchChange, MarketplaceJsonPlugin, PluginManifest } from "@/lib/marketplace-catalog";
+import { launchChanges } from "@/lib/server/marketplace-launch-change";
+import { marketplacePayloadCacheRoot } from "@/lib/server/marketplace-payload";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -19,9 +26,52 @@ export type McpServerInfo = {
   transport: "stdio" | "http" | string;
   /** The command (stdio) or url (http), for a one-line subtitle. */
   target?: string;
+  /** Set when the plugin that provides this server was installed at a version
+   *  that launched differently. Copying the config again records `to`. */
+  launchChange?: LaunchChange & { plugin: string };
 };
 
+export type WithdrawnMcpServer = { id: string; displayName: string; reason: string };
+
+const CATALOG = path.join(process.cwd(), "marketplace", "marketplace.json");
 const REGISTRY = path.join(process.cwd(), "marketplace", "exports", "mcp", "mcp.json");
+
+async function withdrawnServers(): Promise<WithdrawnMcpServer[]> {
+  try {
+    const catalog = JSON.parse(await readFile(CATALOG, "utf8")) as { plugins?: MarketplaceJsonPlugin[] };
+    return (catalog.plugins ?? []).flatMap((plugin) => plugin.withdrawn
+      ? [{ id: plugin.name, displayName: plugin.displayName ?? plugin.name, reason: plugin.withdrawn.reason }]
+      : []);
+  } catch {
+    return [];
+  }
+}
+
+/** Servers whose installed plugin's launch changed, by server id. */
+async function changedServers(): Promise<Record<string, LaunchChange & { plugin: string }>> {
+  try {
+    const catalog = JSON.parse(await readFile(CATALOG, "utf8")) as { plugins?: MarketplaceJsonPlugin[] };
+    const installed = (await loadConfig()).marketplace.installed;
+    const offered = (catalog.plugins ?? []).filter((plugin) => !plugin.withdrawn && installed[plugin.name]).map((plugin) => plugin.name);
+    if (offered.length === 0) return {};
+    const manifests: Record<string, PluginManifest> = {};
+    await Promise.all(offered.map(async (id) => {
+      try {
+        manifests[id] = JSON.parse(await readFile(path.join(process.cwd(), "marketplace", "plugins", id, "plugin.json"), "utf8")) as PluginManifest;
+      } catch {
+        // No manifest, nothing to compare.
+      }
+    }));
+    const changes = await launchChanges(installed, manifests, new Set(offered), marketplacePayloadCacheRoot());
+    const byServer: Record<string, LaunchChange & { plugin: string }> = {};
+    for (const [plugin, change] of Object.entries(changes)) {
+      for (const server of Object.keys(manifests[plugin]?.mcpServers ?? {})) byServer[server] = { ...change, plugin };
+    }
+    return byServer;
+  } catch {
+    return {};
+  }
+}
 
 export async function GET() {
   let raw: unknown;
@@ -47,5 +97,7 @@ export async function GET() {
       return { id, transport, target };
     })
     .sort((a, b) => a.id.localeCompare(b.id));
-  return NextResponse.json({ ok: true, servers: out });
+  const changed = await changedServers();
+  for (const server of out) if (changed[server.id]) server.launchChange = changed[server.id];
+  return NextResponse.json({ ok: true, servers: out, withdrawn: await withdrawnServers() });
 }

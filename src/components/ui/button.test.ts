@@ -15,7 +15,10 @@ assert.match(styles, /\.ui-btn-icon-slot\.is-hidden\s*\{[\s\S]*display:\s*none/,
 assert.match(iconSource, /type Variant = "ghost" \| "secondary" \| "primary"/, "IconButton exposes the canonical action hierarchy");
 assert.match(iconSource, /variant = "ghost"/, "IconButton defaults to the quiet chrome treatment");
 assert.match(iconSource, /variant === "ghost" \? "" : `ui-icon-btn--\$\{variant\}`/, "IconButton uses its base class for the default ghost treatment");
-assert.match(styles, /\.ui-icon-btn--primary\s*\{[\s\S]*background:\s*var\(--accent-presence\)/, "primary IconButton uses the shared accent treatment");
+// The quiet primary (issue 7116): an accent tint under primary ink, shared
+// with Button's primary, never a solid accent block.
+assert.match(styles, /\.ui-icon-btn--primary,\n\.vault-btn--primary,\n\.cave-action-primary \{[^}]*background: linear-gradient\(to bottom, color-mix\(in oklch, var\(--accent-presence\)[^}]*color: var\(--text-primary\);/, "primary IconButton uses the shared quiet primary");
+assert.doesNotMatch(styles, /\.ui-icon-btn--primary\s*\{[^}]*background:\s*var\(--accent-presence\)/, "primary IconButton is not a solid accent fill");
 assert.match(styles, /\.ui-icon-btn--secondary\s*\{[\s\S]*border:\s*1px solid var\(--border-strong\)/, "secondary IconButton uses the shared raised treatment");
 
 console.log("button.test.ts OK");

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const glass = readFileSync(new URL("../styles/quick-chat-glass.css", import.meta.url), "utf8");
-const overlayStyles = readFileSync(new URL("../styles/globals/surface-chat-overlays.css", import.meta.url), "utf8");
+const overlayStyles = readFileSync(new URL("../styles/quick-chat.css", import.meta.url), "utf8");
 const foundations = readFileSync(new URL("../styles/globals/foundations.css", import.meta.url), "utf8");
 const tray = readFileSync(new URL("./tray-quick-chat.tsx", import.meta.url), "utf8");
 const quickHook = readFileSync(new URL("../lib/use-quick-chat.ts", import.meta.url), "utf8");

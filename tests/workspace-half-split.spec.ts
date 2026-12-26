@@ -82,6 +82,9 @@ test.describe("Workspace split controls", () => {
     await page.goto("/?mode=home&demo=1");
     await page.getByRole("button", { name: "Expand navigation", exact: true }).click();
     await expect(page.locator(".shell-frame")).toHaveAttribute("data-settled", "");
+    // The icon strip folds away as the sidebar opens, and takes focus and any
+    // menu opened from it along. Wait, so a row always means the sidebar's own.
+    await expect(page.locator(".shell-compact-nav")).toHaveCount(0);
     await expect(page.locator(".sidebar-minimal").getByRole("button", { name: "Canvas", exact: true })).toBeVisible();
   });
 

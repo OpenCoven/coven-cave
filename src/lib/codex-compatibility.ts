@@ -110,6 +110,19 @@ export type CodexSchemaResolution =
  */
 export const CODEX_BOOTSTRAP_SCHEMAS: readonly CodexEventSchema[] = [
   {
+    id: "codex-jsonl-0.179-v1",
+    schemaVersion: 1,
+    minVersion: "0.179.0",
+    // Verified against installed `codex-cli 0.179.0` (`exec --json` capture and
+    // `app-server --stdio` JSON-RPC v2 schema). Keep the minor-line ceiling
+    // fail-closed so `>=0.180.0` still requires explicit qualification/registry.
+    maxVersionExclusive: "0.180.0",
+    requiredCapabilities: { jsonEvents: true },
+    eventTypes: ["thread.started", "turn.started", "turn.completed", "turn.failed", "item.started", "item.updated", "item.completed", "item.failed", "error"],
+    toolItemTypes: ["command_execution", "file_change", "mcp_tool_call", "collab_tool_call", "web_search", "tool_call"],
+    textItemTypes: ["agent_message"],
+  },
+  {
     id: "codex-jsonl-v1",
     schemaVersion: 1,
     minVersion: "0.145.0",
@@ -1058,7 +1071,7 @@ export function peekCachedCodexRuntime(
 export function codexSchemaSupportsReasoning(schema: Pick<CodexEventSchema, "id">): boolean {
   // Parser support does not admit a runtime version: the resolver must still
   // select this profile from a bootstrap or verified registry source.
-  return ["codex-jsonl-v1", "codex-jsonl-legacy-v1", "codex-jsonl-0.160-v1"].includes(schema.id);
+  return ["codex-jsonl-v1", "codex-jsonl-legacy-v1", "codex-jsonl-0.160-v1", "codex-jsonl-0.179-v1"].includes(schema.id);
 }
 
 export type CodexStreamEvent =
@@ -1203,9 +1216,11 @@ export function parseCodexStreamEvent(value: unknown, schema: CodexEventSchema):
     && typeof item.tool === "string" && item.tool
     ? item.tool
     : null;
+  // Codex 0.179 names a generic call in `tool`: {"type":"tool_call","tool":"shell_command"}.
+  const calledTool = item.type === "tool_call" && typeof item.tool === "string" && item.tool ? item.tool : null;
   const name = typeof item.name === "string" && item.name
     ? item.name
-    : mcpName ?? collabName ?? (item.type === "command_execution" ? "Bash" : item.type);
+    : mcpName ?? collabName ?? calledTool ?? (item.type === "command_execution" ? "Bash" : item.type);
   const selectedInput = item.type === "file_change" && item.changes !== undefined
     ? { changes: item.changes }
     : item.type === "web_search" && (item.query !== undefined || item.action !== undefined)

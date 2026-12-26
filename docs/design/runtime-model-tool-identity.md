@@ -1119,6 +1119,7 @@ node --experimental-strip-types --import ./scripts/test-alias-register.mjs scrip
 node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/runtime-activity-canary.mjs --harness copilot --execute --http
 # OpenCode records the current Read-only refusal; positive qualification remains unavailable.
 node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/runtime-activity-canary.mjs --harness opencode --execute --http
+node --experimental-strip-types --import ./scripts/test-alias-register.mjs scripts/runtime-activity-canary.mjs --harness agy --execute
 ```
 
 After `pnpm build`, add `--http` to drive the built server instead of importing
@@ -1141,6 +1142,20 @@ checker applies both `assistant_chunk` and `assistant_replace`, compares exact
 live/replay/history answers and replayed identity, and requires the marker in a
 successful native tool result. A refused send records its bounded error code
 before stopping; arbitrary error response bodies are not retained.
+
+The Antigravity CLI row (#6861) checks AGY the way the send route launches it:
+the same `agy --version` and `agy usage --json` preflight, then a direct
+`stream-json` turn with no Coven daemon in the path. AGY reports a read as a
+summary such as `1 lines, 51 bytes`, never the file's contents. Its tool row is
+proved by a successful `read_file` of `marker.txt` whose reported size is the
+marker file's exact byte count. The marker itself is proved by the answer,
+replay and history. On 2026-12-10 with AGY 1.5.27, the first run failed that one
+assertion, which is how the summary was found. The second run passed: a
+`read_file` step was observed, the answer contained the marker, replay and
+history matched the live turn and its identity (`agy` 1.5.27, path `direct`,
+no model reported), and the scratch daemon stopped. The
+[sanitized packet](evidence/runtime-activity-agy-canary-2026-12-10.json) keeps
+both runs and AGY's quota readings, which were not monotonic across the session.
 
 The observed local results on 2026-10-03 are retained in the
 [sanitized evidence packet](evidence/runtime-activity-canaries-2026-10-03.json):

@@ -102,7 +102,7 @@ test("Confirm folder confirms the refused project in place and retries the messa
   const { sends, confirms } = await setup(page);
   const chat = await sendRefused(page);
 
-  const strip = chat.getByRole("alert").filter({ hasText: "Confirm this project’s folder to continue." });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: "Confirm this project’s folder to continue." });
   await expect(strip).toBeVisible();
   await expect(strip).not.toContainText("in project settings");
   // The in-place action replaces the Projects detour for this refusal.
@@ -132,8 +132,8 @@ test("A declined confirmation shows the server's words and never retries", async
   });
   const chat = await sendRefused(page);
 
-  await chat.getByRole("alert").getByRole("button", { name: "Confirm folder" }).click();
-  const strip = chat.getByRole("alert").filter({ hasText: declined });
+  await chat.locator(".cave-chat-error-strip").getByRole("button", { name: "Confirm folder" }).click();
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: declined });
   await expect(strip).toBeVisible();
   expect(confirms).toHaveLength(1);
   expect(sends).toHaveLength(1);
@@ -147,7 +147,7 @@ test("A moved folder keeps the Projects route and offers no in-place confirmatio
   });
   const chat = await sendRefused(page);
 
-  const strip = chat.getByRole("alert").filter({ hasText: "This project’s folder now resolves somewhere else." });
+  const strip = chat.locator(".cave-chat-error-strip").filter({ hasText: "This project’s folder now resolves somewhere else." });
   await expect(strip).toBeVisible();
   await expect(strip.getByRole("button", { name: "Open projects" })).toBeVisible();
   await expect(strip.getByRole("button", { name: "Confirm folder" })).toHaveCount(0);
@@ -160,7 +160,7 @@ test("A message sent while Touch ID is open is not followed by a stale resend", 
   const { sends, confirms } = await setup(page, { holdConfirm });
   const chat = await sendRefused(page);
 
-  await chat.getByRole("alert").getByRole("button", { name: "Confirm folder" }).click();
+  await chat.locator(".cave-chat-error-strip").getByRole("button", { name: "Confirm folder" }).click();
   await expect.poll(() => confirms.length).toBe(1);
   // The person moves on before approving the prompt.
   await chat.locator(".cave-composer-input").fill("a newer message");

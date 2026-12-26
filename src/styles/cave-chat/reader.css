@@ -837,7 +837,7 @@ button.cave-reader-row { cursor: pointer; }
 }
 .cave-reader-step__tool {
   flex: none;
-  width: 64px;
+  width: 104px;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

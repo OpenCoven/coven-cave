@@ -22,10 +22,8 @@ type CachedList = { scope: string; etag: string; sessions: SessionRow[] };
  * familiar's chats, or every familiar's when `familiarId` is null.
  *
  * The detached Chat window uses this instead of the workspace's session
- * state, so its lists never follow the main window's active familiar. It is
- * the same bounded, serialized, conditional read the right Chat panel makes
- * for a launch (#5594): a 15 s deadline so a stalled request cannot hold the
- * poll, and `If-None-Match` so an unchanged list costs a bodiless 304.
+ * state, so its lists never follow the main window's active familiar. A 15 s
+ * deadline bounds each poll. An unchanged list returns a bodyless 304.
  */
 export function useChatSessionList(
   familiarId: string | null,

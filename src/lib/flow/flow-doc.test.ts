@@ -87,6 +87,8 @@ function base(): FlowDoc {
   // duplicate
   doc = connect(doc, "trigger", "main", "a", "in");
   assert.equal(doc.edges.length, 1, "duplicate edge ignored");
+  const imported = { ...doc, edges: [{ ...doc.edges[0], id: "legacy-link" }] };
+  assert.equal(connect(imported, "trigger", "main", "a", "in"), imported, "duplicate endpoints are ignored even with imported edge ids");
   // self loop
   doc = connect(doc, "a", "main", "a", "in");
   assert.equal(doc.edges.length, 1, "self-loop ignored");

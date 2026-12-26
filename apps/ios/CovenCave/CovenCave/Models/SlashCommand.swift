@@ -142,6 +142,9 @@ enum SlashCatalog {
         SlashCommand(name: "/doctor", hint: "setup checks",
                      description: "Run `coven doctor` and print the result inline.",
                      section: .daemon, availability: .native, action: .doctor),
+        SlashCommand(name: "/login", aliases: ["/signin"], hint: "runtime sign-in",
+                     description: "Sign in to this chat's runtime on the desktop.",
+                     section: .daemon, availability: .desktopOnly, action: .desktopOnly("Runtime sign-in")),
 
         // MARK: View / Sessions
         SlashCommand(name: "/sessions", hint: "all sessions",

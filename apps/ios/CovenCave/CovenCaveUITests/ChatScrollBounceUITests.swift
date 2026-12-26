@@ -48,8 +48,8 @@ final class ChatScrollBounceUITests: XCTestCase {
         return app
     }
 
-    private func drawnText() -> String {
-        guard let image = XCUIScreen.main.screenshot().image.cgImage else { return "" }
+    private func drawnText(in screenshot: XCUIScreenshot = XCUIScreen.main.screenshot()) -> String {
+        guard let image = screenshot.image.cgImage else { return "" }
         let request = VNRecognizeTextRequest()
         request.recognitionLevel = .accurate
         try? VNImageRequestHandler(cgImage: image).perform([request])
@@ -118,12 +118,17 @@ final class ChatScrollBounceUITests: XCTestCase {
         let app = launch(argument, thread: thread)
         let transcript = app.scrollViews["Chat transcript"].firstMatch
         XCTAssertTrue(transcript.waitForExistence(timeout: 30), "the transcript opens")
-        let latestIsDrawn = waitUntilDrawn(needle)
-        if !latestIsDrawn {
-            attachScreenshot("Open: latest reply missing")
-            print("=== Open rendered text: \(drawnText()) ===")
+        if !waitUntilDrawn(needle) {
+            // OCR and rich WebKit layout can both span the polling deadline.
+            // Grade the same final frame that someone inspecting a failure sees.
+            let frame = XCUIScreen.main.screenshot()
+            let text = drawnText(in: frame)
+            let attachment = XCTAttachment(screenshot: frame)
+            attachment.name = "Open: final transcript frame"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+            XCTAssertTrue(text.contains(needle), "the transcript opens on the latest reply; final rendered text: \(text)")
         }
-        XCTAssertTrue(latestIsDrawn, "the transcript opens on the latest reply")
         return (app, transcript)
     }
 

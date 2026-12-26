@@ -1,0 +1,142 @@
+/* Project settings sheet. Imported by project-settings-modal.tsx only, so no
+   other route pays for it. */
+
+.project-settings,
+.project-settings__form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+/* Who the project is: its face beside its name, one thing to look at. */
+.project-settings__identity {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.project-settings__who {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.project-settings__name {
+  color: var(--text-primary);
+  font-size: var(--text-md);
+  font-weight: 500;
+}
+
+/* A quiet button's label starts on the fields' edge: it gives back the small
+   button's own 10px inset (.ui-btn--sm). */
+.project-settings__who > .project-settings__actions,
+.project-settings__remove {
+  margin-inline-start: -10px;
+}
+
+.project-settings__danger {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.project-settings__text {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.project-settings__title {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+}
+
+.project-settings__hint,
+.project-settings__error {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+  overflow-wrap: anywhere;
+}
+
+.project-settings__hint {
+  color: var(--text-muted);
+}
+
+.project-settings__error {
+  color: var(--danger-text);
+}
+
+.project-settings__actions {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.project-settings__avatar {
+  display: grid;
+  flex: none;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+.project-settings__avatar[data-busy] {
+  animation: project-settings-drawing 1.4s ease-in-out infinite;
+}
+
+@keyframes project-settings-drawing {
+  50% { opacity: 0.45; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .project-settings__avatar[data-busy] {
+    animation: none;
+    opacity: 0.6;
+  }
+}
+
+.project-settings__link {
+  display: inline-flex;
+  align-items: center;
+  align-self: flex-start;
+  gap: var(--space-2);
+  border-radius: var(--radius-control);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.project-settings__link:hover {
+  color: var(--text-primary);
+}
+
+.project-settings__suggest {
+  align-self: flex-start;
+}
+
+.project-settings__where {
+  padding-block-start: var(--space-4);
+  border-block-start: 1px solid var(--border-hairline);
+}
+
+/* Removal is a plain word until it's chosen; then the choice gets the box. */
+.project-settings__remove { color: var(--text-muted); }
+.project-settings__remove:is(:hover, :focus-visible) { color: var(--danger-text); }
+
+.project-settings__danger[data-armed] {
+  padding: var(--space-3);
+  border: 1px solid var(--danger-border);
+  border-radius: var(--radius-card);
+  background: var(--danger-bg);
+}
+
+.project-settings__status {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}

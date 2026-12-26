@@ -4,8 +4,8 @@
  * FamiliarIdentitySection — the Identity tab of the chat surface's Familiar
  * view (skills-page design handoff, cave-moig).
  *
- * Layout: a 1.2fr/1fr card grid (About on the left; Runtime + Voice stacked on
- * the right) over two full-width cards (Roles, Identity contract). Every fact
+ * About and Roles span the profile. Runtime and Voice share a row when
+ * space permits. Contract files are listed, not folded away. Every fact
  * shown is a real field from the section model — the design mock's "Summoned"
  * and lifetime session-count facts have no backing field on the Familiar
  * record, so they are deliberately omitted rather than fabricated.
@@ -19,6 +19,11 @@
 
 import { useEffect, useState, type ReactNode } from "react";
 import Link from "next/link";
+import { DisclosurePanel } from "@/components/ui/disclosure";
+import { Card } from "@opencoven/ui/components/ui/card";
+import { Button } from "@/components/ui/button";
+import { RuntimeLogo } from "@/components/runtime-logo";
+import { Icon, type IconName } from "@/lib/icon";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { ContractReport } from "@/lib/familiar-contract";
 import type { RoleEntry } from "@/app/api/roles/route";
@@ -49,8 +54,8 @@ type ContractState =
 const CONTRACT_FILES: Array<{ key: ContractFileKey; name: string; blurb: string }> = [
   { key: "soul", name: "SOUL.md", blurb: "Voice, temperament, and reasoning style" },
   { key: "identity", name: "IDENTITY.md", blurb: "Name, pronouns, avatar, and the public bio" },
-  { key: "ward", name: "ward.toml", blurb: "Guardrails: what may be touched and what may not" },
-  { key: "memory", name: "MEMORY.md", blurb: "Long-term memory; browse it in the Memory tab" },
+  { key: "ward", name: "ward.toml", blurb: "Workspace access and boundaries" },
+  { key: "memory", name: "MEMORY.md", blurb: "Long-term observations and preferences" },
 ];
 
 function useFamiliarContract(familiarId: string): ContractState {
@@ -85,8 +90,13 @@ function useFamiliarContract(familiarId: string): ContractState {
 
 // ── Shared bits ──────────────────────────────────────────────────────────────
 
-function CardTitle({ children }: { children: ReactNode }) {
-  return <span className="familiar-tab__card-title">{children}</span>;
+function CardTitle({ children, icon, mark }: { children: ReactNode; icon: IconName; mark?: ReactNode }) {
+  return (
+    <h2 className="familiar-identity__title familiar-tab__card-title">
+      <span className="familiar-tab__tile" aria-hidden>{mark ?? <Icon name={icon} width={16} />}</span>
+      {children}
+    </h2>
+  );
 }
 
 function Fact({ label, value, mono, title }: { label: string; value: string; mono?: boolean; title?: string }) {
@@ -94,7 +104,7 @@ function Fact({ label, value, mono, title }: { label: string; value: string; mon
     <li>
       <span className="familiar-tab__fact-label">{label}</span>
       <span
-        className={mono ? "truncate font-mono text-[length:var(--text-sm)] text-[var(--text-secondary)]" : "min-w-0"}
+        className={mono ? "familiar-identity__value font-mono" : "familiar-identity__value"}
         title={title}
       >
         {value}
@@ -105,9 +115,9 @@ function Fact({ label, value, mono, title }: { label: string; value: string; mon
 
 function QuietCta({ label, onClick }: { label: string; onClick: () => void }) {
   return (
-    <button type="button" className="familiar-identity__cta focus-ring" onClick={onClick}>
+    <Button variant="ghost" size="sm" onClick={onClick}>
       {label}
-    </button>
+    </Button>
   );
 }
 
@@ -117,39 +127,38 @@ function AboutCard({ data }: { data: FamiliarSectionData }) {
   const { familiar } = data;
   const lastSeen = familiar.last_seen ? relativeTime(familiar.last_seen) : "";
   return (
-    <section className="familiar-tab__card familiar-identity__about" aria-label="About">
+    <Card role="region" className="familiar-tab__card familiar-identity__about" aria-label="About">
       <div className="familiar-tab__card-head">
-        <CardTitle>About</CardTitle>
+        <CardTitle icon="ph:user-circle">About</CardTitle>
+        <Link
+          href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
+          aria-label={`Open profile for ${familiar.display_name}`}
+          className="familiar-identity__cta focus-ring"
+        >
+          Profile <Icon name="ph:arrow-up-right" width={12} aria-hidden />
+        </Link>
       </div>
       {familiar.description ? (
         <p className="familiar-identity__desc">{familiar.description}</p>
       ) : (
         <div className="familiar-identity__desc familiar-identity__desc--empty">
-          <p>No description yet.</p>
+          <p>No profile description yet.</p>
           <QuietCta
-            label="Edit in Studio →"
+            label="Edit description"
             onClick={() => openFamiliarStudioSettingsTab("identity", familiar.id)}
           />
         </div>
       )}
       <ul className="familiar-tab__facts familiar-identity__facts">
-        <Fact label="Kind" value={familiar.role} />
+
         {familiar.pronouns ? <Fact label="Pronouns" value={familiar.pronouns} /> : null}
         {lastSeen ? <Fact label="Last seen" value={lastSeen} /> : null}
         {typeof familiar.active_sessions === "number" && familiar.active_sessions > 0 ? (
           <Fact label="Active" value={`${familiar.active_sessions} session${familiar.active_sessions === 1 ? "" : "s"}`} />
         ) : null}
       </ul>
-      <div className="familiar-identity__foot">
-        <Link
-          href={`/dashboard/familiars/${encodeURIComponent(familiar.id)}/profile`}
-          aria-label={`Open profile for ${familiar.display_name}`}
-          className="familiar-identity__cta focus-ring"
-        >
-          Profile →
-        </Link>
-      </div>
-    </section>
+
+    </Card>
   );
 }
 
@@ -160,19 +169,19 @@ function RuntimeCard({ data }: { data: FamiliarSectionData }) {
     ? `${harnessReport.label}${harnessReport.version ? ` ${harnessReport.version}` : ""}`
     : data.harnessId;
   return (
-    <section className="familiar-tab__card" aria-label="Runtime">
+    <Card role="region" className="familiar-tab__card" aria-label="Runtime">
       <div className="familiar-tab__card-head">
-        <CardTitle>Runtime</CardTitle>
-        {scanned ? <span className="familiar-tab__card-note font-mono">scanned {scanned}</span> : null}
+        <CardTitle icon="ph:terminal-window" mark={<RuntimeLogo runtime={data.harnessId} size={16} />}>Runtime</CardTitle>
+        {scanned ? <span className="familiar-tab__card-note">Checked {scanned}</span> : null}
       </div>
       <ul className="familiar-tab__facts">
-        <Fact label="Runtime" value={runtimeLabel} mono />
+        <Fact label="Version" value={runtimeLabel} />
         {familiar.model ? <Fact label="Model" value={familiar.model} mono /> : null}
         {harnessReport?.path ? (
           <Fact label="Binary" value={harnessReport.path} mono title={harnessReport.path} />
         ) : null}
       </ul>
-    </section>
+    </Card>
   );
 }
 
@@ -180,9 +189,9 @@ function VoiceCard({ data }: { data: FamiliarSectionData }) {
   const { familiar } = data;
   if (!familiar.voiceProvider) {
     return (
-      <section className="familiar-tab__card" aria-label="Voice">
+      <Card role="region" className="familiar-tab__card" aria-label="Voice">
         <div className="familiar-tab__card-head">
-          <CardTitle>Voice</CardTitle>
+          <CardTitle icon="ph:waveform">Voice</CardTitle>
         </div>
         <div className="familiar-tab__empty">
           <p>No voice bound yet.</p>
@@ -191,83 +200,66 @@ function VoiceCard({ data }: { data: FamiliarSectionData }) {
             onClick={() => openFamiliarStudioSettingsTab("brain", familiar.id)}
           />
         </div>
-      </section>
+      </Card>
     );
   }
   const providerLabel = getVoiceProvider(familiar.voiceProvider)?.label ?? familiar.voiceProvider;
   return (
-    <section className="familiar-tab__card" aria-label="Voice">
+    <Card role="region" className="familiar-tab__card" aria-label="Voice">
       <div className="familiar-tab__card-head">
-        <CardTitle>Voice</CardTitle>
-        {/* Neutral marker — a voice is bound; accent stays reserved for presence. */}
-        <span className="familiar-tab__count familiar-identity__voice-pill font-mono">bound</span>
+        <CardTitle icon="ph:waveform">Voice</CardTitle>
+        <span className="familiar-tab__card-note">
+          <QuietCta label="Change voice" onClick={() => openFamiliarStudioSettingsTab("brain", familiar.id)} />
+        </span>
       </div>
       <ul className="familiar-tab__facts">
         <Fact label="Provider" value={providerLabel} />
-        {familiar.voiceName ? <Fact label="Voice" value={familiar.voiceName} mono title={familiar.voiceName} /> : null}
+        {familiar.voiceName ? <Fact label="Voice" value={familiar.voiceName} title={familiar.voiceName} /> : null}
         {familiar.voiceModel ? <Fact label="Model" value={familiar.voiceModel} mono title={familiar.voiceModel} /> : null}
       </ul>
-    </section>
+    </Card>
   );
 }
 
 function RoleRow({ role }: { role: RoleEntry }) {
-  const [open, setOpen] = useState(false);
   return (
-    <div className="familiar-identity__role">
-      <button data-disclosure-trigger="verb"
-        type="button"
-        className="familiar-tab__row-toggle focus-ring"
-        aria-expanded={open}
-        onClick={() => setOpen((v) => !v)}
-      >
-
-        <span className="familiar-tab__row-name">{role.name}</span>
-        <span className="familiar-tab__row-meta font-mono">
-          {role.skills.length} skill{role.skills.length === 1 ? "" : "s"}
-        </span>
-      </button>
-      {open ? (
-        <>
-          {role.description ? <p className="familiar-tab__row-desc">{role.description}</p> : null}
-          {role.skills.length > 0 ? (
-            <ul className="familiar-identity__chips">
-              {role.skills.map((sid) => (
-                <li key={sid} className="familiar-identity__chip font-mono">
-                  {sid}
-                </li>
-              ))}
-            </ul>
-          ) : null}
-        </>
-      ) : null}
-    </div>
+    <li className="familiar-identity__role">
+      <DisclosurePanel summary={role.name} preview={`${role.skills.length} ${role.skills.length === 1 ? "skill" : "skills"}`}>
+        {role.description && <p className="familiar-identity__role-description">{role.description}</p>}
+        {role.skills.length > 0 && (
+          <ul className="familiar-identity__chips">
+            {role.skills.map(id => <li key={id} className="familiar-identity__chip font-mono">{id}</li>)}
+          </ul>
+        )}
+        {!role.description && !role.skills.length && <p>No description or skills recorded.</p>}
+      </DisclosurePanel>
+    </li>
   );
 }
 
-function RolesCard({ data }: { data: FamiliarSectionData }) {
+function RolesCard({ data, available }: { data: FamiliarSectionData; available: boolean }) {
   const roles = data.activeRoles;
   return (
-    <section className="familiar-tab__card" aria-label="Roles">
+    <Card role="region" className="familiar-tab__card" aria-label="Roles">
       <div className="familiar-tab__card-head">
-        <CardTitle>Roles</CardTitle>
+        <CardTitle icon="ph:users-three">Roles</CardTitle>
         {roles.length > 0 ? (
-          <span className="familiar-identity__pill--active font-mono">{roles.length} active</span>
+          <span className="familiar-identity__pill--active">{roles.length} active</span>
         ) : null}
       </div>
       {roles.length === 0 ? (
         <div className="familiar-tab__empty">
-          <p>No roles active for this familiar.</p>
-          <QuietCta label="Open roles →" onClick={() => navigateFamiliarSurface("roles")} />
+          <p>{available ? "No roles active for this familiar." : "Role assignments are unavailable."}</p>
+          <QuietCta label="Open roles" onClick={() => navigateFamiliarSurface("roles")} />
         </div>
       ) : (
-        <div className="familiar-tab__rows">
+        <ul className="familiar-identity__roles">
           {roles.map((role) => (
             <RoleRow key={role.id} role={role} />
           ))}
-        </div>
+        </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -275,28 +267,26 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
   const { familiar } = data;
   const contract = useFamiliarContract(familiar.id);
   return (
-    <section className="familiar-tab__card" aria-label="Identity contract">
+    <Card role="region" className="familiar-tab__card" aria-label="Identity contract">
       <div className="familiar-tab__card-head">
-        <CardTitle>Identity contract</CardTitle>
+        <CardTitle icon="ph:book-open">Identity contract</CardTitle>
         {contract.status === "ready" ? (
           <span
-            className={`familiar-identity__contract-pill font-mono${contract.report.pass ? "" : " familiar-identity__contract-pill--fail"}`}
+            className={`familiar-identity__contract-pill${contract.report.pass ? "" : " familiar-identity__contract-pill--fail"}`}
           >
             {contract.report.pass
-              ? "compliant"
-              : `${contract.report.violations.length} violation${contract.report.violations.length === 1 ? "" : "s"}`}
+              ? "All checks pass"
+              : `${contract.report.violations.length} to fix`}
           </span>
         ) : null}
         <span className="familiar-tab__card-note">
           <QuietCta
-            label="Open contract →"
+            label="Open contract"
             onClick={() => openFamiliarStudioSettingsTab("contract", familiar.id)}
           />
         </span>
       </div>
-      <p className="familiar-identity__desc">
-        What makes {familiar.display_name} {familiar.display_name} — edit any of these in Studio.
-      </p>
+
       {contract.status === "loading" ? (
         <div className="familiar-tab__empty">
           <p>Checking the contract…</p>
@@ -311,13 +301,14 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
             const present = contract.present[key];
             const issues = contract.report.violations.filter((v) => v.file === name).length;
             return (
-              <li key={key} className="familiar-identity__file">
-                <span className="familiar-identity__file-name font-mono">
-                  {name}
+              <li key={key} className="familiar-identity__file" data-ok={present && issues === 0}>
+                <Icon className="familiar-identity__file-mark" name={present && issues === 0 ? "ph:check-circle" : "ph:warning-circle"} width={18} aria-hidden />
+                <span className="familiar-identity__file-name">
+                  <span className="font-mono">{name}</span>
                   <span
                     className={`familiar-identity__file-tag${present ? "" : " familiar-identity__file-tag--missing"}`}
                   >
-                    {present ? "found" : "missing"}
+                    {present ? "Found" : "Missing"}
                   </span>
                   {issues > 0 ? (
                     <span className="familiar-identity__file-tag familiar-identity__file-tag--missing">
@@ -336,9 +327,10 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
             const crossFile = contract.report.violations.filter((v) => v.file === "cross-file");
             if (crossFile.length === 0) return null;
             return (
-              <li className="familiar-identity__file">
-                <span className="familiar-identity__file-name font-mono">
-                  cross-file
+              <li className="familiar-identity__file familiar-identity__file--wide" data-ok={false}>
+                <Icon className="familiar-identity__file-mark" name="ph:warning-circle" width={18} aria-hidden />
+                <span className="familiar-identity__file-name">
+                  Across files
                   <span className="familiar-identity__file-tag familiar-identity__file-tag--missing">
                     {crossFile.length} issue{crossFile.length === 1 ? "" : "s"}
                   </span>
@@ -349,23 +341,21 @@ function ContractCard({ data }: { data: FamiliarSectionData }) {
           })()}
         </ul>
       )}
-    </section>
+    </Card>
   );
 }
 
 // ── Section ──────────────────────────────────────────────────────────────────
 
-export function FamiliarIdentitySection({ data }: { data: FamiliarSectionData }) {
+export function FamiliarIdentitySection({ data, rolesAvailable = true }: { data: FamiliarSectionData; rolesAvailable?: boolean }) {
   return (
     <div className="familiar-identity__stack">
+      <AboutCard data={data} />
       <div className="familiar-identity__grid">
-        <AboutCard data={data} />
-        <div className="familiar-identity__col">
-          <RuntimeCard data={data} />
-          <VoiceCard data={data} />
-        </div>
+        <RuntimeCard data={data} />
+        <VoiceCard data={data} />
       </div>
-      <RolesCard data={data} />
+      <RolesCard data={data} available={rolesAvailable} />
       <ContractCard data={data} />
     </div>
   );

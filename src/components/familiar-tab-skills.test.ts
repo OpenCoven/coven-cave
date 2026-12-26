@@ -39,7 +39,7 @@ test("no-match query gets the compact EmptyState, not a bare gap", () => {
   assert.match(src, /headline="No matching skills"/, "headline");
   assert.match(
     src,
-    /subtitle="Try a different search — skills match on name, description, and tags\."/,
+    /subtitle="Search by name, description, or tag\."/,
     "subtitle names the match surface",
   );
 });
@@ -55,7 +55,7 @@ test("provenance pills: role grants get the accent, familiar/global stay quiet",
 });
 
 test("familiar-empty teach state: marketplace CTA + live directory recommendations", () => {
-  assert.match(src, /Nothing installed on \{familiarName\} yet/, "serif headline names the familiar");
+  assert.match(src, /No skills installed on \{familiarName\}/, "serif headline names the familiar");
   assert.match(src, /onClick=\{\(\) => navigateFamiliarSurface\("marketplace"\)\}[\s\S]{0,80}?Browse marketplace/, "Browse marketplace CTA rides the shared navigation event");
   assert.match(src, /fetch\("\/api\/skills\/directory"\)/, "recommendations come from the real directory route");
   assert.match(src, /\.filter\(\(e\) => !e\.installed\)\.slice\(0, 6\)/, "up to 6 uninstalled entries, no padding with fakes");

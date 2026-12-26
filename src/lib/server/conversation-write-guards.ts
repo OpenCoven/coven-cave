@@ -49,6 +49,7 @@ const HARNESS_OWNED_ASSISTANT_FIELDS = [
   "durationMs",
   "responseMetadata",
   "harnessSessionId",
+  "replyLaunchId",
 ] as const;
 
 export type TurnBoundsError =

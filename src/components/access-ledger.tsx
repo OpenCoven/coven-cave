@@ -14,7 +14,7 @@ import { relativeTimeSigned } from "@/lib/relative-time";
  * word, a mono identity line, a relative-time meta line, and the actions the
  * record allows.
  *
- * Familiar access groups (Chat → Projects → Groups) are standing
+ * Familiar access groups (Familiar → Projects → Groups) are standing
  * configuration with no pending or revocation lifecycle. They keep their own
  * rows and carry no seal, and share the named confirm dialogs and designed
  * states instead (accepted as is, #5897).

@@ -289,6 +289,27 @@ fn sidecar_output_tail_retains_only_the_newest_256_kibibytes() {
 }
 
 #[test]
+fn sidecar_output_tail_contains_line_matches_trimmed_lines_across_wraparound() {
+    let mut output = SidecarOutputTail::default();
+    let target = "> Ready on http://127.0.0.1:43123";
+    assert!(!output.contains_line(target));
+
+    output.push(b"prefix > Ready on http://127.0.0.1:43123\n");
+    assert!(!output.contains_line(target), "prefix must not match");
+    output.push(b"> Ready on http://127.0.0.1:43123 extra\n");
+    assert!(!output.contains_line(target), "suffix must not match");
+
+    // Force ring-buffer wraparound past 256 KiB before appending the ready line.
+    output.push(&vec![b'x'; SIDECAR_OUTPUT_TAIL_BYTES - 16]);
+    output.push(b"\n  > Ready on http://127.0.0.1:43123  \r\n");
+    assert!(output.contains_line(target), "trimmed CRLF line must match");
+
+    let mut no_newline = SidecarOutputTail::default();
+    no_newline.push(b"boot\n> Ready on http://127.0.0.1:43123");
+    assert!(no_newline.contains_line(target), "EOF-terminated line must match");
+}
+
+#[test]
 fn stdout_and_stderr_feed_one_shared_bounded_sidecar_tail() {
     let output = Arc::new(Mutex::new(SidecarOutputTail::default()));
     let stdout = capture_sidecar_output(

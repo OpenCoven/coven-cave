@@ -100,7 +100,7 @@ export async function usageTurnsForPlan(args: {
     for (const turn of facts.turns) {
       if (!inPeriod(turn.createdAt, startsAt, endsAt)) continue;
       if (!(sameModel(turn.confirmedModel, args.model) || sameModel(turn.model, args.model) || conversationModel)) continue;
-      turns.push({ usage: turn.usage, costUsd: turn.costUsd });
+      turns.push({ usage: turn.usage, costUsd: turn.costUsd, createdAt: turn.createdAt as string });
     }
   }
 
@@ -111,7 +111,7 @@ export async function usageTurnsForPlan(args: {
       for (const turn of conversation.turns) {
         if (turn.role !== "assistant") continue;
         if (!inPeriod(turn.createdAt, startsAt, endsAt)) continue;
-        turns.push({ usage: turn.usage, costUsd: turn.costUsd });
+        turns.push({ usage: turn.usage, costUsd: turn.costUsd, createdAt: turn.createdAt });
       }
     }
   }

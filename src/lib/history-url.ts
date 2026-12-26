@@ -85,6 +85,19 @@ export function replaceHistoryUrl(url: string): void {
   scheduleRouterUrlSync(url);
 }
 
+/** Add this app's own keys to the current entry, leaving its URL alone. */
+export function stampHistoryEntry(own: HistoryRecord): void {
+  if (typeof window === "undefined" || !window.history) return;
+  const { history } = window;
+  const state = usesNativeHistoryMethods(history) ? asRecord(history.state) : withoutNextMarkers(history.state);
+  try {
+    history.replaceState({ ...state, ...own }, "");
+  } catch {
+    // WebKit refuses more than 100 writes in 10 seconds. The entry is then
+    // found by its path instead.
+  }
+}
+
 /**
  * Push a new entry for `url`. Like Next's own wrapper, the new entry inherits
  * only Next's markers, not the previous entry's own keys.

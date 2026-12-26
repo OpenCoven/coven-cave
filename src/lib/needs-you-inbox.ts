@@ -112,6 +112,23 @@ function branchOf(session: SessionRow): string | null {
  */
 export const NEEDS_YOU_OPEN_EVENT = "cave:needs-you:open";
 
+/** How long an ask to open the inbox waits for Chat to finish mounting. */
+const NEEDS_YOU_REQUEST_MS = 5_000;
+let requestedAt = 0;
+
+/** Open the inbox, from any page: it lives in Chat, which may not be up yet. */
+export function requestNeedsYouOpen(): void {
+  requestedAt = Date.now();
+  window.dispatchEvent(new Event(NEEDS_YOU_OPEN_EVENT));
+}
+
+/** True once, when an ask to open the inbox is still waiting. */
+export function consumeNeedsYouRequest(): boolean {
+  const waiting = Date.now() - requestedAt < NEEDS_YOU_REQUEST_MS;
+  requestedAt = 0;
+  return waiting;
+}
+
 export function needsYouSeenKey(sessionId: string, since: string | null): string {
   return `${sessionId}@${since ?? "-"}`;
 }

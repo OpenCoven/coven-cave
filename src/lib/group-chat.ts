@@ -1,4 +1,4 @@
-import type { ToolStatus } from "./chat-tool-state.ts";
+import { NO_RESULT_LABEL, type ToolStatus } from "./chat-tool-state.ts";
 /**
  * group-chat.ts — pure model + reducers for the Group Chat ("coven") surface.
  *
@@ -204,7 +204,7 @@ export function applyGroupEvent(reply: GroupReply, ev: GroupStreamEvent): GroupR
         status: reply.status === "queued" ? "streaming" : reply.status,
         activity: ev.name
           ? ev.status === "requested" ? `${ev.name} · Requested`
-            : ev.status === "unknown" ? `${ev.name} · Outcome unknown` : ev.status === "rejected" ? `${ev.name} · Rejected` : `${ev.name}…`
+            : ev.status === "unknown" ? `${ev.name} · ${NO_RESULT_LABEL}` : ev.status === "rejected" ? `${ev.name} · Rejected` : `${ev.name}…`
           : reply.activity,
         activityKind: "tool",
         // Current events always have IDs. Keep the legacy start-only fallback

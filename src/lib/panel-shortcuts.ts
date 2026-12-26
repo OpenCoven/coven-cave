@@ -9,14 +9,12 @@ export type PanelShortcutBinding = {
 
 export type PanelShortcutBindings = {
   toggleLeftPanel: PanelShortcutBinding;
-  toggleRightPanel: PanelShortcutBinding;
 };
 
 export const PERSISTED_PANEL_SHORTCUTS_KEY = "cave:keyboard-shortcuts:panels";
 
 export const DEFAULT_PANEL_SHORTCUTS: PanelShortcutBindings = {
   toggleLeftPanel: { key: "b", primary: true, shift: false, alt: false },
-  toggleRightPanel: { key: "b", primary: true, shift: true, alt: false },
 };
 
 function normalizeShortcutBinding(value: unknown): PanelShortcutBinding | null {
@@ -37,14 +35,8 @@ function readPersistedPanelShortcutOverrides(): Partial<PanelShortcutBindings> {
     const raw = window.localStorage.getItem(PERSISTED_PANEL_SHORTCUTS_KEY);
     if (!raw) return {};
     const parsed = JSON.parse(raw) as Partial<Record<keyof PanelShortcutBindings, unknown>>;
-    return {
-      ...(normalizeShortcutBinding(parsed.toggleLeftPanel)
-        ? { toggleLeftPanel: normalizeShortcutBinding(parsed.toggleLeftPanel)! }
-        : {}),
-      ...(normalizeShortcutBinding(parsed.toggleRightPanel)
-        ? { toggleRightPanel: normalizeShortcutBinding(parsed.toggleRightPanel)! }
-        : {}),
-    };
+    const binding = normalizeShortcutBinding(parsed.toggleLeftPanel);
+    return binding ? { toggleLeftPanel: binding } : {};
   } catch {
     return {};
   }

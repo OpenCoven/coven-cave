@@ -16,6 +16,10 @@ on:
 permissions:
   contents: read
 
+concurrency:
+  group: testflight-receipt-${{ inputs.marketing_version }}-${{ inputs.build_number }}
+  cancel-in-progress: false
+
 jobs:
   receipt:
     if: github.ref == 'refs/heads/main'

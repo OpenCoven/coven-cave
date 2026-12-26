@@ -19,7 +19,11 @@ assert.match(
   "every shell policy uses the zero-width collapsed size",
 );
 assert.doesNotMatch(shell, /navPeeking|navPeekEnabled|navPeekVisible/, "hover-peek state is removed");
-assert.match(shell, /!isMobile && !navOpen && <aside className="shell-compact-nav"/, "closed desktop navigation keeps an accessible icon strip");
+assert.match(shell, /!isMobile && \(!navOpen \|\| navMotion !== null\) \? \(\s*<aside\s+className=\{`shell-compact-nav/, "closed desktop navigation keeps an accessible icon strip, mounted through a rail swing");
+assert.match(shell, /aria-label="Compact sidebar"\s+aria-hidden=\{navOpen \|\| undefined\}\s+inert=\{navOpen \|\| undefined\}/, "the strip leaves the accessibility tree while the rail is open mid-swing");
+assert.match(shell, /markNavMotion\(panel\.isCollapsed\(\) \? "open" : "close"\);/, "a user toggle marks the rail's swing");
+const titlebarMotion = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
+assert.match(titlebarMotion, /@media \(prefers-reduced-motion: reduce\) \{\s*\.shell-body\[data-nav-motion\] \.shell-root\[data-group\] > \[data-panel\],[^}]*transition: none;[^}]*animation: none;/, "reduced motion keeps the rail's swing immediate");
 assert.match(
   shell,
   /aria-hidden=\{isMobile \? mobileDrawer !== "nav" : !navOpen\}[\s\S]*?inert=\{isMobile \? mobileDrawer !== "nav" : !navOpen\}/,

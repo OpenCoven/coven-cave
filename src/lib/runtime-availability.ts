@@ -20,6 +20,7 @@ import { harnessSpawnEnv } from "./harness-spawn-env.ts";
  */
 
 export type DirectRunnerId =
+  | "agy"
   | "coven"
   | "codex"
   | "copilot"
@@ -44,6 +45,8 @@ export const RUNTIME_AVAILABILITY_ERROR_CODES = {
   probe_failed: "runtime_probe_failed",
   unsupported_runtime: "runtime_unsupported",
   process_failed: "runtime_process_failed",
+  /** The runtime reached its own time limit (#7104). */
+  timed_out: "runtime_timed_out",
   /** Coven-backed launches distinguish an absent outer launcher from an
    * absent harness resolved by that launcher. */
   coven_missing: "runtime_coven_missing",
@@ -163,6 +166,7 @@ export type CovenBackedRuntimeAvailabilityProbe = {
 // "Open Setup" recovery when the message matches /Coven CLI not found on
 // PATH/i (src/components/chat-view.test.ts).
 const MISSING_RUNNER_MESSAGES: Record<RuntimeRunnerId, string> = {
+  agy: "Antigravity CLI not found on PATH. Install it, run `agy` in a terminal to sign in, then try again.",
   coven: "Coven CLI not found on PATH. Open Setup to install it, then try again.",
   claude:
     "Claude Code CLI not found on PATH. Install it with `npm install -g @anthropic-ai/claude-code`, then run `claude doctor`.",
@@ -179,6 +183,7 @@ const MISSING_RUNNER_MESSAGES: Record<RuntimeRunnerId, string> = {
 };
 
 const RUNTIME_LAUNCH_FAILED_MESSAGES: Record<DirectRunnerId, string> = {
+  agy: "Antigravity CLI failed to start. Check its installation and try again.",
   coven: "Coven CLI failed to start. Check its installation and try again.",
   codex: "Codex CLI failed to start. Check its installation and try again.",
   copilot: "copilot CLI failed to start. Check its installation and try again.",
@@ -189,6 +194,7 @@ const RUNTIME_LAUNCH_FAILED_MESSAGES: Record<DirectRunnerId, string> = {
 };
 
 const RUNNER_LABELS: Record<RuntimeRunnerId, string> = {
+  agy: "Antigravity CLI",
   coven: "Coven CLI",
   claude: "Claude Code CLI",
   codex: "Codex CLI",
@@ -250,12 +256,6 @@ export function runtimeProcessFailure(
   code: typeof RUNTIME_AVAILABILITY_ERROR_CODES.process_failed;
   message: string;
 } {
-  if (runner === "grok") {
-    return {
-      code: RUNTIME_AVAILABILITY_ERROR_CODES.process_failed,
-      message: "Grok Build exited before returning a response. Complete its interactive sign-in by running `grok` in a terminal, then retry.",
-    };
-  }
   const label = runner === "hermes" ? "Hermes" : RUNNER_LABELS[runner];
   const reason = safeRuntimeProcessFailureReason(options.reason);
   const guidance = reason === "context_exhausted"

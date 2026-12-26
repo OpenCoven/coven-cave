@@ -493,6 +493,17 @@ test.describe("code surface (Coding familiar's room)", () => {
         expect(box!.x + box!.width).toBeLessThanOrEqual(width);
       }
     }
+    // Crossing into the phone layout slides the desktop navigation panel
+    // away. A capture taken mid-slide showed "oding Desk" (#6914): the panel
+    // still covered the desk's left edge, which had not moved (its heading
+    // sat at the same x before and after). Wait for the panel to leave, and
+    // prove nothing scrolls sideways.
+    await expect.poll(() => page.evaluate(() => {
+      const panel = document.querySelector(".shell-nav-panel");
+      return !panel || panel.getBoundingClientRect().right <= 0;
+    })).toBe(true);
+    expect(await page.evaluate(() => ({ scrollX: window.scrollX, overflow: document.documentElement.scrollWidth > window.innerWidth }))).toEqual({ scrollX: 0, overflow: false });
+    expect((await page.getByRole("heading", { name: "Coding Desk", level: 2 }).first().boundingBox())!.x).toBeGreaterThanOrEqual(0);
     await page.screenshot({ path: testInfo.outputPath("code-session-header-narrow.png") });
     await header.getByRole("button", { name: /Session inspector/ }).click();
     await expect(page.getByRole("dialog", { name: "Session inspector" })).toBeVisible();
@@ -1037,10 +1048,10 @@ test.describe("code surface (Coding familiar's room)", () => {
     await expect(page.getByText("1 linked task", { exact: true })).toBeVisible();
   });
 
-  for (const { ctab, filter } of [
-    { ctab: "prs", filter: "PRs" },
-    { ctab: "issues", filter: "Issues" },
-    { ctab: "reviews", filter: "Reviews" },
+  for (const { ctab, filter, empty } of [
+    { ctab: "prs", filter: "PRs", empty: "No open PRs" },
+    { ctab: "issues", filter: "Issues", empty: "No open issues" },
+    { ctab: "reviews", filter: "Reviews", empty: "No open review requests" },
   ] as const) {
     test(`GitHub deep link ctab=${ctab} keeps the GitHub primary tab active and selects ${filter}`, async ({
       page,
@@ -1061,8 +1072,25 @@ test.describe("code surface (Coding familiar's room)", () => {
         "aria-selected",
         "true",
       );
+      // The empty filter names its kind properly: "PRs", never "prs" (#6916).
+      await expect(page.getByText(empty, { exact: true })).toBeVisible({ timeout: 30_000 });
     });
   }
+
+  test("session rows show the familiar's avatar, not two letters, and one familiar gets no familiar filter (#6916)", async ({ page }) => {
+    await base(page);
+    await page.goto("/?mode=code", { waitUntil: "domcontentloaded" });
+    const list = page.getByRole("navigation", { name: "Coding sessions" });
+    const row = list.locator('.code-tracker__row[data-code-session-id="s-new"]');
+    await expect(row).toBeVisible({ timeout: 30_000 });
+    const avatar = row.getByRole("img", { name: "Nova", exact: true });
+    await expect(avatar).toBeVisible();
+    await expect(row.locator('[title="Nova"]')).toHaveCount(1);
+    await expect(row).not.toContainText(/\bNO\b/);
+    // Every session is Nova's: a filter with one choice filters nothing.
+    await expect(list.getByRole("button", { name: /^Filter by / })).toHaveCount(0);
+    await expect(list.getByText("NO", { exact: true })).toHaveCount(0);
+  });
 
   test("GitHub preserves the last selected PRs, Issues, or Reviews filter after visiting Review or Work", async ({
     page,

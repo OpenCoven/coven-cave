@@ -63,10 +63,13 @@ assert.match(trend, /strokeWidth=\{2\}/, "lines are 2px");
 assert.match(trend, /fillOpacity=\{0\.1\}/, "the area is a 10% wash, so the line stays the mark");
 assert.match(trend, /<ChartLegend\b/, "two or more series get a legend");
 assert.match(trendFacade, /ariaLabel \?\? summarizeTrend\(/, "TrendChart writes its own summary when the caller gives none");
+assert.match(trendFacade, /yMax\?: number/, "TrendChart takes a shared scale for charts read against each other");
+assert.match(trend, /Math\.max\(dataMax, threshold \?\? dataMax, yMax \?\? dataMax\)/, "the shared scale only ever raises the y axis: data above it is never clipped");
 
 // ── BarChart ──
 const barFacade = read("./bar-chart.tsx");
 const bar = read("./bar-chart.recharts.tsx");
+assert.match(bar, /<span>\{\(item\.payload as \{ label: string \}\)\.label\}<\/span>/, "the bar tooltip names the bar by its label, never by the series key");
 assert.match(barFacade, /defaultColor = "var\(--accent-presence\)"/, "BarChart keeps its default colour");
 assert.match(bar, /radius=\{\[4, 4, 0, 0\]\}/, "bars round at the data end and stay square at the baseline");
 assert.match(bar, /maxBarSize=\{24\}/, "bars are never thicker than 24px");
@@ -90,6 +93,7 @@ assert.match(states, /role="alert"/, "an error is announced");
 assert.match(states, /onRetry/, "an error offers Retry");
 assert.match(states, /No data yet/, "the empty state says what is missing");
 assert.match(states, /Check back after the next session\./, "the empty state ends with a next step");
+assert.match(states, /props\.emptyHeadline \?\? emptyHeadline/, "a caller can say what is missing in its own words");
 
 // ── Styles ──
 const css = read("../../../styles/charts.css");

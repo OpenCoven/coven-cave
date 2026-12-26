@@ -260,7 +260,7 @@ assert.doesNotMatch(
 );
 assert.match(
   chatView,
-  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*onSessionsChangedRef\.current = onSessionsChanged;/,
+  /const onSessionsChangedRef = useRef\(onSessionsChanged\);\s*\n\s*(?:onSessionsChangedRef\.current = onSessionsChanged;|useLayoutEffect\(\(\) => \{\s*onSessionsChangedRef\.current = onSessionsChanged;\s*\}\);)/,
   "chat-view should keep the latest onSessionsChanged callback in a ref for background settlements",
 );
 assert.match(
@@ -560,7 +560,7 @@ assert.match(
 );
 assert.match(
   workspaceSidebar,
-  /<ul aria-label=\{name\}>/,
+  /<ul id=\{listId\} aria-label=\{name\}>/,
   "each nested conversation list has an accessible project name",
 );
 assert.doesNotMatch(workspaceSidebar, /cnav__footer|cnav__user-plan/, "ChatSidebar should not render the user plan footer");

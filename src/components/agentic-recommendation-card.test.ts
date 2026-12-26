@@ -9,7 +9,7 @@ import {
 } from "../lib/agentic-recommendations.ts";
 
 const source = readFileSync(new URL("./agentic-recommendation-card.tsx", import.meta.url), "utf8");
-const css = readFileSync(new URL("../styles/globals/primitives.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/agentic-recommendation-card.css", import.meta.url), "utf8");
 
 assert.match(source, /export function AgenticRecommendationCard/, "exports the shared card");
 assert.match(source, /AgenticRecommendationCardState/, "models ready, loading, empty, blocked, and error states");

@@ -1,0 +1,54 @@
+/* The speed switch under the thinking slider (chat-speed-switch.tsx). */
+
+.chat-speed {
+  display: grid;
+  gap: var(--space-2);
+  min-width: 0;
+  padding: var(--space-3);
+}
+
+.thinking-level + .chat-speed {
+  border-top: 1px solid var(--border-hairline);
+}
+
+.chat-speed__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.chat-speed__label {
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.chat-speed__note {
+  display: flex;
+  gap: var(--space-1);
+  max-width: 22rem;
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: var(--leading-normal);
+}
+
+.chat-speed__note > svg {
+  flex: none;
+  margin-top: 0.2em;
+  color: var(--text-muted);
+}
+
+.chat-speed__ask {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+@media (pointer: coarse) {
+  .chat-speed [role="radio"],
+  .chat-speed__ask .ui-btn {
+    min-height: var(--touch-target);
+  }
+}

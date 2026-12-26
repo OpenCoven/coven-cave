@@ -170,6 +170,9 @@ export function parseFrontmatter(text: string): Record<string, string> {
 }
 
 export function parseListField(text: string, field: string): string[] {
+  // `tags: [coven, review]` on one line is as common as a dash list.
+  const inline = text.split("\n").find(line => line.startsWith(`${field}:`))?.slice(field.length + 1).trim();
+  if (inline?.startsWith("[") && inline.endsWith("]")) return inline.slice(1, -1).split(",").map(item => item.trim().replace(/^(["'])(.*)\1$/, "$2")).filter(Boolean);
   const match = text.match(new RegExp(`\\n${field}:\\s*\\n((?:\\s*-[^\\n]*\\n?)*)`));
   if (!match) return [];
   return match[1].match(/- (.+)/g)?.map(m => m.slice(2).trim()) ?? [];
@@ -201,7 +204,7 @@ export async function scanSkillsDir(dir: string, familiar: LocalSkillScope, out:
         description: fm.description,
         version: fm.version,
         kind: fm.kind,
-        tags: tags.length ? tags : (fm.tags ? [fm.tags] : []),
+        tags: tags.length ? tags : (fm.tags && !fm.tags.startsWith("[") ? [fm.tags] : []),
         permissions: permissions.length ? permissions : undefined,
         argumentHint: fm["argument-hint"],
         owner: fm.owner,

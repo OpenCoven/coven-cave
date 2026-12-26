@@ -1833,4 +1833,77 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
   assert.equal(byId.get("chat-2").project_root, "/repo", "a harness-matched transcript keeps the daemon row merged");
 }
 
+// #7091: a title cut short from the opening message gets the longer opening
+// line, whether the title was saved in Cave state or on the transcript; a
+// title the user chose does not.
+{
+  const opening = "Close issue #99 if #153 fully covers it, and leave a note on #153";
+  const cut = "Close issue #99 if #153 fully covers…";
+  const longState = {
+    sessionFamiliar: {},
+    sessionTitles: { "renamed": "My own name…", "daemon-cut": cut },
+    sessionArchived: {},
+    sessionSacrificed: {},
+  };
+  const conversation = (sessionId, extra = {}) => ({
+    sessionId,
+    familiarId: "nova",
+    harness: "codex",
+    title: cut,
+    opening,
+    createdAt: "2026-06-08T20:00:00.000Z",
+    updatedAt: "2026-06-08T20:05:00.000Z",
+    ...extra,
+  });
+  const rows = mergeSessionRows({
+    daemonSessions: [
+      {
+        id: "daemon-cut",
+        project_root: "/repo",
+        harness: "codex",
+        title: "Close issue",
+        status: "completed",
+        exit_code: 0,
+        archived_at: null,
+        created_at: "2026-06-08T19:00:00.000Z",
+        updated_at: "2026-06-08T19:05:00.000Z",
+      },
+    ],
+    localConversations: [
+      conversation("local-cut"),
+      conversation("renamed"),
+      conversation("no-opening", { opening: undefined }),
+      conversation("daemon-cut"),
+    ],
+    state: longState,
+    includeArchived: false,
+  });
+  const byId = new Map(rows.map((row) => [row.id, row]));
+  assert.equal(byId.get("local-cut").longTitle, opening, "local row gains the longer line");
+  assert.equal(byId.get("local-cut").title, cut, "the saved title itself is unchanged");
+  assert.equal(byId.get("daemon-cut").longTitle, opening, "merged daemon row gains it too");
+  assert.equal("longTitle" in byId.get("renamed"), false, "a chosen title is kept");
+  assert.equal("longTitle" in byId.get("no-opening"), false, "no opening, nothing added");
+
+  // #7104: a short name ends in no "…", so provenance says whether Cave made it.
+  const shortRows = mergeSessionRows({
+    daemonSessions: [],
+    localConversations: ["auto", "typed", "legacy", "refreshed"].map((id) =>
+      conversation(id, { title: "Close issue #99", openingTitle: "Close issue #99" })),
+    state: {
+      ...longState,
+      sessionTitles: { auto: "Close issue #99", typed: "Close issue #99", refreshed: "Review release notes" },
+      sessionTitleAuto: { auto: "Close issue #99", refreshed: "Review release notes" },
+      sessionTitleManual: { typed: true },
+    },
+    includeArchived: false,
+  });
+  const short = (id) => shortRows.find((row) => row.id === id);
+  assert.equal(short("auto").longTitle, opening, "an automatic short name gains the longer line");
+  assert.equal(short("auto").longTitleFrom, "Close issue #99", "and says which name it stands in for");
+  assert.equal("longTitle" in short("typed"), false, "the same words typed by a person are kept");
+  assert.equal("longTitle" in short("legacy"), false, "a name of unknown origin is kept");
+  assert.equal("longTitle" in short("refreshed"), false, "a refreshed name is about something newer");
+}
+
 console.log("session-list-merge.test.ts: ok");

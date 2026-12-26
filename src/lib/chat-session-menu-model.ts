@@ -18,6 +18,7 @@ import type { IconName } from "@/lib/icon";
 
 export type SessionMenuItemId =
   | "continue-on-phone"
+  | "open-in-new-window"
   | "project"
   | "thinking"
   // No "activity-map": the transcript's right-side instrument is automatic
@@ -45,6 +46,7 @@ export type SessionMenuSection = SessionMenuItem[];
 
 export function sessionMenuSections(ctx: {
   sessionId: string | null;
+  openInNewWindowAvailable?: boolean;
   /** Whether a project row makes sense (projects exist or add-project is wired). */
   projectPickerAvailable: boolean;
   /** Active project display name; null → "No project". */
@@ -68,6 +70,9 @@ export function sessionMenuSections(ctx: {
       icon: "ph:device-mobile",
     });
   }
+  if (ctx.sessionId && ctx.openInNewWindowAvailable) {
+    primary.push({ id: "open-in-new-window", label: "Open in new window", icon: "ph:arrow-square-out" });
+  }
   if (ctx.projectPickerAvailable) {
     primary.push({
       id: "project",
@@ -81,10 +86,13 @@ export function sessionMenuSections(ctx: {
   if (ctx.hasTurns) {
     tools.push({
       id: "thinking",
-      label: ctx.showThinking ? "Hide thinking" : "Show thinking",
+      // One label; the checkbox carries the state (#6927). A flipping label
+      // read "Hide thinking ✓" while thinking showed, so the check said
+      // "hidden". The chat context panel's switch has the same name.
+      label: "Show thinking",
       icon: ctx.showThinking ? "ph:brain-bold" : "ph:brain",
       checked: ctx.showThinking,
-      title: ctx.showThinking ? "Hide reasoning blocks" : "Show reasoning blocks",
+      title: "Show reasoning blocks in this chat",
     });
   }
   if (ctx.reflectAvailable) {

@@ -356,11 +356,13 @@ html[data-backdrop-on] .shell-list-panel {
       linear-gradient(var(--shell-floor) 0 0),
       linear-gradient(var(--shell-floor) 0 0);
     background-repeat: no-repeat;
+    /* The leading strip goes when the open sidebar supplies that gutter
+       (desktop-titlebar.css). */
     background-size:
       100% var(--space-2),
       var(--space-2) 100%,
       100% var(--space-2),
-      var(--space-2) 100%;
+      var(--shell-detail-lead, var(--space-2)) 100%;
     /* top, right, bottom, left — the exact band .shell-detail-panel's padding
        reserves, so the strips can never encroach on the content box. */
     background-position: 0 0, 100% 0, 0 100%, 0 0;

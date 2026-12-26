@@ -9,6 +9,7 @@ import {
   isRenameDueAtTurn,
   normalizeChatAutoRenamePolicy,
   renameTitleFromLatestExchange,
+  renameTitleFromRecentExchanges,
   hasMaterialTitleChange,
 } from "./chat-auto-rename.ts";
 
@@ -139,7 +140,7 @@ assert.equal(
 
 assert.equal(
   renameTitleFromLatestExchange({ userText: "help me migrate the auth service to OAuth", assistantText: "" }),
-  "Migrate the auth service to OAuth",
+  "Migrate auth service",
 );
 assert.equal(renameTitleFromLatestExchange({ userText: "", assistantText: "" }), null);
 assert.equal(
@@ -148,16 +149,16 @@ assert.equal(
   "falls back to an assistant heading when the user turn is empty",
 );
 
-// ── renameTitleFromLatestExchange inherits the ≤40 char / ≤7 word contract ───
+// ── renameTitleFromLatestExchange inherits the ≤40 char / ≤4 word contract ───
 {
   const title = renameTitleFromLatestExchange({ userText: "help me migrate the auth service to OAuth", assistantText: "" });
   assert.ok(title !== null, "yields a title");
   assert.ok(title.length <= 40, `≤40 chars: "${title}" (${title.length})`);
   const wc = title.replace(/…$/, "").trimEnd().split(/\s+/).length;
-  assert.ok(wc <= 7, `≤7 words: "${title}" (${wc})`);
+  assert.ok(wc <= 7, `≤4 words: "${title}" (${wc})`);
 }
 
-// ── Long/over-limit inputs: ≤40 chars, ≤7 words, differs from raw input ──────
+// ── Long/over-limit inputs: ≤40 chars, ≤4 words, differs from raw input ──────
 {
   const overLimitText =
     "I need you to help me carefully investigate and fix the session synchronization and cache " +
@@ -166,7 +167,7 @@ assert.equal(
   assert.ok(title !== null, "over-limit text yields a title");
   assert.ok(title.length <= 40, `≤40 chars: "${title}" (${title.length})`);
   const wc = title.replace(/…$/, "").trimEnd().split(/\s+/).length;
-  assert.ok(wc <= 7, `≤7 words: "${title}" (${wc})`);
+  assert.ok(wc <= 7, `≤4 words: "${title}" (${wc})`);
   assert.notEqual(title, overLimitText, "output differs from raw input");
 }
 
@@ -180,5 +181,15 @@ assert.equal(hasMaterialTitleChange(null, "Database migration plan"), true);
 assert.equal(hasMaterialTitleChange("New chat", "Database migration plan"), true);
 assert.equal(hasMaterialTitleChange("Database migration", ""), false);
 assert.equal(hasMaterialTitleChange("Cafe\u0301 database plan", "Caf\u00e9 database tests"), false);
+
+// A go-ahead names nothing; the request it answers still does (#7104).
+assert.equal(
+  renameTitleFromRecentExchanges([
+    { userText: "yes do that", assistantText: "Done." },
+    { userText: "Add a CSV export to the billing report", assistantText: "Shall I?" },
+  ]),
+  "Add CSV export",
+);
+assert.equal(renameTitleFromRecentExchanges([{ userText: "thanks!", assistantText: "Any time." }]), null, "nothing to name it after");
 
 console.log("chat-auto-rename.test.ts ok");

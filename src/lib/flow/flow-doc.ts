@@ -442,6 +442,15 @@ export function setActive(doc: FlowDoc, active: boolean): FlowDoc {
   return doc.active === active ? doc : { ...doc, active };
 }
 
+/** Output ports whose connections were added or removed by an edit. */
+export function changedOutputPorts(before: FlowDoc, after: FlowDoc): string[] {
+  if (before.edges === after.edges) return [];
+  const oldIds = new Set(before.edges.map((edge) => edge.id));
+  const newIds = new Set(after.edges.map((edge) => edge.id));
+  const changed = [...before.edges.filter((edge) => !newIds.has(edge.id)), ...after.edges.filter((edge) => !oldIds.has(edge.id))];
+  return [...new Set(changed.map((edge) => JSON.stringify([edge.source, edge.sourceHandle])))];
+}
+
 export function edgeId(source: string, sourceHandle: string, target: string, targetHandle: string): string {
   return `${source}:${sourceHandle}->${target}:${targetHandle}`;
 }
@@ -461,7 +470,10 @@ export function connect(
   if (source === target) return doc;
   if (!findNode(doc, source) || !findNode(doc, target)) return doc;
   const id = edgeId(source, sourceHandle, target, targetHandle);
-  if (doc.edges.some((edge) => edge.id === id)) return doc;
+  if (doc.edges.some((edge) => edge.id === id || (
+    edge.source === source && edge.sourceHandle === sourceHandle &&
+    edge.target === target && edge.targetHandle === targetHandle
+  ))) return doc;
   return { ...doc, edges: [...doc.edges, { id, source, sourceHandle, target, targetHandle }] };
 }
 

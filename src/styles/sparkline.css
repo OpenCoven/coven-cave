@@ -16,6 +16,8 @@
   border: 1px solid var(--border-strong); box-shadow: var(--shadow-popover);
   font-variant-numeric: tabular-nums; }
 .spark-tip b { font-weight: 600; color: var(--text-primary); }
+.spark-tip[data-edge="start"] { transform: translate(0, -100%); }
+.spark-tip[data-edge="end"] { transform: translate(-100%, -100%); }
 
 /* The tooltip's frosted glass keeps its opaque fallbacks beside it. */
 @supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {

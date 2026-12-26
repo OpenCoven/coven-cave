@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   toggleFamiliarSelection,
+  selectionForOpenedChat,
   selectAll,
   isAllSelected,
   automationMatchesFilter,
@@ -34,6 +35,23 @@ test("cmd-click appends a new member while preserving the previous selection", (
   const next = toggleFamiliarSelection(current, "salem", true);
   assert.deepEqual([...next], ["nova", "cody", "salem"]);
   assert.deepEqual([...current], ["nova", "cody"]);
+});
+
+test("opening a chat switches a single selection to its familiar", () => {
+  assert.deepEqual([...selectionForOpenedChat(new Set(["nova"]), "salem")], ["salem"]);
+});
+
+test("opening a chat adds its familiar to several selected ones", () => {
+  const current = new Set(["nova", "cody"]);
+  assert.deepEqual([...selectionForOpenedChat(current, "salem")], ["nova", "cody", "salem"]);
+  assert.deepEqual([...current], ["nova", "cody"]);
+});
+
+test("opening a chat the selection already includes keeps the same selection", () => {
+  const all = new Set<string>();
+  const several = new Set(["nova", "cody"]);
+  assert.equal(selectionForOpenedChat(all, "salem"), all);
+  assert.equal(selectionForOpenedChat(several, "cody"), several);
 });
 
 test("cmd-click toggles off; emptying returns the All state", () => {

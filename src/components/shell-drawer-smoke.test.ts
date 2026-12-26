@@ -154,19 +154,8 @@ assert.doesNotMatch(
 // mobile-drawer-inert-focus-order.test.tsx, which exercises this exact
 // ordering through react-test-renderer + the real useFocusTrap hook — this
 // file only pins the SOURCE shape so the two can't silently drift apart).
-// The inert-toggling effect's cleanup (which clears `shell.inert`) must run
-// BEFORE useFocusTrap's own cleanup (which calls `.focus()` to return focus
-// to the shell toggle) — focusing an element inside an inert subtree is a
-// silent no-op, so the inert effect must be declared first.
-const inertEffectIndex = mobileDrawer.indexOf("shell.inert = true;");
-const focusTrapCallIndex = mobileDrawer.indexOf("useFocusTrap(open ===");
-assert.ok(
-  inertEffectIndex !== -1 && focusTrapCallIndex !== -1,
-  "both the inert effect and the useFocusTrap(...) call are present",
-);
-assert.ok(
-  inertEffectIndex < focusTrapCallIndex,
-  "the inert-toggling effect is declared BEFORE useFocusTrap(...) so its cleanup (clearing shell.inert) runs before useFocusTrap's cleanup (which restores focus) — see mobile-drawer.tsx's comment above the inert effect",
-);
+assert.doesNotMatch(mobileDrawer, /right-chat|role="dialog"|shell\.inert = true;/);
+assert.match(mobileDrawer, /useFocusTrap\(open === "nav", navContainerRef\)/);
+assert.match(mobileDrawer, /useFocusTrap\(open === "list", listContainerRef\)/);
 
 console.log("shell-drawer-smoke.test.ts OK");

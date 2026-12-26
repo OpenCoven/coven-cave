@@ -1,0 +1,422 @@
+/* ── Thread Signal card ──────────────────────────────────────────────────
+   In-chat triage for one settled thread: a composite ring, six tappable score
+   tiles that swap the rationale strip beneath them, and a ranked signal queue.
+   The complete card floats above the transcript instead of becoming another
+   transcript row, so its arrival and every interaction leave scroll height
+   alone. A queue row's detail also opens above its row instead of expanding
+   inline. The card sizes off its container (chat panes run ~320px to full
+   width), not the viewport. */
+.cave-thread-signal-overlay {
+  position: absolute;
+  inset: var(--space-3) clamp(var(--space-3), 3vw, var(--space-8));
+  z-index: 6;
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+  container-name: thread-signal-overlay;
+  container-type: inline-size;
+}
+.cave-thread-signal-overlay > * {
+  width: min(100%, 60rem);
+  max-height: 100%;
+  margin: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+  scrollbar-width: thin;
+}
+.cave-thread-signal-overlay .tsc-card {
+  box-shadow:
+    0 18px 48px color-mix(in oklch, var(--shadow-color) 48%, transparent),
+    0 0 0 1px color-mix(in oklch, var(--accent-presence) 14%, transparent);
+}
+
+.tsc-card {
+  container-name: thread-signal;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: var(--space-2);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 34%, var(--border-hairline));
+  border-radius: var(--radius-sm);
+  background: color-mix(in oklch, var(--accent-presence) 7%, var(--bg-surface));
+  color: var(--text-primary);
+}
+
+/* Severity is carried by one pair of utilities so text and fills can never
+   drift apart. `neutral` is the deliberate middle: a score that is neither
+   good nor alarming stays the primary text color rather than earning a hue. */
+.tsc-tone--ok { color: var(--color-success); }
+.tsc-tone--warn { color: var(--color-warning); }
+.tsc-tone--crit { color: var(--color-danger); }
+.tsc-tone--neutral { color: var(--text-primary); }
+.tsc-fill--ok { background: var(--color-success); }
+.tsc-fill--warn { background: var(--color-warning); }
+.tsc-fill--crit { background: var(--color-danger); }
+.tsc-fill--neutral { background: color-mix(in oklch, var(--text-primary) 38%, transparent); }
+
+.tsc-head {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tsc-ring { display: inline-flex; flex: none; }
+.tsc-ring-track { stroke: color-mix(in oklch, var(--text-primary) 12%, transparent); }
+.tsc-ring-value {
+  font-family: var(--font-mono);
+  font-size: var(--text-xs);
+  font-weight: 600;
+}
+.tsc-head-text { flex: 1; min-width: 0; }
+.tsc-title {
+  display: block;
+  font-size: var(--text-sm);
+  font-weight: 700;
+  line-height: 1.2;
+}
+.tsc-meta {
+  display: block;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tsc-meta b { font-weight: 600; }
+
+/* Two columns first so six tiles never leave an orphan on the narrowest pane;
+   three once there is room. (The card this replaced had three score rows and
+   went 1 → 3 for the same reason — with six tiles the clean split is 2 → 3.) */
+.tsc-tiles {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-1);
+}
+.tsc-tile {
+  min-width: 0;
+  padding: var(--space-1);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+  text-align: left;
+  cursor: pointer;
+}
+.tsc-tile:hover { border-color: color-mix(in oklch, var(--accent-presence) 45%, transparent); }
+.tsc-tile--on {
+  border-color: color-mix(in oklch, var(--accent-presence) 55%, transparent);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-base));
+}
+.tsc-tile-label {
+  display: block;
+  overflow: hidden;
+  margin-bottom: var(--space-1);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+.tsc-tile-value {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+  font-weight: 600;
+  line-height: 1;
+}
+
+/* Rationale strip: the selected tile's own words, its weight in the composite,
+   and a bar so the number has a shape. Height is stable across tiles. */
+.tsc-why {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, var(--border-hairline));
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+}
+.tsc-why-head { display: flex; align-items: center; gap: var(--space-2); }
+.tsc-why-label {
+  flex: 1;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tsc-why-weight {
+  flex: none;
+  padding: 0 var(--space-1);
+  line-height: 1.8;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  white-space: nowrap;
+}
+.tsc-why-track {
+  display: block;
+  overflow: hidden;
+  height: 3px;
+  border-radius: var(--radius-pill);
+  background: color-mix(in oklch, var(--text-primary) 10%, transparent);
+}
+.tsc-why-fill {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  transition: width var(--duration-slow) var(--ease-standard);
+}
+.tsc-why-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.tsc-why-formula {
+  margin: 0;
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+}
+
+.tsc-sec { display: flex; align-items: center; gap: var(--space-1); }
+.tsc-sec-label {
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tsc-sec-rule {
+  flex: 1;
+  height: 1px;
+  background: var(--border-hairline);
+}
+
+.tsc-queue {
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+}
+.tsc-row { position: relative; }
+.tsc-row + .tsc-row { border-top: 1px solid var(--border-hairline); }
+.tsc-row-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-2) 0;
+  border: none;
+  background: none;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.tsc-dot {
+  width: 7px;
+  height: 7px;
+  border-radius: var(--radius-pill);
+}
+.tsc-row-text { min-width: 0; }
+.tsc-row-kind {
+  display: block;
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tsc-row-title {
+  display: block;
+  overflow: hidden;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 500;
+  line-height: 1.35;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tsc-caret {
+  color: var(--text-muted);
+  transition: transform var(--duration-fast) var(--ease-standard);
+}
+.tsc-caret--open { transform: rotate(90deg); }
+
+/* The overlay bleeds past the queue's padding and border to sit flush with the
+   card's inner edge, and is anchored to the row's top so it grows upward. */
+.tsc-pop {
+  position: absolute;
+  right: calc((var(--space-2) + 1px) * -1);
+  bottom: calc(100% + var(--space-1));
+  left: calc((var(--space-2) + 1px) * -1);
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 32%, var(--border-hairline));
+  border-radius: var(--radius-sm);
+  background: var(--bg-raised);
+  box-shadow: 0 12px 32px oklch(0 0 0 / 50%);
+}
+.tsc-pop-meta {
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+}
+.tsc-pop-detail {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+.tsc-pop-fix {
+  padding: var(--space-1) var(--space-2);
+  border: 1px dashed color-mix(in oklch, var(--text-primary) 20%, transparent);
+  border-radius: var(--radius-sm);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.tsc-pop-fix-label {
+  display: block;
+  margin-bottom: var(--space-1);
+  color: var(--text-muted);
+  font-family: var(--font-mono);
+  font-size: var(--text-2xs);
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+.tsc-pop-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.tsc-foot { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.tsc-foot > .ui-btn { max-width: 100%; white-space: normal; }
+.tsc-foot-spacer { flex: 1; }
+@media (pointer: coarse) {
+  .tsc-foot .ui-btn,
+  .tsc-pop-actions .ui-btn {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+.tsc-dismissed {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: fit-content;
+  margin: var(--space-2) 0;
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+.tsc-undo {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--accent-presence);
+  font-size: var(--text-xs);
+  font-weight: 600;
+  cursor: pointer;
+}
+.tsc-undo:hover { color: var(--text-primary); }
+
+@container thread-signal (min-width: 300px) {
+  .tsc-tiles {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@container thread-signal-overlay (min-width: 48rem) {
+  .cave-thread-signal-overlay > .tsc-card {
+    display: grid;
+    grid-template-areas:
+      "status status"
+      "head head"
+      "tiles section"
+      "why queue"
+      "foot foot";
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    align-items: start;
+  }
+
+  .cave-thread-signal-overlay .tsc-head {
+    grid-area: head;
+  }
+
+  .cave-thread-signal-overlay .tsc-tiles {
+    grid-area: tiles;
+  }
+
+  .cave-thread-signal-overlay .tsc-why {
+    grid-area: why;
+  }
+
+  .cave-thread-signal-overlay .tsc-sec {
+    grid-area: section;
+    align-self: end;
+  }
+
+  .cave-thread-signal-overlay .tsc-queue {
+    grid-area: queue;
+  }
+
+  .cave-thread-signal-overlay .tsc-foot {
+    grid-area: foot;
+  }
+
+  /* No signals means no section and no queue, so the right column would be
+     60% of the card with nothing in it (issue 5898). The rationale moves up
+     beside the tiles instead. */
+  .cave-thread-signal-overlay > .tsc-card--no-signals {
+    grid-template-areas:
+      "status status"
+      "head head"
+      "tiles why"
+      "foot foot";
+  }
+
+  /* With no rationale open either, the tiles take the whole width. */
+  .cave-thread-signal-overlay > .tsc-card--no-signals.tsc-card--no-detail {
+    grid-template-areas:
+      "status"
+      "head"
+      "tiles"
+      "foot";
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+
+/* The transcript's "New response content" pill is sticky at the bottom of the
+   scroller, and the Thread Signal card floats over that same bottom edge, so
+   the pill painted over the card's corner, where its primary "Fix N critical"
+   action sits (issue 5898). New content is under the card anyway; the pill
+   returns once the card is dismissed. */
+.cave-chat-overlay-host:has(> .cave-thread-signal-overlay) .cave-new-response-content {
+  display: none;
+}
+
+

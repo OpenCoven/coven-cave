@@ -190,8 +190,15 @@ assert.equal(
   "v0.5.15-rc.1 / GitHub Actions run 40147550311",
   "the release-candidate budget must retain its governing evidence reference",
 );
-assert.equal(sidecarMeasurement.commit, "85679229ec45c0799f975f9e892831d00fe3d69e", "pin the measured post-deduplication commit");
-assert.equal(sidecarMeasurement.reference, "https://github.com/OpenCoven/coven-cave/actions/runs/46414502591", "retain the three-platform measurement receipt");
+assert.equal(sidecarMeasurement.commit, "a5d51aae1dd7ac2ee41c42bfe1fed1a5950486fa", "pin the measured v0.5.25 candidate tree");
+assert.equal(declaredSidecarBudget.loweredMeasurement.commit, "85679229ec45c0799f975f9e892831d00fe3d69e", "keep the measured post-deduplication commit");
+assert.equal(sidecarMeasurement.reference, "https://github.com/OpenCoven/coven-cave/actions/runs/48748969266", "retain the three-platform measurement receipt");
+assert.equal(declaredSidecarBudget.loweredMeasurement.reference, "https://github.com/OpenCoven/coven-cave/actions/runs/46414502591", "retain the lowered ceiling's measurement receipt");
+assert.equal(
+  Object.values(sidecarMeasurement.releaseDelta.inventoryDeltas).reduce((sum, delta) => sum + delta, 0),
+  sidecarMeasurement.releaseDelta.platformDeltas[sidecarMeasurement.releaseDelta.inventoryPlatform],
+  "the inventory diff must account for the whole measured delta",
+);
 const governingMeasurement = Math.max(
   ...measuredPlatforms.map((platform) => sidecarMeasurement[platform]),
 );

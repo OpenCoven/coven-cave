@@ -1,5 +1,9 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { existsSync } from "node:fs";
+import { createCodexKeyLauncher, codexKeyConfigArgs } from "./codex-key-launcher.ts";
+import { claudeApiKeyEnvironment } from "./claude-api-key-environment.ts";
 import { normalizeInferenceRoute } from "../inference-routes.ts";
 import { resolveInferenceLaunchPlan } from "./inference-launch-plan.ts";
 
@@ -117,5 +121,69 @@ assert.deepEqual(invalid, {
   code: "route-not-found",
   message: "The selected inference route is unavailable.",
 });
+
+for (const [harness, provider, protocol, endpoint] of [
+  ["claude", "anthropic", "anthropic-messages", "https://api.anthropic.com"],
+  ["codex", "openai", "openai-responses", "https://api.openai.com/v1"],
+]) {
+  const route = { id: "selected", label: "Selected key", harness, provider, protocol, endpoint,
+    supportTier: "native-byok", credentialRef: "vault:chat-key", enabled: true };
+  const plan = (overrides) => resolveInferenceLaunchPlan({
+    routes: { selected: { ...route, ...overrides } },
+    binding: { harness, inferenceRouteId: "selected" }, requestedModel: null,
+  });
+  assert.equal(plan({}).ok, true);
+  for (const overrides of [{ endpoint: "https://example.org" }, { provider: "other" },
+    { protocol: "runtime-managed" }, { credentialRef: undefined }, { runtimeProfile: "other" }]) {
+    assert.equal(plan(overrides).code, "invalid-key-route");
+  }
+}
+
+for (const [harness, ref] of [["codex", "vault:OPENAI_API_KEY"], ["claude", "vault:ANTHROPIC_API_KEY"]]) {
+  const binding = { harness, inferenceRouteId: `chat-key:${harness}` };
+  const first = resolveInferenceLaunchPlan({ routes: {}, binding, requestedModel: null });
+  assert.equal(first.plan.route.credentialRef, ref);
+  const resumed = resolveInferenceLaunchPlan({
+    routes: {}, binding, requestedModel: null,
+    existingConversation: { ...binding, inferenceRouteFingerprint: first.plan.fingerprint },
+  });
+  assert.equal(resumed.plan.resumeSafe, true);
+}
+
+const accountBinding = { harness: "codex", inferenceRouteId: "native:pinned:codex" };
+const accountPlan = resolveInferenceLaunchPlan({ routes: {}, binding: accountBinding, requestedModel: null });
+assert.equal(accountPlan.plan.route.supportTier, "native-account");
+assert.equal(accountPlan.plan.route.id, accountBinding.inferenceRouteId);
+
+if (process.platform === "darwin") {
+  const argument = "fixture's argument";
+  const launcher = createCodexKeyLauncher(process.execPath, [
+    "-e", "console.log(JSON.stringify(process.argv.slice(1)))", "--", argument,
+  ]);
+  try {
+    for (const turn of [["exec", "--json"], ["exec", "resume", "fixture-session"]]) {
+      const argv = JSON.parse(execFileSync(launcher.directory + "/codex", turn, { encoding: "utf8" }));
+      assert.deepEqual(argv, [argument, ...codexKeyConfigArgs, ...turn]);
+    }
+  } finally {
+    launcher.cleanup();
+  }
+  assert.equal(existsSync(launcher.directory), false);
+}
+
+const inherited = {
+  PATH: "/fixture",
+  ANTHROPIC_AUTH_TOKEN: "fixture-token",
+  ANTHROPIC_CUSTOM_HEADERS: "fixture-headers",
+  CLAUDE_CODE_OAUTH_TOKEN: "fixture-oauth",
+  CLAUDE_CODE_USE_BEDROCK: "1",
+  ANTHROPIC_BASE_URL: "http://localhost",
+};
+assert.deepEqual(claudeApiKeyEnvironment(inherited, "fixture-selected"), {
+  PATH: "/fixture",
+  ANTHROPIC_BASE_URL: "https://api.anthropic.com",
+  ANTHROPIC_API_KEY: "fixture-selected",
+});
+assert.equal(inherited.ANTHROPIC_AUTH_TOKEN, "fixture-token", "other launches keep their own environment");
 
 console.log("inference-launch-plan.test.ts: ok");

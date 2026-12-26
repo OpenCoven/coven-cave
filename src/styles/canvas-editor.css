@@ -572,17 +572,11 @@
   justify-content: center;
   gap: var(--space-1);
   align-self: flex-start;
-  border: 0;
   cursor: pointer;
   padding: var(--space-1) var(--space-3);
   font-size: var(--text-sm);
   font-weight: 500;
   border-radius: var(--radius-control);
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence);
-}
-.canvas-editor__apply:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--accent-presence) 88%, var(--text-primary));
 }
 .canvas-editor__apply:disabled {
   opacity: 0.45;
@@ -691,17 +685,11 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  border: 0;
   cursor: pointer;
   flex: none;
   width: 34px;
   height: 34px;
   border-radius: var(--radius-control);
-  color: var(--accent-presence-foreground);
-  background: var(--accent-presence);
-}
-.canvas-editor__send:hover:not(:disabled) {
-  background: color-mix(in oklch, var(--accent-presence) 88%, var(--text-primary));
 }
 .canvas-editor__send:disabled {
   opacity: 0.45;

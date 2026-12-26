@@ -109,6 +109,19 @@ export function renameTitleFromLatestExchange(exchange: RenameExchange): string 
   });
 }
 
+/**
+ * The name a checkpoint gives the thread: from the newest exchange that names
+ * something, looking back no further than the exchanges since the last one.
+ * "Yes, do that" names nothing, so the request it answers still counts.
+ */
+export function renameTitleFromRecentExchanges(newestFirst: readonly RenameExchange[]): string | null {
+  for (const exchange of newestFirst) {
+    const title = renameTitleFromLatestExchange(exchange);
+    if (title) return title;
+  }
+  return null;
+}
+
 const TOPIC_FILLER = new Set(
   "a an and are as at be can continue do for from help how i in is it me of on or please the this to we with you thanks thank fix update add plan test tests testing".split(" "),
 );

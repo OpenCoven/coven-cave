@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { changedFileCount, fetchChangesSummary } from "@/lib/changes-summary-fetch";
 import { killPtyBridge } from "@/lib/pty-ws-bridge";
+import { chatTerminalKept } from "@/lib/chat-terminal-keep";
 import { useCodeRail } from "@/lib/use-code-rail";
 import { codeRailChangeSignature, hasNewCodeRailChanges } from "@/lib/code-rail";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -21,6 +22,8 @@ type Args = {
 
 function stopRailTerminal(sessionId: string) {
   const threadId = `cave.rail.${sessionId}`;
+  // Opened in the chat too: its command keeps running there (#7104).
+  if (chatTerminalKept(threadId)) return;
   const internals = (window as unknown as Record<string, unknown>).__TAURI_INTERNALS__;
   if (internals) {
     void import("@tauri-apps/api/core")

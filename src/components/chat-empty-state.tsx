@@ -196,8 +196,8 @@ export function ChatEmptyState({
     excludeSessionId: sessionId,
     cap: CONTINUE_CAP,
   });
-  // Total resumable threads behind the capped strip — the group header says
-  // "3 of 12" only when there really are more.
+  // Total resumable threads behind the capped strip — the source tab counts
+  // them all.
   const continuableCount = deriveContinueThreads(sessions, {
     familiarId: familiar.id,
     projectRoot: project?.root ?? null,

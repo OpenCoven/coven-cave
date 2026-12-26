@@ -14,15 +14,17 @@
 //
 // Idempotent: re-running produces identical bytes.
 
-import sharp from "sharp";
-import { existsSync, mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { dirname } from "node:path";
+import { computeInputFingerprint, isPrebuildStepCurrent, markPrebuildStepCurrent } from "./prebuild-cache.mjs";
 
-const here = dirname(fileURLToPath(import.meta.url));
+const scriptPath = fileURLToPath(import.meta.url);
+const here = dirname(scriptPath);
 const repoRoot = dirname(here);
 const source = `${repoRoot}/src-tauri/icons/icon.png`;
 const outDir = `${repoRoot}/public/icons`;
+const force = process.argv.includes("--force");
 
 if (!existsSync(outDir)) mkdirSync(outDir, { recursive: true });
 
@@ -34,24 +36,41 @@ const tasks = [
   { name: "favicon-32.png", size: 32, mask: false },
 ];
 
+const outputPaths = tasks.map((t) => `${outDir}/${t.name}`);
+const fingerprint = computeInputFingerprint([source, scriptPath]);
+if (!force && isPrebuildStepCurrent("pwa-icons", fingerprint, outputPaths)) {
+  console.log(`✓ pwa icons (${tasks.length}) already current`);
+  process.exit(0);
+}
+
+const { default: sharp } = await import("sharp");
+
 let failed = false;
 for (const t of tasks) {
   const out = `${outDir}/${t.name}`;
   try {
+    let buf;
     if (t.mask) {
       // Maskable: shrink the mark to 80% and pad with the brand
       // background colour so adaptive icon cropping doesn't clip the
       // glyph. The padding colour matches the manifest theme_color.
       const inner = Math.round(t.size * 0.8);
       const pad = Math.round((t.size - inner) / 2);
-      await sharp(source)
+      buf = await sharp(source)
         .resize(inner, inner, { fit: "contain", background: { r: 10, g: 10, b: 10, alpha: 1 } })
         .extend({ top: pad, bottom: pad, left: pad, right: pad, background: { r: 10, g: 10, b: 10, alpha: 1 } })
         .png()
-        .toFile(out);
+        .toBuffer();
     } else {
-      await sharp(source).resize(t.size, t.size).png().toFile(out);
+      buf = await sharp(source).resize(t.size, t.size).png().toBuffer();
     }
+    let unchanged = false;
+    try {
+      unchanged = readFileSync(out).equals(buf);
+    } catch {
+      // Missing file — write below.
+    }
+    if (!unchanged) writeFileSync(out, buf);
     console.log(`✓ ${t.name} (${t.size}×${t.size}${t.mask ? ", maskable" : ""})`);
   } catch (err) {
     failed = true;
@@ -60,3 +79,4 @@ for (const t of tasks) {
 }
 
 if (failed) process.exit(1);
+markPrebuildStepCurrent("pwa-icons", fingerprint);

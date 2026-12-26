@@ -104,7 +104,7 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   await expect(main.locator(".cave-tool-block:not(.cave-edit-card)")).toHaveCount(0);
   await group.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
 
-  const bash = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
+  const bash = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Run pnpm test" }) }).first();
   const edit = main.locator(".cave-tool-block.cave-edit-card").first();
   await expect(bash).toBeVisible();
   await expect(edit).toBeVisible();
@@ -191,7 +191,7 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
 
   await main.locator(".streaming-turn-activity").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await main.locator(".cave-tool-group").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
-  const card = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Bash" }) }).first();
+  const card = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Run cat log" }) }).first();
   await card.locator("button.ui-disclosure__trigger").click();
 
   // The first fetch fails: the card says so and offers Retry.

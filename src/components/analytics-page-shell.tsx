@@ -1,9 +1,13 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, type ReactNode } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { MobileBottomTabs } from "@/components/mobile-bottom-tabs";
+import { FamiliarColumn } from "@/components/familiar-column";
+import { useFamiliarRoster } from "@/lib/use-familiar-roster";
+import { useResolvedFamiliars } from "@/lib/familiar-resolve";
+import { selectGlobalFamiliar, useGlobalFamiliarScope } from "@/lib/use-global-familiar-scope";
 import { Shell, type ShellHandle, type ShellNavPolicy } from "@/components/shell";
 import { SidebarFooter, type SidebarFooterDestination } from "@/components/sidebar-footer";
 import { SidebarSection } from "@/components/sidebar-section";
@@ -180,10 +184,19 @@ export function AnalyticsPageShell({ children }: { children: ReactNode }) {
   const router = useRouter();
   const shellRef = useRef<ShellHandle>(null);
   const title = destinationTitle(pathname);
+  // The same familiar column as the workspace, over the same stored selection:
+  // choosing here is choosing for the whole app.
+  const roster = useFamiliarRoster();
+  const familiars = useResolvedFamiliars(roster.familiars);
+  const scope = useGlobalFamiliarScope();
+  const selectedIds = useMemo(() => new Set(scope ?? []), [scope]);
 
   return (
     <Shell
       ref={shellRef}
+      familiarColumn={
+        <FamiliarColumn familiars={familiars} selectedIds={selectedIds} onSelect={selectGlobalFamiliar} />
+      }
       nav={<DestinationSidebar pathname={pathname} />}
       detail={children}
       navPolicy={destinationNavPolicy(pathname)}

@@ -1,0 +1,32 @@
+{
+  "format": "psyche.experimental.cave-observation.v1",
+  "repository": "https://github.com/OpenCoven/psyche",
+  "candidateRevision": "c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+  "deliveredRevision": "40fc98dac3efbce6b446b1f2fbbf118d36904eaa",
+  "sourceTree": "341feb8ebf4f95b0eceef27e757a1315cb892bf3",
+  "workflowRun": 48431731167,
+  "artifacts": [
+    {
+      "target": "aarch64-apple-darwin",
+      "artifactId": 16346483321,
+      "artifactName": "cave-observation-aarch64-apple-darwin-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+      "outerZipSha256": "ccd653b8d6606278a57489250dd7c55d3669bdffb2f6896f096c7fea903a4c52",
+      "archive": "cave-observation-aarch64-apple-darwin.tar.gz",
+      "sha256": "9f3236e5e80644beb472d47805af7c99fea5faa194b81b170c16c63ba505af66",
+      "bytes": 1142671,
+      "manifest": "manifest-aarch64-apple-darwin.json",
+      "manifestSha256": "3c6a7f3956c01793bb353ea2c50870308a7a9ff9fcc290e1d26e7473a74781e6"
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "artifactId": 16348140032,
+      "artifactName": "cave-observation-x86_64-unknown-linux-gnu-c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+      "outerZipSha256": "4b99242daa86fa511dad3669e6b91f0b5edba987f5294ddcb5b4d27973e51d3d",
+      "archive": "cave-observation-x86_64-unknown-linux-gnu.tar.gz",
+      "sha256": "3e970837f8102085ec05032a72090b6becde6ad4e099af842a8a752bea527b41",
+      "bytes": 1256966,
+      "manifest": "manifest-x86_64-unknown-linux-gnu.json",
+      "manifestSha256": "c403dede32562c272dc55df8fd47eedfdb25508b0a1b7d1eaa92ce62e9b4ecd6"
+    }
+  ]
+}

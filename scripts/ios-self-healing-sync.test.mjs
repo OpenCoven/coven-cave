@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // The native app should feel like a modern companion client: transient network
 // loss waits/retries instead of immediately failing, reconnects happen on real
@@ -7,7 +8,7 @@ import { readFile } from "node:fs/promises";
 // back without throwing the user back through setup.
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const devClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient+Dev.swift");
 const connection = await read("apps/ios/CovenCave/CovenCave/Networking/CaveConnection.swift");
@@ -102,7 +103,7 @@ assert.match(
 );
 
 // --- Auth failures: expired pairing goes to pairing guidance, not generic offline
-assert.match(model, /private func handleSurfaceError\(_ error: Error\) -> String/, "surface loads should share error handling");
+assert.match(model, /(?:private )?func handleSurfaceError\(_ error: Error\) -> String/, "surface loads should share error handling");
 assert.match(
   model,
   /handleSurfaceError[\s\S]*?CaveError\.isAuthFailure\(error\)[\s\S]*?connectionState = \.needsAuth\(pairingMessage\(\)\)/,

@@ -80,6 +80,34 @@ test("a fenced block's contents are inked as code, markdown and all", async () =
   expect(inner?.className).toContain("cave-md-blk--code-block");
 });
 
+/** Everything the layer paints, as one string. */
+function paintedText(node): string {
+  if (node === null || node === undefined) return "";
+  if (typeof node === "string") return node;
+  return (Array.isArray(node) ? node : node.children ?? []).map(paintedText).join("");
+}
+
+const fences = (root) => root.findAll((node) => node.type === "span" && node.props.className === "cave-md-fence");
+
+test("a fenced block is painted inside one container that names its language", async () => {
+  const renderer = await renderLayer("before\n```sh\ncode\n```\nafter");
+  const [fence, ...rest] = fences(renderer.root);
+  expect(rest).toHaveLength(0);
+  expect(fence.props["data-label"]).toBe("Shell");
+  const inside = renderedRuns(fence).map((run) => run.text);
+  expect(inside).toContain("sh");
+  expect(inside).toContain("code");
+  expect(inside).not.toContain("before");
+  expect(inside).not.toContain("after");
+});
+
+test("the container adds no characters, whatever state the block is in", async () => {
+  for (const draft of ["```", "```sh\n", "```sh\ncode", "```sh\ncode\n```", "```sh\ncode\n```\n", "a\n```\n```\nb"]) {
+    const renderer = await renderLayer(draft);
+    expect(paintedText(renderer.toJSON())).toBe(`${draft}\n`);
+  }
+});
+
 test("the layer is hidden from assistive tech and never claims the caret", async () => {
   const renderer = await renderLayer("**bold**");
   const layer = renderer.root.findByProps({ className: "cave-composer-md-layer" });

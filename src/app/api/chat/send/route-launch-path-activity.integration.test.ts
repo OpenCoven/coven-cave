@@ -240,5 +240,7 @@ test("OpenCode read-only is refused with 501 before its capability probe or laun
   const body = await response.json();
   assert.equal(body.ok, false);
   assert.match(body.error, /OpenCode does not support Cave's Read-only mode yet/);
+  // The code gives Chat its "Use Build and retry" (#7104).
+  assert.equal(body.code, "read_only_unavailable");
   assert.equal((await calls()).length, before, "refusal happens before the opencode shim is ever executed");
 });

@@ -41,6 +41,9 @@ export type RuntimeScope =
       /** Narrow instruction/asset roots advertised by the runtime. These are
        * readable so a skill can be followed, but never writable project roots. */
       readOnlyResourceRoots?: string[];
+      /** Limits the runtime keeps of its own that Cave's access doesn't reach,
+       * one line each (#6824: Codex's sandbox under Full access). */
+      runtimeLimits?: string[];
     }
   | { kind: "ssh"; host: string; root: string };
 
@@ -267,6 +270,7 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
             ]
           : []),
         "- Do not read, edit, create, delete, commit, push, or run commands against files outside those listed roots.",
+        ...runtimeLimitLines(scope.runtimeLimits),
       ].join("\n");
     }
   }
@@ -281,7 +285,12 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
     `- Root: ${label}`,
     "- Do not read, edit, create, delete, commit, push, or run commands against files outside this directory.",
     "- If the user asks for work outside this boundary, ask the user to reopen or start a Cave conversation in that project's runtime instead.",
+    ...(scope.kind === "local" && scope.permissionMode !== "read" ? runtimeLimitLines(scope.runtimeLimits) : []),
   ].join("\n");
+}
+
+function runtimeLimitLines(limits: string[] | undefined): string[] {
+  return (limits ?? []).map((limit) => limit.trim()).filter(Boolean).map((limit) => `- ${limit}`);
 }
 
 // One entry per directory, compared by on-disk identity so an alias of the

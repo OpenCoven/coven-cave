@@ -173,7 +173,10 @@ assert.equal(await dispatchTaskOnFirstSend("", deps()), null);
 // chat/send signals every first user turn it writes: the OpenClaw gateway
 // dispatch, the OpenClaw bridge and the native/daemon stream paths.
 {
-  const send = await readFile(path.join(process.cwd(), "src/app/api/chat/send/route.ts"), "utf8");
+  const send = [
+    await readFile(path.join(process.cwd(), "src/app/api/chat/send/route.ts"), "utf8"),
+    await readFile(path.join(process.cwd(), "src/app/api/chat/send/openclaw-chat-response.ts"), "utf8"),
+  ].join("\n");
   const stubs = send.match(/createConversationStub\(\{/g) ?? [];
   const signals = send.match(/\.then\(async \(created\) => \{\s*\/\/ The session's first prompt landed: start its task \(#6562\)\.\s*if \(created\) void dispatchTaskOnFirstSend\((conversationId|announcedId)\);/g) ?? [];
   assert.equal(stubs.length, 3, "chat/send writes a first user turn in three places");

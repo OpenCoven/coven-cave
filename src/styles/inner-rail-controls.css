@@ -71,8 +71,8 @@
    it lives inside the rail, not on the title bar.
  *
  * The whole column is one button rather than a small icon target floating in
- * dead space: at 40×full-height the affordance is unmissable, and the vertical
- * wordmark tells you what it opens without a hover. */
+ * dead space: at 40×full-height the affordance is unmissable. Its face is the
+ * icon alone; the action is its name and its tooltip (#6846). */
 .chat-inner-rail__spine {
   display: flex;
   flex: none;
@@ -102,37 +102,6 @@
 
 .chat-inner-rail__spine-icon {
   flex: none;
-}
-
-/* Sideways wordmark, rotated a quarter turn clockwise so the glyph baselines
-   face LEFT and the word reads top-to-bottom. Bare `vertical-rl` is exactly
-   that rotation; `rotate(180deg)` would flip it to read bottom-to-top with the
-   baselines facing right, which is the mirror of what we want.
- *
- * Auto top/bottom margins centre it: in a flex column they absorb the free
-   space above and below, so the word sits in the middle of the bar with the
-   icon still pinned at the top — no absolute positioning, and it cannot
-   overlap the icon on a short viewport.
- *
- * ⚠️ These must be the PHYSICAL properties. `margin-block` is logical and
-   resolves against the element's OWN writing mode, and this element is
-   `vertical-rl` — so `margin-block: auto` becomes left/right here and centres
-   nothing. Measured before the fix: the label sat 9.1% down the bar.
- *
- * Title case rather than all-caps, so the tracking is eased off: heavy letter
-   spacing is what makes small uppercase legible, and it only makes mixed case
-   look gappy. */
-.chat-inner-rail__spine-label {
-  writing-mode: vertical-rl;
-  flex: 0 1 auto;
-  min-height: 0;
-  margin-top: auto;
-  margin-bottom: auto;
-  overflow: hidden;
-  font-size: var(--text-xs);
-  font-weight: 600;
-  letter-spacing: 0.12em;
-  user-select: none;
 }
 
 @media (prefers-reduced-motion: reduce) {

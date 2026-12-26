@@ -46,7 +46,7 @@ assert.match(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?route
   "a single explicit switch withdraws the previous composer and launches the chosen actor through the workspace gate");
 assert.doesNotMatch(surface, /onSelectFamiliar=/,
   "Chat has no familiar picker of its own; the top-of-page switcher and the command palette share selectFamiliarScope (#5565)");
-assert.match(surface, /const onFamiliarSelect =[\s\S]*?routerRef\.current\?\.newChat\(undefined, undefined, d\.familiarId\)/,
+assert.match(surface, /const onFamiliarSelect =[\s\S]*?router\.newChat\(undefined, undefined, d\.familiarId\)/,
   "inline familiar Switch also opens a blank compose, not the list");
 assert.match(sidebar, /cancelHoverPrefetch\(\);\s*void prefetchConversation\(sessionId\)/);
 assert.match(sidebar, /hoverPrefetchConversation\(sessionId\)/);
@@ -63,7 +63,7 @@ assert.match(sidebar, /if \(e\.key === "Enter" && e\.altKey && onOpenInSplit\)/,
 // "New chat", and its thread links carry the card's own familiar.
 assert.match(surface, /const onFamiliarSelect =[\s\S]*?if \(onRequestNewChat\) \{[\s\S]*?onRequestNewChat\(\{ familiarId: d\.familiarId \}\);\s*return;/,
   "cave:familiar-select goes through the workspace's gated new-chat path");
-assert.match(surface, /routerRef\.current\?\.openSession\(d\.sessionId!, undefined, undefined, d\.familiarId \?\? null\)/,
+assert.match(surface, /router\.openSession\(d\.sessionId!, undefined, undefined, d\.familiarId \?\? null\)/,
   "cave:agents-open-session forwards the thread's familiar to the router");
 assert.match(read("./familiar-inline-card.tsx"), /"cave:agents-open-session", \{ detail: \{ sessionId, familiarId: familiar\.id \} \}/,
   "the familiar card names the familiar whose thread it opens");

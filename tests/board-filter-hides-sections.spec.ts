@@ -27,8 +27,7 @@ test.beforeEach(async ({ page }) => {
     card("b1", "Draft the plan", "backlog"),
     card("i1", "Pick this up", "inbox"),
     card("d1", "Shipped already", "done", "completed"),
-    // A folder but no project: it belongs in the "No project" lane, and the
-    // filter must call it that too, or unchecking the lane leaves it drawn.
+    // A folder but no project.
     card("f1", "Loose folder task", "inbox", "queued", "/Users/demo/loose-folder"),
   ] } }));
   await page.addInitScript(() => {
@@ -76,32 +75,13 @@ const openBoard = async (page: import("@playwright/test").Page) => {
   await expect(page.locator(".board-kanban-card, .board-card-stack__section").first()).toBeVisible({ timeout: 60_000 });
 };
 
-test("Project grouping keeps status filters reachable and hides the No project lane", async ({ page }) => {
+test("hiding every status with tasks says so and offers the way back", async ({ page }) => {
   await openBoard(page);
-  const filter = page.getByRole("button", { name: /^Filter/ });
-  await filter.click();
-  await page.getByRole("menuitemcheckbox", { name: "Done" }).click();
-  // Escape closes the menu and returns focus to the Filter button.
-  await page.keyboard.press("Escape");
-  await expect(page.getByRole("menu", { name: "Filter sections" })).toHaveCount(0);
-  await expect(filter).toBeFocused();
-  await page.getByRole("button", { name: "Project", exact: true }).click();
-
-  // The hidden status is still listed, still counted, and still hidden.
-  await expect(filter).toHaveAccessibleName("Filter tasks · 1 section hidden");
-  await expect(page.locator('[data-kanban-column="done"]')).toHaveCount(0);
-  await filter.click();
-  await expect(page.getByRole("menuitemcheckbox", { name: "Done" })).toHaveAttribute("aria-checked", "false");
-  // The folder-only card is filed under "No project", not its folder name.
-  await expect(page.getByRole("menuitemcheckbox", { name: "loose-folder" })).toHaveCount(0);
-  await expect(page.locator(".board-swimlane")).toHaveCount(1);
-  await page.getByRole("menuitemcheckbox", { name: "No project" }).click();
-  await expect(page.locator(".board-swimlane")).toHaveCount(0);
-
-  // Everything hidden: say so, and offer the way back.
+  await page.getByRole("button", { name: /^Filter/ }).click();
+  for (const status of ["Backlog", "Inbox", "Done"]) await page.getByRole("menuitemcheckbox", { name: status }).click();
   await page.keyboard.press("Escape");
   await expect(page.getByText("No tasks match your filters")).toBeVisible();
-  await page.getByRole("button", { name: "Show all sections" }).click();
+  await page.getByRole("button", { name: "Show all tasks" }).click();
   await expect(page.getByText("Loose folder task")).toBeVisible();
   await expect(page.getByText("Shipped already")).toBeVisible();
 });
@@ -142,12 +122,15 @@ test.describe("phone width", () => {
   });
 });
 
-test("icon actions stay named and clearing Done affects only its project lane", async ({ page }) => {
+test("icon actions stay named and clearing Done affects only the projects showing", async ({ page }) => {
   const completed = [
     { ...card("alpha-done", "Alpha shipped", "done"), projectId: "alpha" },
     { ...card("beta-done", "Beta shipped", "done"), projectId: "beta" },
   ];
   const deletes: string[] = [];
+  await page.route(/\/api\/projects(?:\?.*)?$/, route => route.fulfill({ json: { ok: true, projects: ["Alpha", "Beta"].map(name => ({
+    id: name.toLowerCase(), name, root: `/workspace/${name.toLowerCase()}`, createdAt: ISO, updatedAt: ISO,
+  })) } }));
   await page.route("**/api/board", route => route.fulfill({ json: { ok: true, cards: completed.filter(item => !deletes.includes(item.id)) } }));
   await page.route("**/api/board/*", route => {
     if (route.request().method() !== "DELETE") return route.fallback();
@@ -184,7 +167,9 @@ test("icon actions stay named and clearing Done affects only its project lane", 
   await header.getByRole("button", { name: "Select tasks" }).press("Enter");
   await expect(header.getByRole("button", { name: "Stop selecting" })).toHaveAttribute("aria-pressed", "true");
   await header.getByRole("button", { name: "Stop selecting" }).press("Enter");
-  await header.getByRole("button", { name: "Project", exact: true }).click();
+  await header.getByRole("button", { name: /^Projects:/ }).click();
+  await page.getByRole("menuitemcheckbox", { name: /^Alpha/ }).click();
+  await page.keyboard.press("Escape");
   const lane = page.locator('[data-kanban-column="done"]').filter({ hasText: "Alpha shipped" });
   const trash = lane.getByRole("button", { name: "Clear done tasks" });
   await trash.press("Enter");
@@ -193,6 +178,7 @@ test("icon actions stay named and clearing Done affects only its project lane", 
   await trash.press("Enter");
   await page.getByRole("button", { name: "Clear done", exact: true }).click();
   await expect.poll(() => deletes).toEqual(["alpha-done"]);
+  // Alpha has no tasks left, so the board shows the rest instead of nothing.
   await expect(page.getByText("Beta shipped", { exact: true }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Undo", exact: true }).first()).toBeVisible();
 });

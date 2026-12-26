@@ -19,6 +19,7 @@
 
 import { NextResponse } from "next/server";
 import { resolveGitHubToken } from "@/lib/github-token";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import { ambiguousWrite, isRecord, positiveInteger, upstreamFailureResponse } from "@/lib/server/upstream-answer";
 
@@ -137,6 +138,8 @@ export async function POST(req: Request) {
       { ok: false, error: e instanceof Error ? e.message : "failed to create issue" },
       { status: 502 },
     );
+  } finally {
+    clearQueueLists({ repository: repo }, ["issues"]);
   }
 }
 
@@ -220,5 +223,8 @@ export async function PATCH(req: Request) {
       { ok: false, error: e instanceof Error ? e.message : "failed to update issue" },
       { status: 502 },
     );
+  } finally {
+    // GitHub's issue endpoint also edits pull requests.
+    clearQueueLists({ repository: repo });
   }
 }

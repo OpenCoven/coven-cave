@@ -81,8 +81,8 @@ test("identity icon picker renders distinct glyphs once the catalog loads", asyn
   await installCompletedFirstUse(page, { project: { id: "nova", root: "/workspace/nova", name: "Nova workspace" }, familiarIds: ["nova"], actingFamiliarId: "nova" });
   await page.goto("/?mode=chat", { waitUntil: "domcontentloaded", timeout: 120_000 });
   await page.getByRole("navigation", { name: "Primary", exact: true }).getByRole("button", { name: "Familiar", exact: true }).click();
-  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Settings" }).click();
-  await page.getByRole("region", { name: "Settings for Nova" })
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Studio", exact: true }).click();
+  await page.getByRole("region", { name: "Studio for Nova" })
     .getByRole("button", { name: "Appearance", exact: true }).click();
 
   const panel = page.locator(".familiar-glyph-picker-panel").first();

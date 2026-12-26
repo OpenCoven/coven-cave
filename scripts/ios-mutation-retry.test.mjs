@@ -13,12 +13,13 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { blockAfter } from "./ios-source-block.mjs";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL("../" + p, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
 
 const client = await read(iosRoot + "/Networking/CaveClient.swift");
-const model = await read(iosRoot + "/State/AppModel.swift");
+const model = readIosAppModelSource();
 const toastView = await read(iosRoot + "/Views/ToastView.swift");
 
 // --- Retry policy: GET/HEAD keep the short plan ----------------------------
@@ -66,13 +67,13 @@ assert.match(show, new RegExp(String.raw`actionTitle: String\? = nil,\s*\n\s*act
 assert.match(show, new RegExp(String.raw`toast = ToastMessage\([\s\S]*?actionTitle: actionTitle,[\s\S]*?action: action`), "showToast must store the action on the ToastMessage it publishes");
 
 // reportRevert must offer Retry instead of only saying "reverted".
-const revert = blockAfter(model, "private func reportRevert(");
+const revert = blockAfter(model, "func reportRevert(");
 assert.ok(revert, "reportRevert must exist");
 assert.match(revert, new RegExp(String.raw`retry: \(@MainActor \(\) -> Void\)\? = nil`), "reportRevert should accept an optional retry closure");
 assert.match(revert, new RegExp(String.raw`actionTitle: retry == nil \? nil : "Retry"`), "reportRevert should surface a Retry button exactly when a retry closure is supplied");
 
 // reportPartial (thread flag fan-out) keeps the same affordance.
-const partial = blockAfter(model, "private func reportPartial(");
+const partial = blockAfter(model, "func reportPartial(");
 assert.ok(partial, "reportPartial must exist");
 assert.match(partial, new RegExp(String.raw`retry: \(@MainActor \(\) -> Void\)\? = nil`), "reportPartial should accept an optional retry closure");
 
@@ -96,7 +97,7 @@ assert.ok(fan, "fanOutThreadFlag must exist");
 assert.match(fan, new RegExp(String.raw`retry: \(@MainActor \(\) -> Void\)\? = nil,`), "fanOutThreadFlag should accept a retry closure from its callers");
 assert.match(fan, new RegExp(String.raw`reportPartial\(failed, of: ids\.count, verb: verb, retry: retry\)`), "a failed flag fan-out must surface the retry on its toast");
 
-const delPartial = blockAfter(model, "private func reportDeletePartial(");
+const delPartial = blockAfter(model, "func reportDeletePartial(");
 assert.ok(delPartial, "reportDeletePartial must exist");
 assert.match(delPartial, new RegExp(String.raw`retry: \(@MainActor \(\) -> Void\)\? = nil`), "reportDeletePartial should accept an optional retry closure");
 

@@ -42,7 +42,9 @@ const extractExport = (source: string, name: string) => {
 const surfaceRoom = stripComments(read("src/components/role-surfaces/surface-room.tsx"));
 const errorState = stripComments(read("src/components/ui/error-state.tsx"));
 const host = stripComments(read("src/components/role-surface-host.tsx"));
-const css = stripComments(read("src/styles/globals/surface-role-workspaces.css"));
+// The room shell and furniture load with the lazy rooms; the host chrome stays in the root sheet (#6775).
+const css = stripComments(read("src/styles/globals/surface-role-rooms.css"));
+const hostCss = stripComments(read("src/styles/globals/surface-role-workspaces.css"));
 const roomLayout = extractExport(surfaceRoom, "SurfaceRoom");
 const surfaceRail = extractExport(surfaceRoom, "SurfaceRail");
 const loadingState = extractExport(surfaceRoom, "SurfaceLoading");
@@ -162,7 +164,27 @@ assert.match(
   /\.role-surface-rail--expanded\s*\{[\s\S]*?display:\s*flex[\s\S]*?position:\s*absolute[\s\S]*?grid-area:\s*canvas/,
   "compact rooms overlay either expanded rail without collapsing the canvas",
 );
-const okBlock = extractBlock(css, ".role-surface-status-dot--ok");
+const okBlock = extractBlock(hostCss, ".role-surface-status-dot--ok");
 assert.doesNotMatch(okBlock, /oklch\(/, "role-surface-status-dot--ok no longer hardcodes oklch");
+
+assert.match(
+  surfaceRoom,
+  /^import "@\/styles\/globals\/surface-role-rooms\.css";$/m,
+  "the shared room shell imports the room sheet, so it loads with the lazy rooms",
+);
+const rootFacade = read("src/app/globals.css");
+assert.doesNotMatch(rootFacade, /@import[^;\n]*surface-role-rooms\.css/, "the room sheet stays out of the root stylesheet");
+assert.doesNotMatch(rootFacade, /\.role-surface-room\s*\{/, "no room rule reaches the root stylesheet");
+assert.doesNotMatch(hostCss, /\.role-surface-(?:room|columns|rail|canvas|section|drawer)\b/, "room rules do not linger in the root sheet");
+assert.doesNotMatch(css, /\.role-surface-(?:host|header|notice|unavailable)\b/, "host chrome stays with the always-loaded host");
+for (const [file, own] of [
+  ["src/components/role-surfaces/navigator-surface.tsx", "surface-chart-room.css"],
+  ["src/components/role-surfaces/x-comms-surface.tsx", "surface-x-comms.css"],
+]) {
+  const source = read(file);
+  const rooms = source.indexOf('import "@/styles/globals/surface-role-rooms.css";');
+  const overrides = source.indexOf(`import "@/styles/globals/${own}";`);
+  assert.ok(rooms >= 0 && overrides > rooms, `${file} links the room sheet before ${own}, which overrides it`);
+}
 
 console.log("role-surface room contract: ok");

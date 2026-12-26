@@ -320,8 +320,8 @@ const shell = await readFile(new URL("./shell.tsx", import.meta.url), "utf8");
 
 assert.match(
   workspace,
-  /<h1 className="sr-only">\{primaryDefinition\?\.title \?\? "CovenCave"\}<\/h1>/,
-  "Workspace detail must render a visually-hidden h1 naming the active surface (axe page-has-heading-one) — including Role Surface rooms",
+  /<WorkspacePageHeading\s+title=\{primaryDefinition\?\.title \?\? "CovenCave"\}\s+surfaceOwnsHeading=\{primaryDefinition\?\.heading === "surface" && !firstProjectGateOpen\}\s*>/,
+  "Workspace detail must render a visually-hidden h1 naming the active surface (axe page-has-heading-one) — including Role Surface rooms — unless the surface draws its own (#6781)",
 );
 assert.match(
   workspacePageRegistry,

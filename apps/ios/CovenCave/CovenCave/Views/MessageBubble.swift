@@ -35,6 +35,7 @@ struct MessageBubble: View {
     /// bottom-follow without treating WebKit measurement as a reader gesture.
     var onContentHeightChange: (() -> Void)? = nil
     var toolOutputScope: ToolOutputScope? = nil
+    var attributionClient: CaveClient? = nil
     var onShowToolOutput: ((ActivityStep) -> Void)? = nil
 
     /// Horizontal offset while swiping right to reply.
@@ -362,6 +363,13 @@ struct MessageBubble: View {
                         .font(.caption2)
                         .foregroundStyle(.tertiary)
                         .padding(isUser ? .trailing : .leading, 6)
+                }
+
+                if message.role == .assistant, !message.streaming, !message.isError,
+                   let turn = message.serverTurnId, let source = message.toolOutputReference,
+                   let client = attributionClient, source.matches(client.connection) {
+                    ReplySourceView(client: client, source: source, turn: turn, text: message.text)
+                        .id(ReplySourceKey(scope: source, turn: turn, text: message.text))
                 }
 
                 // Design's persistent action row under the latest settled
@@ -815,6 +823,72 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
         case .ended: onEnd(true)
         case .cancelled, .failed: onEnd(false)
         default: break
+        }
+    }
+}
+
+private struct ReplySourceKey: Hashable {
+    let scope: ToolOutputReference
+    let turn: String
+    let text: String
+}
+
+private struct ReplySourceView: View {
+    let client: CaveClient
+    let source: ToolOutputReference
+    let turn: String
+    let text: String
+    @State private var status: String?
+    @State private var citation: String?
+    @State private var prompt = ""
+    @State private var requesting = false
+    @State private var checking = false
+
+    var body: some View {
+        VStack(alignment: .leading) {
+            Button(checking ? "Checking…" : status == nil ? "Check reply source" : "Check again") {
+                checking = true
+                status = nil
+            }
+            .disabled(checking || requesting)
+            if let status { Text(status) }
+            if let citation {
+                TextField("Reply to the cited conversation", text: $prompt, axis: .vertical)
+                    .disabled(requesting)
+                Button("Request desktop confirmation") {
+                    requesting = true
+                    Task {
+                        defer { requesting = false }
+                        do {
+                            let accepted = try await client.proposeContinuation(
+                                sessionId: source.sessionId, turnId: turn, citation: citation, prompt: prompt
+                            )
+                            status = accepted
+                                ? "Waiting for confirmation. On desktop, check this reply’s source within five minutes."
+                                : "Continuation unavailable. No new conversation started."
+                        } catch {
+                            status = "Request status unknown. Check the desktop before trying again."
+                        }
+                        self.citation = nil
+                    }
+                }
+                .disabled(requesting || checking || prompt.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ||
+                          prompt.utf16.count > 4096)
+            }
+        }
+        .font(.caption)
+        .task(id: checking) {
+            guard checking else { return }
+            let reply = try? await client.replyAttribution(sessionId: source.sessionId, turnId: turn)
+            guard !Task.isCancelled else { return }
+            status = reply?.description(for: text) ?? "Unverified"
+            if let reply, reply.canPropose == true || reply.canContinue == true, status != "Unverified",
+               ["direct_quotation", "represented_role"].contains(reply.label) {
+                citation = reply.citation
+            } else {
+                citation = nil
+            }
+            checking = false
         }
     }
 }

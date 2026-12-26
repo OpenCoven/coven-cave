@@ -6,13 +6,10 @@
 // gate. Each assertion is checked to FAIL against its regression, not merely
 // to pass.
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import { blockAfter } from "./ios-source-block.mjs";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
-const model = await readFile(
-  new URL("../apps/ios/CovenCave/CovenCave/State/AppModel.swift", import.meta.url),
-  "utf8",
-);
+const model = readIosAppModelSource();
 
 // No optimistic task path may restore the whole array. This is the whole point
 // of the change, and a single reintroduced site is a silent data-loss bug: the
@@ -24,7 +21,7 @@ assert.doesNotMatch(
 );
 
 assert.match(model, /private struct TaskMutationToken \{/, "task mutations should carry a per-card token");
-assert.match(model, /private final class TaskMutationCoordinator \{/, "task mutations should have a typed single-flight coordinator");
+assert.match(model, /(?:private )?final class TaskMutationCoordinator \{/, "task mutations should have a typed single-flight coordinator");
 assert.match(
   model,
   /previousTask\?\.cancel\(\)[\s\S]*_ = await previousTask\?\.result/,

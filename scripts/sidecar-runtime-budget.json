@@ -1,8 +1,69 @@
 {
   "note": "Single source of truth for the sidecar runtime file-count budget. Edit fileCount HERE and nowhere else: scripts/sidecar-runtime-closure.mjs reads this file, scripts/sidecar-runtime-smoke.mjs derives from that, and src-tauri/build.rs generates the Rust MAX_FILE_COUNT const from it. Before cave-0ia8h the same number was hand-synced across six places and drifted; sidecar-bundle-deps.test.mjs now fails if a literal reappears.",
   "raising": "Raising this is a deliberate, reviewed act, not a reflex when CI goes red. Set it from the GOVERNING platform measurement (Windows runs a few files above Ubuntu; a budget set from an Ubuntu-only figure has reddened windows-latest more than once) and record that measurement below. The reasoning history lives beside SIDECAR_RUNTIME_BUDGETS in scripts/sidecar-runtime-closure.mjs.",
-  "fileCount": 8946,
+  "fileCount": 9297,
   "measurement": {
+    "on": "2026-12-11",
+    "reference": "https://github.com/OpenCoven/coven-cave/actions/runs/48748969266",
+    "commit": "a5d51aae1dd7ac2ee41c42bfe1fed1a5950486fa",
+    "governingPlatform": "windows",
+    "windows": 9147,
+    "macos": 9140,
+    "ubuntu": 9138,
+    "windowsObserved": true,
+    "headroom": 150,
+    "releaseDelta": {
+      "candidate": "v0.5.25-rc.1 (4c9b49e18a6cc228869a5c54367b5a7ab7f2677a) failed validation at 9,140 (macOS) and 9,138 (Linux); its Windows leg stopped earlier on the runner image's missing unzip (actions/runner-images#15504). The reference run validates the same tree with the zip extraction fix.",
+      "baselineReference": "v0.5.24-rc.1 / GitHub Actions run 47110766699 (Validate candidate runtime)",
+      "baseline": {
+        "windows": 8796,
+        "ubuntu": 8783,
+        "macos": 8785
+      },
+      "platformDeltas": {
+        "windows": 351,
+        "ubuntu": 355,
+        "macos": 355
+      },
+      "nextTraces": {
+        "baseline": 379,
+        "measured": 387
+      },
+      "tracedPackages": 25,
+      "bundledNodeModulesChanged": false,
+      "inventoryPlatform": "macos",
+      "inventoryDeltas": {
+        ".next/static/chunks": 227,
+        ".next/server/chunks": 89,
+        ".next/server/app": 42,
+        "node_modules/semver": 1,
+        "public": -4
+      },
+      "routes": {
+        "added": [
+          "aesthetic/charts",
+          "api/board/[id]/claims",
+          "api/board/[id]/handoff",
+          "api/board/replay",
+          "api/chat/groups",
+          "api/client/v1/watch/access",
+          "api/github/oauth",
+          "api/runtimes/agy",
+          "api/weaves/[id]/audit"
+        ],
+        "removed": [
+          "api/home-tweets"
+        ]
+      },
+      "causes": [
+        "Client chunks grew from 973 to 1,176 JavaScript and 104 to 128 CSS files (+227): this release's on-demand surfaces (Workspace setup, the summoning circle, the familiar switcher's reorder list, project details) and the shadcn chart system's per-chart chunks.",
+        "Nine routes added and one removed are the 379 -> 387 trace increase: server app +42 and most of server chunks +89.",
+        "semver 7 adds one internal module. Retired starter assets and the fonts preview leave public/ (-5), and the caret icon joins it (+1)."
+      ]
+    },
+    "headroomRationale": "v0.5.25's candidate tree packages 9,147 files on Windows, 9,140 on macOS and 9,138 on Linux: +351, +355 and +355 over v0.5.24's candidate. A same-machine macOS inventory diff of v0.5.24 and the candidate accounts for all +355, and the bundled node_modules set and traced packages are unchanged. Windows reads the archive installed beside its executable, and each MSI ships the reader generated from this file, so a higher ceiling only widens what the new reader accepts. Keep the established 150-file headroom over the observed Windows count; the byte ceiling is unchanged."
+  },
+  "loweredMeasurement": {
     "on": "2026-11-30",
     "reference": "https://github.com/OpenCoven/coven-cave/actions/runs/46414502591",
     "commit": "85679229ec45c0799f975f9e892831d00fe3d69e",

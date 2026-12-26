@@ -13,8 +13,10 @@ const MILESTONE_ITEM = {
   source: "system",
 };
 
-/** Deliver one real inbox event once the control under test is ready. */
-export async function holdMilestoneToast(page: Page) {
+/** Deliver one real inbox event once the control under test is ready, plus one
+ *  more for each extra title. */
+export async function holdMilestoneToast(page: Page, extraTitles: string[] = []) {
+  const items = [MILESTONE_ITEM, ...extraTitles.map((title, index) => ({ ...MILESTONE_ITEM, id: `${MILESTONE_ITEM.id}-${index}`, title }))];
   let releaseMilestone!: () => void;
   const milestoneReleased = new Promise<void>((resolve) => {
     releaseMilestone = resolve;
@@ -29,7 +31,7 @@ export async function holdMilestoneToast(page: Page) {
       headers: { "content-type": "text/event-stream", "cache-control": "no-cache" },
       body:
         `data: ${JSON.stringify({ type: "snapshot", items: [] })}\n\n` +
-        `data: ${JSON.stringify({ type: "created", item: MILESTONE_ITEM })}\n\n`,
+        items.map((item) => `data: ${JSON.stringify({ type: "created", item })}\n\n`).join(""),
     });
   });
   return releaseMilestone;

@@ -43,9 +43,17 @@ export function getFamiliarScope(): string[] {
   return single ? [single] : [];
 }
 
+/**
+ * Fired on `window` after the scope is written. The `storage` event only
+ * reaches other tabs; this one tells the writing tab's own readers (a route
+ * outside the workspace following the global selection).
+ */
+export const FAMILIAR_SCOPE_EVENT = "cave:familiar-scope-change";
+
 /** Persist the scope set and keep the legacy single key in sync (lone id or null). */
 export function setFamiliarScope(ids: readonly string[]): void {
   const deduped = [...new Set(ids.filter((x) => typeof x === "string"))];
   safeSet(SCOPE_KEY, JSON.stringify(deduped));
   setActiveFamiliar(deduped.length === 1 ? deduped[0]! : null);
+  if (typeof window !== "undefined") window.dispatchEvent(new Event(FAMILIAR_SCOPE_EVENT));
 }

@@ -2,8 +2,8 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 import { expect, test, type Page } from "@playwright/test";
 
 // The composer's Environment popover (#5958): the branch chip opens the chat's
-// environment card — Changes `+N −N`, Local/ssh + worktree, Branch ▸, Commit
-// or push, and the branch's pull request — at EVERY width. It replaced the
+// environment card — Changes `+N −N`, Local/ssh + worktree, Branch ▸, Commit…,
+// and the branch's pull request — at EVERY width. It replaced the
 // floating HUD that sat at the transcript's top-right on panes ≥1536px.
 //
 // Lives at the root (not tests/mobile/) and is listed in the config's
@@ -135,7 +135,7 @@ test("pointer opening keeps focus on the chip; keyboard opening lands on the fir
   await expect(changes).toHaveText(/\+17\s*−4/);
   await expect(environment.getByText("Local", { exact: true })).toBeVisible();
   await expect(environment.getByText("wt-cave", { exact: true })).toBeVisible();
-  await expect(environment.getByRole("button", { name: "Commit or push", exact: true })).toBeVisible();
+  await expect(environment.getByRole("button", { name: "Commit…", exact: true })).toBeVisible();
   await expect(environment.getByRole("button", { name: "Pull request #42", exact: true })).toBeVisible();
 
   await page.keyboard.press("Escape");
@@ -168,9 +168,10 @@ test("rows launch the Changes rail, the pull request and the branch list; Escape
   const { chip, more } = await revealBranchChip(main);
   const environment = page.getByRole("dialog", { name: "Environment", exact: true });
 
-  // Commit or push → cave:changes-open → the code rail opens on its Changes tab.
+  // Changes → cave:changes-open → the code rail opens on its Changes tab.
+  // Commit… opens its own sheet, which chat-commit.spec.ts covers.
   await chip.click();
-  await environment.getByRole("button", { name: "Commit or push", exact: true }).click();
+  await environment.getByRole("button", { name: /^Changes/ }).click();
   await expect(environment).toBeHidden();
   const rail = page.locator(".workspace-rail");
   await expect(rail).toBeVisible({ timeout: 60_000 });
@@ -259,10 +260,10 @@ test("on a phone the popover opens from the engaged composer, stays in the viewp
   await expect(chip).toBeFocused();
   await expect(chat).not.toHaveAttribute("data-composer-rest", "true");
 
-  // Commit or push opens the code rail as the phone's slide-over sheet.
+  // Changes opens the code rail as the phone's slide-over sheet.
   await page.keyboard.press("Enter");
   await expect(environment).toBeVisible();
-  await environment.getByRole("button", { name: "Commit or push", exact: true }).click();
+  await environment.getByRole("button", { name: /^Changes/ }).click();
   await expect(environment).toBeHidden();
   await expect(page.getByRole("dialog", { name: "Code rail" })).toBeVisible({ timeout: 60_000 });
 });

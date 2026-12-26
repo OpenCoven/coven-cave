@@ -83,6 +83,21 @@ export function projectMonogram(name: string): string {
   return (first + last).toUpperCase();
 }
 
+/**
+ * The largest project tile, in pixels, that draws one letter instead of two.
+ * Two letters do not fit a 16px or 20px tile at the 10px label floor (#6781).
+ */
+export const PROJECT_TILE_SINGLE_LETTER_MAX_PX = 20;
+
+/**
+ * The letters a project tile of `sizePx` draws: the first letter of the
+ * monogram on the small tiles, the full two-letter monogram on larger ones.
+ */
+export function projectTileMonogram(name: string, sizePx: number): string {
+  const monogram = projectMonogram(name);
+  return sizePx <= PROJECT_TILE_SINGLE_LETTER_MAX_PX ? monogram.slice(0, 1) : monogram;
+}
+
 
 
 /** `parent/name` for disambiguating projects that share a basename. */

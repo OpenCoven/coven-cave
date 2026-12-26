@@ -12,6 +12,8 @@ import { TerminalKeyBar } from "@/components/terminal-key-bar";
 import { createTerminalPtyLifetime } from "@/lib/terminal-pty-lifetime";
 import { PtyWsBridge } from "@/lib/pty-ws-bridge";
 import { stopTerminalThread, terminalThreadStopped } from "@/lib/terminal-thread-stop";
+import { terminalFailureReason, terminalNoticeCopy, type TerminalNotice } from "@/lib/terminal-notice";
+import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import { useAnnouncer } from "@/components/ui/live-region";
 
@@ -436,6 +438,11 @@ export function BottomTerminal({
   // transport effects when the user retries.
   const [startError, setStartError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
+  // A pane that was running and no longer simply is: dropped, taken by another
+  // window, or its shell ended. Shown under the output with a way back; these
+  // used to reach screen readers only, over a pane that looked alive (#7104).
+  const [notice, setNotice] = useState<TerminalNotice | null>(null);
+  const reconnectRef = useRef<(() => void) | null>(null);
   const [health, setHealth] = useState<TerminalHealth>("starting");
   const onHealthChangeRef = useRef(onHealthChange);
   onHealthChangeRef.current = onHealthChange;
@@ -564,6 +571,7 @@ export function BottomTerminal({
   // overlay state so the watchdog re-arms.
   const retryStart = useCallback(() => {
     setStartError(null);
+    setNotice(null);
     setUnavailable(false);
     setReady(false);
     setHealth("recovering");
@@ -577,6 +585,7 @@ export function BottomTerminal({
     // Tauri-mobile use the WebSocket-bridge effect below instead.
     if (platform !== "desktop") return;
     setReady(false);
+    setNotice(null);
     setHealth(retryNonce > 0 ? "recovering" : "starting");
 
     const lifetime = createTerminalPtyLifetime(threadId, disposeOnUnmount);
@@ -663,6 +672,7 @@ export function BottomTerminal({
         const exitMsg = `\r\n\x1b[2m[exit ${e.payload.code ?? 0}]\x1b[0m\r\n`;
         term.write(exitMsg);
         pushToMirror(new TextEncoder().encode(exitMsg));
+        setNotice({ kind: "exited", code: e.payload.code ?? 0 });
       });
       own(unlistenData);
       own(unlistenExit);
@@ -748,7 +758,7 @@ export function BottomTerminal({
           sendToPtyRef.current = null;
           setReady(false);
           setHealth("failed");
-          setStartError("The shell process stopped responding. Retry to start a fresh attachment.");
+          setStartError("The shell process stopped responding. Reconnect to start a new one.");
           srAnnounce("Terminal shell stopped responding", "assertive");
         }).catch((error) => log("pty health check FAILED", error));
       }, DESKTOP_HEALTH_INTERVAL_MS);
@@ -830,6 +840,7 @@ export function BottomTerminal({
     // bridge served by the Cave server the page was loaded from.
     if (platform !== "browser" && platform !== "ios" && platform !== "android") return;
     setReady(false);
+    setNotice(null);
     setHealth(retryNonce > 0 ? "recovering" : "starting");
 
     const lifetime = createTerminalPtyLifetime(threadId, disposeOnUnmount);
@@ -877,7 +888,8 @@ export function BottomTerminal({
         term.write(bytes);
         pushToMirror(bytes);
       });
-      bridge.onReplayReset(() => {
+      let exited = false;
+      bridge.onReplayReset((newShell) => {
         // The server kept the PTY alive but its bounded retained-output window
         // no longer reaches this client cursor. Reset immediately before its
         // legacy-style full replay; otherwise the tail would be appended to a
@@ -885,8 +897,16 @@ export function BottomTerminal({
         term.reset();
         decoderRef.current = new TextDecoder("utf-8", { fatal: false });
         pendingMirrorRef.current = "";
+        // Whatever ran in the old shell is gone: say so, rather than let a
+        // fresh prompt pass for the same one (#7104).
+        if (newShell && !exited) {
+          announce("\x1b[2m[The earlier shell ended while disconnected. This is a new one.]\x1b[0m\r\n");
+        }
+        exited = false;
       });
       bridge.onExit((code) => {
+        exited = true;
+        setNotice({ kind: "exited", code });
         announce(
           `\r\n\x1b[2m[exit ${code} — press any key to start a new shell]\x1b[0m\r\n`,
         );
@@ -903,6 +923,9 @@ export function BottomTerminal({
       const attemptReconnect = async () => {
         if (reconnecting || disposed) return;
         reconnecting = true;
+        let lastError: unknown = null;
+        // A foreground re-dial of a socket that looks fine is not news.
+        if (!bridge.isOpen) setNotice({ kind: "reconnecting" });
         try {
           for (const delay of RECONNECT_DELAYS_MS) {
             if (delay > 0) {
@@ -925,22 +948,27 @@ export function BottomTerminal({
               if (disposed) return;
               bridge.resize(term.cols, term.rows);
               setHealth("healthy");
+              setNotice(null);
               return;
-            } catch {
-              /* next delay */
+            } catch (error) {
+              lastError = error; // next delay
             }
           }
           srAnnounce("Terminal reconnect failed; press any key to retry", "assertive");
+          setNotice({ kind: "lost", detail: lastError instanceof Error ? lastError.message : String(lastError) });
           setHealth("failed");
         } finally {
           reconnecting = false;
         }
       };
+      reconnectRef.current = () => void attemptReconnect();
+      own(() => { reconnectRef.current = null; });
 
       bridge.onClose((_code, reason) => {
         if (disposed) return;
         if (reason === "replaced") {
           srAnnounce("This terminal was opened in another window; this view is detached", "assertive");
+          setNotice({ kind: "replaced" });
           return;
         }
         if (reason === "pty exit") {
@@ -962,11 +990,11 @@ export function BottomTerminal({
           return;
         }
         const detail = err instanceof Error ? err.message : String(err);
-        const failMsg = `\r\n\x1b[31mTerminal connection failed: ${detail}\x1b[0m\r\n`;
-        term.write(failMsg);
-        pushToMirror(new TextEncoder().encode(failMsg));
-        if (!disposed) setReady(true); // clear the overlay so the error is visible
-        if (!disposed) setHealth("failed");
+        log("ws terminal connect FAILED", detail);
+        // The overlay carries the reason and the way back. Printed into the
+        // terminal it had neither: nothing listened for a key there yet.
+        setStartError(`Cave couldn't open the terminal. ${terminalFailureReason(detail)}`);
+        setHealth("failed");
         return;
       }
       // The pane closed while connecting (#5756): the socket is open now, so
@@ -1028,6 +1056,8 @@ export function BottomTerminal({
         ) {
           return;
         }
+        // An ended shell's output stays until a new one is asked for.
+        if (exited) return;
         if (platform === "ios" || !bridge.isOpen) {
           void attemptReconnect();
         }
@@ -1061,6 +1091,7 @@ export function BottomTerminal({
         pendingMirrorRef.current = "";
         termRef.current = null;
         wsBridgeRef.current = null;
+        reconnectRef.current = null;
         if (!disposeOnUnmount) bridge.dispose();
         term.dispose();
       };
@@ -1158,7 +1189,7 @@ export function BottomTerminal({
       ) : null}
       {/* Overlay while the xterm lazy-loads and the PTY (native or WebSocket)
           connects — without it the pane reads as blank for a few seconds. If
-          startup stalls or throws, it flips to a visible error + Retry instead
+          startup stalls or throws, it flips to a visible error + Reconnect instead
           of spinning forever. */}
       {!ready && startError ? (
         <div
@@ -1169,9 +1200,9 @@ export function BottomTerminal({
           <button
             type="button"
             onClick={retryStart}
-            className="focus-ring rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-[length:var(--text-xs)] text-[var(--text-primary)] transition-colors hover:bg-[var(--bg-raised)]"
+            className="focus-ring rounded-md border border-[var(--border-strong)] bg-[var(--bg-elevated)] px-3 py-1 text-[length:var(--text-xs)] text-[var(--text-primary)] transition-colors pointer-coarse:min-h-11 hover:bg-[var(--bg-raised)]"
           >
-            Retry
+            Reconnect
           </button>
         </div>
       ) : !ready ? (
@@ -1185,6 +1216,24 @@ export function BottomTerminal({
             aria-hidden
           />
           Starting terminal…
+        </div>
+      ) : null}
+      {ready && notice ? (
+        <div className="bottom-terminal-notice" data-kind={notice.kind}>
+          <span>{terminalNoticeCopy(notice).text}</span>
+          {terminalNoticeCopy(notice).action ? (
+            <Button
+              size="sm"
+              onClick={() => {
+                // An ended shell starts over; a live one keeps its screen.
+                if (notice.kind === "exited") retryStart();
+                else reconnectRef.current?.();
+                termRef.current?.focus();
+              }}
+            >
+              {terminalNoticeCopy(notice).action}
+            </Button>
+          ) : null}
         </div>
       ) : null}
       {/* Touch accessory bar — only on coarse pointers (phones/tablets), where

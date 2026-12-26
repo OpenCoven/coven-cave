@@ -104,3 +104,57 @@ test("the real byte transport preserves a supported multi-prompt inventory above
     assert.ok(requests.every(request => request.retryTransportFailure === false));
   } finally { await new Promise<void>(resolve => server.close(() => resolve())); }
 });
+
+test("a successful linked Codex session exposes only its redacted final reply", async () => {
+  const linked = { ...run, logJson: null, sessionId: "session-abc", familiarId: "linden", runtime: "codex" };
+  const session = { id: linked.sessionId, familiar_id: "linden", harness: "codex", status: "completed", exit_code: 0, external: false };
+  const reply = "A result\nauthorization: Bearer synthetic-fixture-token";
+  const lines = [
+    { message: "private prompt" },
+    { message: "codex\n" + reply + "\n" },
+    { message: "tokens used\n17,535\n" + reply + "\n" },
+    { message: 'exit: {"exitCode":0,"status":"completed"}' },
+  ];
+  async function lookup(record = session, log: unknown = lines, target: Omit<typeof linked, "logJson"> & { logJson: string | null } = linked, owner = "daily") {
+    const { transport } = wire({ run: target });
+    const paths: string[] = [];
+    const result = await readRoutineLog(owner, run.id, async request => {
+      if (!request.path.startsWith("/api/v1/sessions/")) return transport(request);
+      paths.push(request.path);
+      assert.equal(request.method, "GET");
+      assert.equal(request.maxResponseBytes, 16384);
+      return { ok: true, status: 200, data: Buffer.from(JSON.stringify(request.path.endsWith("/log") ? log : record)) };
+    });
+    return { result, paths };
+  }
+  const { result, paths } = await lookup();
+  assert.deepEqual(paths, ["/api/v1/sessions/session-abc", "/api/v1/sessions/session-abc/log"]);
+  assert.ok(result);
+  assert.match(result.log, /^A result/);
+  assert.doesNotMatch(result.log, /synthetic-fixture-token|private prompt|tokens used/);
+  for (const change of [{ external: true }, { familiar_id: "other" }, { id: "session-other" }, { exit_code: 1 }, { harness: "other" }]) {
+    assert.deepEqual(await lookup({ ...session, ...change }), { result: null, paths: paths.slice(0, 1) });
+  }
+  for (const log of [
+    null, [], lines.slice(0, 3),
+    [lines[1], { message: "tokens used\n1\nother" }, lines[3]],
+    [lines[1], lines[2], { message: "exit: malformed" }],
+    [lines[1], lines[2], { message: 'exit: {"exitCode":1,"status":"failed"}' }],
+  ]) {
+    assert.equal((await lookup(session, log)).result, null);
+  }
+  assert.deepEqual(await lookup(session, lines, linked, "other"), { result: null, paths: [] });
+  for (const change of [
+    { sessionId: "../other" }, { status: "running" }, { exitCode: 1 }, { runtime: "other" },
+  ]) {
+    assert.deepEqual(await lookup(session, lines, { ...linked, ...change }), { result: null, paths: [] });
+  }
+  assert.deepEqual(await lookup(session, lines, { ...linked, logJson: "stored" }), {
+    result: { log: "stored", truncated: false }, paths: [],
+  });
+  const { transport } = wire({ run: linked });
+  assert.equal(await readRoutineLog("daily", run.id, async request => {
+    if (request.path.startsWith("/api/v1/sessions/")) throw new Error("private diagnostic");
+    return transport(request);
+  }), null);
+});

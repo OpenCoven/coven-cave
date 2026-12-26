@@ -83,7 +83,7 @@
 }
 
 .chat-ui-card:not([data-tone="neutral"]) {
-  border-color: color-mix(in oklch, var(--chat-ui-tone) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--chat-ui-tone) 38%, var(--border-hairline));
 }
 
 .chat-ui-card__header {
@@ -200,7 +200,7 @@ ol.chat-ui-list { list-style-type: decimal; }
   gap: var(--space-2);
   min-width: 0;
   padding: var(--space-3);
-  border: 1px solid color-mix(in oklch, var(--chat-ui-tone) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--chat-ui-tone) 38%, var(--border-hairline));
   border-radius: var(--radius-control);
   background: color-mix(in oklch, var(--chat-ui-tone) 8%, transparent);
 }
@@ -234,7 +234,7 @@ ol.chat-ui-list { list-style-type: decimal; }
   gap: var(--space-1);
   min-height: var(--space-5);
   padding: 0 var(--space-2);
-  border: 1px solid color-mix(in oklch, var(--chat-ui-tone) 38%, var(--border-hairline));
+  border: 1px solid color-mix(in oklab, var(--chat-ui-tone) 38%, var(--border-hairline));
   border-radius: var(--radius-pill);
   background: color-mix(in oklch, var(--chat-ui-tone) 14%, transparent);
   color: var(--chat-ui-tone);
@@ -365,12 +365,12 @@ ol.chat-ui-list { list-style-type: decimal; }
   overflow: hidden;
   border: 0;
   border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--chat-ui-tone) 16%, var(--bg-subtle));
+  background: color-mix(in oklab, var(--chat-ui-tone) 16%, var(--bg-subtle));
 }
 
 .chat-ui-progress__bar::-webkit-progress-bar {
   border-radius: var(--radius-pill);
-  background: color-mix(in oklch, var(--chat-ui-tone) 16%, var(--bg-subtle));
+  background: color-mix(in oklab, var(--chat-ui-tone) 16%, var(--bg-subtle));
 }
 
 .chat-ui-progress__bar::-webkit-progress-value {

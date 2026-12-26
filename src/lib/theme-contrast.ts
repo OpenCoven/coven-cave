@@ -286,7 +286,9 @@ export type TokenMap = Map<string, string>;
 /** Pull `--token: value;` declarations out of one selector's block. */
 function tokensFromBlock(css: string, selectorPattern: RegExp): TokenMap {
   const tokens: TokenMap = new Map();
-  for (const match of css.matchAll(selectorPattern)) {
+  // Comments go first: a brace quoted in one ends the block early, and every
+  // token after it reads as undefined.
+  for (const match of css.replace(/\/\*[\s\S]*?\*\//g, "").matchAll(selectorPattern)) {
     const body = match[1];
     for (const decl of body.matchAll(/(--[\w-]+)\s*:\s*([^;]+);/g)) {
       tokens.set(decl[1], decl[2].trim());
@@ -297,10 +299,17 @@ function tokensFromBlock(css: string, selectorPattern: RegExp): TokenMap {
 
 const escapeRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
+const COVEN_MODE_BLOCK = {
+  dark: /html:root\[data-theme="coven"\]\[data-mode="dark"\]\s*\{([^}]+)\}/g,
+  light: /html:root\[data-theme="coven"\]\[data-mode="light"\]\s*\{([^}]+)\}/g,
+};
+const COVEN_SHARED_BLOCK = /html:root\[data-theme="coven"\]\[data-mode\]\s*\{([^}]+)\}/g;
+
 /**
  * Resolved token map for a (theme, mode), following the real cascade:
  * dark  = :root ∪ [data-theme]
  * light = :root ∪ [data-theme] ∪ :root[light] ∪ [data-theme][light]
+ * Coven = :root ∪ :root[light] ∪ its own mode block ∪ its shared block
  * (`:root[data-mode="light"]` out-specifies the bare theme block, and the
  * theme's own light block comes later in the file, so it wins overall.)
  */
@@ -308,23 +317,21 @@ export function themeTokens(css: string, themeId: string, mode: "dark" | "light"
   const root = tokensFromBlock(css, /(?:^|\n):root\s*\{([^}]+)\}/g);
   const rootLight = tokensFromBlock(css, /:root\[data-mode="light"\]\s*\{([^}]+)\}/g);
   const id = escapeRe(themeId);
-  const themeDark =
-    themeId === "coven"
-      ? new Map<string, string>()
-      : tokensFromBlock(css, new RegExp(`\\[data-theme="${id}"\\]\\s*\\{([^}]+)\\}`, "g"));
-  const themeLight =
-    themeId === "coven"
-      ? new Map<string, string>()
-      : tokensFromBlock(
-          css,
-          new RegExp(`\\[data-theme="${id}"\\]\\[data-mode="light"\\]\\s*\\{([^}]+)\\}`, "g"),
-        );
-
   const merged: TokenMap = new Map(root);
-  for (const [k, v] of themeDark) merged.set(k, v);
+  const layer = (tokens: TokenMap) => {
+    for (const [k, v] of tokens) merged.set(k, v);
+  };
+  if (themeId === "coven") {
+    // Coven's own blocks outrank both base blocks, whatever the mode.
+    if (mode === "light") layer(rootLight);
+    layer(tokensFromBlock(css, COVEN_MODE_BLOCK[mode]));
+    layer(tokensFromBlock(css, COVEN_SHARED_BLOCK));
+    return merged;
+  }
+  layer(tokensFromBlock(css, new RegExp(`\\[data-theme="${id}"\\]\\s*\\{([^}]+)\\}`, "g")));
   if (mode === "light") {
-    for (const [k, v] of rootLight) merged.set(k, v);
-    for (const [k, v] of themeLight) merged.set(k, v);
+    layer(rootLight);
+    layer(tokensFromBlock(css, new RegExp(`\\[data-theme="${id}"\\]\\[data-mode="light"\\]\\s*\\{([^}]+)\\}`, "g")));
   }
   return merged;
 }

@@ -65,6 +65,7 @@ import {
 } from "@/lib/chat-tool-batches";
 import { outlineBaseLevel, readerOutline, readingStats } from "@/lib/reader-outline";
 import { REWRITE_MAX_CHARS, type RewriteTone } from "@/lib/reader-rewrite";
+import { toolStatusLabel } from "@/lib/chat-tool-state";
 import { skillGroups, toolRollups, toolSteps } from "@/lib/reader-provenance";
 
 const HEADING_SELECTOR = "h1, h2, h3, h4, h5, h6";
@@ -813,7 +814,7 @@ export function MessageReader({
                           <span className="cave-reader-step__tool">{step.name}</span>
                           <span className="cave-reader-step__target">{step.target}</span>
                           <span className="cave-reader-step__status">
-                            {step.status === "ok" ? "ok" : step.status}
+                            {toolStatusLabel(step.status)}
                           </span>
                           <span className="cave-reader-row__trail">
                             {formatBatchDuration(step.durationMs)}

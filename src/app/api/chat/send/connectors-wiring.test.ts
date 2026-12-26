@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // Pins how chat send wires per-chat connectors (src/lib/connectors.ts).
-const route = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
+const route = [
+  readFileSync(new URL("./route.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(route, /connectors\?: string\[\];/, "SendBody accepts connector ids");
 assert.match(
@@ -37,7 +40,7 @@ assert.ok(
 );
 assert.match(
   route,
-  /\{ modelControls: promptModelControls, connectors: turnConnectors \}/,
+  /\{ modelControls: promptModelControls, connectors: turnConnectors(?:, workflowBuilder)? \}/,
   "the prompt receives the turn's real connector availability",
 );
 

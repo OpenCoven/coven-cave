@@ -81,6 +81,21 @@ assert.match(shipped, /data-panel="shipped"/, "the shipped panel is click-away a
 // Honest degradation — the report must never invent numbers it does not hold.
 assert.match(shipped, /additions == null/, "PRs with no session render — for lines, never +0 −0");
 assert.match(carousel, /model\.quiet/, "a quiet day swaps the charts for an empty state");
+// The trailing week (#6738): one chart per count from the chart base, never a
+// hand-drawn path, and never Recharts in the carousel's own module.
+const weekBarsFacade = read("../components/daily-report-week-bars.tsx");
+const weekBarsBody = read("../components/daily-report-week-bars.recharts.tsx");
+assert.match(carousel, /<WeekBars trend=\{model\.trend\} measure="merges" \/>\s*<WeekBars trend=\{model\.trend\} measure="sessions" \/>/, "merges and sessions each get a chart of their own, never a shared axis");
+assert.doesNotMatch(carousel, /from "recharts"|drd-car-streak-chart/, "the carousel draws no week chart of its own");
+assert.match(carousel, /No counts for this week yet\. Refresh this report/, "an empty week says what is missing and what to do next");
+assert.match(weekBarsFacade, /dynamic\(\(\) => import\("\.\/daily-report-week-bars\.recharts"\), \{\s*ssr: false/, "Recharts loads only when the graphs view opens");
+assert.doesNotMatch(weekBarsFacade, /from "recharts"|from "@\/components\/ui\/chart"/, "the facade stays free of the chart runtime");
+assert.match(weekBarsFacade, /summary=\{weekBarsSummary\(bars, measure\)\}/, "each chart is described by its data");
+assert.match(weekBarsBody, /\{\.\.\.chartA11yProps\(summary\)\}/, "the plot is one image with a keyboard layer");
+assert.match(weekBarsBody, /useChartMotion\(\)/, "bars do not animate under reduced motion");
+assert.match(weekBarsBody, /maxBarSize=\{24\}/, "bars are never wider than 24px");
+assert.match(weekBarsBody, /payload\?\.gap/, "a day with nothing to count is drawn as a gap, not a zero bar");
+assert.match(weekBarsBody, /"No merge count" : "No report"/, "a gap's tooltip says why there is no bar");
 assert.match(view, /no line counts/, "cast members without line counts say so");
 
 // The share card reuses the frozen image when one exists.

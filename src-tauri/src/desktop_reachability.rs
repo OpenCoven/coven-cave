@@ -290,14 +290,16 @@ impl DesktopReachabilityRuntime {
             if target_pid.is_none() {
                 self.clear_target_pid();
             }
+            // Short-circuit before spawning `/usr/bin/pmset -g batt`: when
+            // sleep prevention is disabled, unpaired, or not restricted to AC
+            // power, checking battery state every 5 seconds is wasted process
+            // churn.
             let desired = config.prevent_sleep
                 && paired
                 && mobile_mode_enabled()
                 && target_pid.is_some()
-                && power_assertion_is_effective(
-                    config.prevent_sleep_on_ac_only,
-                    mac_is_on_ac_power(),
-                );
+                && (!config.prevent_sleep_on_ac_only
+                    || power_assertion_is_effective(true, mac_is_on_ac_power()));
             let mut assertion = match self.power_assertion.lock() {
                 Ok(guard) => guard,
                 Err(poisoned) => poisoned.into_inner(),
@@ -2130,7 +2132,17 @@ pub(super) fn desktop_reachability_status(
 
 #[cfg(desktop)]
 #[tauri::command]
-pub(super) fn desktop_reachability_configure(
+pub(super) async fn desktop_reachability_configure(
+    app: tauri::AppHandle,
+    config: DesktopReachabilityConfig,
+) -> Result<DesktopReachabilityStatus, String> {
+    tauri::async_runtime::spawn_blocking(move || desktop_reachability_configure_blocking(app, config))
+        .await
+        .map_err(|_| "desktop reachability configuration task failed".to_string())?
+}
+
+#[cfg(desktop)]
+fn desktop_reachability_configure_blocking(
     app: tauri::AppHandle,
     config: DesktopReachabilityConfig,
 ) -> Result<DesktopReachabilityStatus, String> {

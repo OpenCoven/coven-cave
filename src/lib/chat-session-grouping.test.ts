@@ -12,14 +12,17 @@ import {
   CHAT_GROUP_BY_KEY,
   CHAT_RAIL_MODE_KEY,
   CHAT_RAIL_PREVIEW_LIMIT,
+  CHAT_COLLAPSED_PROJECTS_MAX,
   deriveChatDaySections,
   normalizeChatGroupBy,
   normalizeChatRailMode,
+  parseCollapsedProjectGroups,
   railGroupPreview,
   railMoreLabel,
   sessionCountLine,
   sessionDayKey,
   sessionDayLabel,
+  serializeCollapsedProjectGroups,
 } from "./chat-session-grouping.ts";
 
 const chatList = readFileSync(new URL("../components/chat-list.tsx", import.meta.url), "utf8");
@@ -250,5 +253,26 @@ test("chat-list: segmented Flat/Project/Date grouping + persisted key + count li
     chatList,
     /deriveChatDaySections\(rows, Date\.now\(\), \(iso\) => formatDate\(iso, dtPrefs\)\)/,
     "date sections derive through the pure helper with the pref-aware day formatter",
+  );
+});
+
+test("parseCollapsedProjectGroups: reads a JSON array of keys and nothing else", () => {
+  assert.deepEqual([...parseCollapsedProjectGroups('["root:/a","host:h:root:/b"]')], ["root:/a", "host:h:root:/b"]);
+  assert.deepEqual([...parseCollapsedProjectGroups('["root:/a","root:/a",""]')], ["root:/a"]);
+  assert.deepEqual([...parseCollapsedProjectGroups('["root:/a",4,null]')], ["root:/a"]);
+  for (const raw of [null, undefined, "", "not json", "{}", '"root:/a"', "42"]) {
+    assert.equal(parseCollapsedProjectGroups(raw).size, 0, `ignores ${String(raw)}`);
+  }
+});
+
+test("collapsed project groups round-trip and stay bounded", () => {
+  const keys = Array.from({ length: CHAT_COLLAPSED_PROJECTS_MAX + 5 }, (_, i) => `root:/p${i}`);
+  const parsed = parseCollapsedProjectGroups(serializeCollapsedProjectGroups(keys));
+  assert.equal(parsed.size, CHAT_COLLAPSED_PROJECTS_MAX);
+  assert.equal(parsed.has("root:/p0"), false, "the oldest keys drop first");
+  assert.equal(parsed.has(`root:/p${CHAT_COLLAPSED_PROJECTS_MAX + 4}`), true);
+  assert.deepEqual(
+    [...parseCollapsedProjectGroups(serializeCollapsedProjectGroups(new Set(["root:/a"])))],
+    ["root:/a"],
   );
 });

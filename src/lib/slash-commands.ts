@@ -40,6 +40,7 @@ export const SLASH_COMMANDS: SlashCommand[] = [
   { name: "/familiar", aliases: ["/agent"], hint: "switch", description: "Open the familiar picker. Pass a name to switch directly.", argPlaceholder: "name", section: "familiar" },
 
   // Daemon / health
+  { name: "/login", aliases: ["/signin"], hint: "sign in", description: "Sign in to the runtime this chat uses, such as Claude Code or Codex.", section: "daemon" },
   { name: "/doctor", hint: "setup checks", description: "Run `coven doctor` and print the result inline.", section: "daemon" },
   { name: "/daemon", hint: "daemon status", description: "Show `coven daemon status` inline.", section: "daemon" },
 
@@ -140,6 +141,8 @@ export function inlineSlashInvocation(
         return { start, caret: boundedCaret, tokenEnd, input, commandToken };
       }
     }
+    // lastIndexOf reads -1 as 0, so searching on from 0 would never end.
+    if (start === 0) return null;
     start = beforeCaret.lastIndexOf("/", start - 1);
   }
 

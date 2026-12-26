@@ -13,6 +13,7 @@ import type { Card, CardStep, TaskDependency, TaskNextStep } from "@/lib/cave-bo
 import type { CardAsanaLink, CardGitHubLink } from "@/lib/cave-board-types";
 import type { ChatAttachment } from "@/lib/chat-attachments";
 import type { CardOps, CardPatch } from "@/lib/board-card-ops";
+import { handleTaskCompletion } from "@/lib/task-archive-nudge-emit";
 import { trustedProjectCwd } from "@/lib/cave-projects";
 
 export const dynamic = "force-dynamic";
@@ -131,6 +132,12 @@ export async function PATCH(
   }
   if (!card) {
     return NextResponse.json({ ok: false, error: "not found" }, { status: 404 });
+  }
+  // Moving a task to Done here ends its lifecycle as surely as the lifecycle
+  // route does. The two stamps match only on the write that ended it, so a
+  // later edit never archives a chat someone has since restored.
+  if (card.lifecycle === "completed" && card.lifecycleAt === card.updatedAt) {
+    await handleTaskCompletion(card, { offerWhenOff: false });
   }
   return NextResponse.json({ ok: true, card });
 }

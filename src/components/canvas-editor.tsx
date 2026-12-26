@@ -1267,7 +1267,7 @@ export function CanvasEditor(props: {
                   <>
                     <button
                       type="button"
-                      className="canvas-editor__apply focus-ring"
+                      className="canvas-editor__apply cave-action-primary focus-ring"
                       disabled={generating || !familiarId}
                       title={familiarId ? "Rewrite the sketch with these style edits" : "Pick a familiar to run design changes"}
                       onClick={applyStyleEdits}
@@ -1331,7 +1331,7 @@ export function CanvasEditor(props: {
                 {notedCount > 0 ? (
                   <button
                     type="button"
-                    className="canvas-editor__apply focus-ring"
+                    className="canvas-editor__apply cave-action-primary focus-ring"
                     disabled={generating || applyingComments || commentBusy}
                     onClick={applyComments}
                   >
@@ -1418,7 +1418,7 @@ export function CanvasEditor(props: {
               />
               <button
                 type="button"
-                className="canvas-editor__send focus-ring"
+                className="canvas-editor__send cave-action-primary focus-ring"
                 title="Send"
                 aria-label="Send design request"
                 disabled={!chatDraft.trim() || generating}

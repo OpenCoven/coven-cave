@@ -42,7 +42,7 @@ assert.match(styles, /\.cave-edit-card/, "edit card styling exists");
 // absolute target path exists — so Review is always available.
 assert.match(
   source,
-  /if \(relPath && targetFile\) \{[\s\S]{0,200}cave:open-file-diff[\s\S]{0,200}setReviewOpen\(true\)/,
+  /if \(relPath && targetFile\) \{[\s\S]{0,200}openToolFile\(targetFile, true, dispatchFileRefEvent\)[\s\S]{0,200}setReviewOpen\(true\)/,
   "Review falls back to the in-chat diff modal when the Changes panel can't show the file",
 );
 assert.match(
@@ -52,13 +52,23 @@ assert.match(
 );
 assert.match(
   source,
-  /<EditCardActions targetFile=\{targetFile\} diff=\{inputDiff \?\? ""\} displayPath=\{displayPath\} \/>/,
-  "edit-card actions render unconditionally (Review works without an absolute target path)",
+  /<EditCardActions targetFile=\{proposed \|\| several \? null : targetFile\} diff=\{inputDiff \?\? ""\} displayPath=\{several \? fileList : displayPath\} \/>/,
+  "edit-card actions render unconditionally (Review works without an absolute target path); an edit that never landed, or spans files, offers no Undo",
+);
+assert.match(
+  source,
+  /const several = action\.paths\.length \+ action\.unnamedFiles > 1;\s*const fileList = action\.paths\.join\(", "\) \+ \(action\.unnamedFiles \?/,
+  "an edit across files lists them, and counts the ones a shortened input can't name",
+);
+assert.match(
+  source,
+  /const proposed = tool\.status !== "ok";[\s\S]*?\{proposed \? null : \(\s*<span className="cave-edit-card__stat">[\s\S]*?\{proposed \? "Proposed changes" : "Code changes"\}/,
+  "an edit that didn't succeed shows no line counts and calls its diff proposed (#7104)",
 );
 assert.match(styles, /\.cave-review-modal/, "review modal styling exists");
 assert.match(
   source,
-  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*Edit \{base\}[\s\S]*<DurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
+  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*\{action\.verb\} \{base\}[\s\S]*<ToolDurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
   "edit cards should use the same expandable tool details pattern and include the code diff in chat",
 );
 

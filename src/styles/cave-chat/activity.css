@@ -166,6 +166,73 @@
   padding: var(--space-2) var(--space-3);
 }
 
+/* A turn's activity is one hairline block (#6927 item 13, D4). Its trigger is
+   the block's header row and its body sits under a hairline in the same
+   frame: the shape of .ui-disclosure--card without that card's elevation,
+   which would lift every turn of the transcript. The tool group inside is a
+   row of the block, never a second box. Container only: what opens, and
+   when, stays with the disclosure (#5765). */
+.streaming-turn-activity {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
+}
+.streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
+  border: 0;
+  border-radius: inherit;
+  background: transparent;
+}
+.streaming-turn-activity > .ui-disclosure__header .ui-disclosure__action,
+.streaming-turn-activity .cave-work-line > .ui-disclosure__header .ui-disclosure__action {
+  background: transparent;
+  padding: 0;
+}
+@media (hover: hover) {
+  .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger:hover,
+  .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+.streaming-turn-activity > .ui-disclosure__body {
+  margin: 0;
+  border: 0;
+  border-block-start: 1px solid var(--border-hairline);
+  border-radius: 0;
+  background: transparent;
+  padding: var(--space-2) var(--space-3);
+}
+.streaming-turn-activity .cave-tool-group.cave-work-line,
+.streaming-turn-activity .cave-tool-group.cave-work-line[data-expanded="true"] {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.streaming-turn-activity .cave-work-line > .ui-disclosure__body {
+  margin-top: 0;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  padding: 0 0 0 var(--space-4);
+}
+/* The run list below draws the one hairline under the group's row. */
+.streaming-turn-activity .cave-tool-group__runs {
+  margin-top: 0;
+  border-top: 0;
+  padding-top: 0;
+}
+/* Each call is a row too. An opened call's input and output keep their own
+   frame: that is content, not a container. */
+.cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger {
+  border-color: transparent;
+  background: transparent;
+}
+@media (hover: hover) {
+  .cave-tool-block > .ui-disclosure__header > .ui-disclosure__trigger:hover {
+    background: var(--bg-hover);
+  }
+}
+
 /* A quiet timeline inside the existing activity disclosure. Intrinsic grid
    tracks must shrink: runtime labels and paths are unbounded input. */
 .cave-progress-group {
@@ -324,13 +391,13 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-count--running {
   color: var(--color-warning);
   background: color-mix(in oklch, var(--color-warning) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-warning) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-warning) 38%, var(--border-hairline));
 }
 
 .cave-tool-count--error {
   color: var(--color-danger);
   background: color-mix(in oklch, var(--color-danger) 12%, transparent);
-  border-color: color-mix(in oklch, var(--color-danger) 38%, var(--border-hairline));
+  border-color: color-mix(in oklab, var(--color-danger) 38%, var(--border-hairline));
 }
 
 /* A call's outcome. Live states and failures carry a tint; a finished,
@@ -418,6 +485,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   overflow-wrap: anywhere;
 }
 
+.cave-progress-action { margin-top: var(--space-2); }
+
 .cave-progress-row--running { color: var(--text-secondary); }
 .cave-progress-step[data-running] .cave-progress-row > svg:first-child { animation: cave-progress-spin 1s linear infinite; color: var(--accent-presence); }
 .cave-progress-row--done { color: var(--text-muted); }
@@ -462,6 +531,13 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-block__summary {
   min-height: calc(var(--space-6) + var(--space-1));
 }
+/* The row shares its header with the open-file button, so it stays inside the
+   card instead of bleeding into the padding. */
+.cave-tool-block > .ui-disclosure__header > .cave-tool-block__summary {
+  flex: 1 1 0;
+  min-width: 0;
+  margin: 0;
+}
 
 .cave-tool-run {
   --tool-accent: var(--text-muted);
@@ -484,7 +560,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-run__name {
   min-width: 0;
   overflow: hidden;
-  color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary));
+  color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary));
   font-family: var(--font-mono);
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -508,7 +584,35 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   background: color-mix(in oklch, var(--tool-accent) 12%, transparent);
   color: var(--tool-accent);
 }
-.cave-tool-name { color: color-mix(in oklch, var(--tool-accent) 80%, var(--text-secondary)); }
+.cave-tool-name { flex: none; color: color-mix(in oklab, var(--tool-accent) 80%, var(--text-secondary)); }
+/* What the call acted on: one line, giving way before the action or status. */
+.cave-tool-target {
+  flex: 1 1 8ch;
+  min-width: 0;
+  overflow: hidden;
+  color: var(--text-secondary);
+  font-family: var(--font-mono);
+  text-align: start;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-tool-open {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  min-width: var(--space-6);
+  min-height: var(--space-6);
+  border-radius: var(--radius-control);
+  color: var(--text-muted);
+}
+.cave-tool-open:hover { background: color-mix(in oklch, var(--foreground) 5%, transparent); color: var(--text-primary); }
+@media (max-width: 767px), (pointer: coarse) {
+  .cave-tool-open { min-width: var(--touch-target); min-height: var(--touch-target); }
+  .cave-tool-raw-toggle { min-height: var(--touch-target); }
+  /* The way on from a stopped reply or a refused path is easy to tap (#7104). */
+  .cave-progress-step .cave-progress-action,
+  .streaming-turn-current__actions .streaming-turn-current__continue { min-height: var(--touch-target); }
+}
 
 /* Shared status chip row for work-line and repeated-run summaries. */
 .cave-work-line__status,
@@ -669,6 +773,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 
 /* The field list sits in a sunken well, the same step a code block takes. */
 .cave-tool-fields {
+  container-type: inline-size;
   display: grid;
   gap: var(--space-2);
   margin: 0;
@@ -691,6 +796,15 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-field[data-multiline="true"] {
   grid-template-columns: minmax(0, 1fr);
   gap: var(--space-1);
+}
+
+/* A card inside a group on a phone: the label gutter would leave the value two
+   letters wide, so every field stacks (#7104). */
+@container (max-width: 280px) {
+  .cave-tool-field {
+    grid-template-columns: minmax(0, 1fr);
+    gap: var(--space-1);
+  }
 }
 
 .cave-tool-field-label {
@@ -1118,7 +1232,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   --ring-offset: calc(-1 * var(--ring-width));
 }
 
-/* The stats remain inline facts, with their existing detail popovers. */
+/* The last run's usage, as inline facts. */
 .cave-chat-header-status .cave-chat-context-row {
   min-height: 0;
   padding: 0;
@@ -1136,7 +1250,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   cursor: help;
 }
 
-/* Last run chip: the summary trigger, with its details in a popover. */
+/* Run summary: the chat's totals with the last run's status, one trigger for
+   one popover (#6927 item 4). */
 .cave-run-activity {
   display: inline-flex;
   min-width: 0;
@@ -1197,32 +1312,42 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   font-size: var(--text-2xs);
 }
 
+.cave-run-activity__totals {
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
 .cave-run-activity__caret {
   flex: none;
   color: var(--text-muted);
 }
 
-.cave-run-activity__dismiss {
-  display: grid;
-  width: var(--space-5);
-  height: var(--space-5);
-  flex: none;
-  place-items: center;
-  border-radius: var(--radius-sm);
-  color: var(--text-muted);
-}
-
-.cave-run-activity__dismiss:hover {
-  color: var(--text-secondary);
-}
-
 .cave-run-activity-panel {
   display: grid;
   max-height: min(60vh, 32rem);
-  gap: var(--space-2);
+  gap: var(--space-3);
   overflow-y: auto;
   padding: var(--space-3);
   font-size: var(--text-xs);
+}
+
+.cave-run-activity-section {
+  display: grid;
+  min-width: 0;
+  gap: var(--space-2);
+}
+
+.cave-run-activity-section + .cave-run-activity-section {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: var(--space-3);
+}
+
+.cave-run-activity-section__title {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  font-weight: 600;
 }
 
 .cave-run-activity-panel .cave-run-activity-context {
@@ -1582,4 +1707,143 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   max-width: var(--cave-chat-measure);
   margin-block: 0;
   margin-inline: auto;
+}
+
+/* Codex inline file-edit card: a mutation tool call rendered visibly in the
+   chat transcript. The summary stays compact; expanding shows the diff body
+   using the same details pattern as other tool calls. */
+/* The inline edit card shares .cave-tool-block's framing (cave-chat/activity.css):
+   a hairline card standing alone, a flat row inside the work line. This sheet
+   owns only its summary grid and actions. */
+.cave-edit-card {
+  display: block;
+  font-size: var(--text-sm);
+}
+.cave-edit-card > .ui-disclosure__header {
+  display: flex;
+  flex-wrap: wrap;
+}
+.cave-edit-card .cave-edit-card__summary {
+  flex: 1 1 12rem;
+  width: auto;
+}
+.cave-edit-card .ui-disclosure__label {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+.cave-edit-card__icon {
+  flex: none;
+  color: var(--text-muted);
+}
+.cave-edit-card__body {
+  display: flex;
+  min-width: 0;
+  flex: 1 1 auto;
+  align-items: center;
+  gap: var(--space-2);
+}
+.cave-edit-card > .cave-tool-io {
+  margin-top: var(--space-2);
+  border-top: 1px solid var(--border-hairline);
+  padding-top: var(--space-2);
+}
+.cave-edit-card__title {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.cave-edit-card__stat {
+  flex: none;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+}
+.cave-edit-card__ins {
+  color: var(--color-success);
+}
+.cave-edit-card__del {
+  color: var(--color-danger);
+}
+.cave-edit-card__review {
+  flex: none;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.cave-edit-card__review:hover {
+  background: color-mix(in oklch, var(--text-primary) 8%, transparent);
+  color: var(--text-primary);
+}
+.cave-edit-card__actions {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+.cave-edit-card__undo {
+  flex: none;
+  min-height: var(--space-5);
+  padding: 0 var(--space-2);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--text-secondary, var(--text-primary));
+  font-size: var(--text-xs);
+  cursor: pointer;
+}
+.cave-edit-card__undo:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--text-primary) 8%, transparent);
+  color: var(--text-primary);
+}
+.cave-edit-card__undo:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+.cave-edit-card__undo--confirm {
+  color: var(--color-danger);
+  border-color: color-mix(in oklch, var(--color-danger) 45%, transparent);
+}
+.cave-edit-card__undo--confirm:hover:not(:disabled) {
+  background: color-mix(in oklch, var(--color-danger) 12%, transparent);
+  color: var(--color-danger);
+}
+.cave-edit-card__reverted {
+  flex: none;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+}
+.cave-edit-card__error {
+  flex: 0 1 auto;
+  max-width: 12rem;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: var(--text-xs);
+  color: var(--color-danger);
+}
+/* Review modal for edits the Changes panel can't show (file outside the
+   project root, or no repo-linked session): this edit's diff, full-size. */
+.cave-review-modal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+.cave-review-modal__path {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-family: var(--font-mono, ui-monospace, monospace);
+  font-size: var(--text-xs);
+  color: var(--text-muted);
 }

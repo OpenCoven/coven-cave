@@ -177,6 +177,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
   const [newFolderName, setNewFolderName] = useState("");
   const [newFolderError, setNewFolderError] = useState<string | null>(null);
   const [createBusy, setCreateBusy] = useState(false);
+  const folderFilterRef = useRef<HTMLInputElement>(null);
   const newFolderInputRef = useRef<HTMLInputElement | null>(null);
   const newFolderTriggerRef = useRef<HTMLButtonElement | null>(null);
   const closeButtonRef = useRef<HTMLButtonElement | null>(null);
@@ -322,7 +323,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
   // close on Escape, and restore focus to the trigger on close — the hook does
   // all three, replacing the old window-level Escape listener (which left focus
   // free to Tab out to the page behind the scrim).
-  useFocusTrap(open, dialogRef, { onEscape: onClose });
+  useFocusTrap(open, dialogRef, { onEscape: onClose, initialFocusRef: folderFilterRef });
 
   const beginCreatingFolder = () => {
     setCreatingFolder(true);
@@ -488,9 +489,11 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
   // the scrim in that ancestor's stacking context, where sibling composer
   // chrome paints on top of the "open" modal. Rendering from <body> restores
   // true-viewport fixed positioning regardless of the host's styling.
+  // It opens from inside dialogs too (New project, the first-run guide), so it
+  // sits above .ui-modal-backdrop (350) and below portaled popovers (400).
   return createPortal(
     <div
-      className="directory-picker-scrim fixed inset-0 z-[200] flex items-center justify-center p-6 [background:color-mix(in_oklch,var(--bg-panel)_62%,transparent)] backdrop-blur-[6px] [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)] motion-reduce:[animation:none]"
+      className="directory-picker-scrim fixed inset-0 z-[360] flex items-center justify-center p-6 [background:color-mix(in_oklch,var(--bg-panel)_62%,transparent)] backdrop-blur-[6px] [animation:ui-modal-fade-in_var(--duration-fast)_var(--ease-decelerate)] motion-reduce:[animation:none]"
       onClick={onClose}
     >
       <div
@@ -688,6 +691,7 @@ export function DirectoryPickerModal({ open, onClose, onSelect }: DirectoryPicke
                 <Icon name="ph:magnifying-glass" width={15} height={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
                 <input
                   className="h-full w-full min-w-0 bg-transparent text-[length:var(--text-sm)] text-[var(--foreground)] outline-none placeholder:text-[var(--text-muted)]"
+                  ref={folderFilterRef}
                   placeholder="Filter folders…"
                   value={filter}
                   onChange={(event) => {

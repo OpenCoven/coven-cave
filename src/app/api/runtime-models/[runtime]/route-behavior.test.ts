@@ -1,6 +1,13 @@
 // @ts-nocheck
-import { beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
 const state = vi.hoisted(() => ({ local: true, binding: { harness: "claude", runtime: { kind: "local" } }, inventory: vi.fn() }));
+const fixtureKey = vi.hoisted(() => "fixture-selected");
+vi.mock("@/lib/vault", () => ({
+  loadVaultMap: () => ({ OPENAI_API_KEY: { scope: ["cody"] }, ANTHROPIC_API_KEY: { scope: ["cody"] } }),
+  isVaultKeyGrantedTo: (entry, familiar) => entry.scope.includes(familiar),
+  resolveVaultManagedSecret: () => fixtureKey,
+}));
+afterEach(() => vi.unstubAllGlobals());
 vi.mock("@/lib/harness-spawn-env", () => ({ warmHarnessSpawnPath: async () => {} }));
 vi.mock("@/lib/cave-config", () => ({ loadConfig: async () => ({}), bindingFor: () => state.binding }));
 vi.mock("@/lib/server/api-security", () => ({ rejectNonLocalRequest: () => state.local ? null : new Response(null, { status: 403 }) }));
@@ -53,3 +60,31 @@ test("the static OpenCode route rejects malformed familiar scope", async () => {
   expect(response.status).toBe(400);
   expect(state.inventory).not.toHaveBeenCalled();
 });
+
+
+test.each(["codex", "claude"])("key-mode %s inventory intersects provider access with CLI support", async (runtime) => {
+  state.inventory.mockResolvedValue({ models: [{ id: "eligible" }, { id: "account-only" }] });
+  const lookup = vi.fn().mockResolvedValue(Response.json({ data: [{ id: "eligible" }, { id: "unsupported" }] }));
+  vi.stubGlobal("fetch", lookup);
+  const response = await GET(new Request(`http://localhost/api/runtime-models/${runtime}?familiarId=cody&credentialMode=api-key`), { params: Promise.resolve({ runtime }) });
+  expect((await response.json()).models).toEqual([{ id: "eligible" }]);
+  const [, options] = lookup.mock.calls[0];
+  expect(options.headers.get(runtime === "codex" ? "Authorization" : "x-api-key")).toBe(runtime === "codex" ? `Bearer ${fixtureKey}` : fixtureKey);
+  expect(options.redirect).toBe("error");
+});
+
+test("a missing familiar grant stops provider discovery", async () => {
+  const lookup = vi.fn();
+  vi.stubGlobal("fetch", lookup);
+  const response = await GET(new Request("http://localhost/api/runtime-models/codex?familiarId=other&credentialMode=api-key"), { params: Promise.resolve({ runtime: "codex" }) });
+  expect(response.status).toBe(409);
+  expect(lookup).not.toHaveBeenCalled();
+});
+
+test.each([[401, "key-access-denied"], [403, "key-access-denied"], [429, "provider-rate-limit"]])(
+  "provider status %i returns a scoped model recovery reason", async (status, discoveryIssue) => {
+    vi.stubGlobal("fetch", vi.fn().mockResolvedValue(new Response("private provider detail", { status })));
+    const response = await GET(new Request("http://localhost/api/runtime-models/codex?familiarId=cody&credentialMode=api-key"), { params: Promise.resolve({ runtime: "codex" }) });
+    expect(await response.json()).toEqual({ ok: false, discoveryIssue });
+  },
+);

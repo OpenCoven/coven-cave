@@ -102,7 +102,7 @@
 }
 .cg-grouptl { background-color: color-mix(in oklch, var(--accent-presence) 4%, transparent); }
 .cg-caret { color: var(--text-muted); font-size: 10px; padding-left: 8px; }
-.cg-groupname { font-size: 11px; font-weight: 700; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; }
+.cg-groupname { font-size: 11px; font-weight: 700; color: var(--text-primary); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; align-self: center; text-align: left; }
 .cg-count {
   justify-self: end; margin-right: 8px; align-self: center;
   min-width: 16px; height: 15px; padding: 0 4px;

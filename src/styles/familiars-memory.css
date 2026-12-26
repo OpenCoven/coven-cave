@@ -91,6 +91,88 @@
   padding-right: var(--space-2);
 }
 
+/* Timeline (#7095): in date order, each day is a heading over a thin line,
+   and each memory is a point on it. The line runs through the node column of
+   the rows, so it lines up with every dot whatever the row's height. */
+.fm-timeline {
+  margin: 0;
+  padding: 0 0 var(--space-4);
+  list-style: none;
+}
+
+.fm-timeline__day-label {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-3) var(--space-3) var(--space-2);
+  background: color-mix(in oklch, var(--bg-base) 94%, transparent);
+  backdrop-filter: blur(6px);
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+  font-weight: 600;
+}
+
+.fm-timeline__day-count {
+  color: var(--text-muted);
+  font-size: var(--text-2xs);
+  font-weight: 400;
+}
+
+.fm-timeline__entries {
+  position: relative;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.fm-timeline__entries::before {
+  position: absolute;
+  z-index: 1;
+  top: 0;
+  bottom: 0;
+  /* Row border, row padding, then the middle of the 28px node column. */
+  left: calc(3px + var(--space-3) + 13.5px);
+  width: 1px;
+  background: var(--border-strong);
+  content: "";
+  pointer-events: none;
+}
+
+.fm-memory-row__node {
+  position: relative;
+  z-index: 2;
+  display: grid;
+  flex: none;
+  width: 28px;
+  height: 1.25rem;
+  place-items: center;
+}
+
+.fm-memory-row__node::before {
+  width: 9px;
+  height: 9px;
+  border: 2px solid var(--accent-presence);
+  border-radius: 50%;
+  background: var(--bg-base);
+  content: "";
+}
+
+.fm-memory-row:hover .fm-memory-row__node::before {
+  background: var(--bg-raised);
+}
+
+.fm-memory-row.is-selected .fm-memory-row__node::before {
+  background: var(--accent-presence);
+}
+
+.fm-memory-row[data-timeline] .fm-memory-row__main {
+  min-height: 52px;
+}
+
 .fm-reader-empty {
   display: grid;
   height: 100%;

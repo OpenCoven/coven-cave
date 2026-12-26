@@ -49,6 +49,11 @@ const expectedBoundaries = new Map([
     ["path.join(/* turbopackIgnore: true */ adaptersDir, scaffold.filename)", 1],
     ["readFile(/* turbopackIgnore: true */ manifestPath, \"utf8\")", 1],
   ]],
+  // A refused action's folder, relative to the turn's: unmarked, "." traced
+  // all of src/lib/server and failed the #6082 leak guard (#7104).
+  ["../src/lib/server/classify-refusal.ts", [
+    ['path.resolve(/* turbopackIgnore: true */ ctx.cwd, reported.path ?? ".")', 1],
+  ]],
   ["../src/lib/chat-runtime-scope.ts", [
     ["path.resolve(/* turbopackIgnore: true */ normalizePath(options.homeDir ?? homedir()))", 1],
     ["realpath(/* turbopackIgnore: true */ homePath)", 1],
@@ -65,6 +70,12 @@ const expectedBoundaries = new Map([
   // Unmarked, the `.worktrees` join made the build scan 56,826 files (#6099).
   ["../src/lib/server/issue-worktree-provision.ts", [
     ['path.join(/* turbopackIgnore: true */ repoRoot, ".worktrees")', 1],
+  ]],
+  // Unmarked, reading the payload cache made the probed CI build walk the checkout root (#7149).
+  ["../src/lib/server/marketplace-launch-change.ts", [
+    ["readdir(/* turbopackIgnore: true */ cacheRoot)", 1],
+    ["readdir(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest))", 1],
+    ['readFile(/* turbopackIgnore: true */ path.join(/* turbopackIgnore: true */ cacheRoot, digest, id, "plugin.json"), "utf8")', 1],
   ]],
   ["../src/lib/server/research-context-pack-store.ts", [
     ["readdir(/* turbopackIgnore: true */ layout.manifestsDir)", 2],
@@ -89,6 +100,16 @@ const expectedBoundaries = new Map([
   ]],
   ["../src/lib/server/skill-scan.ts", [
     ["realpath(/* turbopackIgnore: true */ candidate)", 2],
+  ]],
+  // Unmarked, the active-role path check made the build walk the checkout root
+  // and fail on the #6101 probe in every build job (#6819).
+  ["../src/lib/server/familiar-contract-context.ts", [
+    ["realpath(/* turbopackIgnore: true */ role.path)", 1],
+    ['path.join(/* turbopackIgnore: true */ covenHome(), "roles")', 1],
+    ["realpath(/* turbopackIgnore: true */ workspace)", 1],
+    ['path.join(/* turbopackIgnore: true */ root, "roles")', 1],
+    ["stat(/* turbopackIgnore: true */ resolved)", 1],
+    ['readFile(/* turbopackIgnore: true */ resolved, "utf8")', 1],
   ]],
 ]);
 

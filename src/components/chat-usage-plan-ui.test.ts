@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chip = await readFile(new URL("./chat-usage-chip.tsx", import.meta.url), "utf8");
 const route = await readFile(new URL("../app/api/chat/usage/route.ts", import.meta.url), "utf8").catch(() => "");
 
 assert.match(
@@ -30,10 +31,17 @@ assert.match(
   "a completed reply refreshes the meter with an explicit model",
 );
 
+// #6734 C1: the chip lives in its own file and shows whenever the month has
+// usage, limits or not; its text still comes from the shared formatter.
+assert.match(
+  chip,
+  /usagePlanChipLabel\(usagePlan\)/,
+  "The usage chip should render its label through the shared formatter",
+);
 assert.match(
   chatView,
-  /formatChatUsagePlanSummary\(usagePlan\)/,
-  "ChatView should render the compact plan summary through the shared formatter",
+  /import \{ UsagePlanChip \} from "@\/components\/chat-usage-chip"/,
+  "ChatView should mount the shared usage chip",
 );
 
 assert.match(
@@ -46,6 +54,12 @@ assert.match(
   route,
   /aggregateTurnUsage/,
   "The usage route should aggregate persisted turn usage instead of inventing counters",
+);
+
+assert.match(
+  route,
+  /days: usageDays\(turns, period\)/,
+  "The usage route should report tokens per day for the chip's chart",
 );
 
 assert.match(

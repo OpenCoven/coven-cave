@@ -88,17 +88,23 @@ export function useAutomationFeed(
       let next = retainFeedStreams(stateRef.current, streams);
       const topics = new Set<AutomationFeedTopic>();
       let reset = false;
-      let failed = false;
+      // A later success or cursor reset must not hide a sibling stream's failure.
+      const previousFailure = next.failingSince;
+      let failingSince: number | null = null;
+      let unsupported = false;
       for (const stream of streams) {
         const read = await readStream(automationId, stream, next.cursors[feedStreamKey(stream)]?.checkpoint, controller.signal);
         if (controller.signal.aborted) return;
-        if (read.kind !== "available" && read.kind !== "expired") failed = true;
-        const applied = applyFeedRead(next, stream, read, Date.now());
+        const nowMs = Date.now();
+        if (read.kind === "unsupported") unsupported = true;
+        else if (read.kind !== "available" && read.kind !== "expired") failingSince ??= previousFailure ?? nowMs;
+        const applied = applyFeedRead(next, stream, read, nowMs);
         next = applied.state;
         reset ||= applied.reset;
         for (const topic of applied.changed) topics.add(topic);
       }
-      if (!failed) next = markFeedPass(next, Date.now());
+      next = { ...next, unsupported, failingSince };
+      if (!unsupported && failingSince === null) next = markFeedPass(next, Date.now());
       commit(next);
       setNow(Date.now());
       if (topics.size > 0 || reset) onChangeRef.current({ topics: [...topics], reset });

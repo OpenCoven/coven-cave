@@ -276,6 +276,11 @@ BASELINES.inlineTsxStyles = 284;
 
 // Measured after retiring unused styles and consolidating shared surfaces (#6396).
 BASELINES.offScaleFontSizePx = 97;
+// -5 (#6920): banked. Measured 92 on this branch at origin/main 40c5243a9 (main
+// itself measured 94). research-room.css moved its 8–12.5px label sizes onto
+// --text-2xs/-xs/-sm, which removed two distinct off-scale sizes; the other three
+// were stale headroom already reclaimed on main.
+BASELINES.offScaleFontSizePx = 92;
 BASELINES.offScaleSpacingPx = 1144;
 BASELINES.offScaleRadiusPx = 161;
 BASELINES.inlineTsxStyles = 266;

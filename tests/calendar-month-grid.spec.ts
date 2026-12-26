@@ -228,20 +228,53 @@ test("Agenda paginates all dated entries within its available height and returns
   await expect(rail).toBeVisible();
 });
 
-test("compact workspace navigation keeps destinations accessible and supports a persistent pin", async ({ page }) => {
+test("compact workspace navigation keeps destinations accessible and remembers whether it was open", async ({ page }) => {
   await gotoMonthGrid(page);
   const toggle = page.locator(".shell-top-toggle--nav");
   if (await toggle.getAttribute("aria-expanded") === "true") await toggle.click();
   const icons = page.getByRole("complementary", { name: "Compact sidebar" });
   await expect(icons.getByRole("button", { name: /Calendar/ }).first()).toBeVisible();
   await toggle.click();
-  const pin = page.getByRole("button", { name: "Pin navigation open" });
-  await pin.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  await expect(page.getByRole("button", { name: /pin (navigation|sidebar)/i })).toHaveCount(0);
   await page.reload();
-  await expect(pin).toHaveAttribute("aria-pressed", "true");
   await expect(toggle).toHaveAttribute("aria-expanded", "true");
   await toggle.click();
   await expect(icons).toBeVisible();
-  await toggle.click();
-  await expect(pin).toHaveAttribute("aria-pressed", "false");
+  await page.reload();
+  await expect(icons).toBeVisible();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+});
+
+test.describe("calendar view tabs on a phone", () => {
+  // Sets its own phone viewport, so it runs once, on the desktop project.
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });
+
+  test("every view tab is a touch-size target, however short its label (#6800)", async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== "desktop", "sets its own phone viewport");
+    await page.route("**/api/familiars**", (r) => r.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Assistant", status: "active" }] } }));
+    await page.route("**/api/sessions/list**", (r) => r.fulfill({ json: { ok: true, sessions: [] } }));
+    await page.addInitScript(() => {
+      window.localStorage.setItem("cave:onboarding:dismissed", "1");
+      window.localStorage.setItem("cave:first-use:suppressed", "1");
+    });
+    await page.route("**/api/inbox/stream", (route) => route.fulfill({ status: 503, body: "Unavailable" }));
+    await page.route(/\/api\/inbox(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: true, items: [], canWrite: true } }));
+    await page.route("**/api/board", (route) => route.fulfill({ json: { ok: true, cards: [] } }));
+    await page.route("**/api/codex-automations", (route) => route.fulfill({ json: { ok: true, automations: [] } }));
+    await page.goto("/?mode=calendar&familiar=nova");
+    await expect(page.getByRole("region", { name: "Calendar", exact: true })).toBeVisible();
+    const tabs = page.getByRole("tablist", { name: "Calendar view" }).getByRole("tab");
+    await expect(tabs.first()).toBeVisible();
+    const boxes = await tabs.evaluateAll((els) => els.filter((el) => (el as HTMLElement).checkVisibility()).map((el) => {
+      const box = el.getBoundingClientRect();
+      return { name: (el.textContent ?? "").trim(), width: box.width, height: box.height };
+    }));
+    expect(boxes.length).toBeGreaterThanOrEqual(2);
+    for (const box of boxes) {
+      expect(box.width, `${box.name} is wide enough to tap`).toBeGreaterThanOrEqual(44);
+      expect(box.height, `${box.name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+  });
 });

@@ -4,10 +4,11 @@
 // this pins the wiring that CI's web lanes can see.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (path) => readFile(new URL(`../apps/ios/CovenCave/${path}`, import.meta.url), "utf8");
 const client = await read("CovenCave/Networking/CaveClient.swift");
-const model = await read("CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const list = await read("CovenCave/Views/TasksView.swift");
 const tally = await read("CovenCave/Models/EnhanceTasks.swift");
 const route = await readFile(

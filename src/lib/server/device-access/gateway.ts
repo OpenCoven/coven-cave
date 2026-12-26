@@ -213,7 +213,20 @@ export function createDeviceAccessGateway(options: {
     delete req.headers[DEVICE_PAIRING_PAGE_HEADER];
     delete req.headers[DEVICE_MANAGED_HEADER];
     const direct = options.isDirectLoopback(req);
-    const pathname = new URL(req.url ?? "/", "http://localhost").pathname;
+    const rawUrl = req.url ?? "/";
+    if (
+      direct
+      && rawUrl.startsWith("/")
+      && !rawUrl.startsWith("//")
+      && !rawUrl.includes("..")
+      && !rawUrl.includes("\\")
+      && !rawUrl.includes("%")
+      && !rawUrl.startsWith(API)
+      && !rawUrl.startsWith("/api/mobile-handoff")
+    ) {
+      return false;
+    }
+    const pathname = new URL(rawUrl, "http://localhost").pathname;
     const isApi = pathname === API || pathname.startsWith(`${API}/`);
     // Local app availability is independent of policy storage, but local
     // pairing must still observe policy before issuing a legacy invite.

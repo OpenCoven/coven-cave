@@ -128,3 +128,12 @@ description: |
 }
 
 console.log("skill-scan.test.ts: ok");
+
+{
+  const { parseListField } = await import("./skill-scan.ts");
+  const doc = (line: string) => `---\nname: x\n${line}\n---\n# Body\n`;
+  assert.deepEqual(parseListField(doc('tags: [coven, "a2a", \'review\']'), "tags"), ["coven", "a2a", "review"], "inline lists split into tags");
+  assert.deepEqual(parseListField(doc("tags: []"), "tags"), [], "an empty inline list has no tags");
+  assert.deepEqual(parseListField(doc("tags:\n  - coven\n  - review"), "tags"), ["coven", "review"], "dash lists still split");
+  assert.deepEqual(parseListField(doc("other: [a]"), "tags"), [], "another field's list is left alone");
+}

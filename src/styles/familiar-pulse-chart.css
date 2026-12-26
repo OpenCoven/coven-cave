@@ -1,0 +1,35 @@
+/* The session pulse chart in the analytics stat band
+   (src/components/familiar-pulse-chart.tsx and its chart body). Imported by
+   that component. Chart chrome and the tooltip come from src/styles/charts.css;
+   this sheet only fits the plot to a stat tile. Tokens only. */
+
+.fa-pulse-chart {
+  min-width: 0;
+  /* The stat tile is a gradient between these two; the ring round a hovered
+     point takes the nearer one. */
+  --cave-chart-surface: var(--bg-raised);
+}
+/* While the chart body loads, hold the plot's height and no more: the shared
+   placeholder is sized for a full chart. */
+.fa-pulse-chart .cave-chart-state {
+  min-height: 0;
+  height: var(--space-12);
+  padding: 0;
+}
+.fa-pulse-chart__plot[data-selectable] .recharts-surface {
+  cursor: pointer;
+}
+/* The day the recent sessions are filtered to: a filled point in the series
+   colour, ringed by the surface so it reads on top of the line. */
+.fa-pulse-chart__selected .recharts-reference-dot-dot,
+.fa-pulse-chart__selected circle {
+  fill: var(--chart-1);
+  stroke: var(--bg-raised);
+  stroke-width: 2;
+}
+.fa-pulse-chart__empty {
+  margin: 0;
+  font-size: var(--text-xs);
+  line-height: 1.4;
+  color: var(--text-muted);
+}

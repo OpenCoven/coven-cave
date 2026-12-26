@@ -75,6 +75,7 @@ Val passed the visual and VoiceOver walkthrough. On the approved source, the ext
 
 | Frame | Surface | Landed by |
 |---|---|---|
+| `Projects Prototype.dc.html` (index: rows, grid, access matrix; project page; new project dialog) | the Projects workspace page (`src/components/projects/projects-page.tsx`, `src/components/projects/projects-index-views.tsx`, `src/components/projects/project-detail.tsx`, `src/components/projects/project-tabs.tsx`, `src/components/projects/new-project-dialog.tsx`, `src/styles/projects-page.css`). Source is the supplied archive, not the live project: see the [handoff record](projects-page-2026-12-09/README.md) for its hash and the nine places the build differs from the frame. | #6811 |
 | `Familiar Analytics.dc.html` | `src/components/familiar-analytics-content.tsx` | `7316804273` (#4277) — dock + stage workbench |
 | `Chat.dc.html` (session, list) | chat session chrome | `59527634e7` (#3983) |
 | `Chat.dc.html` 2a (spine) | left turn spine (`src/components/chat-thread-instruments.tsx`). **Not adopted:** the frame's right-edge thread minimap — permanently removed in `cave-5m5hv`, along with its model, stylesheet and the `cave:chat:thread-instruments` preference that gated it. The right-side instrument is the `Coven Cave - Chat Session` run rail, which is automatic. | `6cc5fcb913` (#4046), `cave-5m5hv` |

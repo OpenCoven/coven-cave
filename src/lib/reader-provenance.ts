@@ -7,14 +7,15 @@
 // All four are regroupings of the turn's own ToolEvent[]; nothing here fetches,
 // infers, or invents a fact the transcript does not already show.
 //
-// Deliberately dependency-free apart from the shared tool-category map, so it
+// Deliberately dependency-free apart from the shared tool wording, so it
 // is unit-testable with bare node and can never disagree with the rows it
 // summarises.
 
-import { toolCategory, type ToolCategory } from "@/lib/tool-visual";
+import { describeToolCall } from "@/lib/tool-action";
+import type { ToolCategory } from "@/lib/tool-visual";
 import type { BatchTool, TurnSkill } from "@/lib/chat-tool-batches";
 
-/** One tool name, rolled up across every call the turn made through it. */
+/** One kind of action, rolled up across every call the turn made for it. */
 export type ToolRollup = {
   name: string;
   category: ToolCategory;
@@ -37,11 +38,11 @@ export type ToolRollup = {
 export function toolRollups(tools: readonly BatchTool[]): ToolRollup[] {
   const byName = new Map<string, ToolRollup>();
   for (const tool of tools) {
-    const name = tool.name.trim() || "tool";
+    const { plural: name, category } = describeToolCall(tool.name, tool.input);
     const existing = byName.get(name);
     const entry = existing ?? {
       name,
-      category: toolCategory(name),
+      category,
       calls: 0,
       errors: 0,
       durationMs: undefined as number | undefined,
@@ -71,32 +72,25 @@ export type ToolStep = {
   id: string;
   /** 1-based position in the turn. */
   n: number;
+  /** The action in plain words, as its card in the transcript says it. */
   name: string;
   category: ToolCategory;
-  /** What it ran against, already trimmed to one line. Empty when the call
+  /** What it acted on, already trimmed to one line. Empty when the call
    *  recorded no input — better blank than a truncated JSON blob. */
   target: string;
   status: BatchTool["status"];
   durationMs?: number;
 };
 
-/** A tool input can be a whole JSON payload; the timeline has one line for it,
- *  so take the first line and cap it rather than wrapping a blob into the row. */
-function stepTarget(input: string | undefined): string {
-  const firstLine = (input ?? "").split("\n").find((line) => line.trim().length > 0) ?? "";
-  const trimmed = firstLine.trim();
-  return trimmed.length > 96 ? `${trimmed.slice(0, 96).trimEnd()}…` : trimmed;
-}
-
 export function toolSteps(tools: readonly BatchTool[]): ToolStep[] {
   return tools.map((tool, i) => {
-    const name = tool.name.trim() || "tool";
+    const { verb: name, category, target } = describeToolCall(tool.name, tool.input);
     return {
       id: tool.id,
       n: i + 1,
       name,
-      category: toolCategory(name),
-      target: stepTarget(tool.input),
+      category,
+      target,
       status: tool.status,
       durationMs: tool.durationMs,
     };

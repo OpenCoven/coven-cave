@@ -47,7 +47,7 @@ function stageIcon(status: OnboardingBootstrapStageStatus) {
 
 function stageTone(status: OnboardingBootstrapStageStatus): string {
   if (status === "complete" || status === "skipped") {
-    return "border-[color-mix(in_oklch,var(--color-success)_40%,var(--border-hairline))] text-[var(--color-success)]";
+    return "border-[color-mix(in_oklab,var(--color-success)_40%,var(--border-hairline))] text-[var(--color-success)]";
   }
   if (status === "failed") {
     return "border-[var(--danger-border)] text-[var(--danger-text)]";

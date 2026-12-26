@@ -1,0 +1,2 @@
+{"event":"user","message":{"content":"Reply with exactly: banana"}}
+{"event":"user","message":{"content":[{"type":"text","text":"Now reply with exactly: cherry"}]}}

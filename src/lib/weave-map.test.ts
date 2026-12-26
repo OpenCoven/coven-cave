@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { buildBipartiteWeaveMap, toneForTension, weaveMapRows } from "./weave-map.ts";
+import { buildBipartiteWeaveMap, middleEllipsis, toneForTension, weaveMapLayout, weaveMapRows, MAP_CHAR_PX, MAP_HEADER_CHAR_PX, WRITER_LANE } from "./weave-map.ts";
 import type { AuditEntryView, ProposalView, ThreadView } from "./threads-read.ts";
 
 function thread(id: string, surface: string, writer = "familiar:sage", state: "holds" | "frayed" | "snapped" | "unknown" = "holds"): ThreadView {
@@ -153,5 +153,57 @@ describe("weaveMapRows", () => {
   it("emits one row per thread so the List view is never a reduced set", () => {
     const threads = [thread("t1", "a"), thread("t2", "b"), thread("t3", "c")];
     assert.equal(weaveMapRows({ threads, audit: [], proposals: [] }).length, threads.length);
+  });
+});
+
+describe("map geometry — labels fit, lanes follow the container (#6747)", () => {
+  it("middle-ellipsis keeps both ends of a long path", () => {
+    assert.equal(middleEllipsis("MEMORY.md", 20), "MEMORY.md");
+    const cut = middleEllipsis("skills/research-notes-and-long-surface-name.md", 24);
+    assert.equal(cut.length, 24);
+    assert.ok(cut.startsWith("skills/"), cut);
+    assert.ok(cut.endsWith("surface-name.md"), cut);
+    assert.ok(cut.includes("…"));
+    assert.equal(middleEllipsis("abcdef", 1), "…");
+  });
+
+  it("sizes each lane to its labels and keeps every label inside the view", () => {
+    const writers = ["nova", "sage"];
+    const surfaces = ["MEMORY.md", "AGENTS.md", "journal/2026-12.md", "skills/research-notes-and-long-surface-name.md"];
+    for (const width of [320, 560, 720, 1100]) {
+      const layout = weaveMapLayout({ width, writers, surfaces });
+      assert.equal(layout.width, width);
+      assert.ok(layout.laneLeft > 0 && layout.laneLeft < layout.laneRight, `lanes ordered at ${width}`);
+      assert.ok(layout.laneRight - layout.laneLeft >= 72, `room for edges at ${width}`);
+      // the widest surface label, as drawn, ends inside the view
+      const drawn = Math.max(...surfaces.map((s) => middleEllipsis(s, layout.surfaceLabelChars).length));
+      assert.ok(layout.laneRight + 14 + drawn * MAP_CHAR_PX <= width + 0.5, `surface labels fit at ${width}`);
+      // and so do the lane headers
+      assert.ok(layout.laneRight + 14 + layout.surfaceLane.length * MAP_HEADER_CHAR_PX <= width + 0.5, `surface header fits at ${width}`);
+      assert.ok(layout.laneLeft - WRITER_LANE.length * MAP_HEADER_CHAR_PX >= -0.5, `writer header fits at ${width}`);
+      const writerDrawn = Math.max(...writers.map((w) => middleEllipsis(w, layout.writerLabelChars).length));
+      assert.ok(layout.laneLeft - 12 - writerDrawn * MAP_CHAR_PX >= -0.5, `writer labels fit at ${width}`);
+    }
+    // short labels still leave room for the full header
+    const short = weaveMapLayout({ width: 560, writers: ["nova"], surfaces: ["MEMORY.md"] });
+    assert.equal(short.surfaceLane, "PROTECTED SURFACES");
+    assert.ok(short.laneRight + 14 + short.surfaceLane.length * MAP_HEADER_CHAR_PX <= 560);
+    // a wide container shows the long path whole
+    const wide = weaveMapLayout({ width: 1100, writers, surfaces });
+    assert.equal(middleEllipsis(surfaces[3], wide.surfaceLabelChars), surfaces[3]);
+  });
+
+  it("puts lane headers above the rows and spaces rows evenly", () => {
+    for (const count of [1, 2, 12]) {
+      const surfaces = Array.from({ length: count }, (_, i) => `s${i}.md`);
+      const layout = weaveMapLayout({ width: 720, writers: ["nova"], surfaces });
+      assert.equal(layout.surfaceY.length, count);
+      assert.ok(layout.headerY < layout.surfaceY[0] - 10, "header clears the first row");
+      assert.ok(layout.surfaceY[count - 1] < layout.height, "last row inside the view");
+      for (let i = 1; i < count; i += 1) assert.equal(layout.surfaceY[i] - layout.surfaceY[i - 1], layout.rowHeight);
+      // a single writer sits level with the middle of the surface band
+      const mid = (layout.surfaceY[0] + layout.surfaceY[count - 1]) / 2;
+      assert.equal(layout.writerY[0], mid);
+    }
   });
 });

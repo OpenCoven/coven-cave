@@ -33,7 +33,7 @@ const nativeMock = registerHooks({
 try {
   const { loadProjects } = await import("@/lib/cave-projects");
   const { POST } = await import("./route.ts");
-  const { PUT, PATCH, DELETE } = await import("./[id]/route.ts");
+  const { GET, PUT, PATCH, DELETE } = await import("./[id]/route.ts");
   const { authorizeChatProjectLaunch, projectRootPinIn } = await import("@/lib/server/chat-project-launch");
   const { validateCaveProjectRoot } = await import("@/lib/server/project-paths");
   const { assertProjectAccess, grantProjectToFamiliar, revokeProjectFromFamiliar, ProjectAccessDeniedError } = await import("@/lib/project-permissions");
@@ -171,6 +171,41 @@ try {
     assert.equal(response.status, 400);
     assert.equal((await response.json()).error, "root does not exist");
     assert.equal((await stored(created.id)).rootRealpath, created.rootRealpath);
+  });
+
+  // #7130: settings checks the folder before offering to confirm it. The answer
+  // is the one a chat would get, and asking never writes or prompts.
+  await test("checking a folder reports what a chat would find, and changes nothing", async () => {
+    const folder = path.join(base, "checked");
+    fs.mkdirSync(folder);
+    const { project: created } = await (await register({ name: "Checked", root: folder })).json();
+    await grantProjectToFamiliar({ familiarId: "folder-pin-holder", projectId: created.id, source: "human", access: "write" });
+    const check = async (id = created.id, headers = {}) => {
+      const response = await GET(new Request(`http://localhost/api/projects/${id}`, { headers: { host: "localhost", ...headers } }), { params: Promise.resolve({ id }) });
+      return { status: response.status, body: await response.json() };
+    };
+    globalThis.__folderNativeApprove = false; // a prompt here would refuse
+    try {
+      assert.deepEqual(await check(), { status: 200, body: { ok: true, folder: { state: "same", realpath: folder } } });
+      await launch(created.id);
+
+      fs.renameSync(folder, `${folder}-original`);
+      assert.deepEqual((await check()).body.folder, { state: "missing", realpath: null });
+
+      fs.symlinkSync(elsewhere, folder);
+      const before = await stored(created.id);
+      assert.deepEqual((await check()).body.folder, { state: "moved", realpath: elsewhere });
+      await assert.rejects(() => launch(created.id), { code: "project_root_moved" });
+      assert.deepEqual(await stored(created.id), before, "checking never re-pins");
+
+      const file = JSON.parse(fs.readFileSync(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8"));
+      for (const entry of file.projects) if (entry.id === created.id) delete entry.rootRealpath;
+      await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify(file, null, 2));
+      assert.equal((await check()).body.folder.state, "unconfirmed");
+
+      assert.equal((await check("missing")).status, 404);
+      assert.equal((await check(created.id, { origin: "https://example.com" })).status, 403, "a folder's real path stays on this Mac");
+    } finally { delete globalThis.__folderNativeApprove; }
   });
 
   await test("confirming stands alone, needs a known project, and stays local-only", async () => {

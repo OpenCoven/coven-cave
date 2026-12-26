@@ -314,7 +314,7 @@ final class AppModel {
         var inFlight: ProjectNavigationHydrationToken?
     }
 
-    private struct CoordinatedLoadToken: Equatable {
+    struct CoordinatedLoadToken: Equatable {
         enum Scope: Hashable {
             case standalone
             case projectContext
@@ -325,11 +325,11 @@ final class AppModel {
         let scope: Scope
     }
 
-    private struct CoordinatedLoadOutput<Value>: @unchecked Sendable {
+    struct CoordinatedLoadOutput<Value>: @unchecked Sendable {
         let result: Result<Value, any Error>
     }
 
-    private struct CoordinatedLoadState<Value> {
+    struct CoordinatedLoadState<Value> {
         var nextRequestId: UInt64 = 0
         var freshest: CoordinatedLoadToken?
         var lastApplied: CoordinatedLoadToken?
@@ -343,7 +343,7 @@ final class AppModel {
     nonisolated static let legacyProjectContextStorageKey = "cave.project-context.v1"
     nonisolated static let unassignedProjectContextStorageValue = "unassigned"
 
-    private enum ProjectContextSelectionSource: Sendable {
+    enum ProjectContextSelectionSource: Sendable {
         case restored
         case automatic
         case user
@@ -471,13 +471,13 @@ final class AppModel {
     /// Epoch for the configured authority/credential. Unlike the supervisor
     /// generation this also fences manual refreshes, BG maintenance, and queued
     /// replay that were launched against a previous endpoint.
-    @ObservationIgnored private var connectionConfigurationGeneration: UInt64 = 0
+    @ObservationIgnored var connectionConfigurationGeneration: UInt64 = 0
     /// Opaque authority snapshot captured synchronously with a live-send
     /// CaveClient. ChatView can carry it through the durability checkpoint
     /// without learning or mutating the underlying generation counter.
     struct ConnectionDispatchLease: Equatable {
-        fileprivate let generation: UInt64
-        fileprivate let baseURL: URL?
+        let generation: UInt64
+        let baseURL: URL?
     }
     /// `disconnect()` is synchronous for the authenticated Settings action, but
     /// coordinator cancellation is actor-isolated. Retain that bridge so a new
@@ -531,7 +531,7 @@ final class AppModel {
     /// their threads/tasks and any required project catalog data hydrate; it
     /// clears only after the resolver has published the final open request.
     var pendingProjectNavigationIntent: ProjectNavigationIntent?
-    @ObservationIgnored private var lastProjectNavigationFailure: ProjectNavigationFailureState?
+    @ObservationIgnored var lastProjectNavigationFailure: ProjectNavigationFailureState?
     @ObservationIgnored private var projectNavigationProjectsHydration = ProjectNavigationHydrationState()
     @ObservationIgnored private var projectNavigationSessionsHydration = ProjectNavigationHydrationState()
     @ObservationIgnored private var projectNavigationTasksHydration = ProjectNavigationHydrationState()
@@ -710,7 +710,7 @@ final class AppModel {
     /// The transport layer has already retried transient blips inside
     /// CaveClient, so reaching this point means the write really did not land —
     /// an explicit retry gives the user a way forward.
-    private func reportRevert(_ what: String, retry: (@MainActor () -> Void)? = nil) {
+    func reportRevert(_ what: String, retry: (@MainActor () -> Void)? = nil) {
         showToast(
             "Couldn’t \(what) — reverted",
             systemImage: "exclamationmark.triangle.fill",
@@ -725,7 +725,7 @@ final class AppModel {
     /// failed, because the old wholesale "reverted" message was actively
     /// misleading here: most of the batch DID take effect server-side, and only
     /// the named few came back.
-    private func reportPartial(
+    func reportPartial(
         _ failed: Int,
         of total: Int,
         verb: String,
@@ -741,7 +741,7 @@ final class AppModel {
         Haptics.error()
     }
 
-    private func reportDeletePartial(
+    func reportDeletePartial(
         restoredThreads: Int,
         failedSessions: Int,
         totalSessions: Int,
@@ -805,7 +805,7 @@ final class AppModel {
         }
     }
 
-    private enum ProjectDestinationFailure: Error, Equatable {
+    enum ProjectDestinationFailure: Error, Equatable {
         case projectCatalogUnavailable
         case unknownProject
 
@@ -828,7 +828,7 @@ final class AppModel {
         }
     }
 
-    private struct ProjectNavigationFailure: Equatable {
+    struct ProjectNavigationFailure: Equatable {
         let toastText: String
         let systemImage: String
 
@@ -842,7 +842,7 @@ final class AppModel {
         )
     }
 
-    private struct ProjectNavigationFailureState: Equatable {
+    struct ProjectNavigationFailureState: Equatable {
         let intent: ProjectNavigationIntent
         let failure: ProjectNavigationFailure
     }
@@ -853,7 +853,7 @@ final class AppModel {
         case failed(ProjectNavigationFailure)
     }
 
-    private enum ProjectNavigationSurface: Sendable {
+    enum ProjectNavigationSurface: Sendable {
         case projects
         case sessions
         case tasks
@@ -890,7 +890,7 @@ final class AppModel {
         }
     }
 
-    private func currentProjectNavigationConnectionGeneration() -> UInt64? {
+    func currentProjectNavigationConnectionGeneration() -> UInt64? {
         guard connection != nil else { return nil }
         if projectNavigationConnectionGeneration == 0 {
             projectNavigationConnectionGeneration = 1
@@ -916,7 +916,7 @@ final class AppModel {
         projectNavigationKnownGoodConnectionGeneration = generation
     }
 
-    private func noteProjectNavigationSurfaceAttempt(
+    func noteProjectNavigationSurfaceAttempt(
         _ surface: ProjectNavigationSurface,
         generation: UInt64?
     ) {
@@ -934,7 +934,7 @@ final class AppModel {
         }
     }
 
-    private func noteProjectNavigationSurfaceSuccess(
+    func noteProjectNavigationSurfaceSuccess(
         _ surface: ProjectNavigationSurface,
         generation: UInt64?
     ) {
@@ -951,7 +951,7 @@ final class AppModel {
         }
     }
 
-    private func noteProjectNavigationSurfaceFailure(
+    func noteProjectNavigationSurfaceFailure(
         _ surface: ProjectNavigationSurface,
         generation: UInt64?
     ) {
@@ -1194,7 +1194,7 @@ final class AppModel {
         state.inFlightByScope.removeValue(forKey: scope)
     }
 
-    private func coordinatedLoadShouldApply<Value>(
+    func coordinatedLoadShouldApply<Value>(
         _ token: CoordinatedLoadToken,
         state: CoordinatedLoadState<Value>
     ) -> Bool {
@@ -1210,7 +1210,7 @@ final class AppModel {
             && state.freshest == token
     }
 
-    private func coordinatedSelectionSnapshotIsCurrentFreshest<Value>(
+    func coordinatedSelectionSnapshotIsCurrentFreshest<Value>(
         _ token: CoordinatedLoadToken?,
         state: CoordinatedLoadState<Value>
     ) -> Bool {
@@ -1218,19 +1218,19 @@ final class AppModel {
         return coordinatedLoadIsCurrentFreshest(token, state: state)
     }
 
-    private func markCoordinatedLoadApplied<Value>(
+    func markCoordinatedLoadApplied<Value>(
         _ token: CoordinatedLoadToken,
         state: inout CoordinatedLoadState<Value>
     ) {
         state.lastApplied = token
     }
 
-    private typealias CoordinatedSessionsResult = (
+    typealias CoordinatedSessionsResult = (
         token: CoordinatedLoadToken,
         result: Result<[SessionRow], any Error>
     )
 
-    private func coordinatedSessionsLoad(
+    func coordinatedSessionsLoad(
         using client: any ProjectContextLoadingClient,
         generation: UInt64?,
         scope: CoordinatedLoadToken.Scope = .standalone
@@ -1358,7 +1358,7 @@ final class AppModel {
         }
     }
 
-    private func requestOpenContext(for thread: ChatThread) -> Result<ProjectContext, ThreadOpenFailure> {
+    func requestOpenContext(for thread: ChatThread) -> Result<ProjectContext, ThreadOpenFailure> {
         guard let projectRoot = thread.projectRoot?
             .trimmingCharacters(in: .whitespacesAndNewlines),
             !projectRoot.isEmpty else {
@@ -1376,7 +1376,7 @@ final class AppModel {
         return .success(context)
     }
 
-    private func requestOpenContext(for card: BoardCard) -> Result<ProjectContext, TaskOpenFailure> {
+    func requestOpenContext(for card: BoardCard) -> Result<ProjectContext, TaskOpenFailure> {
         guard let rawProjectId = card.projectId else {
             return .success(.unassigned)
         }
@@ -1394,7 +1394,7 @@ final class AppModel {
         return .success(.project(project))
     }
 
-    private func requestOpenContext(
+    func requestOpenContext(
         forProjectID projectId: String?
     ) -> Result<ProjectContext?, ProjectDestinationFailure> {
         guard let projectId = projectId?.trimmingCharacters(in: .whitespacesAndNewlines),
@@ -1476,7 +1476,7 @@ final class AppModel {
     }
 
     @discardableResult
-    private func beginProjectNavigation(_ intent: ProjectNavigationIntent) -> Bool {
+    func beginProjectNavigation(_ intent: ProjectNavigationIntent) -> Bool {
         pendingPairingDestination = nil
         pendingPairingDestinationLease = nil
         pendingProjectNavigationIntent = intent
@@ -1627,7 +1627,7 @@ final class AppModel {
         }
     }
 
-    private func completeProjectNavigation(
+    func completeProjectNavigation(
         _ intent: ProjectNavigationIntent,
         context: ProjectContext?,
         thread: ChatThread? = nil,
@@ -1778,7 +1778,7 @@ final class AppModel {
     var projectContextError: String?
     var projectMembership = ProjectMembershipIndex()
     var projectMembershipLoaded = false
-    @ObservationIgnored private var projectContextSelectionSource: ProjectContextSelectionSource?
+    @ObservationIgnored var projectContextSelectionSource: ProjectContextSelectionSource?
 
     var chatAccessIsCurrent: Bool {
         projectsLoaded && projectMembershipLoaded && projectContextError == nil
@@ -2256,7 +2256,7 @@ final class AppModel {
         return ChatModelStateCache.Key(host: host, familiarId: familiarId, sessionId: sessionId)
     }
 
-    private var coreResourceClient: (any AppModelCoreResourceClient)? {
+    var coreResourceClient: (any AppModelCoreResourceClient)? {
         guard let connection else { return nil }
         return coreResourceClientFactory(connection)
     }
@@ -2281,7 +2281,7 @@ final class AppModel {
         return nil
     }
 
-    private var serverSessionMutatingClient: (any ServerSessionMutatingClient)? {
+    var serverSessionMutatingClient: (any ServerSessionMutatingClient)? {
         if let coreResourceClient = coreResourceClient as? any ServerSessionMutatingClient {
             return coreResourceClient
         }
@@ -2291,7 +2291,7 @@ final class AppModel {
         return nil
     }
 
-    private var taskSessionUpdatingClient: (any TaskSessionUpdatingClient)? {
+    var taskSessionUpdatingClient: (any TaskSessionUpdatingClient)? {
         if let coreResourceClient = coreResourceClient as? any TaskSessionUpdatingClient {
             return coreResourceClient
         }
@@ -2301,7 +2301,7 @@ final class AppModel {
         return nil
     }
 
-    private var taskFieldsUpdatingClient: (any TaskFieldsUpdatingClient)? {
+    var taskFieldsUpdatingClient: (any TaskFieldsUpdatingClient)? {
         if let coreResourceClient = coreResourceClient as? any TaskFieldsUpdatingClient {
             return coreResourceClient
         }
@@ -2311,7 +2311,7 @@ final class AppModel {
         return nil
     }
 
-    private var taskProjectUpdatingClient: (any TaskProjectUpdatingClient)? {
+    var taskProjectUpdatingClient: (any TaskProjectUpdatingClient)? {
         if let coreResourceClient = coreResourceClient as? any TaskProjectUpdatingClient {
             return coreResourceClient
         }
@@ -2321,7 +2321,7 @@ final class AppModel {
         return nil
     }
 
-    private var reminderClient: (any ReminderManagingClient)? {
+    var reminderClient: (any ReminderManagingClient)? {
         if let coreResourceClient = coreResourceClient as? any ReminderManagingClient {
             return coreResourceClient
         }
@@ -2334,22 +2334,22 @@ final class AppModel {
     #if DEBUG
     @ObservationIgnored private var previewChatProjects: [ProjectInfo]?
     #endif
-    @ObservationIgnored private let projectContextDefaults: UserDefaults
-    @ObservationIgnored private let widgetSnapshotDefaults: UserDefaults?
+    @ObservationIgnored let projectContextDefaults: UserDefaults
+    @ObservationIgnored let widgetSnapshotDefaults: UserDefaults?
     @ObservationIgnored private let coreResourceClientFactory: @Sendable (CaveConnection) -> any AppModelCoreResourceClient
     /// Tests inject a `URLProtocol`-backed session to count what `client`
     /// sends. Production leaves it nil, which keeps `CaveClient`'s shared
     /// pooled REST session.
     @ObservationIgnored private let clientSession: URLSession?
-    @ObservationIgnored private let reminderNotificationScheduler: any ReminderNotificationScheduling
+    @ObservationIgnored let reminderNotificationScheduler: any ReminderNotificationScheduling
     @ObservationIgnored private let baseURLDiscoverer: @Sendable ([URL]) async -> DiscoveryOutcome
     @ObservationIgnored private let threadStore: ThreadSnapshotStore
     @ObservationIgnored private let threadSnapshotLoader: @Sendable () async -> [ThreadSnapshot]
     /// Incremented for every context load (and on host reset/disconnect) so a
     /// stale completion can never overwrite newer project membership/selection.
-    @ObservationIgnored private var projectContextLoadNonce: UInt64 = 0
-    @ObservationIgnored private var sessionsLoadState = CoordinatedLoadState<[SessionRow]>()
-    @ObservationIgnored private var tasksLoadState = CoordinatedLoadState<[BoardCard]>()
+    @ObservationIgnored var projectContextLoadNonce: UInt64 = 0
+    @ObservationIgnored var sessionsLoadState = CoordinatedLoadState<[SessionRow]>()
+    @ObservationIgnored var tasksLoadState = CoordinatedLoadState<[BoardCard]>()
     @ObservationIgnored private var projectNavigationConnectionGeneration: UInt64 = 0
     @ObservationIgnored private var projectNavigationKnownGoodConnectionGeneration: UInt64?
     @ObservationIgnored private var projectNavigationProjectsAttemptGeneration: UInt64?
@@ -3555,1841 +3555,24 @@ final class AppModel {
         publishWidgetSnapshot()
     }
 
-    // MARK: - Enhance tasks (#5652)
+    // MARK: - Task & Enhance state (methods in AppModel+Tasks.swift)
 
     /// Live tally of the Enhance run in flight; nil when none is running.
     var enhanceTasksTally: EnhanceTasksTally?
     var enhancingTasks: Bool { enhanceTasksTally != nil }
-    private var enhanceTasksRun: Task<Void, Never>?
+    var enhanceTasksRun: Task<Void, Never>?
 
-    /// Have every open task's assigned familiar review it, then update or
-    /// close it — the same sweep as the web app's Enhance action. Progress is
-    /// published on `enhanceTasksTally`; the run ends with a toast that
-    /// accounts for every task, and the task list reloads.
-    func enhanceAllTasks() {
-        guard enhanceTasksRun == nil, let client else { return }
-        enhanceTasksTally = EnhanceTasksTally()
-        enhanceTasksRun = Task { @MainActor [weak self] in
-            var tally = EnhanceTasksTally()
-            var failure: Error?
-            do {
-                for try await event in client.enhanceTasks() {
-                    tally.apply(event)
-                    self?.enhanceTasksTally = tally
-                }
-            } catch {
-                failure = error
-            }
-            guard let self else { return }
-            enhanceTasksRun = nil
-            enhanceTasksTally = nil
-            if tally.total > 0 || tally.completed { await loadTasks() }
-            if let failure, !tally.completed {
-                if failure is CancellationError { return }
-                showToast(
-                    tally.total > 0
-                        ? "Enhance stopped early. \(tally.summary)"
-                        : "Enhance tasks failed — check the connection and try again.",
-                    systemImage: "exclamationmark.triangle.fill",
-                    style: .error,
-                    actionTitle: "Retry",
-                    action: { [weak self] in self?.enhanceAllTasks() }
-                )
-                Haptics.error()
-                return
-            }
-            showToast(tally.summary, systemImage: "sparkles")
-            Haptics.success()
-        }
-    }
+    /// Per-card+field single-flight coordination for task mutations.
+    @ObservationIgnored let taskMutationCoordinator = TaskMutationCoordinator()
+    @ObservationIgnored var taskFieldGenerations: [String: [TaskMutationField: Int]] = [:]
+    @ObservationIgnored var nextTaskMutationGeneration = 0
 
-    // MARK: - Task actions
-
-    /// Per-card+field single-flight coordination for task mutations. Same-field
-    /// requests cancel/supersede older ones, but unrelated fields stay
-    /// concurrent because the server's PATCH contract is partial.
-    @ObservationIgnored private let taskMutationCoordinator = TaskMutationCoordinator()
-    @ObservationIgnored private var taskFieldGenerations: [String: [TaskMutationField: Int]] = [:]
-    @ObservationIgnored private var nextTaskMutationGeneration = 0
-
-    private enum TaskMutationField: Hashable, Sendable {
-        case status
-        case priority
-        case steps
-        case notes
-        case title
-        case dates
-        case projectId
-        case sessionId
-    }
-
-    @MainActor
-    private final class TaskMutationCoordinator {
-        private struct LaneKey: Hashable {
-            let cardId: String
-            let field: TaskMutationField
-        }
-
-        private struct LaneState {
-            var sequence = 0
-            var task: Task<Void, Never>?
-        }
-
-        private var lanes: [LaneKey: LaneState] = [:]
-
-        @discardableResult
-        func schedule(
-            cardId: String,
-            field: TaskMutationField,
-            operation: @escaping @Sendable @MainActor () async -> Void
-        ) -> Task<Void, Never> {
-            let key = LaneKey(cardId: cardId, field: field)
-            var lane = lanes[key] ?? LaneState()
-            let previousTask = lane.task
-            previousTask?.cancel()
-            lane.sequence &+= 1
-            let sequence = lane.sequence
-            let task = Task { [weak self] in
-                _ = await previousTask?.result
-                guard !Task.isCancelled else {
-                    await MainActor.run { self?.finish(key: key, sequence: sequence) }
-                    return
-                }
-                await operation()
-                await MainActor.run { self?.finish(key: key, sequence: sequence) }
-            }
-            lane.task = task
-            lanes[key] = lane
-            return task
-        }
-
-        private func finish(key: LaneKey, sequence: Int) {
-            guard let lane = lanes[key], lane.sequence == sequence else { return }
-            lanes.removeValue(forKey: key)
-        }
-    }
-
-    private struct TaskMutationToken {
-        let cardId: String
-        let generation: Int
-        let previous: BoardCard
-        let field: TaskMutationField
-    }
-
-    @discardableResult
-    private func scheduleTaskMutationRequest(
-        _ token: TaskMutationToken,
-        operation: @escaping @Sendable @MainActor () async -> Void
-    ) -> Task<Void, Never> {
-        taskMutationCoordinator.schedule(
-            cardId: token.cardId,
-            field: token.field,
-            operation: operation
-        )
-    }
-
-    /// Entry point for every status mutation. Views must call this rather than
-    /// wrapping `setTaskStatus` in their own `Task { }`: a detached task cannot
-    /// be cancelled, so a rapid done/reopen swipe sequence would leave two
-    /// writes racing and let the *older* server response land last, snapping the
-    /// row back to a status the user already moved off of.
-    @discardableResult
-    func requestTaskStatus(_ card: BoardCard, _ status: CardStatus) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient,
-              status != card.status,
-              let mutation = beginTaskMutation(id: card.id, field: .status) else { return nil }
-        applyTask(id: card.id) { $0.statusRaw = status.rawValue }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskStatusMutation(
-                using: client,
-                cardId: card.id,
-                status: status,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskPriority(_ card: BoardCard, _ priority: CardPriority) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient,
-              priority != card.priority,
-              let mutation = beginTaskMutation(id: card.id, field: .priority) else { return nil }
-        applyTask(id: card.id) { $0.priorityRaw = priority.rawValue }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskPriorityMutation(
-                using: client,
-                cardId: card.id,
-                priority: priority,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestToggleTaskStep(_ card: BoardCard, stepId: String) -> Task<Void, Never>? {
-        guard var steps = card.steps,
-              let idx = steps.firstIndex(where: { $0.id == stepId }) else { return nil }
-        steps[idx].done.toggle()
-        return requestTaskSteps(card, steps)
-    }
-
-    @discardableResult
-    func requestAddTaskStep(_ card: BoardCard, text: String) -> Task<Void, Never>? {
-        let trimmed = text.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty else { return nil }
-        var steps = card.steps ?? []
-        steps.append(CardStep(id: UUID().uuidString, text: trimmed, done: false, doneAt: nil))
-        return requestTaskSteps(card, steps)
-    }
-
-    @discardableResult
-    func requestDeleteTaskStep(_ card: BoardCard, stepId: String) -> Task<Void, Never>? {
-        guard var steps = card.steps else { return nil }
-        steps.removeAll { $0.id == stepId }
-        return requestTaskSteps(card, steps)
-    }
-
-    @discardableResult
-    func requestMoveTaskStep(_ card: BoardCard, stepId: String, by delta: Int) -> Task<Void, Never>? {
-        guard var steps = card.steps,
-              let index = steps.firstIndex(where: { $0.id == stepId }) else { return nil }
-        let destination = index + delta
-        guard destination >= 0, destination < steps.count else { return nil }
-        steps.swapAt(index, destination)
-        return requestTaskSteps(card, steps)
-    }
-
-    @discardableResult
-    private func requestTaskSteps(_ card: BoardCard, _ steps: [CardStep]) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient,
-              let mutation = beginTaskMutation(id: card.id, field: .steps) else { return nil }
-        applyTask(id: card.id) { $0.steps = steps }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskStepsMutation(
-                using: client,
-                cardId: card.id,
-                steps: steps,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskNotes(_ card: BoardCard, _ notes: String) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient else { return nil }
-        let trimmed = notes.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard trimmed != (card.notes ?? ""),
-              let mutation = beginTaskMutation(id: card.id, field: .notes) else { return nil }
-        applyTask(id: card.id) { $0.notes = trimmed }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskNotesMutation(
-                using: client,
-                cardId: card.id,
-                notes: trimmed,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskTitle(_ card: BoardCard, _ title: String) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient else { return nil }
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty,
-              trimmed != card.title,
-              let mutation = beginTaskMutation(id: card.id, field: .title) else { return nil }
-        applyTask(id: card.id) { $0.title = trimmed }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskTitleMutation(
-                using: client,
-                cardId: card.id,
-                title: trimmed,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskDates(
-        _ card: BoardCard,
-        start: String?,
-        end: String?
-    ) -> Task<Void, Never>? {
-        guard let client = taskFieldsUpdatingClient,
-              start != card.startDate || end != card.endDate,
-              let mutation = beginTaskMutation(id: card.id, field: .dates) else { return nil }
-        applyTask(id: card.id) {
-            $0.startDate = start
-            $0.endDate = end
-        }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskDatesMutation(
-                using: client,
-                cardId: card.id,
-                start: start,
-                end: end,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskProjectMove(
-        _ card: BoardCard,
-        project: ProjectInfo
-    ) -> Task<Void, Never>? {
-        guard let client = taskProjectUpdatingClient else { return nil }
-        let projectId = project.id.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !projectId.isEmpty else { return nil }
-        let currentProjectId = card.projectId?.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard currentProjectId != projectId,
-              let mutation = beginTaskMutation(id: card.id, field: .projectId) else { return nil }
-        applyTask(id: card.id) { $0.projectId = projectId }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskProjectMutation(
-                using: client,
-                cardId: card.id,
-                projectId: projectId,
-                projectName: project.name,
-                mutation: mutation
-            )
-        }
-    }
-
-    @discardableResult
-    func requestTaskSession(cardId: String, sessionId: String?) -> Task<Void, Never>? {
-        guard let client = taskSessionUpdatingClient,
-              let card = tasks.first(where: { $0.id == cardId }) else { return nil }
-        let normalizedSessionId = normalizedSessionID(sessionId)
-        guard normalizedSessionID(card.sessionId) != normalizedSessionId,
-              let mutation = beginTaskMutation(id: cardId, field: .sessionId) else { return nil }
-        applyTask(id: cardId) { $0.sessionId = normalizedSessionId }
-        return scheduleTaskMutationRequest(mutation) { [weak self] in
-            await self?.performTaskSessionMutation(
-                using: client,
-                cardId: cardId,
-                sessionId: normalizedSessionId,
-                mutation: mutation
-            )
-        }
-    }
-
-    private func beginTaskMutation(
-        id: String,
-        field: TaskMutationField
-    ) -> TaskMutationToken? {
-        guard let previous = tasks.first(where: { $0.id == id }) else { return nil }
-        nextTaskMutationGeneration &+= 1
-        let generation = nextTaskMutationGeneration
-        var generations = taskFieldGenerations[id] ?? [:]
-        generations[field] = generation
-        taskFieldGenerations[id] = generations
-        return TaskMutationToken(
-            cardId: id,
-            generation: generation,
-            previous: previous,
-            field: field
-        )
-    }
-
-    private func taskMutationIsCurrent(_ token: TaskMutationToken) -> Bool {
-        taskFieldGenerations[token.cardId]?[token.field] == token.generation
-    }
-
-    private func finishTaskMutation(_ token: TaskMutationToken) {
-        guard taskMutationIsCurrent(token) else { return }
-        taskFieldGenerations[token.cardId]?[token.field] = nil
-        if taskFieldGenerations[token.cardId]?.isEmpty == true {
-            taskFieldGenerations[token.cardId] = nil
-        }
-    }
-
-    private func applyTaskServerUpdate(
-        _ updated: BoardCard,
-        for token: TaskMutationToken
-    ) -> Bool {
-        var applied = false
-        applyTask(id: token.cardId) { card in
-            guard taskMutationIsCurrent(token) else { return }
-            switch token.field {
-            case .status:
-                card.statusRaw = updated.statusRaw
-                applied = true
-            case .priority:
-                card.priorityRaw = updated.priorityRaw
-                applied = true
-            case .steps:
-                card.steps = updated.steps
-                applied = true
-            case .notes:
-                card.notes = updated.notes
-                applied = true
-            case .title:
-                card.title = updated.title
-                applied = true
-            case .dates:
-                card.startDate = updated.startDate
-                card.endDate = updated.endDate
-                applied = true
-            case .projectId:
-                card.projectId = updated.projectId
-                applied = true
-            case .sessionId:
-                card.sessionId = updated.sessionId
-                applied = true
-            }
-            if applied {
-                card.updatedAt = mergedTaskUpdatedAt(
-                    current: card.updatedAt,
-                    incoming: updated.updatedAt
-                )
-            }
-        }
-        return applied
-    }
-
-    private func revertTaskMutation(_ token: TaskMutationToken) -> Bool {
-        var reverted = false
-        applyTask(id: token.cardId) { card in
-            guard taskMutationIsCurrent(token) else { return }
-            switch token.field {
-            case .status:
-                card.statusRaw = token.previous.statusRaw
-                reverted = true
-            case .priority:
-                card.priorityRaw = token.previous.priorityRaw
-                reverted = true
-            case .steps:
-                card.steps = token.previous.steps
-                reverted = true
-            case .notes:
-                card.notes = token.previous.notes
-                reverted = true
-            case .title:
-                card.title = token.previous.title
-                reverted = true
-            case .dates:
-                card.startDate = token.previous.startDate
-                card.endDate = token.previous.endDate
-                reverted = true
-            case .projectId:
-                card.projectId = token.previous.projectId
-                reverted = true
-            case .sessionId:
-                card.sessionId = token.previous.sessionId
-                reverted = true
-            }
-        }
-        return reverted
-    }
-
-    private func mergedTaskUpdatedAt(current: String?, incoming: String?) -> String? {
-        guard let incoming = incoming?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !incoming.isEmpty else {
-            return current
-        }
-        guard let current = current?
-            .trimmingCharacters(in: .whitespacesAndNewlines),
-              !current.isEmpty else {
-            return incoming
-        }
-        let currentDate = caveParseISO(current)
-        let incomingDate = caveParseISO(incoming)
-        switch (currentDate, incomingDate) {
-        case let (.some(currentDate), .some(incomingDate)):
-            return incomingDate >= currentDate ? incoming : current
-        case (nil, .some):
-            return incoming
-        case (.some, nil):
-            return current
-        case (nil, nil):
-            return incoming
-        }
-    }
-
-    private func activeTaskMutationsOverlaying(_ loadedTasks: [BoardCard]) -> [BoardCard] {
-        guard !taskFieldGenerations.isEmpty else { return loadedTasks }
-
-        let currentTasksByID = Dictionary(
-            uniqueKeysWithValues: tasks.map { ($0.id, $0) }
-        )
-        var overlaidTasks = loadedTasks
-        var loadedTaskIDs = Set<String>()
-
-        for index in overlaidTasks.indices {
-            let cardID = overlaidTasks[index].id
-            loadedTaskIDs.insert(cardID)
-            guard let activeFields = taskFieldGenerations[cardID]?.keys,
-                  !activeFields.isEmpty,
-                  let current = currentTasksByID[cardID] else { continue }
-
-            for field in activeFields {
-                switch field {
-                case .status:
-                    overlaidTasks[index].statusRaw = current.statusRaw
-                case .priority:
-                    overlaidTasks[index].priorityRaw = current.priorityRaw
-                case .steps:
-                    overlaidTasks[index].steps = current.steps
-                case .notes:
-                    overlaidTasks[index].notes = current.notes
-                case .title:
-                    overlaidTasks[index].title = current.title
-                case .dates:
-                    overlaidTasks[index].startDate = current.startDate
-                    overlaidTasks[index].endDate = current.endDate
-                case .projectId:
-                    overlaidTasks[index].projectId = current.projectId
-                case .sessionId:
-                    overlaidTasks[index].sessionId = current.sessionId
-                }
-            }
-
-            overlaidTasks[index].updatedAt = mergedTaskUpdatedAt(
-                current: overlaidTasks[index].updatedAt,
-                incoming: current.updatedAt
-            )
-        }
-
-        let preservedMutatingCards = tasks.filter { card in
-            !loadedTaskIDs.contains(card.id)
-                && !(taskFieldGenerations[card.id]?.isEmpty ?? true)
-        }
-        return overlaidTasks + preservedMutatingCards
-    }
-
-    func setTaskStatus(_ card: BoardCard, _ status: CardStatus) async {
-        if let task = requestTaskStatus(card, status) {
-            await task.value
-        }
-    }
-
-    private func performTaskStatusMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        status: CardStatus,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTask(
-                cardId: cardId,
-                status: status,
-                priority: nil,
-                steps: nil,
-                notes: nil
-            )
-            // A newer write for this card already applied its own optimistic
-            // state; landing this stale response would undo it.
-            guard !Task.isCancelled else { return }
-            guard applyTaskServerUpdate(updated, for: mutation) else { return }
-            Haptics.tap()
-            await LiveActivityManager.shared.reconcile(tasks)
-            publishWidgetSnapshot()
-        } catch {
-            // Cancellation surfaces here as a thrown CancellationError. Reverting
-            // on it would clobber the newer intent that did the cancelling.
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-            // A single transient blip never reaches this catch: CaveClient
-            // retried it idempotently first. Once we ARE here the write really
-            // did not land, so offer a Retry that re-runs the same status write
-            // (cave-ioswipe.1) instead of only reverting.
-            reportRevert("update the task") { [weak self] in
-                guard let card = self?.tasks.first(where: { $0.id == cardId }) else { return }
-                _ = self?.requestTaskStatus(card, status)
-            }
-        }
-    }
-
-    /// Optimistically set a task's priority; reconcile/revert like status.
-    func setTaskPriority(_ card: BoardCard, _ priority: CardPriority) async {
-        if let task = requestTaskPriority(card, priority) {
-            await task.value
-        }
-    }
-
-    private func performTaskPriorityMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        priority: CardPriority,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTask(
-                cardId: cardId,
-                status: nil,
-                priority: priority,
-                steps: nil,
-                notes: nil
-            )
-            guard !Task.isCancelled else { return }
-            guard applyTaskServerUpdate(updated, for: mutation) else { return }
-            Haptics.tap()
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-            reportRevert("update the task")
-        }
-    }
-
-    /// Toggle a checklist step's done flag, persisting the whole step list.
-    func toggleStep(_ card: BoardCard, stepId: String) async {
-        if let task = requestToggleTaskStep(card, stepId: stepId) {
-            await task.value
-        }
-    }
-
-    /// Append a new checklist step.
-    func addStep(_ card: BoardCard, text: String) async {
-        if let task = requestAddTaskStep(card, text: text) {
-            await task.value
-        }
-    }
-
-    /// Remove a checklist step.
-    func deleteStep(_ card: BoardCard, stepId: String) async {
-        if let task = requestDeleteTaskStep(card, stepId: stepId) {
-            await task.value
-        }
-    }
-
-    /// Move a step up (delta -1) or down (delta +1) in the list.
-    func moveStep(_ card: BoardCard, stepId: String, by delta: Int) async {
-        if let task = requestMoveTaskStep(card, stepId: stepId, by: delta) {
-            await task.value
-        }
-    }
-
-    /// Optimistically persist a new step list, reconciling with the server's
-    /// echoed card (reverts on failure) — shared by add/delete/move.
-    private func commitSteps(_ card: BoardCard, _ steps: [CardStep]) async {
-        if let task = requestTaskSteps(card, steps) {
-            await task.value
-        }
-    }
-
-    private func performTaskStepsMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        steps: [CardStep],
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTask(
-                cardId: cardId,
-                status: nil,
-                priority: nil,
-                steps: steps,
-                notes: nil
-            )
-            guard !Task.isCancelled else { return }
-            _ = applyTaskServerUpdate(updated, for: mutation)
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-        }
-    }
-
-    /// Optimistically set a task's notes (pass "" to clear); reconcile/revert.
-    func setTaskNotes(_ card: BoardCard, _ notes: String) async {
-        if let task = requestTaskNotes(card, notes) {
-            await task.value
-        }
-    }
-
-    private func performTaskNotesMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        notes: String,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTask(
-                cardId: cardId,
-                status: nil,
-                priority: nil,
-                steps: nil,
-                notes: notes
-            )
-            guard !Task.isCancelled else { return }
-            _ = applyTaskServerUpdate(updated, for: mutation)
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-        }
-    }
-
-    /// Optimistically rename a task; reconcile/revert like notes.
-    func setTaskTitle(_ card: BoardCard, _ title: String) async {
-        if let task = requestTaskTitle(card, title) {
-            await task.value
-        }
-    }
-
-    private func performTaskTitleMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        title: String,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTaskTitle(cardId: cardId, title: title)
-            guard !Task.isCancelled else { return }
-            _ = applyTaskServerUpdate(updated, for: mutation)
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-        }
-    }
-
-    /// Optimistically set a task's start/due dates (date-only strings, nil to
-    /// clear); reconcile/revert.
-    func setTaskDates(_ card: BoardCard, start: String?, end: String?) async {
-        if let task = requestTaskDates(card, start: start, end: end) {
-            await task.value
-        }
-    }
-
-    private func performTaskDatesMutation(
-        using client: any TaskFieldsUpdatingClient,
-        cardId: String,
-        start: String?,
-        end: String?,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTaskDates(cardId: cardId, startDate: start, endDate: end)
-            guard !Task.isCancelled else { return }
-            guard applyTaskServerUpdate(updated, for: mutation) else { return }
-            Haptics.tap()
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            tasksError = error.localizedDescription
-            reportRevert("reschedule the task")
-        }
-    }
-
-    /// Optimistically attach a projectless/unregistered task to a registered
-    /// project, then reconcile with the server's echoed card. Reverts on
-    /// failure and keeps the explicit server error visible in `tasksError`.
-    func moveTaskToProject(_ card: BoardCard, project: ProjectInfo) async {
-        if let task = requestTaskProjectMove(card, project: project) {
-            await task.value
-        }
-    }
-
-    private func performTaskProjectMutation(
-        using client: any TaskProjectUpdatingClient,
-        cardId: String,
-        projectId: String,
-        projectName: String,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        let originalProjectContext = projectContext
-        let originalProjectContextSelectionSource = projectContextSelectionSource
-        do {
-            let updated = try await client.updateTaskProject(cardId: cardId, projectId: projectId)
-            guard !Task.isCancelled else { return }
-            guard applyTaskServerUpdate(updated, for: mutation) else { return }
-            if let repairIssue = await repairTaskChatScopeAfterProjectMove(cardId: cardId) {
-                restoreProjectContextAfterTaskMoveFailure(
-                    originalProjectContext,
-                    source: originalProjectContextSelectionSource
-                )
-                tasksError = repairIssue
-                reportTaskMoveRepairIssue(projectName: projectName, detail: repairIssue)
-            } else {
-                tasksError = nil
-                reopenMovedTaskAfterProjectMoveIfNeeded(
-                    cardId: cardId,
-                    destinationProjectId: projectId,
-                    previousCard: mutation.previous
-                )
-                showToast("Moved to \(projectName)", systemImage: "folder.badge.plus")
-                Haptics.success()
-            }
-            publishWidgetSnapshot()
-        } catch {
-            guard !Task.isCancelled else { return }
-            guard revertTaskMutation(mutation) else { return }
-            restoreProjectContextAfterTaskMoveFailure(
-                originalProjectContext,
-                source: originalProjectContextSelectionSource
-            )
-            let message = error.localizedDescription
-            tasksError = message
-            reportTaskMoveRevert(message)
-            publishWidgetSnapshot()
-        }
-    }
-
-    private func reopenMovedTaskAfterProjectMoveIfNeeded(
-        cardId: String,
-        destinationProjectId: String,
-        previousCard: BoardCard
-    ) {
-        let sourceWasRecovery = taskMoveRequiresExplicitTaskReopen(previousCard)
-        let destinationContextDiffers = projectContext?.projectId != destinationProjectId
-        guard sourceWasRecovery || destinationContextDiffers,
-              let moved = tasks.first(where: { $0.id == cardId }),
-              let destination = project(destinationProjectId) else {
-            return
-        }
-        completeProjectNavigation(
-            ProjectNavigationIntent(
-                entity: .task(id: cardId),
-                destination: .tasks,
-                projectId: destinationProjectId
-            ),
-            context: .project(destination),
-            card: moved
-        )
-    }
-
-    private func taskMoveRequiresExplicitTaskReopen(_ previousCard: BoardCard) -> Bool {
-        switch requestOpenContext(for: previousCard) {
-        case .success(.unassigned):
-            return true
-        case .success(.project), .failure:
-            return false
-        }
-    }
-
-    private func restoreProjectContextAfterTaskMoveFailure(
-        _ context: ProjectContext?,
-        source: ProjectContextSelectionSource?
-    ) {
-        guard projectContext != context || projectContextSelectionSource != source else {
-            return
-        }
-        applyProjectContextSelection(context, source: source)
-        persistProjectContextSelection(context)
-    }
-
-    private func performTaskSessionMutation(
-        using client: any TaskSessionUpdatingClient,
-        cardId: String,
-        sessionId: String?,
-        mutation: TaskMutationToken
-    ) async {
-        defer { finishTaskMutation(mutation) }
-        do {
-            let updated = try await client.updateTaskSession(cardId: cardId, sessionId: sessionId)
-            guard !Task.isCancelled else { return }
-            _ = applyTaskServerUpdate(updated, for: mutation)
-        } catch {
-            guard !Task.isCancelled else { return }
-            // Non-fatal: the local link still drives in-app navigation.
-            _ = revertTaskMutation(mutation)
-        }
-    }
-
-    private func reportTaskMoveRevert(_ message: String) {
-        let detail = message.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = detail.isEmpty
-            ? "Couldn’t move the task — reverted"
-            : "Couldn’t move the task — reverted. \(detail)"
-        showToast(text, systemImage: "exclamationmark.triangle.fill", style: .error)
-        Haptics.error()
-    }
-
-    private func reportTaskMoveRepairIssue(projectName: String, detail: String) {
-        let trimmedDetail = detail.trimmingCharacters(in: .whitespacesAndNewlines)
-        let text = trimmedDetail.isEmpty
-            ? "Moved to \(projectName). Couldn’t repair the previous chat link."
-            : "Moved to \(projectName). \(trimmedDetail)"
-        showToast(text, systemImage: "exclamationmark.triangle.fill", style: .warning)
-        Haptics.error()
-    }
-
-    /// Optimistically remove a task, then DELETE it. Reinserts on failure.
-    func deleteTask(_ card: BoardCard) async {
-        guard let client, let index = tasks.firstIndex(where: { $0.id == card.id }) else { return }
-        let removed = tasks[index]
-        tasks.remove(at: index)
-        do {
-            try await client.deleteTask(cardId: card.id)
-            Haptics.success()
-        } catch {
-            // `revertTask` edits a card that is still in the array, so it cannot
-            // restore one that was removed: `applyTask` finds no index and
-            // no-ops, silently dropping the task the delete failed to remove.
-            reinsertTask(removed, at: index)
-            tasksError = error.localizedDescription
-            // CaveClient already retried the transient failure idempotently, so
-            // reaching here means the delete did not land: offer a Retry that
-            // re-runs it (cave-ioswipe.1) instead of only reverting. The retry
-            // closure is synchronous, so the async delete runs in its own task
-            // (same pattern as the thread-delete fan-out).
-            reportRevert("delete the task") { [weak self] in
-                guard let self else { return }
-                _ = Task { await self.deleteTask(removed) }
-            }
-        }
-    }
-
-    /// Put an optimistically-removed card back at the position it held rather
-    /// than at the end of the list. No-ops if it is already back.
-    private func reinsertTask(_ card: BoardCard, at index: Int) {
-        guard !tasks.contains(where: { $0.id == card.id }) else { return }
-        tasks.insert(card, at: min(index, tasks.count))
-    }
-
-    private func applyTask(id: String, _ mutate: (inout BoardCard) -> Void) {
-        guard let idx = tasks.firstIndex(where: { $0.id == id }) else { return }
-        var card = tasks[idx]
-        mutate(&card)
-        tasks[idx] = card
-    }
-
-    // MARK: - Project context actions
-
-    struct ProjectContextFailureSurfaces: OptionSet, Sendable {
-        let rawValue: Int
-
-        static let projects = Self(rawValue: 1 << 0)
-        static let familiars = Self(rawValue: 1 << 1)
-    }
-
-    private struct ProjectContextSelectionResolution {
-        var context: ProjectContext?
-        var source: ProjectContextSelectionSource?
-        var persistSelection: Bool
-        var fetchedSessions: [SessionRow]? = nil
-        var fetchedTasks: [BoardCard]? = nil
-        var sessionsError: String? = nil
-        var tasksError: String? = nil
-        var sessionsLoadToken: CoordinatedLoadToken? = nil
-        var tasksLoadToken: CoordinatedLoadToken? = nil
-
-        var usedHistoryFallback: Bool {
-            sessionsError != nil || tasksError != nil
-        }
-    }
-
-    private func awaitThreadHydration() async {
-        guard !threadsHydrated else { return }
-        _ = await hydrateThreadsTask?.value
-    }
-
-    private func currentUserProjectContext(in projects: [ProjectInfo]) -> ProjectContext? {
-        guard projectContextSelectionSource == .user,
-              let projectContext else { return nil }
-        switch projectContext {
-        case .project(let project):
-            guard let current = projects.first(where: { $0.id == project.id }) else { return nil }
-            return .project(current)
-        case .unassigned:
-            return .unassigned
-        }
-    }
-
-    private func explicitProjectContextSelectionCandidate(
-        in projects: [ProjectInfo]
-    ) -> (context: ProjectContext?, source: ProjectContextSelectionSource?) {
-        if let currentUserProjectContext = currentUserProjectContext(in: projects) {
-            return (currentUserProjectContext, .user)
-        }
-        if let restoredProjectContext = restoredProjectContext(in: projects) {
-            return (restoredProjectContext, .restored)
-        }
-        return (nil, nil)
-    }
-
-    private func selectionThreadsForProjectContextSelection(
-        from threads: [ChatThread],
-        sessions: [SessionRow]
-    ) -> [ChatThread] {
-        guard !threads.isEmpty, !sessions.isEmpty else { return threads }
-        let sessionsByID = Dictionary(uniqueKeysWithValues: sessions.map { ($0.id, $0) })
-        return threads.map { thread in
-            guard let projectRoot = authoritativeProjectRoot(
-                for: thread,
-                using: sessionsByID
-            ),
-            projectRoot != thread.projectRoot else {
-                return thread
-            }
-            let projected = ChatThread(
-                id: thread.id,
-                title: thread.title,
-                familiarIds: thread.familiarIds,
-                sessionIds: thread.sessionIds,
-                projectRoot: projectRoot
-            )
-            projected.updatedAt = thread.updatedAt
-            return projected
-        }
-    }
-
-    private func resolvedProjectContextSelection(
-        explicitSelection: (context: ProjectContext?, source: ProjectContextSelectionSource?),
-        projects: [ProjectInfo],
-        threads: [ChatThread],
-        sessions: [SessionRow],
-        tasks: [BoardCard],
-        allowAlphabeticalFallback: Bool = true
-    ) -> ProjectContext? {
-        resolvedProjectContextSelectionDecision(
-            explicitSelection: explicitSelection,
-            projects: projects,
-            threads: threads,
-            sessions: sessions,
-            tasks: tasks,
-            allowAlphabeticalFallback: allowAlphabeticalFallback
-        ).context
-    }
-
-    private func resolvedProjectContextSelectionDecision(
-        explicitSelection: (context: ProjectContext?, source: ProjectContextSelectionSource?),
-        projects: [ProjectInfo],
-        threads: [ChatThread],
-        sessions: [SessionRow],
-        tasks: [BoardCard],
-        allowAlphabeticalFallback: Bool = true
-    ) -> ProjectContext.SelectionDecision {
-        if explicitSelection.source == .user, explicitSelection.context == .unassigned {
-            return .init(context: .unassigned, reason: .suppliedSelection)
-        }
-        return ProjectContext.selectionDecision(
-            restored: explicitSelection.context,
-            projects: projects,
-            threads: threads,
-            sessions: sessions,
-            tasks: tasks,
-            allowAlphabeticalFallback: allowAlphabeticalFallback
-        )
-    }
-
-    private func projectContextSelectionResolution(
-        explicitSelection: (context: ProjectContext?, source: ProjectContextSelectionSource?),
-        projects: [ProjectInfo],
-        threads: [ChatThread],
-        sessions: [SessionRow],
-        tasks: [BoardCard],
-        allowAlphabeticalFallback: Bool = true,
-        fetchedSessions: [SessionRow]? = nil,
-        fetchedTasks: [BoardCard]? = nil,
-        sessionsError: String? = nil,
-        tasksError: String? = nil,
-        sessionsLoadToken: CoordinatedLoadToken? = nil,
-        tasksLoadToken: CoordinatedLoadToken? = nil
-    ) -> ProjectContextSelectionResolution {
-        let context = resolvedProjectContextSelection(
-            explicitSelection: explicitSelection,
-            projects: projects,
-            threads: threads,
-            sessions: sessions,
-            tasks: tasks,
-            allowAlphabeticalFallback: allowAlphabeticalFallback
-        )
-        let source = derivedProjectContextSelectionSource(
-            explicitSelection: explicitSelection,
-            resolvedContext: context
-        )
-        return ProjectContextSelectionResolution(
-            context: context,
-            source: source,
-            persistSelection: source != .user && source != .restored,
-            fetchedSessions: fetchedSessions,
-            fetchedTasks: fetchedTasks,
-            sessionsError: sessionsError,
-            tasksError: tasksError,
-            sessionsLoadToken: sessionsLoadToken,
-            tasksLoadToken: tasksLoadToken
-        )
-    }
-
-    private func immediateProjectContextSelectionIsFinal(
-        _ decision: ProjectContext.SelectionDecision,
-        hasUsableSessions: Bool,
-        needsAuthoritativeSessionHistory: Bool
-    ) -> Bool {
-        guard !needsAuthoritativeSessionHistory else { return false }
-        switch decision.reason {
-        case .suppliedSelection, .localThread, .serverSession:
-            return decision.context != nil
-        case .taskHistory:
-            return hasUsableSessions
-        case .alphabeticalFallback, .unassignedFallback, .none:
-            return false
-        }
-    }
-
-    private func needsAuthoritativeSessionHistoryForProjectContextSelection(
-        explicitSelection: (context: ProjectContext?, source: ProjectContextSelectionSource?),
-        projects: [ProjectInfo]
-    ) -> Bool {
-        guard explicitSelection.source != .user,
-              explicitSelection.context == .unassigned else { return false }
-        return threads.contains { thread in
-            !thread.sessionIds.values.compactMap(normalizedSessionID).isEmpty
-                && ProjectContext.registeredProject(
-                    for: thread.projectRoot,
-                    in: projects
-                ) == nil
-        }
-    }
-
-    private func resolveProjectContextSelection(
-        using client: any ProjectContextLoadingClient,
-        projects nextProjects: [ProjectInfo],
-        loadNonce: UInt64,
-        navigationGeneration: UInt64?,
-        prefetchedSessions: CoordinatedSessionsResult? = nil
-    ) async throws -> ProjectContextSelectionResolution {
-        await awaitThreadHydration()
-        guard !Task.isCancelled, loadNonce == projectContextLoadNonce else {
-            throw CancellationError()
-        }
-
-        var haveUsableSessions = sessionsLoaded && sessionsError == nil
-        let haveUsableTasks = tasksLoaded && tasksError == nil
-        var resolvedSessions = haveUsableSessions ? serverSessions : []
-        let resolvedTasks = haveUsableTasks ? tasks : []
-        var fetchedSessions: [SessionRow]?
-        var sessionsError: String?
-        var sessionsLoadToken: CoordinatedLoadToken?
-        if let prefetchedSessions {
-            sessionsLoadToken = prefetchedSessions.token
-            switch prefetchedSessions.result {
-            case .success(let rows):
-                haveUsableSessions = true
-                resolvedSessions = rows.filter { $0.archivedAt == nil }
-                fetchedSessions = rows
-            case .failure(let error):
-                haveUsableSessions = false
-                resolvedSessions = []
-                // Only applySessionsLoad may mutate connection state, after
-                // its freshness fence. A superseded error is selection data.
-                sessionsError = error.localizedDescription
-            }
-        }
-        var explicitSelection = explicitProjectContextSelectionCandidate(in: nextProjects)
-        let needsAuthoritativeSessionHistory = !haveUsableSessions
-            && needsAuthoritativeSessionHistoryForProjectContextSelection(
-                explicitSelection: explicitSelection,
-                projects: nextProjects
-            )
-        let immediateThreads = selectionThreadsForProjectContextSelection(
-            from: threads,
-            sessions: resolvedSessions
-        )
-
-        let immediateDecision = resolvedProjectContextSelectionDecision(
-            explicitSelection: explicitSelection,
-            projects: nextProjects,
-            threads: immediateThreads,
-            sessions: resolvedSessions,
-            tasks: resolvedTasks,
-            allowAlphabeticalFallback: false
-        )
-        if sessionsError == nil && immediateProjectContextSelectionIsFinal(
-            immediateDecision,
-            hasUsableSessions: haveUsableSessions,
-            needsAuthoritativeSessionHistory: needsAuthoritativeSessionHistory
-        ) {
-            return projectContextSelectionResolution(
-                explicitSelection: explicitSelection,
-                projects: nextProjects,
-                threads: immediateThreads,
-                sessions: resolvedSessions,
-                tasks: resolvedTasks,
-                allowAlphabeticalFallback: false,
-                fetchedSessions: fetchedSessions,
-                sessionsLoadToken: sessionsLoadToken
-            )
-        }
-
-        // A refresh result is an attempted read even when it failed. Never
-        // turn that failure into a second request through a different scope.
-        // Legacy default selection may consult chat history, never task APIs.
-        if !haveUsableSessions && prefetchedSessions == nil {
-            let loadedSessions = await coordinatedSessionsLoad(
-                using: client,
-                generation: navigationGeneration,
-                scope: .projectContext
-            )
-            guard !Task.isCancelled, loadNonce == projectContextLoadNonce else {
-                throw CancellationError()
-            }
-            sessionsLoadToken = loadedSessions.token
-            switch loadedSessions.result {
-            case .success(let nextSessions):
-                // Selection logic predates archived-inclusive fetches and counts
-                // any unassigned session as an unassigned artifact; archived
-                // rows must not tip a project-context decision.
-                resolvedSessions = nextSessions.filter { $0.archivedAt == nil }
-                fetchedSessions = nextSessions
-            case .failure(let error):
-                sessionsError = handleSurfaceError(error)
-            }
-        }
-        guard !Task.isCancelled, loadNonce == projectContextLoadNonce else {
-            throw CancellationError()
-        }
-
-        explicitSelection = explicitProjectContextSelectionCandidate(in: nextProjects)
-        let postSessionThreads = selectionThreadsForProjectContextSelection(
-            from: threads,
-            sessions: resolvedSessions
-        )
-        if let sessionsError {
-            return projectContextSelectionResolution(
-                explicitSelection: explicitSelection,
-                projects: nextProjects,
-                threads: postSessionThreads,
-                sessions: resolvedSessions,
-                tasks: [],
-                fetchedSessions: fetchedSessions,
-                sessionsError: sessionsError,
-                sessionsLoadToken: sessionsLoadToken
-            )
-        }
-
-        guard !Task.isCancelled, loadNonce == projectContextLoadNonce else {
-            throw CancellationError()
-        }
-
-        explicitSelection = explicitProjectContextSelectionCandidate(in: nextProjects)
-        let finalThreads = selectionThreadsForProjectContextSelection(
-            from: threads,
-            sessions: resolvedSessions
-        )
-        return projectContextSelectionResolution(
-            explicitSelection: explicitSelection,
-            projects: nextProjects,
-            threads: finalThreads,
-            sessions: resolvedSessions,
-            tasks: resolvedTasks,
-            fetchedSessions: fetchedSessions,
-            sessionsLoadToken: sessionsLoadToken
-        )
-    }
-
-    private func applyProjectContextSelection(
-        _ context: ProjectContext?,
-        source: ProjectContextSelectionSource?
-    ) {
-        projectContext = context
-        projectContextSelectionSource = source
-        if let context {
-            seedFamiliarViews(projectFamiliars.map(\.id), in: context)
-        }
-    }
-
-    private func derivedProjectContextSelectionSource(
-        explicitSelection: (context: ProjectContext?, source: ProjectContextSelectionSource?),
-        resolvedContext: ProjectContext?
-    ) -> ProjectContextSelectionSource? {
-        if resolvedContext == explicitSelection.context {
-            return explicitSelection.source
-        }
-        if resolvedContext == nil {
-            return nil
-        }
-        return .automatic
-    }
-
-    private func refreshProjectContextSelectionFromCurrentData() {
-        guard projectsLoaded else { return }
-        let explicitSelection = explicitProjectContextSelectionCandidate(in: projects)
-        let resolvedContext = resolvedProjectContextSelection(
-            explicitSelection: explicitSelection,
-            projects: projects,
-            threads: selectionThreadsForProjectContextSelection(
-                from: threads,
-                sessions: serverSessions
-            ),
-            sessions: serverSessions,
-            tasks: tasks
-        )
-        let resolvedSource = derivedProjectContextSelectionSource(
-            explicitSelection: explicitSelection,
-            resolvedContext: resolvedContext
-        )
-        guard resolvedContext != projectContext || resolvedSource != projectContextSelectionSource
-        else { return }
-        applyProjectContextSelection(resolvedContext, source: resolvedSource)
-        if resolvedSource != .user && resolvedSource != .restored {
-            persistProjectContextSelection(resolvedContext)
-        }
-        _ = resolvePendingProjectNavigationIntent()
-    }
-
-    func loadProjectContext() async {
-        guard let client = coreResourceClient else { return }
-        await loadProjectContext(using: client)
-    }
-
-    func refreshChatAccess() async {
-        guard let client = coreResourceClient else { return }
-        await loadProjectContext(using: client, preservingSelection: true)
-    }
-
-    func loadProjects() async {
-        guard let client = coreResourceClient else { return }
-        await loadProjectContext(using: client, mirrorFailuresTo: [.projects])
-    }
-
-    func loadProjectContext(
-        using client: any ProjectContextLoadingClient,
-        mirrorFailuresTo mirroredSurfaces: ProjectContextFailureSurfaces = [],
-        preservingSelection: Bool = false
-    ) async {
-        await loadProjectContext(using: client, mirrorFailuresTo: mirroredSurfaces,
-                                 preservingSelection: preservingSelection, sessionsRefresh: nil)
-    }
-
-    private func loadProjectContext(
-        using client: any ProjectContextLoadingClient,
-        mirrorFailuresTo mirroredSurfaces: ProjectContextFailureSurfaces,
-        preservingSelection: Bool,
-        sessionsRefresh: Task<CoordinatedSessionsResult, Never>?
-    ) async {
-        let navigationGeneration = currentProjectNavigationConnectionGeneration()
-        noteProjectNavigationSurfaceAttempt(.projects, generation: navigationGeneration)
-        projectContextLoadNonce &+= 1
-        let loadNonce = projectContextLoadNonce
-        let hadMembership = projectMembershipLoaded || projectsLoaded
-        projectMembershipLoaded = false
-
-        do {
-            async let loadedProjects = client.projects()
-            async let loadedGrants = client.projectGrants()
-            async let loadedFamiliars = client.familiars()
-
-            let nextProjects = try await loadedProjects
-            let grants = try await loadedGrants
-            let nextFamiliars = try await loadedFamiliars
-            let prefetchedSessions = await sessionsRefresh?.value
-
-            guard !Task.isCancelled, loadNonce == projectContextLoadNonce else { return }
-
-            let membership = ProjectMembershipIndex.build(
-                projects: nextProjects,
-                familiars: nextFamiliars,
-                directGrants: grants.grants ?? [],
-                groups: grants.accessGroups ?? []
-            )
-            let selectionResolution = try await resolveProjectContextSelection(
-                using: client,
-                projects: nextProjects,
-                loadNonce: loadNonce,
-                navigationGeneration: navigationGeneration,
-                prefetchedSessions: prefetchedSessions
-            )
-
-            guard !Task.isCancelled, loadNonce == projectContextLoadNonce else { return }
-
-            projects = nextProjects
-            projectsError = nil
-            projectsLoaded = true
-            noteProjectNavigationSurfaceSuccess(.projects, generation: navigationGeneration)
-            familiars = nextFamiliars
-            seedFamiliarViews(nextFamiliars.map(\.id), in: nil)
-            familiarsError = nil
-            familiarsLoaded = true
-            projectMembership = membership
-            projectMembershipLoaded = true
-            if let fetchedSessions = selectionResolution.fetchedSessions,
-               let token = selectionResolution.sessionsLoadToken,
-               coordinatedLoadShouldApply(token, state: sessionsLoadState) {
-                markCoordinatedLoadApplied(token, state: &sessionsLoadState)
-                applyLoadedSessions(
-                    fetchedSessions,
-                    refreshProjectContextSelection: false
-                )
-                noteProjectNavigationSurfaceAttempt(.sessions, generation: navigationGeneration)
-                noteProjectNavigationSurfaceSuccess(.sessions, generation: navigationGeneration)
-            }
-            if let sessionsError = selectionResolution.sessionsError,
-               let token = selectionResolution.sessionsLoadToken,
-               coordinatedLoadShouldApply(token, state: sessionsLoadState) {
-                markCoordinatedLoadApplied(token, state: &sessionsLoadState)
-                noteProjectNavigationSurfaceAttempt(.sessions, generation: navigationGeneration)
-                noteProjectNavigationSurfaceFailure(.sessions, generation: navigationGeneration)
-                self.sessionsError = sessionsError
-            }
-            if let fetchedTasks = selectionResolution.fetchedTasks,
-               let token = selectionResolution.tasksLoadToken,
-               coordinatedLoadShouldApply(token, state: tasksLoadState) {
-                markCoordinatedLoadApplied(token, state: &tasksLoadState)
-                tasks = activeTaskMutationsOverlaying(fetchedTasks)
-                tasksError = nil
-                tasksLoaded = true
-                noteProjectNavigationSurfaceAttempt(.tasks, generation: navigationGeneration)
-                noteProjectNavigationSurfaceSuccess(.tasks, generation: navigationGeneration)
-                await LiveActivityManager.shared.reconcile(tasks)
-                guard !Task.isCancelled, loadNonce == projectContextLoadNonce else { return }
-            }
-            if let tasksError = selectionResolution.tasksError,
-               let token = selectionResolution.tasksLoadToken,
-               coordinatedLoadShouldApply(token, state: tasksLoadState) {
-                markCoordinatedLoadApplied(token, state: &tasksLoadState)
-                noteProjectNavigationSurfaceAttempt(.tasks, generation: navigationGeneration)
-                noteProjectNavigationSurfaceFailure(.tasks, generation: navigationGeneration)
-                self.tasksError = tasksError
-            }
-            // Any fallback selection derived from fetched history must come
-            // from the freshest coordinated snapshot for this connection
-            // generation; a superseded snapshot leaves the current selection in
-            // place and lets newer state drive the recompute below.
-            let canUseSessionsFallbackSelection = coordinatedSelectionSnapshotIsCurrentFreshest(
-                selectionResolution.sessionsLoadToken,
-                state: sessionsLoadState
-            )
-            let canUseTasksFallbackSelection = coordinatedSelectionSnapshotIsCurrentFreshest(
-                selectionResolution.tasksLoadToken,
-                state: tasksLoadState
-            )
-
-            if !preservingSelection,
-                selectionResolution.usedHistoryFallback
-                && canUseSessionsFallbackSelection
-                && canUseTasksFallbackSelection {
-                applyProjectContextSelection(
-                    selectionResolution.context,
-                    source: selectionResolution.source
-                )
-                if selectionResolution.persistSelection {
-                    persistProjectContextSelection(selectionResolution.context)
-                }
-            } else if !preservingSelection {
-                refreshProjectContextSelectionFromCurrentData()
-            }
-            projectContextError = nil
-            _ = resolvePendingProjectNavigationIntent(attemptHydrationIfNeeded: true)
-            publishWidgetSnapshot()
-        } catch {
-            guard !Task.isCancelled, loadNonce == projectContextLoadNonce else { return }
-            let message = handleSurfaceError(error)
-            noteProjectNavigationSurfaceFailure(.projects, generation: navigationGeneration)
-            projectContextError = message
-            projectMembershipLoaded = false
-            if mirroredSurfaces.contains(.projects) {
-                projectsError = message
-            }
-            if mirroredSurfaces.contains(.familiars) {
-                familiarsError = message
-            }
-            if !hadMembership && !preservingSelection {
-                applyProjectContextSelection(nil, source: nil)
-                if projects.isEmpty { projectsError = message }
-                if familiars.isEmpty { familiarsError = message }
-            }
-            _ = resolvePendingProjectNavigationIntent()
-        }
-    }
-
-    private var scopedProjectContextStorageKey: String? {
-        Self.projectContextStorageKey(for: connection)
-    }
-
-    private func clearLegacyProjectContextSelection() {
-        projectContextDefaults.removeObject(forKey: Self.legacyProjectContextStorageKey)
-    }
-
-    private func restoredProjectContext(in projects: [ProjectInfo]) -> ProjectContext? {
-        clearLegacyProjectContextSelection()
-        guard let storageKey = scopedProjectContextStorageKey,
-              let rawValue = projectContextDefaults.string(forKey: storageKey)?
-                .trimmingCharacters(in: .whitespacesAndNewlines),
-              !rawValue.isEmpty else { return nil }
-        if rawValue == Self.unassignedProjectContextStorageValue {
-            return .unassigned
-        }
-        let projectPrefix = "project:"
-        guard rawValue.hasPrefix(projectPrefix) else { return nil }
-        let projectID = String(rawValue.dropFirst(projectPrefix.count))
-        guard !projectID.isEmpty,
-              let project = projects.first(where: { $0.id == projectID }) else { return nil }
-        return .project(project)
-    }
-
-    private func persistProjectContextSelection(_ context: ProjectContext?) {
-        clearLegacyProjectContextSelection()
-        guard let storageKey = scopedProjectContextStorageKey else { return }
-        switch context {
-        case .project(let project):
-            projectContextDefaults.set(ProjectContext.project(project).id, forKey: storageKey)
-        case .unassigned:
-            projectContextDefaults.set(
-                Self.unassignedProjectContextStorageValue,
-                forKey: storageKey
-            )
-        case nil:
-            projectContextDefaults.removeObject(forKey: storageKey)
-        }
-    }
-
-    // MARK: - Reminders
-
-    private func reconcileReminderNotifications(
-        requestAuthorizationIfNeeded: Bool = false
-    ) async {
-        if requestAuthorizationIfNeeded {
-            await reminderNotificationScheduler.requestAuthorizationIfNeeded()
-        }
-        await reminderNotificationScheduler.sync(reminders)
-    }
-
-    private func withReminderNotificationReconciliation(
-        requestAuthorizationIfNeeded: Bool = false,
-        _ operation: () async -> Void
-    ) async {
-        await operation()
-        await reconcileReminderNotifications(requestAuthorizationIfNeeded: requestAuthorizationIfNeeded)
-    }
-
-    func loadReminders() async {
-        guard let client = reminderClient else { return }
-        let configurationGeneration = connectionConfigurationGeneration
-        do {
-            let loadedReminders = try await client.reminders()
-            guard connectionConfigurationLeaseIsCurrent(configurationGeneration) else { return }
-            reminders = loadedReminders
-            remindersError = nil
-        } catch {
-            guard connectionConfigurationLeaseIsCurrent(configurationGeneration) else { return }
-            remindersError = handleSurfaceError(error)
-        }
-        remindersLoaded = true
-        publishWidgetSnapshot()
-        // Mirror upcoming reminders as on-device notifications so the phone buzzes
-        // when one is due. Asks for permission the first time reminders load.
-        await reconcileReminderNotifications(requestAuthorizationIfNeeded: true)
-    }
-
-    /// Publish a compact snapshot to the shared App Group so widgets/controls can
-    /// render task counts without their own network access. Cheap; called whenever
-    /// reminders/tasks load or change.
-    func publishWidgetSnapshot() {
-        let now = Date()
-        let cal = Calendar.current
-        let endOfToday = cal.date(byAdding: .day, value: 1, to: cal.startOfDay(for: now)) ?? now
-        let due = tasks.filter { $0.status != .done }.filter { card in
-            guard let d = caveParseISO(card.endDate) else { return false }
-            return d < endOfToday
-        }.count
-        let running = tasks.filter { $0.status == .running }.count
-        WidgetSnapshotStore.write(WidgetSnapshot(
-            dueTaskCount: due,
-            runningTaskCount: running,
-            projectContextID: projectContext?.id,
-            updatedAt: now
-        ), defaults: widgetSnapshotDefaults)
-        if !isPerformanceFixture { WidgetCenter.shared.reloadAllTimelines() }
-    }
-
-    // MARK: - Deep links (home-screen widget)
-
-    /// Surface a widget/control tap targets via the `covencave://` URL scheme.
-    /// Task-related entry points deep-link to `.tasks`.
-    enum DeepLink: String { case tasks, reminders }
+    // MARK: - Deep links & pairing intent state (methods in AppModel+Reminders.swift)
 
     var deepLink: DeepLink?
-    private(set) var pendingPairingIntent: PairingIntent?
-    private var pendingPairingDestination: PairingIntent?
-    private var pendingPairingDestinationLease: ConnectionDispatchLease?
-
-    func handleDeepLink(_ url: URL) {
-        guard !isPerformanceFixture else { return }
-        guard url.scheme == "covencave" else { return }
-        // covencave://connect?host=…&token=… — the desktop's pairing invite.
-        // Queue it for the app-level lock/approval processor rather than
-        // mutating credentials beneath a lock or authentication prompt.
-        if url.host == "connect" {
-            guard let invite = CaveInvite.parse(url.absoluteString) else { return }
-            let intent = PairingIntent(invite: invite)
-            pendingPairingIntent = intent
-            stagePairingDestination(intent)
-            return
-        }
-        guard let intent = ProjectNavigationIntent(url: url) else { return }
-        if url.host == DeepLink.reminders.rawValue {
-            deepLink = .reminders
-        } else if intent.resolvedDestination == .tasks {
-            deepLink = .tasks
-        } else {
-            deepLink = nil
-        }
-        beginProjectNavigation(intent)
-    }
-
-    @discardableResult
-    func consumePendingPairingIntent(matching id: UUID) -> Bool {
-        takePendingPairingIntent(matching: id) != nil
-    }
-
-    func takePendingPairingIntent(matching id: UUID) -> PairingIntent? {
-        guard let intent = pendingPairingIntent, intent.id == id else { return nil }
-        pendingPairingIntent = nil
-        return intent
-    }
-
-    func stagePairingDestination(_ intent: PairingIntent) {
-        guard intent.threadId != nil else {
-            pendingPairingDestination = nil
-            pendingPairingDestinationLease = nil
-            return
-        }
-        pendingProjectNavigationIntent = nil
-        lastProjectNavigationFailure = nil
-        pendingPairingDestination = intent
-        pendingPairingDestinationLease = nil
-    }
-
-    func cancelPairingDestination(matching id: UUID) {
-        guard pendingPairingDestination?.id == id else { return }
-        pendingPairingDestination = nil
-        pendingPairingDestinationLease = nil
-    }
-
-    func armPairingDestination(_ intent: PairingIntent, lease: ConnectionDispatchLease) {
-        guard pendingPairingDestination?.id == intent.id,
-              connectionDispatchLeaseIsCurrent(lease),
-              intent.matches(connection) else {
-            return
-        }
-        pendingPairingDestinationLease = lease
-        resumePairingDestination(intent)
-    }
-
-    func rebasePairingDestinationLease(
-        from previousConnection: CaveConnection,
-        to relocatedConnection: CaveConnection
-    ) {
-        guard let intent = pendingPairingDestination,
-              let lease = pendingPairingDestinationLease,
-              connectionDispatchLeaseIsCurrent(lease),
-              lease.baseURL == previousConnection.baseURL,
-              intent.matches(previousConnection),
-              intent.matches(relocatedConnection) else {
-            return
-        }
-        pendingPairingDestinationLease = ConnectionDispatchLease(
-            generation: lease.generation,
-            baseURL: relocatedConnection.baseURL
-        )
-    }
-
-    func resumePairingDestination(_ intent: PairingIntent) {
-        guard pendingPairingDestination?.id == intent.id,
-              let lease = pendingPairingDestinationLease,
-              connectionDispatchLeaseIsCurrent(lease),
-              let threadId = intent.threadId,
-              connectionState == .connected,
-              intent.matches(connection) else {
-            return
-        }
-        pendingPairingDestination = nil
-        pendingPairingDestinationLease = nil
-        beginProjectNavigation(ProjectNavigationIntent(
-            entity: .thread(id: threadId),
-            destination: .chats
-        ))
-    }
-
-    private func resumePendingPairingDestination() {
-        guard let intent = pendingPairingDestination else { return }
-        resumePairingDestination(intent)
-    }
-
-
-    /// Optimistically remove reminders, then delete them in ONE round trip
-    /// (cave-ioswipe.2). Previously this was N sequential DELETEs that reverted
-    /// the whole batch on any failure — so item 20 failing silently undid the
-    /// optimistic removal of items 1-19 whose server-side deletes had already
-    /// succeeded, leaving the UI disagreeing with the server. Now only the ids
-    /// the server did NOT confirm come back.
-    func deleteReminders(_ ids: Set<String>) async {
-        guard let client = reminderClient, !ids.isEmpty else { return }
-        await withReminderNotificationReconciliation {
-            let previous = reminders
-            reminders.removeAll { ids.contains($0.id) }
-            do {
-                let outcome = try await client.bulkInboxAction("delete", ids: Array(ids))
-                let deleted = Set(outcome.deletedIds)
-                let missed = ids.subtracting(deleted)
-                guard !missed.isEmpty else { Haptics.success(); return }
-                // Restore only what did not take effect, preserving list order.
-                reminders = previous.filter { !deleted.contains($0.id) }
-                reportPartial(missed.count, of: ids.count, verb: "delete")
-            } catch {
-                reminders = previous
-                remindersError = error.localizedDescription
-                reportRevert(ids.count == 1 ? "delete the reminder" : "delete the reminders")
-            }
-        }
-    }
-
-    func markReminderDone(_ reminder: Reminder) async {
-        await reminderAction(reminder, optimistic: "done") { try await $0.markReminderDone(id: reminder.id) }
-    }
-    func dismissReminder(_ reminder: Reminder) async {
-        await reminderAction(reminder, optimistic: "dismissed") { try await $0.dismissReminder(id: reminder.id) }
-    }
-    func snoozeReminder(_ reminder: Reminder, minutes: Int) async {
-        await reminderAction(reminder, optimistic: "snoozed") { try await $0.snoozeReminder(id: reminder.id, minutes: minutes) }
-    }
-
-    /// Optimistically set a reminder's status, run the server action, reconcile
-    /// with the echoed item, and revert on failure.
-    private func reminderAction(_ reminder: Reminder, optimistic: String,
-                                _ call: (any ReminderManagingClient) async throws -> Reminder?) async {
-        guard let client = reminderClient else { return }
-        await withReminderNotificationReconciliation {
-            let previous = reminders
-            applyReminder(id: reminder.id) { $0.status = optimistic }
-            do {
-                if let updated = try await call(client) {
-                    applyReminder(id: reminder.id) { $0 = updated }
-                }
-                Haptics.success()
-            } catch {
-                reminders = previous
-                remindersError = error.localizedDescription
-                reportRevert("update the reminder")
-            }
-        }
-    }
-
-    // MARK: - Bulk reminder actions
-
-    func markRemindersDone(_ ids: Set<String>) async {
-        await bulkServerAction(ids, optimistic: "done", action: "done", verb: "mark done")
-    }
-    func dismissReminders(_ ids: Set<String>) async {
-        await bulkServerAction(ids, optimistic: "dismissed", action: "dismiss", verb: "dismiss")
-    }
-
-    /// Snooze is the one bulk action WITHOUT a server counterpart: the bulk
-    /// endpoint has no `snooze` action and no slot for its `minutes` argument.
-    /// The bead's acceptance criteria allow "one round trip OR bounded
-    /// concurrency", so this fans out with a small in-flight cap rather than
-    /// extending a request-guarded API surface as a side effect of a client fix.
-    func snoozeReminders(_ ids: Set<String>, minutes: Int) async {
-        await boundedReminderFanOut(ids, optimistic: "snoozed", verb: "snooze") {
-            try await $0.snoozeReminder(id: $1, minutes: minutes)
-        }
-    }
-
-    /// One round trip for the actions the bulk endpoint supports. Items echoed
-    /// in `updated` succeeded; ids absent from it did not take effect and are
-    /// the only ones reverted — the old all-or-nothing revert made the UI
-    /// disagree with a server that had already applied most of the batch.
-    /// `verb` is what the user is told, and it is passed rather than derived
-    /// from `action` because the two are not the same vocabulary: the wire
-    /// action is "done", the sentence needs "mark done".
-    private func bulkServerAction(_ ids: Set<String>, optimistic: String, action: String, verb: String) async {
-        guard let client = reminderClient, !ids.isEmpty else { return }
-        await withReminderNotificationReconciliation {
-            let previous = reminders
-            for id in ids { applyReminder(id: id) { $0.status = optimistic } }
-            do {
-                let outcome = try await client.bulkInboxAction(action, ids: Array(ids))
-                var confirmed = Set<String>()
-                for item in outcome.updated {
-                    applyReminder(id: item.id) { $0 = item }
-                    confirmed.insert(item.id)
-                }
-                for id in outcome.deletedIds { confirmed.insert(id) }
-                let missed = ids.subtracting(confirmed)
-                guard !missed.isEmpty else { Haptics.success(); return }
-                revert(missed, to: previous)
-                reportPartial(missed.count, of: ids.count, verb: verb)
-            } catch {
-                reminders = previous
-                remindersError = error.localizedDescription
-                reportRevert("update the reminders")
-            }
-        }
-    }
-
-    /// Bounded concurrent fan-out for actions with no bulk endpoint. Caps
-    /// in-flight requests so a large selection cannot open one socket per item,
-    /// and reverts only the items that actually failed.
-    private static let reminderFanOutWidth = 4
-
-    private func boundedReminderFanOut(
-        _ ids: Set<String>,
-        optimistic: String,
-        verb: String,
-        _ call: @escaping @Sendable (any ReminderManagingClient, String) async throws -> Reminder?,
-    ) async {
-        guard let client = reminderClient, !ids.isEmpty else { return }
-        await withReminderNotificationReconciliation {
-            let previous = reminders
-            for id in ids { applyReminder(id: id) { $0.status = optimistic } }
-
-            let ordered = Array(ids)
-            let width = min(Self.reminderFanOutWidth, ordered.count)
-            let results = await withTaskGroup(of: (String, Reminder?, Bool).self) { group -> [(String, Reminder?, Bool)] in
-                var next = 0
-                func addTask() {
-                    guard next < ordered.count else { return }
-                    let id = ordered[next]
-                    next += 1
-                    group.addTask {
-                        do { return (id, try await call(client, id), true) }
-                        catch { return (id, nil, false) }
-                    }
-                }
-                for _ in 0..<width { addTask() }
-                var out: [(String, Reminder?, Bool)] = []
-                while let finished = await group.next() {
-                    out.append(finished)
-                    addTask()   // keep exactly `width` in flight
-                }
-                return out
-            }
-
-            var failed = Set<String>()
-            for (id, updated, ok) in results {
-                if ok {
-                    if let updated { applyReminder(id: id) { $0 = updated } }
-                } else {
-                    failed.insert(id)
-                }
-            }
-            guard !failed.isEmpty else { Haptics.success(); return }
-            revert(failed, to: previous)
-            reportPartial(failed.count, of: ids.count, verb: verb)
-        }
-    }
-
-    /// Put back only the named ids, leaving successful siblings applied.
-    private func revert(_ ids: Set<String>, to previous: [Reminder]) {
-        for id in ids {
-            guard let old = previous.first(where: { $0.id == id }) else { continue }
-            if let idx = reminders.firstIndex(where: { $0.id == id }) {
-                reminders[idx] = old
-            } else {
-                reminders.append(old)
-            }
-        }
-    }
-
-    private func applyReminder(id: String, _ mutate: (inout Reminder) -> Void) {
-        guard let idx = reminders.firstIndex(where: { $0.id == id }) else { return }
-        var r = reminders[idx]; mutate(&r); reminders[idx] = r
-    }
-
+    var pendingPairingIntent: PairingIntent?
+    var pendingPairingDestination: PairingIntent?
+    var pendingPairingDestinationLease: ConnectionDispatchLease?
 
     // MARK: - Connection lifecycle
 
@@ -5681,7 +3864,7 @@ final class AppModel {
         return supervisorLeaseIsCurrent(generation)
     }
 
-    private func connectionConfigurationLeaseIsCurrent(_ generation: UInt64) -> Bool {
+    func connectionConfigurationLeaseIsCurrent(_ generation: UInt64) -> Bool {
         !Task.isCancelled && connectionConfigurationGeneration == generation
     }
 
@@ -5861,7 +4044,7 @@ final class AppModel {
             : "Your pairing has expired. Open Cave on the desktop → “Open on phone” and scan the QR code (or paste the invite link) to pair again."
     }
 
-    private func handleSurfaceError(_ error: Error) -> String {
+    func handleSurfaceError(_ error: Error) -> String {
         if CaveError.isAuthFailure(error) {
             connectionState = .needsAuth(pairingMessage())
         } else {
@@ -6693,7 +4876,7 @@ final class AppModel {
 
     /// Baseline any not-yet-tracked familiar as seen "now" so existing history
     /// isn't all flagged unread; only later activity counts.
-    private func seedFamiliarViews(_ ids: [String], in context: ProjectContext?) {
+    func seedFamiliarViews(_ ids: [String], in context: ProjectContext?) {
         let now = Date()
         var changed = false
         for id in ids {
@@ -6791,7 +4974,7 @@ final class AppModel {
         await loadSessions()
     }
 
-    private func normalizedSessionID(_ value: String?) -> String? {
+    func normalizedSessionID(_ value: String?) -> String? {
         guard let trimmed = value?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty
         else { return nil }
@@ -6907,14 +5090,14 @@ final class AppModel {
         return (resolvedFamiliarID, changed)
     }
 
-    private func authoritativeProjectRoot(from row: SessionRow) -> String? {
+    func authoritativeProjectRoot(from row: SessionRow) -> String? {
         guard let trimmed = row.projectRoot?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty
         else { return nil }
         return trimmed
     }
 
-    private func authoritativeProjectRoot(
+    func authoritativeProjectRoot(
         for thread: ChatThread,
         using sessionsByID: [String: SessionRow]
     ) -> String? {
@@ -6956,7 +5139,7 @@ final class AppModel {
         return changed
     }
 
-    private func applyLoadedSessions(
+    func applyLoadedSessions(
         _ sessions: [SessionRow],
         refreshProjectContextSelection: Bool = true
     ) {
@@ -7532,7 +5715,7 @@ final class AppModel {
         return thread
     }
 
-    private func repairTaskChatScopeAfterProjectMove(cardId: String) async -> String? {
+    func repairTaskChatScopeAfterProjectMove(cardId: String) async -> String? {
         guard let card = tasks.first(where: { $0.id == cardId }) else { return nil }
 
         let fallbackFamiliarID = normalizedFamiliarID(card.familiarId)
@@ -7829,905 +6012,16 @@ final class AppModel {
         persistThreads()
     }
 
-    // MARK: - Threads
+    // MARK: - Thread & server-session write state (methods in AppModel+Threads.swift)
 
-    /// Find an existing direct thread for a familiar in the requested context,
-    /// or create a new project-scoped thread when launch is allowed there.
-    /// Recovery-only scopes (for example Unassigned) never create new threads.
-    func directThread(for familiarId: String, in context: ProjectContext?) -> ChatThread? {
-        guard let context else { return nil }
-        if let existing = landingDirectThread(for: familiarId, in: context) {
-            return existing
-        }
-
-        switch context {
-        case .project(let project):
-            let allowed = projectMembership.familiarIDs(forProjectID: project.id)
-            guard projectMembershipLoaded, projectContextError == nil,
-                  projects.contains(where: { $0.id == project.id && $0.root == project.root }),
-                  allowed.contains(familiarId) else {
-                showToast(
-                    "Could not verify this chat's project access. Refresh access in New chat and try again.",
-                    systemImage: "folder.badge.questionmark",
-                    style: .warning
-                )
-                return nil
-            }
-            let name = familiar(familiarId)?.displayName ?? familiarId
-            let thread = ChatThread(
-                title: name,
-                familiarIds: [familiarId],
-                projectRoot: project.root
-            )
-            threads.insert(thread, at: 0)
-            persistThreads()
-            return thread
-        case .unassigned:
-            return nil
-        }
-    }
-
-    /// Open a familiar's landing direct chat inside one project context:
-    /// reuse the local landing thread first, otherwise materialize the newest
-    /// project-scoped server session, otherwise create a fresh local direct
-    /// thread. Recovery-only scopes never materialize or create. Immediate-send
-    /// paths may skip the background history import so the returned thread is
-    /// safe to mutate synchronously.
-    func openFamiliarLandingThread(
-        for familiarId: String,
-        in context: ProjectContext?,
-        loadHistory shouldLoadHistory: Bool = true
-    ) -> ChatThread? {
-        guard let context else { return nil }
-        if let existing = landingDirectThread(for: familiarId, in: context) {
-            return existing
-        }
-        if case .project = context,
-           let serverOnly = serverOnlySessions(for: familiarId, in: context).first {
-            return openServerSession(
-                serverOnly,
-                familiarId: familiarId,
-                loadHistory: shouldLoadHistory
-            )
-        }
-        return directThread(for: familiarId, in: context)
-    }
-
-    private func globalOpenProjects(for familiarId: String) -> [ProjectInfo] {
-        projectMembership.projectIDs(forFamiliarID: familiarId)
-            .compactMap(project)
-            .sorted(by: ProjectInfo.precedesInNameOrder)
-    }
-
-    private func reportGlobalFamiliarOpenFailure(for familiarId: String) {
-        let name = familiar(familiarId)?.displayName ?? "This familiar"
-
-        guard projectMembershipLoaded else {
-            showToast(
-                "Refresh Chats to load project access, then try again.",
-                systemImage: "arrow.clockwise",
-                style: .warning
-            )
-            return
-        }
-
-        let candidateProjects = globalOpenProjects(for: familiarId)
-        if let activeProject {
-            if let targetProject = candidateProjects.first(where: { $0.id != activeProject.id }) {
-                showToast(
-                    "\(name) has no chats in \(activeProject.name). Switch to \(targetProject.name) in Chats to start one.",
-                    systemImage: "folder.badge.questionmark",
-                    style: .warning
-                )
-                return
-            }
-
-            showToast(
-                "\(name) isn't available in \(activeProject.name). Refresh Chats or switch projects, then try again.",
-                systemImage: "person.crop.circle.badge.exclamationmark",
-                style: .warning
-            )
-            return
-        }
-
-        if let targetProject = candidateProjects.first {
-            showToast(
-                "Switch to \(targetProject.name) in Chats to start a new chat with \(name).",
-                systemImage: "folder.badge.questionmark",
-                style: .warning
-            )
-            return
-        }
-
-        showToast(
-            "Switch to a registered project to start a new chat with \(name).",
-            systemImage: "folder.badge.questionmark",
-            style: .warning
-        )
-    }
-
-    /// Global familiar opens reuse history; fresh chats require local configuration.
-    @discardableResult
-    func requestOpenGlobalFamiliarLandingThread(for familiarId: String) -> Bool {
-        if let existing = globalLandingDirectThread(for: familiarId) {
-            return requestOpen(existing)
-        }
-
-        if let serverOnly = globalServerOnlySessions(for: familiarId).first {
-            let thread = openServerSession(serverOnly, familiarId: familiarId)
-            return requestOpen(thread)
-        }
-
-        showToast(
-            "Open New chat to choose this familiar and its project access.",
-            systemImage: "bubble.left.and.bubble.right",
-            style: .warning
-        )
-        return false
-    }
-
-    func startFreshThreadInActiveProject(
-        familiarIds: [String],
-        title: String? = nil
-    ) -> ChatThread? {
-        startFreshThread(in: projectContext, familiarIds: familiarIds, title: title)
-    }
-
-    func startFreshThread(
-        in context: ProjectContext?,
-        familiarIds: [String],
-        title: String? = nil
-    ) -> ChatThread? {
-        guard case .project(let boundProject)? = context,
-              let boundProject = projects.first(where: {
-                  $0.id == boundProject.id && $0.root == boundProject.root
-              }) else {
-            showToast(
-                "Choose a registered project in New chat to start a replacement chat.",
-                systemImage: "folder.badge.questionmark",
-                style: .warning
-            )
-            return nil
-        }
-        guard projectMembershipLoaded, projectContextError == nil else {
-            showToast(
-                "Refresh Chats to load project access, then try again.",
-                systemImage: "arrow.clockwise",
-                style: .warning
-            )
-            return nil
-        }
-        guard !familiarIds.isEmpty else {
-            showToast("Choose a familiar in New chat.", style: .warning)
-            return nil
-        }
-        let invalidFamiliarIDs = familiarIds.filter {
-            !projectMembership.contains($0, in: boundProject)
-        }
-        guard invalidFamiliarIDs.isEmpty else {
-            let invalidNames = invalidFamiliarIDs.map {
-                familiar($0)?.displayName ?? $0
-            }
-            let subject = invalidNames.count == 1
-                ? invalidNames[0]
-                : "Some participants"
-            showToast(
-                "\(subject) can’t access \(boundProject.name). Open New chat to choose a project and valid roster, then try again.",
-                systemImage: "person.crop.circle.badge.exclamationmark",
-                style: .warning
-            )
-            return nil
-        }
-        return startFreshThread(
-            familiarIds: familiarIds,
-            title: title,
-            projectRoot: boundProject.root
-        )
-    }
-
-    func createGroup(
-        familiarIds: [String],
-        title: String?,
-        projectRoot: String
-    ) -> ChatThread {
-        let names = familiarIds.compactMap { familiar($0)?.displayName ?? $0 }
-        let derived = title?.isEmpty == false ? title! : names.joined(separator: ", ")
-        let thread = ChatThread(
-            title: derived,
-            familiarIds: familiarIds,
-            projectRoot: projectRoot
-        )
-        threads.insert(thread, at: 0)
-        persistThreads()
-        return thread
-    }
-
-    /// Always create a brand-new thread (no reuse) — backs `/new`. Works for a
-    /// single familiar (direct) or several (group).
-    func startFreshThread(
-        familiarIds: [String],
-        title: String? = nil,
-        projectRoot: String
-    ) -> ChatThread {
-        let names = familiarIds.compactMap { familiar($0)?.displayName ?? $0 }
-        let date = Date.now.formatted(.dateTime.month(.abbreviated).day())
-        let derived = (title?.isEmpty == false)
-            ? title!
-            : "Chat with \(names.joined(separator: ", ")) on \(date)"
-        let thread = ChatThread(
-            title: derived,
-            familiarIds: familiarIds,
-            projectRoot: projectRoot
-        )
-        threads.insert(thread, at: 0)
-        persistThreads()
-        return thread
-    }
-
-    func deleteThread(_ thread: ChatThread) {
-        guard let index = threads.firstIndex(where: { $0.id == thread.id }) else { return }
-        let removed = threads[index]
-        threads.remove(at: index)
-        persistThreads()
-        Haptics.success()
-        showToast("Chat deleted", systemImage: "trash.fill")
-        fanOutThreadDelete([(index, removed)])
-    }
-
-    /// Delete several threads at once (bulk select); persists once.
-    func deleteThreads(_ ids: Set<String>) {
-        guard !ids.isEmpty else { return }
-        // Capture positions before removing so a rejected delete can put each
-        // chat back where it was rather than at the end of the list.
-        let removed = threads.enumerated()
-            .filter { ids.contains($0.element.id) }
-            .map { ($0.offset, $0.element) }
-        // Count what was actually matched, not what was selected: a stale
-        // selection can name ids no longer in the list, and reporting those
-        // would claim deletions that never happened.
-        guard !removed.isEmpty else { return }
-        let n = removed.count
-        threads.removeAll { ids.contains($0.id) }
-        persistThreads()
-        Haptics.success()
-        showToast("\(n) chat\(n == 1 ? "" : "s") deleted", systemImage: "trash.fill")
-        fanOutThreadDelete(removed)
-    }
-
-    /// Sacrifice every session behind the removed threads.
-    ///
-    /// Deletion is already applied locally, so this restores any thread whose
-    /// sessions the server refused — a delete that did not happen must not keep
-    /// looking like it did. Threads that own no session (never sent) are dropped
-    /// locally and need no server call. Successful earlier deletions shift the
-    /// failed rows' insertion points left, preserving the surviving original
-    /// order instead of blindly reusing stale absolute indexes.
-    private func fanOutThreadDelete(_ removed: [(Int, ChatThread)]) {
-        guard let client, !removed.isEmpty else { return }
-        let targets = removed.filter { !serverSessionIds($0.1).isEmpty }
-        guard !targets.isEmpty else { return }
-        let targetSessionIDs = Set(targets.flatMap { serverSessionIds($0.1) })
-        let suppressedSessions = Self.suppressServerSessions(
-            serverSessions,
-            withIDs: targetSessionIDs
-        )
-        self.serverSessions = suppressedSessions.remaining
-        Task { [weak self] in
-            var restoreIDs: Set<String> = []
-            var failedSessionIDs: Set<String> = []
-            var successfulSessionIDs: Set<String> = []
-            var failedSessions = 0
-            var totalSessions = 0
-            for (_, thread) in targets {
-                guard let sessionIds = self?.serverSessionIds(thread) else { continue }
-                totalSessions += sessionIds.count
-                var threadFailed = 0
-                await withTaskGroup(of: (String, Bool).self) { group in
-                    for sessionId in sessionIds {
-                        group.addTask {
-                            do {
-                                try await client.deleteSession(sessionId: sessionId)
-                                return (sessionId, true)
-                            } catch {
-                                return (sessionId, false)
-                            }
-                        }
-                    }
-                    for await (sessionId, ok) in group {
-                        if ok {
-                            successfulSessionIDs.insert(sessionId)
-                        } else {
-                            threadFailed += 1
-                            failedSessionIDs.insert(sessionId)
-                        }
-                    }
-                }
-                if threadFailed > 0 {
-                    failedSessions += threadFailed
-                    restoreIDs.insert(thread.id)
-                }
-            }
-            guard let self else { return }
-            self.serverSessions.removeAll { successfulSessionIDs.contains($0.id) }
-            for row in suppressedSessions.suppressed.filter({ failedSessionIDs.contains($0.id) })
-            where !self.serverSessions.contains(where: { $0.id == row.id }) {
-                self.serverSessions.append(row)
-            }
-            guard !restoreIDs.isEmpty else { return }
-            self.threads = Self.restoringDeletedThreads(
-                current: self.threads,
-                removed: removed,
-                restoring: restoreIDs
-            )
-            self.persistThreads()
-            // The transport retried each DELETE idempotently before giving up,
-            // so a restored thread means the delete really did not land: offer
-            // a Retry that re-runs the whole deletion (cave-ioswipe.1) instead
-            // of leaving the restore as the only word.
-            self.reportDeletePartial(
-                restoredThreads: restoreIDs.count,
-                failedSessions: failedSessions,
-                totalSessions: totalSessions,
-                retry: { [weak self] in self?.deleteThreads(restoreIDs) }
-            )
-        }
-    }
-
-    static func suppressServerSessions(
-        _ sessions: [SessionRow],
-        withIDs ids: Set<String>
-    ) -> (remaining: [SessionRow], suppressed: [SessionRow]) {
-        (
-            sessions.filter { !ids.contains($0.id) },
-            sessions.filter { ids.contains($0.id) }
-        )
-    }
-
-    static func restoringDeletedThreads(
-        current: [ChatThread],
-        removed: [(index: Int, thread: ChatThread)],
-        restoring restoreIDs: Set<String>
-    ) -> [ChatThread] {
-        var restored = current
-        let successfulIndexes = removed
-            .filter { !restoreIDs.contains($0.thread.id) }
-            .map(\.index)
-
-        for item in removed.filter({ restoreIDs.contains($0.thread.id) }).sorted(by: { $0.index < $1.index }) {
-            guard !restored.contains(where: { $0.id == item.thread.id }) else { continue }
-            let successfulBefore = successfulIndexes.count { $0 < item.index }
-            let shiftedIndex = item.index - successfulBefore
-            restored.insert(item.thread, at: min(max(shiftedIndex, 0), restored.count))
-        }
-        return restored
-    }
-
-    // MARK: - Server-only conversation rows (#5429)
-    //
-    // A server row is a conversation the desktop owns that this device has no
-    // local thread for. Local threads carry archive/pin/delete through
-    // `setThreadArchived`, `setThreadPinned` and `deleteThread`, which fan out
-    // over the sessions a thread owns. A server row owns exactly one session
-    // and has no thread to fan out from, so it gets its own path with the same
-    // optimistic-write, roll-back-on-refusal, offer-a-Retry contract.
-
-    /// In-flight mutations per server session id, so a rapid archive/unarchive
-    /// cannot let the older result land last, and so a refresh that arrives
-    /// mid-write does not clobber the optimistic value (see
-    /// `partitioningLoadedSessions`). Same hazard as `threadFlagWrites`.
-    private struct ServerSessionWrite {
+    struct ServerSessionWrite {
         let token: UInt64
         let task: Task<Void, Never>
     }
 
-    @ObservationIgnored private var serverSessionWrites: [String: ServerSessionWrite] = [:]
-    @ObservationIgnored private var nextServerSessionWriteToken: UInt64 = 0
-
-    /// Archive or unarchive a server-only conversation.
-    func setServerSessionArchived(_ session: SessionRow, _ archived: Bool) {
-        let stamp = archived ? Self.serverSessionArchiveStamp() : nil
-        mutateServerSession(session, verb: archived ? "archive" : "unarchive") { row in
-            var next = row
-            next.archivedAt = stamp
-            return next
-        } call: { client, sessionId in
-            try await client.setSessionFlags(sessionId: sessionId, archived: archived, pinned: nil)
-        } retry: { [weak self] in
-            self?.setServerSessionArchived(session, archived)
-        }
-    }
-
-    /// Pin or unpin a server-only conversation.
-    func setServerSessionPinned(_ session: SessionRow, _ pinned: Bool) {
-        mutateServerSession(session, verb: pinned ? "pin" : "unpin") { row in
-            var next = row
-            next.pinned = pinned
-            return next
-        } call: { client, sessionId in
-            try await client.setSessionFlags(sessionId: sessionId, archived: nil, pinned: pinned)
-        } retry: { [weak self] in
-            self?.setServerSessionPinned(session, pinned)
-        }
-    }
-
-    /// Delete a server-only conversation, sacrificing its session.
-    ///
-    /// Applied locally first, like `deleteThread`. A refusal puts the row back
-    /// rather than leaving a delete that did not happen looking like it did.
-    func deleteServerSession(_ session: SessionRow) {
-        guard let client = serverSessionMutatingClient else { return }
-        let id = session.id
-        let removal = Self.removingServerSession(
-            active: serverSessions,
-            archived: archivedServerSessions,
-            id: id
-        )
-        guard let removed = removal.removed else { return }
-        serverSessions = removal.active
-        archivedServerSessions = removal.archived
-        Haptics.success()
-        showToast("Chat deleted", systemImage: "trash.fill")
-        serverSessionWrites[id]?.task.cancel()
-        // Bound this write to the endpoint that issued it. `disconnect()` and a
-        // new configuration both bump this counter before resetting host state,
-        // so a mismatch means the row and the list this result refers to are
-        // gone (#5430).
-        let writeGeneration = connectionConfigurationGeneration
-        let writeToken = nextServerSessionWriteToken &+ 1
-        nextServerSessionWriteToken = writeToken
-        let task = Task { @MainActor [weak self] in
-            do {
-                try await client.deleteSession(sessionId: id)
-                guard let self, !Task.isCancelled,
-                      self.serverSessionWriteIsCurrent(id: id, token: writeToken),
-                      self.connectionConfigurationGeneration == writeGeneration else { return }
-                // A refresh can have landed while the DELETE was in flight and
-                // put the row back. The delete did land, so drop it again.
-                self.serverSessions.removeAll { $0.id == id }
-                self.archivedServerSessions.removeAll { $0.id == id }
-            } catch {
-                guard let self, !Task.isCancelled,
-                      self.serverSessionWriteIsCurrent(id: id, token: writeToken),
-                      self.connectionConfigurationGeneration == writeGeneration else { return }
-                let restored = Self.placingServerSession(
-                    active: self.serverSessions,
-                    archived: self.archivedServerSessions,
-                    removed
-                )
-                self.serverSessions = restored.active
-                self.archivedServerSessions = restored.archived
-                // The transport already retried idempotently, so this failure
-                // is real: offer a Retry rather than leaving the restore as the
-                // only word (same contract as cave-ioswipe.1).
-                self.reportServerSessionFailure(verb: "delete") { [weak self] in
-                    self?.deleteServerSession(removed)
-                }
-            }
-            self?.finishServerSessionWrite(id: id, token: writeToken, generation: writeGeneration)
-        }
-        serverSessionWrites[id] = ServerSessionWrite(token: writeToken, task: task)
-    }
-
-    /// Shared optimistic tail for a server-row flag change.
-    private func mutateServerSession(
-        _ session: SessionRow,
-        verb: String,
-        transform: (SessionRow) -> SessionRow,
-        call: @escaping @Sendable (any ServerSessionMutatingClient, String) async throws -> Void,
-        retry: (@MainActor () -> Void)? = nil
-    ) {
-        guard let client = serverSessionMutatingClient else { return }
-        let id = session.id
-        // Read the cached row rather than trusting the one the view handed
-        // over: a list rendered before the last refresh can carry stale flags,
-        // and rolling back to those would undo someone else's change.
-        guard let previous = serverSessions.first(where: { $0.id == id })
-            ?? archivedServerSessions.first(where: { $0.id == id })
-        else { return }
-        let next = transform(previous)
-        guard next != previous else { return }
-        let applied = Self.placingServerSession(
-            active: serverSessions,
-            archived: archivedServerSessions,
-            next
-        )
-        serverSessions = applied.active
-        archivedServerSessions = applied.archived
-        serverSessionWrites[id]?.task.cancel()
-        // Same endpoint fence as deleteServerSession: host A refusing a flag
-        // says nothing about host B's list, and rolling back into it would
-        // resurrect an unrelated row behind an unrelated toast (#5430).
-        let writeGeneration = connectionConfigurationGeneration
-        let writeToken = nextServerSessionWriteToken &+ 1
-        nextServerSessionWriteToken = writeToken
-        let task = Task { @MainActor [weak self] in
-            do {
-                try await call(client, id)
-            } catch {
-                guard let self, !Task.isCancelled,
-                      self.serverSessionWriteIsCurrent(id: id, token: writeToken),
-                      self.connectionConfigurationGeneration == writeGeneration else { return }
-                // Rolling back is the same move as applying: put the row the
-                // server never accepted back where it came from.
-                let rolledBack = Self.placingServerSession(
-                    active: self.serverSessions,
-                    archived: self.archivedServerSessions,
-                    previous
-                )
-                self.serverSessions = rolledBack.active
-                self.archivedServerSessions = rolledBack.archived
-                self.reportServerSessionFailure(verb: verb, retry: retry)
-            }
-            self?.finishServerSessionWrite(id: id, token: writeToken, generation: writeGeneration)
-        }
-        serverSessionWrites[id] = ServerSessionWrite(token: writeToken, task: task)
-    }
-
-    private func reportServerSessionFailure(
-        verb: String,
-        retry: (@MainActor () -> Void)? = nil
-    ) {
-        showToast(
-            "Couldn’t \(verb) that chat — it was restored",
-            systemImage: "exclamationmark.triangle.fill",
-            style: .error,
-            actionTitle: retry == nil ? nil : "Retry",
-            action: retry
-        )
-        Haptics.error()
-    }
-
-    /// Optimistic `archived_at` for a row the server has not answered for yet.
-    /// Only its presence is read, but keep it a real instant so a value that
-    /// does reach a parser is not garbage.
-    @MainActor private static let serverSessionArchiveFormatter = ISO8601DateFormatter()
-
-    @MainActor static func serverSessionArchiveStamp(_ now: Date = Date()) -> String {
-        serverSessionArchiveFormatter.string(from: now)
-    }
-
-    private func applyServerSessionFlags(from row: SessionRow, to thread: ChatThread) -> Bool {
-        let archived = row.archivedAt != nil
-        let pinned = row.pinned == true
-        var changed = false
-        if thread.archived != archived {
-            thread.archived = archived
-            changed = true
-        }
-        if thread.pinned != pinned {
-            thread.pinned = pinned
-            changed = true
-        }
-        return changed
-    }
-
-    private func serverSessionWriteIsCurrent(id: String, token: UInt64) -> Bool {
-        serverSessionWrites[id]?.token == token
-    }
-
-    private func finishServerSessionWrite(id: String, token: UInt64, generation: UInt64) {
-        guard connectionConfigurationGeneration == generation,
-              serverSessionWriteIsCurrent(id: id, token: token) else { return }
-        serverSessionWrites[id] = nil
-    }
-
-    /// Put a server row in whichever list its `archivedAt` says it belongs to,
-    /// replacing any existing copy.
-    ///
-    /// The optimistic apply, the rollback after a refusal, and the restore
-    /// after a refused delete are all this same move, so they share one
-    /// implementation instead of three that can drift apart.
-    static func placingServerSession(
-        active: [SessionRow],
-        archived: [SessionRow],
-        _ row: SessionRow
-    ) -> (active: [SessionRow], archived: [SessionRow]) {
-        var nextActive = active.filter { $0.id != row.id }
-        var nextArchived = archived.filter { $0.id != row.id }
-        if row.archivedAt == nil {
-            nextActive.append(row)
-        } else {
-            nextArchived.append(row)
-        }
-        return (nextActive, nextArchived)
-    }
-
-    /// Drop a server row from whichever list holds it, returning it so a
-    /// refused delete can put it back.
-    static func removingServerSession(
-        active: [SessionRow],
-        archived: [SessionRow],
-        id: String
-    ) -> (active: [SessionRow], archived: [SessionRow], removed: SessionRow?) {
-        let removed = active.first { $0.id == id } ?? archived.first { $0.id == id }
-        return (
-            active.filter { $0.id != id },
-            archived.filter { $0.id != id },
-            removed
-        )
-    }
-
-    /// Split a fetched session list into the active/archived pair.
-    ///
-    /// Local intent wins while a mutation is in flight, exactly as the thread
-    /// fold does: a fetch that predates the write must not restore the value
-    /// the user just changed. A row that is in flight and no longer held
-    /// locally is an optimistic delete, so it is dropped rather than revived.
-    static func partitioningLoadedSessions(
-        _ sessions: [SessionRow],
-        active: [SessionRow],
-        archived: [SessionRow],
-        inFlight: Set<String>
-    ) -> (active: [SessionRow], archived: [SessionRow]) {
-        var localByID: [String: SessionRow] = [:]
-        for row in active { localByID[row.id] = row }
-        for row in archived { localByID[row.id] = row }
-        var nextActive: [SessionRow] = []
-        var nextArchived: [SessionRow] = []
-        for fetched in sessions {
-            var row = fetched
-            if inFlight.contains(fetched.id) {
-                guard let local = localByID[fetched.id] else { continue }
-                row = local
-            }
-            if row.archivedAt == nil {
-                nextActive.append(row)
-            } else {
-                nextArchived.append(row)
-            }
-        }
-        return (nextActive, nextArchived)
-    }
-
-    /// Rename a thread (local title only); no-ops on a blank or unchanged name.
-    func renameThread(_ thread: ChatThread, to title: String) {
-        let trimmed = title.trimmingCharacters(in: .whitespacesAndNewlines)
-        guard !trimmed.isEmpty, trimmed != thread.title,
-              let target = threads.first(where: { $0.id == thread.id }) else { return }
-        target.title = trimmed
-        persistThreads()
-    }
-
-    /// Archive or restore a thread; archived threads are hidden from the default
-    /// lists but kept on disk.
-    func setThreadArchived(_ thread: ChatThread, _ archived: Bool) {
-        guard let target = threads.first(where: { $0.id == thread.id }),
-              target.archived != archived else { return }
-        target.archived = archived
-        persistThreads()
-        fanOutThreadFlag(target, verb: archived ? "archive" : "unarchive") { client, sessionId in
-            try await client.setSessionFlags(sessionId: sessionId, archived: archived)
-        } rollback: { $0.archived = !archived }
-        retry: { [weak self] in self?.setThreadArchived(thread, archived) }
-    }
-
-    /// Pin or unpin a thread; pinned threads sort to the top of their list.
-    func setThreadPinned(_ thread: ChatThread, _ pinned: Bool) {
-        guard let target = threads.first(where: { $0.id == thread.id }),
-              target.pinned != pinned else { return }
-        target.pinned = pinned
-        persistThreads()
-        fanOutThreadFlag(target, verb: pinned ? "pin" : "unpin") { client, sessionId in
-            try await client.setSessionFlags(sessionId: sessionId, pinned: pinned)
-        } rollback: { $0.pinned = !pinned }
-        retry: { [weak self] in self?.setThreadPinned(thread, pinned) }
-    }
-
-    /// Session ids a thread owns on the server. A thread that has never been
-    /// sent owns none — there is nothing to persist remotely and its flags stay
-    /// device-local until the first send creates a session.
-    private func serverSessionIds(_ thread: ChatThread) -> [String] {
-        thread.sessionIds.values.filter { !$0.isEmpty }
-    }
-
-    /// In-flight flag writes per thread, so a rapid pin/unpin cannot let the
-    /// older result land last (same hazard as `statusWrites` for tasks).
-    @ObservationIgnored private var threadFlagWrites: [String: Task<Void, Never>] = [:]
-
-    /// Push a thread-level flag to every session the thread owns.
-    ///
-    /// The caller has already applied the change locally, so this is the
-    /// optimistic tail: on failure it rolls the flag back and says so, rather
-    /// than leaving the list showing a state the server never accepted. A
-    /// thread owns at most one session per familiar, so the fan-out is small
-    /// and runs unbounded — unlike the reminder fan-out, which is over an
-    /// arbitrary selection and is width-limited.
-    private func fanOutThreadFlag(
-        _ thread: ChatThread,
-        verb: String,
-        _ call: @escaping @Sendable (CaveClient, String) async throws -> Void,
-        rollback: @escaping (ChatThread) -> Void,
-        retry: (@MainActor () -> Void)? = nil,
-    ) {
-        guard let client else { return }
-        let ids = serverSessionIds(thread)
-        guard !ids.isEmpty else { return }
-        let threadId = thread.id
-        threadFlagWrites[threadId]?.cancel()
-        threadFlagWrites[threadId] = Task { [weak self] in
-            var failed = 0
-            await withTaskGroup(of: Bool.self) { group in
-                for sessionId in ids {
-                    group.addTask {
-                        do { try await call(client, sessionId); return true } catch { return false }
-                    }
-                }
-                for await ok in group where !ok { failed += 1 }
-            }
-            guard let self, !Task.isCancelled else { return }
-            if failed > 0 {
-                rollback(thread)
-                self.persistThreads()
-                // The transport already retried transient blips inside
-                // CaveClient, so a failure here is real: surface a Retry that
-                // re-applies the same flag (cave-ioswipe.1) rather than leaving
-                // the rollback as the only word.
-                self.reportPartial(failed, of: ids.count, verb: verb, retry: retry)
-            }
-            self.threadFlagWrites[threadId] = nil
-        }
-    }
-
-    /// Mute or unmute a thread's notifications (persisted; honoured by the
-    /// turn-completion notification path).
-    func setThreadMuted(_ thread: ChatThread, _ muted: Bool) {
-        guard let target = threads.first(where: { $0.id == thread.id }),
-              target.muted != muted else { return }
-        target.muted = muted
-        persistThreads()
-    }
-
-    /// Turn a connector on or off for one chat (#5845) and persist the
-    /// choice. Only the chat's own record changes: the desktop keeps every
-    /// credential, and turns already written keep the connectors they had.
-    func setThreadConnector(_ thread: ChatThread, _ connectorId: String, enabled: Bool) {
-        guard let target = threads.first(where: { $0.id == thread.id }),
-              target.connectorIds.contains(connectorId) != enabled else { return }
-        target.setConnector(connectorId, enabled: enabled)
-        persistThreads()
-    }
-
-    /// Render a thread's conversation to Markdown for the share/export action.
-    /// Skips empty/streaming-placeholder turns; attributes each to "You", the
-    /// familiar's display name, or "System".
-    func exportMarkdown(_ thread: ChatThread) -> String {
-        var lines: [String] = ["# \(thread.title)", ""]
-        let names = thread.familiarIds.map { familiar($0)?.displayName ?? $0 }
-        if !names.isEmpty {
-            lines.append("_Chat with \(names.joined(separator: ", "))_")
-            lines.append("")
-        }
-        for message in thread.messages {
-            let text = message.text.trimmingCharacters(in: .whitespacesAndNewlines)
-            if text.isEmpty { continue }
-            let who: String
-            switch message.role {
-            case .user: who = "You"
-            case .assistant: who = message.familiarId.flatMap { familiar($0)?.displayName } ?? "Assistant"
-            case .system: who = "System"
-            }
-            lines.append("**\(who)**")
-            lines.append("")
-            lines.append(text)
-            lines.append("")
-        }
-        return lines.joined(separator: "\n")
-    }
-
-    /// Build a new thread from a Markdown transcript (inverse of
-    /// `exportMarkdown`). "You"/"System" map to user/system turns; other authors
-    /// become assistant turns, resolved to a familiar by display name when
-    /// possible. Inserts at the top and persists.
-    @discardableResult
-    func importMarkdown(
-        _ text: String,
-        fallbackTitle: String = "Imported chat",
-        familiarIds preferredFamiliarIds: [String] = [],
-        projectRoot: String
-    ) -> ChatThread {
-        let parsed = parseThreadMarkdown(text)
-        func resolve(_ name: String) -> String? {
-            familiars.first { $0.displayName.caseInsensitiveCompare(name) == .orderedSame }?.id
-        }
-        var discoveredFamiliarIds: [String] = []
-        var messages: [DisplayMessage] = []
-        for turn in parsed.turns {
-            switch turn.who.lowercased() {
-            case "you":
-                messages.append(DisplayMessage(role: .user, familiarId: nil, text: turn.text))
-            case "system":
-                messages.append(DisplayMessage(role: .system, familiarId: nil, text: turn.text))
-            default:
-                let fid = resolve(turn.who)
-                if let fid { discoveredFamiliarIds.append(fid) }
-                messages.append(DisplayMessage(role: .assistant, familiarId: fid, text: turn.text))
-            }
-        }
-        for name in parsed.participants {
-            if let fid = resolve(name) { discoveredFamiliarIds.append(fid) }
-        }
-        let familiarIds = ChatProjectSelection.importedFamiliarIDs(
-            preferred: preferredFamiliarIds,
-            discovered: discoveredFamiliarIds
-        )
-        let title = parsed.title.isEmpty ? fallbackTitle : parsed.title
-        let thread = ChatThread(
-            title: title,
-            familiarIds: familiarIds,
-            projectRoot: projectRoot,
-            messages: messages
-        )
-        threads.insert(thread, at: 0)
-        persistThreads()
-        return thread
-    }
-
-    /// Copy a thread into a new, independent local thread — fresh message ids,
-    /// no server session (so sending in the copy starts clean), and reset
-    /// pin/archive/mute. Inserts at the top and persists.
-    @discardableResult
-    func duplicateThread(_ thread: ChatThread) -> ChatThread {
-        let copiedMessages = thread.messages.map { message in
-            DisplayMessage.duplicate(of: message)
-        }
-        let copy = ChatThread(title: "\(thread.title) (copy)",
-                              familiarIds: thread.familiarIds,
-                              projectRoot: thread.projectRoot,
-                              messages: copiedMessages)
-        threads.insert(copy, at: 0)
-        persistThreads()
-        return copy
-    }
-
-    /// Bundle every thread's Markdown into a single `.zip` and return its URL.
-    /// Filenames come from titles (de-duplicated); zipping uses NSFileCoordinator's
-    /// `.forUploading`, so there's no third-party dependency.
-    func exportAllThreadsZip() throws -> URL { try exportThreadsZip(threads) }
-
-    /// Bundle the given threads' Markdown into a single `.zip` and return its URL.
-    func exportThreadsZip(_ threads: [ChatThread]) throws -> URL {
-        let fm = FileManager.default
-        let staging = fm.temporaryDirectory
-            .appendingPathComponent("CovenCave Chats-\(UUID().uuidString)", isDirectory: true)
-        try fm.createDirectory(at: staging, withIntermediateDirectories: true)
-        defer { try? fm.removeItem(at: staging) }
-
-        let invalid = CharacterSet(charactersIn: "/\\:?%*|\"<>")
-        var used = Set<String>()
-        for thread in threads {
-            let trimmed = thread.title.trimmingCharacters(in: .whitespacesAndNewlines)
-            var base = ""
-            for scalar in (trimmed.isEmpty ? "chat" : trimmed).unicodeScalars {
-                base.append(invalid.contains(scalar) ? "-" : Character(scalar))
-            }
-            var name = base
-            var n = 2
-            while used.contains(name.lowercased()) { name = "\(base) \(n)"; n += 1 }
-            used.insert(name.lowercased())
-            try exportMarkdown(thread)
-                .write(to: staging.appendingPathComponent("\(name).md"), atomically: true, encoding: .utf8)
-        }
-
-        var zipURL: URL?
-        var coordError: NSError?
-        NSFileCoordinator().coordinate(readingItemAt: staging, options: .forUploading, error: &coordError) { tmp in
-            let dest = fm.temporaryDirectory.appendingPathComponent("CovenCave Chats.zip")
-            try? fm.removeItem(at: dest)
-            if (try? fm.copyItem(at: tmp, to: dest)) != nil { zipURL = dest }
-        }
-        if let coordError { throw coordError }
-        guard let zipURL else { throw CocoaError(.fileWriteUnknown) }
-        return zipURL
-    }
-
-    func touch(_ thread: ChatThread) {
-        // Move the most recently active thread to the top, then persist.
-        if let idx = threads.firstIndex(where: { $0.id == thread.id }), idx != 0 {
-            threads.remove(at: idx)
-            threads.insert(thread, at: 0)
-        }
-        persistThreads()
-    }
+    @ObservationIgnored var serverSessionWrites: [String: ServerSessionWrite] = [:]
+    @ObservationIgnored var nextServerSessionWriteToken: UInt64 = 0
+    @ObservationIgnored var threadFlagWrites: [String: Task<Void, Never>] = [:]
 
     // MARK: - Persistence
 
@@ -8754,8 +6048,8 @@ final class AppModel {
     /// array and overwrite the user's snapshot file with nothing. Set true once
     /// the load settles — including the load-failure/empty path, where later
     /// saves are legitimate.
-    @ObservationIgnored private var threadsHydrated = false
-    @ObservationIgnored private var hydrateThreadsTask: Task<Void, Never>?
+    @ObservationIgnored var threadsHydrated = false
+    @ObservationIgnored var hydrateThreadsTask: Task<Void, Never>?
 
     func persistThreads() {
         // Debounce: many call sites (message send/receive, edits, archive,

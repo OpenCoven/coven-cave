@@ -74,8 +74,12 @@ const hex = (color: Rgba) =>
 
 // ── The tokens exist on the default palette, as formulas over the state colours ──
 const rootBlock = foundations.match(/(?:^|\n):root\s*\{([^}]+)\}/)?.[1] ?? "";
+// The formulas read the state colours through --chart-from-*, which a palette
+// whose state colours are inks points elsewhere. Follow :root's own inputs.
+const chartInputs = new Map([...rootBlock.matchAll(/(--chart-from-[a-z]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]));
 for (const slot of SLOTS) {
-  const declaration = rootBlock.match(new RegExp(`${slot}:\\s*([^;]+);`))?.[1] ?? "";
+  const declaration = (rootBlock.match(new RegExp(`${slot}:\\s*([^;]+);`))?.[1] ?? "")
+    .replace(/var\((--chart-from-[a-z]+)\)/g, (_, name) => chartInputs.get(name) ?? "");
   assert.ok(declaration, `${slot} is defined in :root, so the default palette has it`);
   assert.match(declaration, /^color-mix\(in oklch,/, `${slot} is mixed from tokens, not a literal`);
   assert.match(declaration, /var\(--color-(?:danger|success|warning)\)/, `${slot} derives from the state colours`);

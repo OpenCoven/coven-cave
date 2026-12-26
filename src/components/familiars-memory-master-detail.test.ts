@@ -45,9 +45,16 @@ assert.match(
 );
 assert.match(
   source,
-  /row=\{selectedRow \?\? null\}/,
+  /row=\{shownRow\}/,
   "the path-bearing file reader receives file rows only",
 );
+// #7112: Studio's reader beside the list shows the newest memory until you
+// choose one, without selecting it (selection still drives Back and phones).
+assert.match(
+  source,
+  /const shownRow = selectedRow \?\? \(embedded && readerBeside \? unifiedRows\[0\] \?\? null : null\);/,
+);
+assert.match(source, /setReaderBeside\(root\.clientWidth >= 1024\)/, "the preview follows the same 1024px pane breakpoint");
 
 const reader = await readFile(new URL("./familiars-memory-reader.tsx", import.meta.url), "utf8");
 assert.match(reader, /aria-label="Back to list"/, "reader renders a Back button");

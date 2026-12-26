@@ -207,7 +207,9 @@ export function stripProposalReviewMarkers(text: string): string {
  *  shield it, or card text would show what visible prose already hides. */
 export function stripIncompleteProposalReviewMarker(text: string): string {
   if (!text || !text.includes("<coven:p")) return text;
-  for (let tail = text.lastIndexOf("<coven:p"); tail !== -1; tail = text.lastIndexOf("<coven:p", tail - 1)) {
+  // At 0 there is nothing earlier, and lastIndexOf reads -1 as 0: searching on
+  // would find the same marker for ever.
+  for (let tail = text.lastIndexOf("<coven:p"); tail !== -1; tail = tail === 0 ? -1 : text.lastIndexOf("<coven:p", tail - 1)) {
     const next = text.indexOf("<coven:", tail + 1);
     const nameEnd = tail + text.slice(tail + 1).search(/[\s/><]|$/) + 1;
     const name = text.slice(tail, nameEnd);

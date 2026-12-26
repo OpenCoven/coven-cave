@@ -159,8 +159,18 @@ assert.match(
 );
 assert.match(
   src,
-  /leadingIcon="ph:git-diff"[\s\S]{0,240}?onClick=\{startReviewSession\}\s*\n\s*disabled=\{!canCommit\}[\s\S]{0,200}?aria-label="Review changes in a new session"/,
-  "the Review button is labeled for AT and disabled when there is nothing to review",
+  /leadingIcon="ph:git-diff"[\s\S]{0,240}?onClick=\{startReviewSession\}\s*\n\s*disabled=\{!canCommit\}[\s\S]{0,200}?>\s*Review in new session\s*<\/Button>/,
+  "the button says it reviews in a new session (#6916) and is disabled when there is nothing to review",
+);
+assert.doesNotMatch(
+  src,
+  /aria-label="Review changes in a new session"/,
+  "the button's accessible name is its visible label, not a different sentence (#6916)",
+);
+assert.match(
+  src,
+  /<th scope="col"[^>]*>\s*Viewed\s*<\/th>/,
+  "the viewed switches have a visible Viewed column heading (#6916)",
 );
 assert.match(
   src,

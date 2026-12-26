@@ -202,6 +202,10 @@ fn webview_probe_report(report: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
+    // Must run first: WebKitGTK reads these when it starts, and changing the
+    // environment is only safe before any thread exists.
+    #[cfg(all(desktop, target_os = "linux"))]
+    crate::linux_webkit_env::apply_linux_webkit_env_defaults();
     #[cfg(all(desktop, target_os = "windows"))]
     if let Some(code) = startup_failure_dialog::run_fatal_dialog_helper_if_requested() {
         std::process::exit(code);
@@ -325,7 +329,6 @@ pub fn run() {
             browser::browser_commands::browser_navigate,
             browser::browser_commands::browser_set_bounds,
             browser::browser_commands::browser_hide,
-            browser::browser_commands::browser_hide_all_except,
             browser::browser_commands::browser_close,
             browser::browser_commands::browser_deactivate_all,
             browser::browser_commands::browser_close_all,
@@ -337,7 +340,6 @@ pub fn run() {
             open_tailscale_app,
             open_x_oauth_url,
             open_update_release_url,
-            shell_open_path,
             shell_reveal_path,
             shell_pick_directory,
             set_traffic_lights_visible,

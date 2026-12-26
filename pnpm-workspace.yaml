@@ -8,4 +8,4 @@ onlyBuiltDependencies:
   - "@tauri-apps/cli"
   - unrs-resolver
 allowBuilds:
-  sharp: set this to true or false
+  sharp: true

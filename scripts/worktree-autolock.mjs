@@ -30,9 +30,10 @@
 // Advisory only: this never blocks a tool call and always exits 0.
 
 import { execFileSync } from "node:child_process";
-import { appendFileSync, mkdirSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import path from "node:path";
 
+import { appendBoundedLine } from "./bounded-log.mjs";
 import { isDirectRun as isDirectRunOf } from "./direct-run.mjs";
 
 const THROTTLE_MS = 60_000;
@@ -223,9 +224,10 @@ function throttled(root) {
 
 function record(root, entry) {
   try {
-    appendFileSync(
+    appendBoundedLine(
       path.join(root, ".claude", "worktree-autolock.log"),
-      `${JSON.stringify({ at: new Date().toISOString(), ...entry })}\n`,
+      JSON.stringify({ at: new Date().toISOString(), ...entry }),
+      { maxBytes: 512 * 1024, retainBytes: 256 * 1024 },
     );
   } catch {
     // logging must never break a tool call

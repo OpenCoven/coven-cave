@@ -3,7 +3,7 @@
 import "@/styles/cave-md.css";
 import "@/styles/familiars-memory.css";
 
-import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   MemoryFilesList,
   MemoryReaderModal,
@@ -17,6 +17,7 @@ import {
   type FileMemoryEntry,
 } from "@/components/familiars-memory-utils";
 import { Button } from "@/components/ui/button";
+import { IconButton } from "@/components/ui/icon-button";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
 import { SearchInput } from "@/components/ui/search-input";
@@ -28,6 +29,7 @@ import {
   PopoverLabel,
 } from "@/components/ui/popover";
 import {
+  formatClock,
   formatTimestamp,
   readDateTimePrefs,
   useDateTimePrefs,
@@ -42,6 +44,9 @@ import {
   buildMemoryRows,
   groupMemoryRows,
   memoryListPresentation,
+  memoryTimelineDays,
+  memoryTimelineTitle,
+  memoryUsesTimeline,
   reconcileMemorySelection,
   type FileMemoryRow,
   type MemoryRow,
@@ -78,6 +83,11 @@ type Props = {
   lockToFamiliar?: boolean;
   compact?: boolean;
   feed?: MemoryFeed;
+  /** The surface around it already names the familiar and the section: leave
+   *  out the headings, take its action in the toolbar, and open the newest
+   *  memory when the reader has room. */
+  embedded?: boolean;
+  actions?: ReactNode;
 };
 
 type FileMemoryResponse =
@@ -102,8 +112,10 @@ export function FamiliarsMemoryView({
   lockToFamiliar,
   compact,
   feed,
+  embedded = false,
+  actions,
 }: Props) {
-  useDateTimePrefs();
+  const dateTimePrefs = useDateTimePrefs();
   const [filesState, setFilesState] = useState<FilesState>({
     state: "loading",
     entries: [],
@@ -141,9 +153,20 @@ export function FamiliarsMemoryView({
   const [fileLimit, setFileLimit] = useState(FILE_PAGE);
   const [filtersOpen, setFiltersOpen] = useState(false);
   const sourceSummaryId = useId();
+  const timelineId = useId();
   const filtersTriggerRef = useRef<HTMLButtonElement | null>(null);
   const searchInputRef = useRef<HTMLInputElement | null>(null);
   const mountedRef = useRef(true);
+  // The reader sits beside the list from 1024px of this pane (familiars-memory.css).
+  const rootRef = useRef<HTMLDivElement | null>(null);
+  const [readerBeside, setReaderBeside] = useState(false);
+  useEffect(() => {
+    const root = rootRef.current;
+    if (!embedded || !root || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(() => setReaderBeside(root.clientWidth >= 1024));
+    observer.observe(root);
+    return () => observer.disconnect();
+  }, [embedded]);
   // Match Workspace's explicit-refresh precedence: polls may supersede polls,
   // but cannot overtake a forced refresh; a newer forced epoch still wins.
   const loadGenerationRef = useRef(0);
@@ -369,6 +392,8 @@ export function FamiliarsMemoryView({
     () => unifiedRows.find((row) => row.rowId === selectedRowId) ?? null,
     [selectedRowId, unifiedRows],
   );
+  // Shown, not selected: choosing nothing keeps following the newest memory.
+  const shownRow = selectedRow ?? (embedded && readerBeside ? unifiedRows[0] ?? null : null);
 
   useEffect(() => {
     const reconciled = reconcileMemorySelection({
@@ -398,10 +423,17 @@ export function FamiliarsMemoryView({
     [fileLimit, unifiedRows],
   );
 
-  const renderRow = (row: MemoryRow) => {
+  const renderRow = (row: MemoryRow, onTimeline = false) => {
     const common = {
       age: age(row.sortTime),
-      selected: selectedRowId === row.rowId,
+      timeline: onTimeline
+        ? {
+            title: memoryTimelineTitle(row, dateTimePrefs),
+            time: formatClock(row.sortTime, dateTimePrefs),
+            stamp: `${formatTimestamp(row.sortTime, dateTimePrefs)} · ${age(row.sortTime)}`,
+          }
+        : undefined,
+      selected: shownRow?.rowId === row.rowId,
       onSelect: () => selectMemoryRow(row.rowId),
       onExpand: () => setExpandRow(row),
     };
@@ -540,13 +572,13 @@ export function FamiliarsMemoryView({
     : "fm-content--split grid min-h-0";
 
   return (
-    <div className="@container/memview fm-workspace flex min-h-0 flex-1 flex-col bg-[var(--bg-base)]">
+    <div ref={rootRef} data-embedded={embedded ? "" : undefined} className="@container/memview fm-workspace flex min-h-0 flex-1 flex-col bg-[var(--bg-base)]">
       <div
         className={`fm-header shrink-0 border-b border-[var(--border-hairline)] ${
           compact ? "px-3 py-2" : "px-4 py-3"
         }`}
       >
-        {!compact ? (
+        {!compact && !embedded ? (
           <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-[length:var(--text-xs)]">
             <div className="flex min-w-0 items-center gap-2">
               <Icon
@@ -713,15 +745,26 @@ export function FamiliarsMemoryView({
               </Popover>
             </>
           ) : null}
-          <Button
-            size="xs"
-            variant="ghost"
-            leadingIcon="ph:arrows-clockwise"
-            aria-label="Refresh memory"
-            onClick={() => void load(true)}
-          >
-            Refresh
-          </Button>
+          {embedded ? (
+            <IconButton
+              icon="ph:arrows-clockwise"
+              size="md"
+              aria-label="Refresh memory"
+              title={lastLoadedAt ? `Updated ${age(lastLoadedAt)}` : "Refresh memory"}
+              onClick={() => void load(true)}
+            />
+          ) : (
+            <Button
+              size="xs"
+              variant="ghost"
+              leadingIcon="ph:arrows-clockwise"
+              aria-label="Refresh memory"
+              onClick={() => void load(true)}
+            >
+              Refresh
+            </Button>
+          )}
+          {actions}
         </div>
 
         {filesState.state === "error" ? (
@@ -781,10 +824,13 @@ export function FamiliarsMemoryView({
                   : "flex"
               }`}
             >
-              <div className="mb-2 flex items-center justify-between gap-2">
-                <h3 className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
-                  Memories
-                </h3>
+              {/* Studio already titles this section "Memory", and the list names itself. */}
+              <div className={embedded && !staleOnly ? "hidden" : "mb-2 flex items-center justify-between gap-2"}>
+                {embedded ? null : (
+                  <h3 className="text-[length:var(--text-xs)] font-semibold uppercase tracking-widest text-[var(--text-secondary)]">
+                    Memories
+                  </h3>
+                )}
                 <div className="flex items-center gap-2">
                   {staleOnly && bulkDeletable.length > 0 ? (
                     <button
@@ -823,9 +869,29 @@ export function FamiliarsMemoryView({
                     icon="ph:brain"
                     headline="No memories match this view."
                   />
-                ) : listPresentation === "unavailable" ? null : groupMode === "none" ? (
+                ) : listPresentation === "unavailable" ? null : memoryUsesTimeline(sortMode, groupMode) ? (
+                  // In date order the memories read as days on a line (#7095).
+                  <ol className="fm-timeline" aria-label="Memory timeline">
+                    {memoryTimelineDays(pagedRows, dateTimePrefs).map((day) => {
+                      const headingId = `${timelineId}-${day.key}`;
+                      return (
+                        <li key={day.key} className="fm-timeline__day">
+                          <h4 id={headingId} className="fm-timeline__day-label">
+                            {day.label}
+                            {day.rows.length > 1 ? (
+                              <span className="fm-timeline__day-count">{day.rows.length} memories</span>
+                            ) : null}
+                          </h4>
+                          <ul className="fm-timeline__entries" aria-labelledby={headingId}>
+                            {day.rows.map((row) => renderRow(row, true))}
+                          </ul>
+                        </li>
+                      );
+                    })}
+                  </ol>
+                ) : groupMode === "none" ? (
                   <ul className="divide-y divide-[var(--border-hairline)]">
-                    {pagedRows.map(renderRow)}
+                    {pagedRows.map((row) => renderRow(row))}
                   </ul>
                 ) : (
                   <div>
@@ -838,7 +904,7 @@ export function FamiliarsMemoryView({
                           </span>
                         </h4>
                         <ul className="divide-y divide-[var(--border-hairline)]">
-                          {group.rows.map(renderRow)}
+                          {group.rows.map((row) => renderRow(row))}
                         </ul>
                       </div>
                     ))}
@@ -866,9 +932,9 @@ export function FamiliarsMemoryView({
               }`}
             >
               <MemoryReaderPane
-                row={selectedRow ?? null}
-                age={selectedRow ? age(selectedRow.sortTime) : ""}
-                sizeLabel={selectedRow ? formatBytes(selectedRow.size) : ""}
+                row={shownRow}
+                age={shownRow ? age(shownRow.sortTime) : ""}
+                sizeLabel={shownRow ? formatBytes(shownRow.size) : ""}
                 onOpenFile={(path) => onOpenMemoryFile?.(path)}
                 onExpand={(row) => setExpandRow(row)}
                 onBack={clearMemorySelection}

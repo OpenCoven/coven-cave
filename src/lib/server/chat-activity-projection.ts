@@ -1,5 +1,5 @@
 import { normalizeToolActivity, type ToolActivity } from "../chat-activity.ts";
-import { isKnownToolOutcome, type ToolStatus } from "../chat-tool-state.ts";
+import { isKnownToolOutcome, namesRefusal, type ToolStatus } from "../chat-tool-state.ts";
 
 /** Supplied by the launch/compatibility path, never a runtime frame or request
  * body. runId is a Cave-minted observation correlation ID, not an engine lease. */
@@ -20,7 +20,7 @@ export function projectToolObservation(args: {
 }): ToolActivity | undefined {
   const previous = args.previous?.runId === args.context.runId && args.previous.attemptId === args.attemptId
     ? normalizeToolActivity(args.previous, args.callId, args.previous.phase) : undefined;
-  if (isKnownToolOutcome(previous?.phase)) return previous;
+  if (isKnownToolOutcome(previous?.phase) && !namesRefusal(previous.phase, args.status)) return previous;
   const observedAt = Math.max(args.now, previous?.updatedAt ?? 0);
   const sequence = previous ? previous.sequence : args.context.nextSequence?.();
   return normalizeToolActivity({

@@ -68,6 +68,7 @@ if (process.platform === "win32") {
     "if (args[1] !== \"--format\" || args[2] !== \"json\" || args[3] === \"--\") process.exit(9);",
     "if (!input.includes(\"--format text\")) process.exit(8);",
     "console.log(\"permission requested ... auto-rejecting\");",
+    "console.log(\"permission requested: bash (rm -rf PRIVATE_PATTERN); auto-rejecting\");",
     "console.log(JSON.stringify({ type: \"text\", sessionID: \"native_opencode_session\", part: { type: \"text\", text: \"route reply\" } }));",
   ].join("\n"));
 }
@@ -87,6 +88,7 @@ const launcher = process.platform === "win32"
       "if [ \"$2\" != \"--format\" ] || [ \"$3\" != \"json\" ] || [ \"$4\" = \"--\" ]; then exit 9; fi",
       "case \"$input\" in *'--format text'*) ;; *) exit 8 ;; esac",
       "printf '%s\\n' 'permission requested ... auto-rejecting'",
+      "printf '%s\\n' 'permission requested: bash (rm -rf PRIVATE_PATTERN); auto-rejecting'",
       "printf '%s' '{\"type\":\"text\",\"sessionID\":\"native_opencode_session\",\"part\":{\"type\":\"text\",\"text\":\"split '",
       "sleep 0.05",
       "printf '\\360\\237'",
@@ -128,11 +130,24 @@ try {
   assert.doesNotMatch(body, /empty response/i, "a flag-shaped prompt remains ordinary stdin data without requiring an argv delimiter");
   assert.doesNotMatch(body, /opencode-compatibility/i, "a current OpenCode permission control notice does not quarantine the selected JSON schema");
   assert.match(body, new RegExp(`"kind":"assistant_chunk","text":"${expectedReply}\\\\n"`), "the route preserves selected OpenCode JSON text when UTF-8 spans stdout chunks");
-  const done = body
+  const events = body
     .split("\n")
     .filter((line) => line.startsWith("data: "))
-    .map((line) => JSON.parse(line.slice("data: ".length)))
-    .findLast((event) => event.kind === "done");
+    .map((line) => JSON.parse(line.slice("data: ".length)));
+  const done = events.findLast((event) => event.kind === "done");
+  // #7104: OpenCode's run refuses what its own permissions ask about. Cave
+  // names the kind of action, never the pattern it carried (#6356).
+  const refusals = events.filter((event) => event.kind === "error");
+  assert.equal(refusals.length, 1, JSON.stringify(refusals));
+  assert.equal(refusals[0].code, "action_refused");
+  assert.deepEqual(refusals[0].refusal, {
+    runtime: "OpenCode", ended: false,
+    actions: [
+      { operation: "tool", reason: "runtime-guard", projectId: project.id, projectName: "Route fixture" },
+      { operation: "command", reason: "runtime-guard", projectId: project.id, projectName: "Route fixture" },
+    ],
+  });
+  assert.doesNotMatch(body, /PRIVATE_PATTERN/);
   assert.ok(done, "the route completes the SSE stream");
   const sessionId = done.sessionId;
   assert.equal(typeof sessionId, "string");

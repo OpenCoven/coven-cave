@@ -44,6 +44,70 @@ impl SidecarOutputTail {
         let bytes: Vec<u8> = self.bytes.iter().copied().collect();
         String::from_utf8_lossy(&bytes).into_owned()
     }
+
+    /// Zero-allocation line check equivalent to
+    /// `self.text().lines().any(|line| line.trim() == target)` for ASCII ready
+    /// markers, avoiding cloning up to 256 KiB on every readiness poll tick.
+    pub(super) fn contains_line(&self, target: &str) -> bool {
+        let needle = target.as_bytes();
+        if needle.is_empty() {
+            return self.text().lines().any(|line| line.trim().is_empty());
+        }
+        enum State {
+            Leading,
+            Matching(usize),
+            Trailing,
+            Mismatch,
+        }
+        let mut state = State::Leading;
+        for &byte in &self.bytes {
+            state = match state {
+                State::Leading => {
+                    if byte == b'\n' || byte.is_ascii_whitespace() {
+                        State::Leading
+                    } else if byte == needle[0] {
+                        if needle.len() == 1 {
+                            State::Trailing
+                        } else {
+                            State::Matching(1)
+                        }
+                    } else {
+                        State::Mismatch
+                    }
+                }
+                State::Matching(idx) => {
+                    if byte == needle[idx] {
+                        if idx + 1 == needle.len() {
+                            State::Trailing
+                        } else {
+                            State::Matching(idx + 1)
+                        }
+                    } else if byte == b'\n' {
+                        State::Leading
+                    } else {
+                        State::Mismatch
+                    }
+                }
+                State::Trailing => {
+                    if byte == b'\n' {
+                        return true;
+                    } else if byte.is_ascii_whitespace() {
+                        State::Trailing
+                    } else {
+                        State::Mismatch
+                    }
+                }
+                State::Mismatch => {
+                    if byte == b'\n' {
+                        State::Leading
+                    } else {
+                        State::Mismatch
+                    }
+                }
+            };
+        }
+        matches!(state, State::Trailing)
+    }
 }
 
 #[cfg(desktop)]
@@ -437,7 +501,7 @@ pub(super) fn wait_for_sidecar_ready(
         }
         let logged_ready = output
             .lock()
-            .map(|output| output.text().lines().any(|line| line.trim() == ready_line))
+            .map(|output| output.contains_line(&ready_line))
             .unwrap_or(false);
         if logged_ready {
             match authenticated_readiness_handshake(port, auth_token) {
@@ -445,7 +509,7 @@ pub(super) fn wait_for_sidecar_ready(
                 Err(error) => last_handshake_error = Some(error),
             }
         }
-        thread::sleep(Duration::from_millis(150));
+        thread::sleep(Duration::from_millis(25));
     }
     last_handshake_error.map_or(PortWaitResult::TimedOut, PortWaitResult::Refused)
 }

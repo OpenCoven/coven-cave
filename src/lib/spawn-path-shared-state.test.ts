@@ -34,8 +34,10 @@ try {
 
 // The in-flight warm-up is process-wide for the same reason, and the custom
 // server starts it right after listening, without awaiting it.
+const warmUpSource = readFileSync(new URL("./spawn-path-warmup.ts", import.meta.url), "utf8");
+assert.match(warmUpSource, /Symbol\.for\("opencoven\.cave\.spawnPathWarmUp"\)/, "the warm-up slot is process-wide");
 const spawnEnvSource = readFileSync(new URL("./harness-spawn-env.ts", import.meta.url), "utf8");
-assert.match(spawnEnvSource, /Symbol\.for\("opencoven\.cave\.spawnPathWarmUp"\)/, "the warm-up slot is process-wide");
+assert.match(spawnEnvSource, /export\s*\{\s*warmHarnessSpawnPath\s*\}\s*from\s*"\.\/spawn-path-warmup\.ts"/, "harness-spawn-env re-exports the shared warm-up");
 const server = readFileSync(new URL("../../server.ts", import.meta.url), "utf8");
 assert.match(
   server,

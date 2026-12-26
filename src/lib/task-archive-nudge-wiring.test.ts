@@ -40,7 +40,7 @@ assert.match(emitModule, /try \{[\s\S]*?markDone\(nudge\.id\)[\s\S]*?broadcastUp
 // handleTaskCompletion: policy-gated auto-archive with the nudge as fallback.
 assert.match(
   emitModule,
-  /shouldAutoArchiveOnTaskCompletion\(sessionId, policy, \{[\s\S]*?\}\)[\s\S]*?await archiveSessionLocal\(sessionId as string\);[\s\S]*?await resolveArchiveNudges\(sessionId as string\);[\s\S]*?return \{ action: "archived" \};/,
+  /shouldAutoArchiveOnTaskCompletion\(sessionId, policy, \{[\s\S]*?\}\)[\s\S]*?await autoArchiveSessionsLocal\(\[sessionId as string\]\);[\s\S]*?await resolveArchiveNudges\(sessionId as string\);[\s\S]*?return \{ action: "archived" \};/,
   "completion handler archives the linked chat and resolves its nudges when the policy opts in",
 );
 assert.match(

@@ -4,7 +4,11 @@ import { readFileSync } from "node:fs";
 import { toolArgDetail, toolArgSummary } from "../lib/tool-arg-summary.ts";
 import { toolInputAsDiff } from "../lib/tool-input-diff.ts";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 const styles = ["cave-md", "cave-md/code", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/activity", "cave-chat/transcript"]
   .map((sheet) => readFileSync(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"))
@@ -298,8 +302,8 @@ assert.equal(
 // progress detail uses the Claude Code `Name(arg)` shape.
 assert.match(
   source,
-  /function ToolBlock[\s\S]*?const argSummary = toolArgSummary\(tool\.name, tool\.input\)[\s\S]*?summary=\{<>[\s\S]*?\{tool\.name\}[\s\S]*?\{argSummary &&[\s\S]*?truncate[\s\S]*?\{argSummary\}/,
-  "ToolBlock collapsed summary renders the one-line arg summary next to the name",
+  /function ToolBlock[\s\S]*?const action = describeToolCall\(tool\.name, tool\.input, railRoot\)[\s\S]*?Tool name: <code>\{tool\.name\}<\/code>[\s\S]*?summary=\{<>[\s\S]*?cave-tool-name[^>]*>\{action\.verb\}<[\s\S]*?\{action\.target \?[\s\S]*?cave-tool-target[\s\S]*?\{action\.target\}/,
+  "ToolBlock's row reads as an action and its target (#7104); the runtime's own tool name stays in the open card",
 );
 assert.match(
   source,

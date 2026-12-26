@@ -6,6 +6,7 @@ import { NextResponse } from "next/server";
 import { cleanModelId } from "@/lib/chat-model-state";
 import { isModelAllowedByRuntime } from "@/lib/runtime-models";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
+import { cleanClaudeFastResult } from "@/lib/claude-fast-mode";
 import { normalizeRuntimeIdentity } from "@/lib/chat-runtime-identity";
 import { cleanModelControlValues } from "@/lib/model-control-capabilities";
 import {
@@ -240,6 +241,7 @@ function normalizeResponseMetadata(
     ) as ChatResponseMetadata["requestedControls"];
     return safe && Object.keys(safe).length ? safe : undefined;
   };
+  const claudeFast = cleanClaudeFastResult(value.claudeFast);
   const openclawAgentId = cleanMetadataToken(value.openclawAgentId, 160);
   const openclawAgentSource = OPENCLAW_AGENT_SOURCES.has(String(value.openclawAgentSource))
     ? value.openclawAgentSource as ChatResponseMetadata["openclawAgentSource"]
@@ -270,6 +272,7 @@ function normalizeResponseMetadata(
     ...(normalizeControls(value.forwardedControls) ? { forwardedControls: normalizeControls(value.forwardedControls) } : {}),
     ...(normalizeControls(value.promptGuidanceControls) ? { promptGuidanceControls: normalizeControls(value.promptGuidanceControls) } : {}),
     ...(normalizeControls(value.appliedControls) ? { appliedControls: normalizeControls(value.appliedControls) } : {}),
+    ...(claudeFast ? { claudeFast } : {}),
     ...(rejectedControlFamilies?.length ? { rejectedControlFamilies } : {}),
     ...(openclawAgentId ? { openclawAgentId } : {}),
     ...(openclawAgentSource ? { openclawAgentSource } : {}),
@@ -501,6 +504,8 @@ function buildConversation(args: {
       : {}),
     familiarId,
     harness,
+    ...(args.existing?.replyRetention?.sessionId === args.id && args.existing.replyRetention.familiarId === familiarId
+      ? { replyRetention: args.existing.replyRetention } : {}),
     ...(args.existing?.model ? { model: args.existing.model } : {}),
     ...(args.existing?.modelIntent ? { modelIntent: args.existing.modelIntent } : {}),
     ...(args.existing?.runtime ? { runtime: args.existing.runtime } : {}),

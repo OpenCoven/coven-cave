@@ -42,7 +42,10 @@ const matches = (s) => FILE_REF_RE.exec(s);
 // ── wiring ───────────────────────────────────────────────────────────────────
 const bubble = await readFile(new URL("./message-bubble.tsx", import.meta.url), "utf8");
 const wiring = await readFile(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+].join("\n");
 const css = (
   await Promise.all(
     [
@@ -66,8 +69,8 @@ assert.match(
   "only inline code is linkified (fenced blocks skipped)",
 );
 // Where the click lands is decided by src/lib/file-ref-open.ts (behavior
-// covered directly in file-ref-open.test.ts): the Code workspace for code, the
-// chat's own reader for a `.md` file the surface claims. The wiring's job is
+// covered directly in file-ref-open.test.ts): the chat's own reader when the
+// surface claims the file, else the Code workspace. The wiring's job is
 // only to raise that decision on the real window.
 assert.match(
   wiring,
@@ -75,8 +78,8 @@ assert.match(
   "clicking a file ref routes through the shared open decision",
 );
 assert.match(
-  wiring,
-  /const dispatchFileRefEvent: FileRefDispatch = \(name, init\) =>\s*window\.dispatchEvent\(new CustomEvent\(name, init\)\);/,
+  await readFile(new URL("../lib/file-ref-open.ts", import.meta.url), "utf8"),
+  /export const dispatchFileRefEvent: FileRefDispatch = \(name, init\) =>\s*window\.dispatchEvent\(new CustomEvent\(name, init\)\);/,
   "that decision is raised as real window events",
 );
 assert.match(wiring, /code\.title = fileRefLinkTitle\(ref!\);/, "the tooltip names the real destination");
@@ -100,7 +103,7 @@ assert.match(chatView, /<FileLinkResolverContext\.Provider value=\{fileLinkResol
 assert.match(chatView, /resolveFileRefTarget\(ref, transcriptFileRoot, fileRefIndex\.files\) != null/, "the chat resolver verifies refs against the fetched project file index");
 // The tool file chip needs the code rail (a project root) to open anything —
 // no root ⇒ plain text, not a dead button.
-assert.match(chatView, /targetFile && railRoot \? \(/, "tool file chips are gated on a project root");
+assert.match(chatView, /targetFile && railRoot && action\.paths\.length \+ action\.unnamedFiles === 1 \? \(/, "a tool row opens its file only with a project root and one file to open");
 
 // Affordance styling exists.
 assert.match(css, /code\.cave-file-link \{[\s\S]*?cursor: pointer/, "file-link affordance is styled");

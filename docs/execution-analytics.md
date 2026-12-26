@@ -247,9 +247,8 @@ Verified against the tree, in rough order of how much they limit the surface:
    chart — the question "does high reasoning effort actually change the outcome
    rate?" is one aggregation away and currently unanswerable.
 5. **No coven-level rollup.** Model and harness dimensions exist only per
-   familiar; `coven-analytics.ts` and `dashboard-analytics.ts` carry no model or
-   harness axis, so "which harness is failing across the whole roster" has no
-   surface.
+   familiar; no coven-wide module aggregates a model or harness axis, so
+   "which harness is failing across the whole roster" has no surface.
 6. **Cache tokens are excluded from totals** (§4).
 7. **Read cost scales with lifetime history** (§6).
 8. **iOS has no analytics digest yet** — tracked as `cave-9rwd.5` against

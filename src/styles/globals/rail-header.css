@@ -46,7 +46,8 @@
 }
 
 /* Quiet primary: New chat reads as the panel's one button — full width,
-   bordered, its own surface — without a solid accent fill. The tint derives
+   bordered, its own surface — without a solid accent fill. It set the recipe
+   every primary now shares (.ui-btn--primary in primitives.css, issue 7116). The tint derives
    from --accent-presence so the brand hue is present while the ink stays
    --text-primary, which holds on a near-transparent surface in every palette
    (a solid fill would need --accent-presence-foreground for exactly that). */
@@ -62,20 +63,26 @@
   /* Border-compensated, same reason as the scope trigger above (1px here). */
   padding: 0 calc(var(--rail-lead) - 1px);
   border-radius: var(--radius-control);
-  border: 1px solid color-mix(in oklch, var(--accent-presence) 24%, var(--border-hairline));
-  background: color-mix(in oklch, var(--accent-presence) 9%, transparent);
+  border: 1px solid color-mix(in oklch, var(--accent-presence) 30%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 16%, transparent), color-mix(in oklch, var(--accent-presence) 8%, transparent));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 7%, transparent),
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 16%, transparent);
   color: var(--text-primary);
   font-size: var(--text-base);
   font-weight: 560;
   text-align: left;
   cursor: pointer;
-  transition: background var(--duration-fast) var(--ease-standard),
-    border-color var(--duration-fast) var(--ease-standard);
+  transition: border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard);
 }
 
 .rail-header__new:hover {
-  background: color-mix(in oklch, var(--accent-presence) 16%, transparent);
-  border-color: color-mix(in oklch, var(--accent-presence) 40%, var(--border-hairline));
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--accent-presence) 25%, transparent), color-mix(in oklch, var(--accent-presence) 14%, transparent));
+  border-color: color-mix(in oklch, var(--accent-presence) 52%, var(--border-hairline));
+  box-shadow:
+    inset 0 1px 0 color-mix(in oklch, var(--text-primary) 9%, transparent),
+    0 6px 18px -10px color-mix(in oklch, var(--accent-presence) 65%, transparent);
 }
 
 .rail-header__new-icon {

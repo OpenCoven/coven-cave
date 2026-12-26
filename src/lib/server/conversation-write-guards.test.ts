@@ -64,10 +64,11 @@ assert.equal(
     durationMs: 1234,
     responseMetadata: { model: "spoofed" },
     harnessSessionId: "spoofed-session",
+    replyLaunchId: "spoofed-launch",
     attachments: [{ kind: "image" }],
   });
   const clean = sanitizeClientTurn(forged);
-  for (const f of ["usage", "costUsd", "tools", "reasoning", "reasoningBlocks", "progress", "durationMs", "responseMetadata", "harnessSessionId"]) {
+  for (const f of ["usage", "costUsd", "tools", "reasoning", "reasoningBlocks", "progress", "durationMs", "responseMetadata", "harnessSessionId", "replyLaunchId"]) {
     assert.equal(f in clean, false, `assistant turn must not carry client-forged ${f}`);
   }
   // Non-telemetry content is preserved.

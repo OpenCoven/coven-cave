@@ -224,6 +224,44 @@ test("the footer shows only controls that can act and names its chips", async ({
   await expect(pane.getByRole("button", { name: "Open in CovenCave", exact: true })).toBeEnabled();
 });
 
+test("the tray offers a speed with its cost, and keeps it for this chat (#7104)", async ({ page }, testInfo) => {
+  const { sends } = await seed(page);
+  const speed = { label: "Speed", defaultValue: "standard", values: [
+    { value: "standard", label: "Standard" },
+    { value: "priority", label: "Fast", description: "2x speed, increased usage", mayCostMore: true },
+  ] };
+  const thinking = { family: "reasoning", label: "Reasoning", delivery: "runtime-cli", parameter: "model_reasoning_effort", validation: {},
+    values: [{ value: "low", label: "Low" }, { value: "high", label: "High" }] };
+  await page.route("**/api/chat/model-state**", (route) => route.fulfill({ json: { ok: true, controls: [thinking], speed } }));
+  await page.setViewportSize({ width: 580, height: 760 });
+  const { pane, message } = await openQuickChat(page);
+  await pane.getByRole("button", { name: "Summarize what needs my attention", exact: true }).click();
+  const chips = pane.locator(".quick-chat-meta-chips");
+  await expect(chips).toHaveAccessibleName(/Speed Standard/);
+  await pane.getByRole("radio", { name: "Fast", exact: true }).click();
+  const cost = pane.getByText("It can use more of your plan’s allowance or credits.");
+  await expect(cost).toBeVisible();
+  await expect(chips).toHaveAccessibleName(/Speed Standard/);
+  await page.screenshot({ path: testInfo.outputPath("quick-chat-speed-ask.png") });
+  await pane.getByRole("button", { name: "Use Fast", exact: true }).click();
+  await expect(chips).toHaveAccessibleName(/Speed Fast/);
+  await expect(pane.getByRole("radio", { name: "Fast", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect(pane.getByRole("radio", { name: "Standard", exact: true })).toHaveAttribute("aria-checked", "false");
+  await expect(cost, "the cost stays in view while it is on").toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("quick-chat-speed-on.png") });
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(1);
+  expect(JSON.parse(sends[0]).modelControls).toEqual({ performance: "priority" });
+
+  // The reply gives the chat its id; the next message keeps the speed.
+  await expect(pane.locator(".quick-chat-turn--familiar").last()).toContainText("Two reviews are waiting on you.");
+  await expect(chips).toHaveAccessibleName(/Speed Fast/);
+  await message.fill("And then?");
+  await message.press("Enter");
+  await expect.poll(() => sends.length).toBe(2);
+  expect(JSON.parse(sends[1])).toMatchObject({ sessionId: "s-quick-chat-ux", modelControls: { performance: "priority" } });
+});
+
 test("the cold thread shows whole keycap hints that wrap between hints", async ({ page }, testInfo) => {
   await seed(page);
   const { pane } = await openQuickChat(page);

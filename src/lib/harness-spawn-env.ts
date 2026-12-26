@@ -18,7 +18,6 @@
 
 import {
   covenSpawnEnv,
-  covenSpawnEnvAsync,
   type CovenSpawnEnvOptions,
 } from "./coven-bin.ts";
 import {
@@ -33,12 +32,15 @@ import {
   isVaultKeyGrantedTo,
   loadVaultMap,
   resolveCachedVaultManagedSecret,
+  resolveCachedVaultManagedSecretAsync,
   resolveVaultManagedSecret,
+  resolveVaultManagedSecretAsync,
   type VaultMap,
   type VaultResolutionOptions,
 } from "./vault.ts";
 
 export { vaultFreeDiscoveryEnv } from "./child-spawn-env.ts";
+export { warmHarnessSpawnPath } from "./spawn-path-warmup.ts";
 
 /**
  * Return the explicitly opted-in external credential names that a harness may
@@ -147,53 +149,6 @@ export function subtractScopedVaultKeys(
   return env;
 }
 
-// One warm-up at a time; concurrent callers join it (see warmHarnessSpawnPath).
-// Process-wide like the PATH cache in coven-bin: the server's startup warm-up
-// and a route request arriving mid-warm-up live in different bundle copies of
-// this module and must still join one discovery.
-const WARM_UP_STATE = Symbol.for("opencoven.cave.spawnPathWarmUp");
-const warmUpState: { inFlight: Promise<void> | null } = ((globalThis as {
-  [WARM_UP_STATE]?: { inFlight: Promise<void> | null };
-})[WARM_UP_STATE] ??= { inFlight: null });
-
-/**
- * Warm the shared spawn-PATH cache off the event loop (#5448).
- *
- * `harnessSpawnEnv()` and `canonicalProbeSpawnEnv()` are synchronous, and the
- * first PATH discovery runs the user's login shell (seconds, with a heavy rc).
- * Run through the sync API on a request path, that blocks every request the
- * server is handling: the first Chat open waited ~3.3s on model discovery, and
- * an 8 KB static chunk served alongside it took as long. Request paths await
- * this first, with the same vault-free discovery environment, so the sync
- * builders that follow read the cache. A failed warm-up changes nothing: the
- * sync path still discovers on its own.
- */
-export function warmHarnessSpawnPath(
-  dependencies: {
-    sourceEnv?: NodeJS.ProcessEnv;
-    loadMap?: () => VaultMap;
-    spawnEnvAsync?: typeof covenSpawnEnvAsync;
-  } = {},
-): Promise<void> {
-  // Concurrent callers join one warm-up. covenSpawnEnvAsync shares its own
-  // in-flight discovery only for default options, and this passes an explicit
-  // discovery env, so without this every simultaneous request (or client)
-  // would start its own login shell.
-  warmUpState.inFlight ??= (async () => {
-    try {
-      const map = (dependencies.loadMap ?? (() => loadVaultMap(true)))();
-      await (dependencies.spawnEnvAsync ?? covenSpawnEnvAsync)({
-        discoveryEnv: vaultFreeDiscoveryEnv(dependencies.sourceEnv ?? process.env, map),
-      });
-    } catch {
-      // Best effort: the synchronous builders remain the source of truth.
-    }
-  })().finally(() => {
-    warmUpState.inFlight = null;
-  });
-  return warmUpState.inFlight;
-}
-
 /**
  * Canonical, credential-free environment for capability probes.
  *
@@ -247,4 +202,40 @@ export function harnessSpawnEnv(
   restoreGrantedVaultEnv(env, map, familiarId, resolution);
   restoreGrantedVaultGitHubTokenEnv(env, map, familiarId, resolution);
   return restoreAllowedGitHubTokenEnv(env, undefined, new Set(Object.keys(map)));
+}
+
+/**
+ * Non-blocking async pre-warmer for Vault CLI refs (`op://`, `dl://`) granted
+ * to `familiarId`. Calling this before `harnessSpawnEnv(familiarId)` on async
+ * request hot paths resolves all granted CLI references concurrently via
+ * non-blocking `execFile` into Vault's TTL ref cache so the synchronous
+ * `harnessSpawnEnv` call completes in microseconds without stalling the Node
+ * event loop.
+ */
+export async function warmGrantedVaultRefsAsync(
+  familiarId?: string | null,
+): Promise<void> {
+  const map = loadVaultMap(true);
+  const configuredBudget = Number(process.env.COVEN_CAVE_HARNESS_VAULT_TIMEOUT_MS);
+  const budgetMs = Number.isFinite(configuredBudget) && configuredBudget >= 0
+    ? configuredBudget
+    : 15_000;
+  const resolution = { deadlineMs: Date.now() + budgetMs };
+  const tasks: Promise<unknown>[] = [];
+  for (const [key, entry] of Object.entries(map)) {
+    if (!entry || entry.storage === "environment" || entry.storage === "encrypted" || !entry.ref) continue;
+    if (!isVaultKeyGrantedTo(entry, familiarId)) continue;
+    if (
+      GITHUB_HARNESS_TOKEN_ENV_KEYS.includes(
+        key as (typeof GITHUB_HARNESS_TOKEN_ENV_KEYS)[number],
+      )
+    ) {
+      tasks.push(resolveVaultManagedSecretAsync(key, entry, resolution));
+    } else if (!isForbiddenSpawnEnvKey(key) && canMirrorVaultKeyToProcessEnv(key)) {
+      tasks.push(resolveCachedVaultManagedSecretAsync(key, entry, resolution));
+    }
+  }
+  if (tasks.length > 0) {
+    await Promise.all(tasks);
+  }
 }

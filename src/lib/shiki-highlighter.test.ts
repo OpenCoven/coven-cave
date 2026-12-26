@@ -7,6 +7,21 @@ const source = readFileSync(new URL("./shiki-highlighter.ts", import.meta.url), 
 
 assert.match(
   source,
+  /import\("shiki\/core"\)/,
+  "the Shiki singleton imports shiki/core instead of the full 244-grammar bundle",
+);
+assert.match(
+  source,
+  /import\("shiki\/engine\/javascript"\)/,
+  "the Shiki singleton uses the JS regex engine instead of the Oniguruma WASM chunk",
+);
+assert.doesNotMatch(
+  source,
+  /import\("shiki"\)/,
+  "the Shiki singleton must never import the full shiki bundle",
+);
+assert.match(
+  source,
   /langs:\s*\[\]/,
   "the base Shiki singleton starts without eagerly loading the full grammar catalog",
 );

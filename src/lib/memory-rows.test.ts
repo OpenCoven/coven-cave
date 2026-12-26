@@ -250,3 +250,54 @@ const groupedRows: MemoryRow[] = [
     "a failed feed also releases a selection that is no longer present",
   );
 }
+
+// #7095: in date order, memories read as a timeline of days.
+{
+  const { memoryTimelineDays, memoryUsesTimeline } = memoryRowsModule;
+  assert.equal(typeof memoryTimelineDays, "function", "the timeline helper is exported");
+  // Local wall-clock times, so the day boundaries hold in any time zone.
+  const local = (y: number, m: number, d: number, h = 12, min = 0) => new Date(y, m - 1, d, h, min).toISOString();
+  const now = new Date(2026, 11, 17, 15, 0).getTime(); // Thu 17 Dec 2026, 15:00
+  const row = (id: string, sortTime: string) => ({
+    kind: "file", rowId: `file:/m/${id}`, title: `${id}.md`, path: `/m/${id}`, contentPath: `/m/${id}`,
+    sortTime, size: 1, sourceLabel: "Coven origin", stale: false, protection: "normal",
+  }) as MemoryRow;
+  const rows = [
+    row("late-today", local(2026, 12, 17, 9, 30)),
+    row("early-today", local(2026, 12, 17, 0, 5)),
+    row("late-yesterday", local(2026, 12, 16, 23, 59)),
+    row("monday", local(2026, 12, 14)),
+    row("last-week", local(2026, 12, 10)),
+    row("last-year", local(2025, 12, 31)),
+    row("undated", "not a date"),
+  ];
+  const prefs = { clock: "24h", date: "mmdd" } as const;
+  const days = memoryTimelineDays(rows, prefs, now);
+  assert.deepEqual(
+    days.map((day) => [day.label, day.rows.map((r) => r.rowId.slice(8))]),
+    [
+      ["Today", ["late-today", "early-today"]],
+      ["Yesterday", ["late-yesterday"]],
+      ["Monday", ["monday"]],
+      ["Thursday, Dec 10", ["last-week"]],
+      ["Wednesday, Dec 31, 2025", ["last-year"]],
+      ["Undated", ["undated"]],
+    ],
+    "calendar days in the rows' own order, named like chat recency",
+  );
+  assert.equal(new Set(days.map((day) => day.key)).size, days.length, "each day has its own key");
+  assert.equal(days[0].rows.length + days[1].rows.length, 3);
+  assert.equal(memoryTimelineDays(rows, { clock: "24h", date: "ddmm" }, now)[3].label, "Thursday, 10 Dec", "day-first dates follow the preference");
+  assert.deepEqual(
+    memoryTimelineDays([...rows].reverse(), prefs, now).map((day) => day.label),
+    ["Undated", "Wednesday, Dec 31, 2025", "Thursday, Dec 10", "Monday", "Yesterday", "Today"],
+    "oldest-first keeps its order",
+  );
+  assert.deepEqual(memoryTimelineDays([], prefs, now), []);
+
+  for (const sort of ["recent", "oldest"] as const) {
+    for (const group of ["none", "date"] as const) assert.equal(memoryUsesTimeline(sort, group), true, `${sort}/${group}`);
+    for (const group of ["type", "source", "familiar"] as const) assert.equal(memoryUsesTimeline(sort, group), false, `${sort}/${group}`);
+  }
+  for (const sort of ["name", "size", "staleFirst"] as const) assert.equal(memoryUsesTimeline(sort, "none"), false, sort);
+}

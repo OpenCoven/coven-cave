@@ -1,0 +1,174 @@
+/* The local page card in a chat reply (issue 7123): a picture of the result,
+   the page's name, and one quiet action whose press area is the whole card. */
+
+.cave-page-card-slot {
+  container: page-card / inline-size;
+  max-width: 36rem;
+}
+
+.cave-page-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-width: 0;
+  padding: var(--space-3);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: linear-gradient(to bottom, color-mix(in oklch, var(--foreground) 3%, var(--bg-raised)), var(--bg-raised));
+  box-shadow:
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 10%, transparent),
+    0 14px 28px -22px color-mix(in oklch, var(--shadow-color) 55%, transparent);
+  transition:
+    border-color var(--duration-fast) var(--ease-standard),
+    box-shadow var(--duration-fast) var(--ease-standard),
+    translate var(--duration-fast) var(--ease-standard);
+}
+
+.cave-page-card:has(.cave-page-card__open:enabled:hover) {
+  translate: 0 -1px;
+  border-color: color-mix(in oklch, var(--accent-presence) 34%, var(--border-hairline));
+  box-shadow:
+    0 1px 2px color-mix(in oklch, var(--shadow-color) 12%, transparent),
+    0 18px 32px -22px color-mix(in oklch, var(--accent-presence) 60%, transparent);
+}
+
+/* ── The picture ──────────────────────────────────────────────────────────── */
+.cave-page-card__scene {
+  display: flex;
+  flex: none;
+  gap: 2px;
+  width: 44px;
+  height: 32px;
+  padding: 3px;
+  border: 1px solid color-mix(in oklch, var(--foreground) 14%, transparent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-base);
+}
+
+.cave-page-card__scene-chat,
+.cave-page-card__scene-page {
+  border-radius: 2px;
+  transition:
+    flex-grow var(--duration-base) var(--ease-standard),
+    background-color var(--duration-fast) var(--ease-standard);
+}
+
+/* Two lines of a conversation. */
+.cave-page-card__scene-chat {
+  flex: 1 1 0;
+  background:
+    linear-gradient(var(--text-muted), var(--text-muted)) 2px 5px / 9px 1.5px no-repeat,
+    linear-gradient(var(--text-muted), var(--text-muted)) 2px 10px / 6px 1.5px no-repeat;
+  opacity: 0.7;
+}
+
+.cave-page-card__scene-page {
+  flex: 1 1 0;
+  background-color: color-mix(in oklch, var(--accent-presence) 22%, transparent);
+}
+
+.cave-page-card__scene:not([data-beside]) .cave-page-card__scene-chat { display: none; }
+
+.cave-page-card:has(.cave-page-card__open:enabled:is(:hover, :focus-visible)) .cave-page-card__scene-page {
+  flex-grow: 1.5;
+  background-color: color-mix(in oklch, var(--accent-presence) 62%, transparent);
+}
+
+/* ── The words ────────────────────────────────────────────────────────────── */
+.cave-page-card__text {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cave-page-card__title {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  font-size: var(--text-sm);
+  font-weight: 600;
+  line-height: var(--leading-snug);
+  color: var(--text-primary);
+}
+
+.cave-page-card__meta {
+  display: flex;
+  gap: var(--space-2);
+  min-width: 0;
+  font-size: var(--text-xs);
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.cave-page-card__address {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-family: var(--font-mono);
+}
+
+/* ── The action ───────────────────────────────────────────────────────────── */
+/* Static, so the press area below measures the card and not the button. */
+.cave-page-card .cave-page-card__open {
+  position: static;
+  flex: none;
+  gap: var(--space-2);
+  border-color: transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  translate: none;
+  transform: none;
+}
+
+.cave-page-card .cave-page-card__open:enabled:is(:hover, :focus-visible) { color: var(--text-primary); }
+
+.cave-page-card__open::after {
+  content: "";
+  position: absolute;
+  inset: -1px;
+  border-radius: var(--radius-card);
+}
+
+/* The focus ring goes around what the key press will open: the card. */
+.cave-page-card .cave-page-card__open:focus-visible {
+  border-color: transparent;
+  outline: none;
+  box-shadow: none;
+}
+.cave-page-card__open:focus-visible::after {
+  outline: var(--ring-width) solid var(--ring-focus);
+  outline-offset: var(--ring-offset);
+}
+
+.cave-page-card__open > svg {
+  color: var(--accent-presence);
+  transition: translate var(--duration-fast) var(--ease-standard);
+}
+.cave-page-card__open:enabled:hover > svg { translate: 2px 0; }
+
+/* ── Narrow panes and phones ──────────────────────────────────────────────── */
+@container page-card (max-width: 24rem) {
+  .cave-page-card { flex-wrap: wrap; row-gap: var(--space-2); padding-bottom: 0; }
+  .cave-page-card .cave-page-card__open {
+    flex: 1 0 100%;
+    justify-content: space-between;
+    height: var(--touch-target);
+    padding: 0;
+    border-top: 1px solid var(--border-hairline);
+    border-radius: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .cave-page-card,
+  .cave-page-card__scene-chat,
+  .cave-page-card__scene-page,
+  .cave-page-card__open > svg { transition: none; }
+  .cave-page-card:has(.cave-page-card__open:enabled:hover),
+  .cave-page-card__open:enabled:hover > svg { translate: none; }
+}

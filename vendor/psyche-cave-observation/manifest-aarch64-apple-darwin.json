@@ -1,0 +1,81 @@
+{
+  "build_profile": "release",
+  "cargo": "cargo 1.89.0 (c24e10642 2025-06-23)",
+  "cargo_lock_sha256": "1d3db34401b99907529c90e3b37fc94f6df68c4e955cf8acf50bc33762bf6df1",
+  "cargo_locked": true,
+  "files": {
+    "LICENSE": "c1e6e8451d23efa3238a5690a63eabcc4395ef01270fd8f95d10a2935a022c57",
+    "README.md": "89619211e7ebfc3665a79c465b250ced29da05c1a263e3ae6dac93002529057b",
+    "bin/verify-cave-observation": "154d577fb7d780409c598f43dd0fbf8896de43455b1438cfc81ca2867d745570",
+    "denials.json": "c51144177ff5bcb81aca2df102f1301eb553ac373c1774734530068f41934759",
+    "projection.v1.json": "fb0136fe2dd207f7f034a85aa2083766dba80e6d0aae4dcf59159cce06fc1c99",
+    "schemas/psyche.approval.v1.schema.json": "0ef5427e74f8456b9c88f5141ae27f3e3ea2b635725c0ba64ec07f67f4542966",
+    "schemas/psyche.approval_response.v1.schema.json": "ed4ec8a4d1ff4d37cb4120d3daf76f52984fea87026cec6b44d8f5aaa2be53dc",
+    "schemas/psyche.execution_binding.v1.schema.json": "80546d10bed870464ba7b04d89749b33ad3edcebe1d191eab900ecc945af4d6c",
+    "schemas/psyche.graph.v1.schema.json": "aa704c39fb221e132af87923063aebcf9bceeaf0759a0dee4c8568e72692a8f0",
+    "schemas/psyche.graph_node.v1.schema.json": "0e1c46fa2a28ebeecb18e5cbc007f90b380f04ac7c72ce004478a17ac70fa1c1",
+    "schemas/psyche.recovery.v1.schema.json": "81f6468eb4d729741a6f9b265f0df7dffc7fe58f23e0992fc2b643454c66bf2d",
+    "vectors/psyche.approval.v1.json": "32913ed310cd15bf99796c2ef780334c555303001ccc328a28780e134006665f",
+    "vectors/psyche.approval_response.v1.json": "4ebbcce3da515e44ee6dfe8e2db36e1941fa0df4ac73f66c545f97a85696a3f3",
+    "vectors/psyche.execution_binding.v1.json": "1a3496c1483e958f399ba2fc23386396c1b8fa6e38d6a1538307843b2844b705",
+    "vectors/psyche.graph.v1.json": "fd10742cb0633589ed8e150a8b865bebcf7115ac96502ca097a5a39e28a54e93",
+    "vectors/psyche.graph_node.v1.json": "e54a359eaa131b62da6ef743ae45be5a0bc9e203ce13b607c1cb9ccc209bf1cf",
+    "vectors/psyche.recovery.v1.json": "cc34e94d665cb945d2af6404675c06266e6892d5ff60e0cb76c106ea068c810d"
+  },
+  "format": "psyche.experimental.cave-observation.v1",
+  "kinds": {
+    "approval": {
+      "class": "experimental",
+      "schema": "schemas/psyche.approval.v1.schema.json",
+      "schema_sha256": "0ef5427e74f8456b9c88f5141ae27f3e3ea2b635725c0ba64ec07f67f4542966",
+      "sha256": "32913ed310cd15bf99796c2ef780334c555303001ccc328a28780e134006665f",
+      "vector": "vectors/psyche.approval.v1.json"
+    },
+    "approval_response": {
+      "class": "experimental",
+      "schema": "schemas/psyche.approval_response.v1.schema.json",
+      "schema_sha256": "ed4ec8a4d1ff4d37cb4120d3daf76f52984fea87026cec6b44d8f5aaa2be53dc",
+      "sha256": "4ebbcce3da515e44ee6dfe8e2db36e1941fa0df4ac73f66c545f97a85696a3f3",
+      "vector": "vectors/psyche.approval_response.v1.json"
+    },
+    "execution_binding": {
+      "class": "experimental",
+      "schema": "schemas/psyche.execution_binding.v1.schema.json",
+      "schema_sha256": "80546d10bed870464ba7b04d89749b33ad3edcebe1d191eab900ecc945af4d6c",
+      "sha256": "1a3496c1483e958f399ba2fc23386396c1b8fa6e38d6a1538307843b2844b705",
+      "vector": "vectors/psyche.execution_binding.v1.json"
+    },
+    "graph": {
+      "class": "experimental",
+      "schema": "schemas/psyche.graph.v1.schema.json",
+      "schema_sha256": "aa704c39fb221e132af87923063aebcf9bceeaf0759a0dee4c8568e72692a8f0",
+      "sha256": "fd10742cb0633589ed8e150a8b865bebcf7115ac96502ca097a5a39e28a54e93",
+      "vector": "vectors/psyche.graph.v1.json"
+    },
+    "graph_node": {
+      "class": "experimental",
+      "schema": "schemas/psyche.graph_node.v1.schema.json",
+      "schema_sha256": "0e1c46fa2a28ebeecb18e5cbc007f90b380f04ac7c72ce004478a17ac70fa1c1",
+      "sha256": "e54a359eaa131b62da6ef743ae45be5a0bc9e203ce13b607c1cb9ccc209bf1cf",
+      "vector": "vectors/psyche.graph_node.v1.json"
+    },
+    "recovery": {
+      "class": "experimental",
+      "schema": "schemas/psyche.recovery.v1.schema.json",
+      "schema_sha256": "81f6468eb4d729741a6f9b265f0df7dffc7fe58f23e0992fc2b643454c66bf2d",
+      "sha256": "cc34e94d665cb945d2af6404675c06266e6892d5ff60e0cb76c106ea068c810d",
+      "vector": "vectors/psyche.recovery.v1.json"
+    }
+  },
+  "projection": {
+    "path": "projection.v1.json",
+    "profile": "psyche.experimental.task-lane-projection.v1",
+    "sha256": "fb0136fe2dd207f7f034a85aa2083766dba80e6d0aae4dcf59159cce06fc1c99"
+  },
+  "repository": "OpenCoven/psyche",
+  "rust_channel": "1.89.0",
+  "rustc": "rustc 1.89.0 (29483883e 2025-08-04)",
+  "source_commit": "c2fed26d6fcfd6485e771a2c7ce30228b47de391",
+  "status": "experimental-prerelease",
+  "target": "aarch64-apple-darwin"
+}

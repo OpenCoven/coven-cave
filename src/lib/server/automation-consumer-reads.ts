@@ -56,10 +56,55 @@ export async function listRoutineRuns(id: string, limit = 20, transport: Automat
   return compatibilityRead(async () => (await createAutomationReadClient(transport).runs(id, { limit })).runs.map(compatibleRun));
 }
 
+// A scheduled Codex launch may record its answer only in the linked session.
+// Never forward the transcript, which can include prompts, tool output and diagnostics.
+async function readCompletedCodexReply(run: CovenAutomationRun, transport: AutomationReadTransport) {
+  const { sessionId } = run;
+  if (run.status !== "succeeded" || run.exitCode !== 0 || run.runtime !== "codex" ||
+      !run.familiarId || !sessionId || !/^session-[a-zA-Z0-9_-]+$/.test(sessionId)) return null;
+
+  const path = `/api/v1/sessions/${sessionId}`;
+  async function read(suffix: string): Promise<unknown> {
+    const response = await transport({ method: "GET", path: path + suffix, timeoutMs: 3000, maxResponseBytes: 16384 });
+    if (!response.ok || !response.data) return null;
+    return JSON.parse(new TextDecoder("utf-8", { fatal: true }).decode(response.data));
+  }
+  try {
+    const session = await read("") as Record<string, unknown> | null;
+    if (session?.id !== sessionId || session.familiar_id !== run.familiarId ||
+        session.harness !== run.runtime || session.external !== false ||
+        session.status !== "completed" || session.exit_code !== 0) return null;
+
+    const lines = await read("/log");
+    return completedCodexReply(lines);
+  } catch {
+    // Missing, oversized or malformed private session data must stay unavailable.
+    return null;
+  }
+}
+
+function completedCodexReply(lines: unknown) {
+  if (!Array.isArray(lines) || lines.length < 3) return null;
+  // Accept only the final answer repeated in Codex's usage footer before a clean exit.
+  const [answer, usage, exit] = lines.slice(-3);
+  if (typeof answer?.message !== "string" || typeof usage?.message !== "string" ||
+      typeof exit?.message !== "string" || !exit.message.startsWith("exit: ")) return null;
+  const terminal: unknown = JSON.parse(exit.message.slice(6));
+  if (!terminal || typeof terminal !== "object" ||
+      !("status" in terminal) || terminal.status !== "completed" ||
+      !("exitCode" in terminal) || terminal.exitCode !== 0) return null;
+  const reply = /^codex\r?\n([\s\S]+)$/.exec(answer.message)?.[1].trim();
+  const repeated = /^tokens used\r?\n[\d,]+\r?\n([\s\S]+)$/.exec(usage.message)?.[1].trim();
+  if (!reply || reply !== repeated) return null;
+  return { log: redactSecretText(reply), truncated: false };
+}
+
 export async function readRoutineLog(id: string, runId: string, transport: AutomationReadTransport = callDaemonBytes) {
   return compatibilityRead(async () => {
     const { run } = await createAutomationReadClient(transport).getRun(runId);
-    if (!run || run.automationId !== id || !run.logJson) return null;
+    if (!run || run.id !== runId || run.automationId !== id) return null;
+    if (run.logJson == null) return readCompletedCodexReply(run, transport);
+    if (!run.logJson) return null;
     // The SDK transport bounds the entire response to 16 KiB. Redact before
     // presentation; stored text and receipt references are not verified proof.
     return { log: redactSecretText(run.logJson), truncated: false };

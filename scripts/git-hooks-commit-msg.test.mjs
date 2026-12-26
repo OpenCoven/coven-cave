@@ -100,4 +100,22 @@ function runHook(message) {
   assert.match(result.stderr, /numeric no-reply identity/i);
 }
 
+// #6859: the Antigravity CLI is a coding harness like the others.
+for (const message of [
+  "fix: reject antigravity login\n\nCo-authored-by: Antigravity <12345+antigravity@users.noreply.github.com>\n",
+  "fix: reject antigravity-cli login\n\nCo-authored-by: Antigravity CLI <12345+antigravity-cli@users.noreply.github.com>\n",
+  "fix: reject antigravity footer\n\nGenerated with Antigravity CLI\n",
+  "fix: reject agy footer\n\nMade by agy\n",
+]) {
+  const result = runHook(message);
+  assert.notEqual(result.status, 0, message);
+  assert.match(result.stderr, /AI model, assistant, vendor, or coding harness/i);
+}
+
+{
+  // Inside another word, agy is not the harness.
+  const result = runHook("docs: explain the strategy\n\nWritten with care by the Magyar team.\n");
+  assert.equal(result.status, 0, result.stderr);
+}
+
 console.log("git-hooks-commit-msg.test.mjs: ok");

@@ -22,3 +22,23 @@
     min-height: var(--touch-target);
   }
 }
+
+/* Why the shell is not simply running, and the way back. In flow, so it never
+   hides the last lines of output. */
+.bottom-terminal-notice {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-block-start: 1px solid var(--border-hairline);
+  background: var(--bg-elevated);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+.bottom-terminal-notice > span { flex: 1 1 14rem; min-width: 0; }
+@media (pointer: coarse) {
+  .bottom-terminal-notice button { min-height: var(--touch-target); }
+}

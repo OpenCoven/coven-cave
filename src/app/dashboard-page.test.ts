@@ -70,11 +70,18 @@ assert.match(bento, /activityFeed\(/, "feed derives from activityFeed");
 assert.match(bento, /boardBuckets\(/, "board columns derive from boardBuckets");
 assert.match(bento, /buildFamiliarCardStats\(/, "roster stats derive from buildFamiliarCardStats");
 assert.match(bento, /carouselSlides\(/, "carousel derives from carouselSlides");
-assert.match(bento, /sparkPath\(/, "carousel charts render sparkPath SVGs");
+assert.match(bento, /<TrendChart\b/, "the carousel plot is the shared trend chart, not a hand-drawn path");
+assert.doesNotMatch(bento, /from "recharts"/, "the dashboard never imports Recharts directly; its charts come from the shared chart components");
+assert.match(bento, /yMax=\{carousel\.max\}/, "every slide is plotted on the scale they share");
+assert.match(bento, /ariaLabel=\{carouselSummary\(activeSlide, nowMs\)\}/, "the carousel chart is described by its data");
+assert.match(bento, /status=\{carouselStatus\}[\s\S]{0,200}?onRetry=\{retryLoad\}/, "a failed session load is an error with Retry, not an empty chart");
+assert.match(bento, /emptyHint=\{[\s\S]{0,200}?href="\/\?mode=chat"/, "a slide with no sessions offers a next step");
 assert.match(bento, /useFamiliarContracts\(data\.familiars\)/, "matrix sources self-reports through the shared hook");
 assert.match(bento, /matrixRows\(/, "matrix derives from matrixRows");
 assert.match(bento, /githubByRepo\(/, "github rail groups by repo");
 assert.match(bento, /ciSummary\(/, "github footer rolls up CI status");
+assert.match(bento, /ciCheckCounts\(data\.github\)/, "the CI split is counted from the same items as the rollup");
+assert.match(bento, /<CiChecksBar\b[\s\S]{0,900}?<CiCheckList\b/, "the CI strip is always paired with its counts in text");
 assert.match(bento, /topCollaborators\(/, "footer ranks collaborators by session volume");
 assert.match(
   bento,
@@ -94,6 +101,11 @@ assert.match(bento, /suppressClickRef/, "grab-to-scroll suppresses the click tha
 assert.match(bento, /setInterval\(\(\) => \{/, "carousel auto-advances");
 assert.match(bento, /, 6000\)/, "…every 6 seconds");
 assert.match(bento, /onMouseEnter=\{\(\) => setPaused\(true\)\}/, "hovering the carousel pauses auto-advance");
+assert.match(
+  bento,
+  /if \(paused \|\| carouselFocused \|\| reducedMotion \|\| slideCount < 2\) return;/,
+  "auto-advance also holds while the carousel has keyboard focus, and never runs under reduced motion",
+);
 assert.match(bento, /aria-current=\{i === slide\}/, "carousel dots expose the active slide");
 assert.match(bento, /href="\/dashboard\/familiars\/growth"/, "matrix links through to the growth dashboard");
 assert.match(bento, /openExternalUrl\(g\.url\)/, "github rows open externally (Tauri-safe)");
@@ -113,7 +125,7 @@ assert.match(css, /\.dr-page--bento/, "defines the page flex modifier");
 assert.match(css, /--accent-presence/, "accent ramp derives from the theme accent token");
 assert.match(css, /--glow-numeral/, "stat values use the shared light-mode-safe glow token");
 assert.match(css, /grid-auto-flow: column/, "heatmap grid is column-major (weeks as columns)");
-assert.match(css, /prefers-reduced-motion/, "carousel transition respects reduced motion");
+assert.doesNotMatch(css, /\.bd-carousel[\w-]*\s*\{[^}]*\btransition:/, "the carousel slides without a transition of its own; the chart base owns chart motion");
 assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "no hard-coded hex colors — theme tokens only");
 
 // ── The cockpit stays deleted ─────────────────────────────────────────────────

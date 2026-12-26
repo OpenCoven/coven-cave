@@ -116,9 +116,7 @@ test("aggregate browsing, a composer project, and an explicit actor reach one la
   await page.goto("/");
   await expect(page.locator(".chat-surface")).toBeVisible();
   if (!isMobile) {
-    const scope = page.locator(".workspace-titlebar-context").getByRole("button", { name: /Switch familiar/ });
-    await scope.click();
-    await page.getByRole("option").filter({ hasText: "All familiars" }).click();
+    await page.getByRole("navigation", { name: "Familiars", exact: true }).getByRole("button", { name: "All familiars", exact: true }).click();
   }
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:agents-new-chat", {
     detail: { familiarId: "nova", projectRoot: "/repo/b", initialDraft: "Ship the project-primary launch." },

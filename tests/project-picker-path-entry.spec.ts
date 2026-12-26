@@ -125,6 +125,10 @@ test("the project folder picker accepts pasted paths and preserves invalid draft
 
   const dialog = page.getByRole("dialog", { name: "Choose a project folder" });
   await expect(dialog).toBeVisible();
+  const filter = dialog.getByRole("textbox", { name: "Filter folders" });
+  await expect(filter).toBeFocused();
+  await page.keyboard.type("kept");
+  await expect(filter).toHaveValue("kept");
 
   const pathInput = dialog.getByLabel("Folder path");
   await expect(pathInput).toHaveValue(HOME);

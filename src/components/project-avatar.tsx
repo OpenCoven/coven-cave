@@ -4,14 +4,16 @@ import { useEffect, useState } from "react";
 import { AvatarLightbox } from "./ui/avatar-lightbox";
 import { useProjectImages } from "@/lib/cave-project-images";
 import { normalizeProjectRoot } from "@/lib/cave-projects-types";
-import { projectMonogram, projectTint } from "@/lib/comux-projects";
+import { projectTileMonogram, projectTint } from "@/lib/comux-projects";
 
 const PX = { sm: 16, md: 20, lg: 28, xl: 44 } as const;
 
 /**
  * A project's visual identity: the user-uploaded image when one is set,
  * otherwise a colour-tinted monogram tile — the same deterministic tile comux
- * rows have always rendered, so a project looks identical everywhere. The
+ * rows have always rendered, so a project looks identical everywhere. The 16px
+ * and 20px tiles draw one letter at the 10px label floor; larger tiles keep the
+ * two-letter monogram (#6781). The
  * span is decorative (aria-hidden): every call site renders the project name
  * right next to it.
  */
@@ -49,6 +51,8 @@ export function ProjectAvatar({
     ["--tile" as string]: color ?? (root ? projectTint(root) : "var(--accent-presence)"),
   };
 
+  const letters = projectTileMonogram(name, PX[size]);
+
   const tile = (
     <span
       className={`project-avatar${expandable && hasImage ? "" : outerClass}`}
@@ -63,7 +67,7 @@ export function ProjectAvatar({
           onError={() => setBroken(true)}
         />
       ) : (
-        <span className="project-avatar__monogram">{projectMonogram(name)}</span>
+        <span className={`project-avatar__monogram${letters.length === 1 ? " project-avatar__monogram--initial" : ""}`}>{letters}</span>
       )}
     </span>
   );

@@ -23,6 +23,7 @@ import {
 import { COPILOT_NO_AUTO_UPDATE_ARG, copilotStreamSpec } from "@/lib/copilot-stream";
 import { probeCodexRuntimeAvailability } from "@/lib/codex-runtime-availability";
 import { grokBin, grokLaunchCommandForBinary } from "@/lib/grok-bin";
+import { agyBin, agyLaunchCommand } from "@/lib/agy-bin";
 import { harnessSpawnEnv } from "@/lib/harness-spawn-env";
 import { openCodeAvailabilityProbe, openCodeLaunch, openCodeSpawnEnv } from "@/lib/opencode-bin";
 import { listOpenClawAgents } from "@/lib/openclaw-bridge";
@@ -150,7 +151,7 @@ function runProbe(
   });
 }
 
-// Mirrors the send route's launch dispatch: copilot/grok/hermes/opencode use
+// Mirrors the send route's launch dispatch: agy/copilot/grok/hermes/opencode use
 // their direct CLI launch plans, everything else launches through `coven run`.
 // Same commands, same spawn env shape (no familiar → shared keys only), and
 // bounded filesystem stats only — this endpoint stays probe-cheap.
@@ -193,6 +194,19 @@ async function adapterAvailability(id: string): Promise<AdapterAvailability> {
     return {
       availability: summarizeRuntimeAvailability(evaluateRuntimeAvailability({
         runner: "grok",
+        command: launch.command,
+        env,
+        unresolvedWindowsShim: launch.unresolvedWindowsShim === true,
+      })),
+      spawnEnv: env,
+    };
+  }
+  if (id === "agy") {
+    // AGY chats launch the CLI directly (#6852), never through `coven run`.
+    const launch = agyLaunchCommand(env);
+    return {
+      availability: summarizeRuntimeAvailability(evaluateRuntimeAvailability({
+        runner: "agy",
         command: launch.command,
         env,
         unresolvedWindowsShim: launch.unresolvedWindowsShim === true,
@@ -351,13 +365,17 @@ export async function GET() {
         : await adapterAvailability(h.id);
       const copilotLaunch = runtime.copilotLaunch;
       const hermesLaunch = runtime.hermesLaunch;
-      const resolvedBinary = h.id === "grok" ? grokBin(runtime.spawnEnv) : h.binary;
+      // AGY's resolver also checks its install folders (Homebrew, ~/.local/bin)
+      // that a GUI-launched Cave's PATH can miss.
+      const resolvedBinary = h.id === "grok"
+        ? grokBin(runtime.spawnEnv)
+        : h.id === "agy" ? agyBin(runtime.spawnEnv) : h.binary;
       const path =
         copilotLaunch
           ? copilotLaunch.availability.state === "ready"
             ? copilotLaunch.availability.resolvedPath
             : null
-          : h.id === "grok" && resolvedBinary !== h.binary
+          : (h.id === "grok" || h.id === "agy") && resolvedBinary !== h.binary
             ? resolvedBinary
             : h.id === "hermes"
               ? hermesLaunch?.state === "ready" ? hermesLaunch.command : null
@@ -370,17 +388,21 @@ export async function GET() {
       const grokProbeEnv = h.id === "grok" ? runtime.spawnEnv : undefined;
       const grokReady = h.id === "grok" && availability.state === "ready";
       const readyGrokLaunch = grokReady ? grokLaunch : null;
+      const agyLaunch = h.id === "agy" && availability.state === "ready"
+        ? agyLaunchCommand(runtime.spawnEnv)
+        : null;
       const version = h.id === "grok" && !grokReady
         ? null
         : await probeVersion(
             copilotLaunch?.command
               ?? readyGrokLaunch?.command
+              ?? agyLaunch?.command
               ?? (hermesLaunch?.state === "ready" ? hermesLaunch.command : h.binary),
             copilotLaunch
               ? [COPILOT_NO_AUTO_UPDATE_ARG, ...(h.versionArgs ?? ["--version"])]
               : h.versionArgs ?? ["--version"],
-            copilotLaunch?.fixedArgs ?? readyGrokLaunch?.fixedArgs,
-            (copilotLaunch?.env ?? grokProbeEnv)
+            copilotLaunch?.fixedArgs ?? readyGrokLaunch?.fixedArgs ?? agyLaunch?.fixedArgs,
+            (copilotLaunch?.env ?? grokProbeEnv ?? (agyLaunch ? runtime.spawnEnv : undefined))
               ?? (hermesLaunch?.state === "ready" ? hermesLaunch.env : undefined),
           );
       const grokCatalog = readyGrokLaunch ? await probeGrokModels(readyGrokLaunch, grokProbeEnv) : null;

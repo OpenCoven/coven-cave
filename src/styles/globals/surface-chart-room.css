@@ -991,7 +991,7 @@
 .cr-btn--primary {
   --primary: var(--room-accent);
   --primary-foreground: var(--cr-on-accent);
-  --oc-action-hover: color-mix(in oklch, var(--room-accent) 88%, var(--foreground));
+  --oc-action-hover: color-mix(in oklab, var(--room-accent) 88%, var(--foreground));
 }
 
 .cr-btn--on {
@@ -1124,12 +1124,12 @@
 .cr-chain__step[data-standing="done"],
 .cr-chain__step[data-standing="cleared"] {
   border-color: color-mix(in oklch, var(--color-success) 28%, transparent);
-  background: color-mix(in oklch, var(--color-success) 8%, var(--bg-elevated));
+  background: color-mix(in oklab, var(--color-success) 8%, var(--bg-elevated));
 }
 
 .cr-chain__step[data-standing="hold"] {
   border-color: color-mix(in oklch, var(--color-warning) 42%, transparent);
-  background: color-mix(in oklch, var(--color-warning) 12%, var(--bg-elevated));
+  background: color-mix(in oklab, var(--color-warning) 12%, var(--bg-elevated));
 }
 
 .cr-chain__step[aria-current="true"] {

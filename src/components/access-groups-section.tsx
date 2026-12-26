@@ -7,12 +7,11 @@ import { useCallback, useEffect, useId, useMemo, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { useOptionalConfirm } from "@/components/ui/confirm-dialog";
+import { FamiliarAvatar } from "@/components/familiar-avatar";
 import { EmptyState } from "@/components/ui/empty-state";
 import { ErrorState } from "@/components/ui/error-state";
-import { IconButton } from "@/components/ui/icon-button";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
 import { PopoverItem } from "@/components/ui/popover";
-import { SettingsGroup } from "@/components/ui/settings-group";
 import { SkeletonRows } from "@/components/ui/skeleton";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
 import {
@@ -26,6 +25,8 @@ import {
 import type { ProjectAccessLevel } from "@/lib/project-access-levels";
 import { publishProjectAccessChanged } from "@/lib/project-access-events";
 import { PRIVATE_STATE_WRITE_NOTE, privateStateProjectIdsFrom, privateStateRefusal } from "@/lib/private-state-access";
+
+const FACES_SHOWN = 5;
 
 /**
  * Settings → Familiars → Access groups — manage named groups of familiars that
@@ -260,11 +261,8 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
         />
       )}
 
-      <SettingsGroup
-        label="Access groups"
-        description="Give a set of familiars a shared base of projects — each at read or write. A familiar's effective access is the most permissive of its own grants and its groups'."
-        meta={groups.length > 0 ? `${groups.length}` : undefined}
-      >
+      {/* The page heading above already says what a group is for. */}
+      <section className="access-groups__list" aria-label="Access groups">
         {!error && groups.length === 0 && (
           <EmptyState
             compact
@@ -287,7 +285,7 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
             (id) => !familiars.some((familiar) => familiar.id === id),
           );
           return (
-            <div key={group.id}>
+            <div key={group.id} className="access-groups__card">
               <div className="access-groups__head">
                 <button data-disclosure-trigger="verb"
                   type="button"
@@ -296,7 +294,7 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
                   className="focus-ring-inset access-groups__toggle"
                 >
                   <span className="access-groups__mark">
-                    <Icon name="ph:users-three" width={14} height={14} aria-hidden />
+                    <Icon name="ph:users-three" width={16} height={16} aria-hidden />
                   </span>
                   <span className="access-groups__text">
                     <span className="access-groups__name">{group.name}</span>
@@ -312,6 +310,12 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
                         ? ` · ${accessRollupLabel(grantRollup)}`
                         : ""}
                     </span>
+                  </span>
+                  {/* Who is in it, by face. The count beside it is the text. */}
+                  <span className="access-groups__faces" aria-hidden>
+                    {familiars.filter((familiar) => group.memberFamiliarIds.includes(familiar.id)).slice(0, FACES_SHOWN).map((familiar) => (
+                      <span key={familiar.id}><FamiliarAvatar familiar={familiar} size="md" /></span>
+                    ))}
                   </span>
                 </button>
                 <div className="access-groups__menu">
@@ -348,8 +352,9 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
                               onClick={() => toggleMember(group, familiar.id)}
                               className="focus-ring access-groups__chip"
                             >
-                              {member && <Icon name="ph:check-bold" width={11} height={11} aria-hidden />}
+                              <FamiliarAvatar familiar={familiar} size="sm" />
                               {familiar.display_name}
+                              {member && <Icon name="ph:check-bold" width={11} height={11} aria-hidden />}
                             </button>
                           );
                         })}
@@ -442,15 +447,19 @@ export function AccessGroupsSection({ familiars }: { familiars: ResolvedFamiliar
             placeholder="e.g. Researchers"
             className="focus-ring access-groups__input"
           />
-          <IconButton
-            icon="ph:plus-bold"
-            size="xs"
+          <Button
             type="submit"
+            variant="secondary"
+            size="sm"
+            leadingIcon="ph:plus"
             aria-label="Create access group"
+            loading={creating}
             disabled={creating || !newName.trim()}
-          />
+          >
+            Create group
+          </Button>
         </form>
-      </SettingsGroup>
+      </section>
     </div>
   );
 }

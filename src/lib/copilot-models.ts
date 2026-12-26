@@ -1,5 +1,6 @@
 import { modelLabel } from "./model-label.ts";
 import type { RuntimeModelOption } from "./runtime-models.ts";
+import { cleanThinkingLevels, isThinkingLevel } from "./thinking-levels.ts";
 
 const COPILOT_MODEL_ID = /^[A-Za-z0-9][A-Za-z0-9._:@+-]*$/;
 const MAX_MODEL_ID_LENGTH = 256;
@@ -58,7 +59,20 @@ export function normalizeCopilotModels(response: unknown): RuntimeModelOption[] 
       continue;
     }
     seen.add(id);
-    options.push({ id: `github/${id}`, label: safeLabel(model.name, id) });
+    // `supportedReasoningEfforts` is per model; a model whose capabilities say
+    // it takes no effort gets an empty list. A response with no effort data at
+    // all (an older CLI) leaves the field off, which is "unknown", not "none".
+    const supports = record(record(model.capabilities)?.supports);
+    const levels = cleanThinkingLevels(model.supportedReasoningEfforts);
+    const efforts = levels ?? (supports?.reasoningEffort === false ? [] : undefined);
+    const defaultEffort = isThinkingLevel(model.defaultReasoningEffort) && efforts?.includes(model.defaultReasoningEffort)
+      ? model.defaultReasoningEffort : undefined;
+    options.push({
+      id: `github/${id}`,
+      label: safeLabel(model.name, id),
+      ...(efforts ? { efforts } : {}),
+      ...(defaultEffort ? { defaultEffort } : {}),
+    });
   }
   return options;
 }

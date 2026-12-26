@@ -137,9 +137,9 @@ function resolved(deps: DaemonServiceDependencies) {
  * disabled agents do not count: they manage nothing, and loading one is not
  * Cave's call to make.
  */
-export async function findDaemonServiceManager(
+async function findDaemonServiceWithState(
   deps: DaemonServiceDependencies = {},
-): Promise<DaemonServiceManager | null> {
+): Promise<{ manager: DaemonServiceManager; running: boolean | null } | null> {
   const env = resolved(deps);
   if (env.platform !== "darwin" || env.uid < 0) return null;
   for (const dir of env.agentDirs) {
@@ -168,10 +168,27 @@ export async function findDaemonServiceManager(
       if (deps.expected && !sameTarget(serviceDaemonTarget(record, env.home), deps.expected)) continue;
       const target = `gui/${env.uid}/${record.Label}`;
       const loaded = await env.launchctl(["print", target]);
-      if (loaded.code === 0) return { kind: "launchd", label: record.Label, target };
+      if (loaded.code === 0) {
+        return {
+          manager: { kind: "launchd", label: record.Label, target },
+          running: parseLaunchctlRunningState(loaded.stdout),
+        };
+      }
     }
   }
   return null;
+}
+
+export async function findDaemonServiceManager(
+  deps: DaemonServiceDependencies = {},
+): Promise<DaemonServiceManager | null> {
+  const found = await findDaemonServiceWithState(deps);
+  return found?.manager ?? null;
+}
+
+function parseLaunchctlRunningState(stdout: string): boolean | null {
+  const state = /^\s*state = (\S+)/m.exec(stdout)?.[1];
+  return state ? state === "running" : null;
 }
 
 /**
@@ -195,8 +212,7 @@ export async function daemonServiceRunning(
   const env = resolved(deps);
   const printed = await env.launchctl(["print", service.target]);
   if (printed.code !== 0) return null;
-  const state = /^\s*state = (\S+)/m.exec(printed.stdout)?.[1];
-  return state ? state === "running" : null;
+  return parseLaunchctlRunningState(printed.stdout);
 }
 
 const CONFLICT_TTL_MS = 10_000;
@@ -218,10 +234,8 @@ export async function daemonServiceConflict(
 ): Promise<{ label: string } | null> {
   const injected = Object.keys(deps).some((key) => key !== "expected");
   if (!injected && conflictCache && now - conflictCache.at < CONFLICT_TTL_MS) return conflictCache.value;
-  const owner = await findDaemonServiceManager(deps).catch(() => null);
-  const value = owner && (await daemonServiceRunning(owner, deps).catch(() => null)) === false
-    ? { label: owner.label }
-    : null;
+  const found = await findDaemonServiceWithState(deps).catch(() => null);
+  const value = found && found.running === false ? { label: found.manager.label } : null;
   if (!injected) conflictCache = { at: now, value };
   return value;
 }

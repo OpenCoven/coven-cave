@@ -32,7 +32,6 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [board-card-stack.tsx](../../src/components/board-card-stack.tsx) · 281, 294 | Button with visible label and icon (adopted) | Keep jumping to a linked conversation separate from starting new work. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 353, 626 | Button | Keep app-browser and Asana destinations distinct, with truncation inside the attachment row. |
 | [board-inspector.tsx](../../src/components/board-inspector.tsx) · 2260, 2271 | Button | Retain local and fleet dispatch permissions. |
-| [board-kanban.tsx](../../src/components/board-kanban.tsx) · 527, 535 | IconButton | Scroll the originating board lane and retain boundary disabled states. |
 | [bottom-terminal.tsx](../../src/components/bottom-terminal.tsx) · 1145, 1149, 1153 | IconButton | Preserve terminal search direction and focus return when closing find. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 921, 927 | IconButton | Retain embedded browser back and forward availability. |
 | [browser-pane.tsx](../../src/components/browser-pane.tsx) · 933, 964, 970 | IconButton | Preserve reload versus stop, Home and opening the system browser. |
@@ -110,7 +109,6 @@ After removing repetitions, run `node scripts/ui-consistency.mjs --ratchet-prese
 | [projects-view.tsx](../../src/components/projects-view.tsx) · 892, 1006 | Disclosure | Keep each project access detail panel associated with its trigger. |
 | [proposal-approval.tsx](../../src/components/proposal-approval.tsx) · 75, 416 | Button | Refresh only the requested outcome or proposal feed. |
 | [rail-file-preview.tsx](../../src/components/rail-file-preview.tsx) · 623, 643, 682, 692, 726, 740, 749 | Button | Retain edit, copy and conflict-resolution actions for the selected file. |
-| [right-chat-panel.tsx](../../src/components/right-chat-panel.tsx) · 122, 133, 915, 925, 936, 947 | IconButton | Keep follow, new chat, pop-out and close distinct in each panel state. |
 | [role-surfaces/chart-room-band.tsx](../../src/components/role-surfaces/chart-room-band.tsx) · 206, 217 | IconButton | Move through owed decisions without changing their state. |
 | [role-surfaces/chart-room-orchestration.tsx](../../src/components/role-surfaces/chart-room-orchestration.tsx) · 224, 255, 295, 321 | Selectable row | Keep the row layout and lock the chosen familiar, step or capability. |
 | [role-surfaces/chart-room-step-sheet.tsx](../../src/components/role-surfaces/chart-room-step-sheet.tsx) · 212, 243 | IconButton | Retain lane boundaries and unavailable move directions. |

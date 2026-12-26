@@ -132,7 +132,11 @@ export function MarketplaceViewSurface({
     value: selected,
     select: selectEntry,
     show: setSelected,
-  } = useSurfaceHistory<string | null>({ id: "marketplace:item", initial: null });
+  } = useSurfaceHistory<string | null>({
+    id: "marketplace:item",
+    initial: null,
+    exists: (id) => id === null || plugins.length === 0 || plugins.some((plugin) => plugin.id === id),
+  });
   const [creatingCraft, setCreatingCraft] = useState(false);
   // Editing an existing draft reopens the create drawer pre-seeded (F5).
   const [craftSeed, setCraftSeed] = useState<CraftDrawerSeed | null>(null);
@@ -455,6 +459,8 @@ export function MarketplaceViewSurface({
     const plugin = plugins.find((entry) => entry.id === id);
     if (!plugin) return;
     const isCraft = plugin.kind === "craft";
+    // Installing an entry that is already installed records its current version.
+    const updating = plugin.installed && !isCraft;
     markBusy(id, true);
     if (!isCraft) setInstalled(id, true);
     setError(null); // a fresh attempt clears any prior failure banner (it's only
@@ -493,7 +499,8 @@ export function MarketplaceViewSurface({
             },
           }));
         } else {
-          setInstalled(id, false);
+          // A failed update leaves the older version installed.
+          if (!updating) setInstalled(id, false);
           setError(message);
         }
         announce(message, "assertive");
@@ -515,7 +522,8 @@ export function MarketplaceViewSurface({
         } : entry));
         announce("Craft installed and verified", "polite");
       } else {
-        announce("Added to your setup", "polite");
+        if (updating) announce(`Updated ${plugin.displayName} to ${plugin.version}`, "polite");
+        else announce("Added to your setup", "polite");
       }
       invalidateSurfaceResources("marketplace:catalog");
       // Craft state is already updated above. Avoid replacing the visible
@@ -526,7 +534,7 @@ export function MarketplaceViewSurface({
       const msg = err instanceof Error ? err.message : "install failed";
       if (isCraft) setCraftErrors((current) => ({ ...current, [id]: { message: msg } }));
       else {
-        setInstalled(id, false);
+        if (!updating) setInstalled(id, false);
         setError(msg);
       }
       announce(msg, "assertive");
@@ -745,8 +753,8 @@ export function MarketplaceViewSurface({
                     <span className="text-[length:var(--text-xs)] tabular-nums opacity-70">{inventoryComplete ? typeCount(t.id) : ""}</span>
                   </button>
                 ))}
-                <StandardSelect label="Install status" value={status} onChange={value => setStatus(value as MarketplaceStatusFilter)} options={STATUS_FILTERS.map(item => ({ value: item.id, label: item.label }))} />
-                {categories.length > 1 && <StandardSelect label="Category" value={category} onChange={selectCategory} options={categories.map(value => ({ value, label: value }))} />}
+                <StandardSelect label="Install status" value={status} onChange={value => setStatus(value as MarketplaceStatusFilter)} options={STATUS_FILTERS.map(item => ({ value: item.id, label: item.id === "all" ? "Any status" : item.label }))} />
+                {categories.length > 1 && <StandardSelect label="Category" value={category} onChange={selectCategory} options={categories.map(value => ({ value, label: value === "All" ? "All categories" : value }))} />}
               </div>}
 
               {/* Yours toolbar — result context and card layout. */}

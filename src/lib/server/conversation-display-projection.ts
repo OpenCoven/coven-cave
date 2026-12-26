@@ -57,6 +57,7 @@ export function projectConversationDisplay(conversation: ConversationFile): Conv
       const reasoningBlocks = assistant ? normalizeReasoningBlocks(turn.reasoningBlocks) : undefined;
       return {
         ...turn,
+        replyLaunchId: undefined,
         text: assistant ? projectLegacyAssistantText(turn.text, turn.cancelled || turn.isError) : turn.text,
         reasoning: undefined,
         reasoningBlocks: reasoningBlocks ? projectLegacyToolOffsets(reasoningBlocks, turn.text).map((block) => {

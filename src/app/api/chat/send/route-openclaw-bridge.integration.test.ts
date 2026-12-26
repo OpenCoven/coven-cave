@@ -172,8 +172,8 @@ try {
   const diagnosticDone = diagnosticEvents.findLast((event) => event.kind === "done");
   assert.equal(diagnosticDone?.isError, true);
   const diagnosticText = diagnosticEvents.filter((event) => event.kind === "assistant_chunk").map((event) => event.text).join("");
-  assert.match(diagnosticText, /returned no text/);
-  assert.match(diagnosticText, /diagnostic output was withheld/i);
+  assert.match(diagnosticText, /finished without sending a reply/);
+  assert.match(diagnosticText, /It reported a problem, but Cave keeps that text private/);
   const diagnosticSaved = await loadConversation(diagnosticDone.sessionId);
   assert.equal(diagnosticSaved.turns.at(-1).text, diagnosticText);
   const diagnosticReplay = subscribeRunStream(diagnosticRunId, 0, () => {}, () => {});

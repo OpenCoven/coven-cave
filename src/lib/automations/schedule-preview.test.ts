@@ -70,3 +70,14 @@ test("offsets read the way people write them", () => {
   assert.equal(formatUtcOffset(-300), "UTC−5");
   assert.equal(formatUtcOffset(330), "UTC+5:30");
 });
+
+test("multi-hour previews show every slot and skip the second autumn hour", () => {
+  const rule = "FREQ=DAILY;BYHOUR=1,2,3";
+  const fall = previewSchedule(rule, "America/Chicago", Date.parse("2026-11-01T06:30:00Z"));
+  assert.equal(fall.kind, "parsed");
+  assert.equal(fall.occurrences[0].at, "2026-11-01T08:00:00.000Z");
+  const spring = previewSchedule(rule, "America/Chicago", Date.parse("2026-03-08T06:30:00Z"));
+  assert.equal(spring.kind, "parsed");
+  assert.deepEqual(spring.occurrences.slice(0, 2).map(slot => slot.at), ["2026-03-08T07:00:00.000Z", "2026-03-08T08:00:00.000Z"]);
+  assert.ok(spring.warnings.some(warning => warning.kind === "nonexistent"));
+});

@@ -1288,7 +1288,7 @@ export function GitHubCardComposer({
           ) : null}
           <button
             type="button"
-            className={`ghc-cta focus-ring${isMergeVerb ? " ghc-cta--merge" : ""}${isMergeVerb && armed ? " ghc-cta--armed" : ""}${!isMergeVerb && ready ? " ghc-cta--ready" : ""}`}
+            className={`ghc-cta focus-ring${isMergeVerb ? " ghc-cta--merge" : ""}${isMergeVerb && armed ? " ghc-cta--armed" : ""}${!isMergeVerb && ready ? " ghc-cta--ready cave-action-primary" : ""}`}
             aria-label={`${isMergeVerb ? `${METHOD_LABEL[method]} and merge` : VERB[mode]} on ${repo}#${number}`}
             onClick={() => void send(false)}
           >

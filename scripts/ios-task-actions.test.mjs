@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const client = await readFile(
   new URL("../apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift", import.meta.url),
   "utf8",
 );
-const model = await readFile(
-  new URL("../apps/ios/CovenCave/CovenCave/State/AppModel.swift", import.meta.url),
-  "utf8",
-);
+const model = readIosAppModelSource();
 const list = await readFile(
   new URL("../apps/ios/CovenCave/CovenCave/Views/TasksView.swift", import.meta.url),
   "utf8",
@@ -46,7 +44,7 @@ for (const fn of ["requestTaskStatus", "requestTaskPriority", "requestTaskProjec
 }
 assert.match(
   model,
-  /private final class TaskMutationCoordinator[\s\S]*previousTask\?\.cancel\(\)[\s\S]*_ = await previousTask\?\.result/,
+  /(?:private )?final class TaskMutationCoordinator[\s\S]*previousTask\?\.cancel\(\)[\s\S]*_ = await previousTask\?\.result/,
   "task mutations should single-flight by card+field, cancelling the older request before the newer one sends",
 );
 assert.match(

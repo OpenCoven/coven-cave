@@ -15,9 +15,7 @@
  *
  * At 1280px the column still sets about 52 characters a line, inside the
  * readable 45–75 range, so the nav stays. Below about 1200px it drops under
- * 45 (31 at 1024px). There the nav yields for the visit, the way it already
- * yields to the right Chat panel (`shouldAutoCollapseNavForRightChat`) and the
- * Coding Desk rail.
+ * 45 (31 at 1024px). There the nav yields for the visit, as it does for Coding Desk.
  * It is not an icon rail (#4747, #4936) and not a collapse on every Chat visit
  * (the retired `visit-collapsed` policy): wide windows keep the nav the user
  * left open.

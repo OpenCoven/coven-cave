@@ -32,7 +32,7 @@ assert.match(
 );
 assert.match(
   terminal,
-  /setStartError\("The shell process stopped responding\. Retry to start a fresh attachment\."\)/,
+  /setStartError\("The shell process stopped responding\. Reconnect to start a new one\."\)/,
   "a missed PTY registry entry fails visibly instead of leaving a dead canvas",
 );
 assert.match(

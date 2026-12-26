@@ -39,10 +39,7 @@
   font-weight: 600;
   font-family: inherit;
   cursor: pointer;
-  border: none;
   border-radius: var(--radius-sm, 6px);
-  background: var(--accent-presence);
-  color: var(--accent-presence-foreground);
 }
 .cave-composer-git-chip__worktree-create:disabled {
   opacity: 0.5;

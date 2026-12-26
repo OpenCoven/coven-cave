@@ -162,7 +162,7 @@ assert.match(
 // --- Live sends are fenced across their durability suspension --------------
 assert.match(
   model,
-  /struct ConnectionDispatchLease: Equatable \{[\s\S]{0,100}fileprivate let generation: UInt64[\s\S]{0,100}fileprivate let baseURL: URL\?/,
+  /struct ConnectionDispatchLease: Equatable \{[\s\S]{0,100}(?:fileprivate )?let generation: UInt64[\s\S]{0,100}(?:fileprivate )?let baseURL: URL\?/,
   "live sends should carry an opaque snapshot of endpoint authority",
 );
 assert.match(

@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const sidebar = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
-const menuBar = readFileSync(new URL("./familiar-menu-bar.tsx", import.meta.url), "utf8");
+const chatSurface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
+const titlebarCss = readFileSync(new URL("../styles/desktop-titlebar.css", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const statusBar = readFileSync(new URL("./status-bar.tsx", import.meta.url), "utf8");
 const statusBarCss = readFileSync(new URL("../styles/status-bar.css", import.meta.url), "utf8");
@@ -29,55 +30,30 @@ assert.match(
   "the shared footer closes the sidebar",
 );
 
-// ── 2. Top command bar ───────────────────────────────────────────────────────
-assert.doesNotMatch(
-  menuBar,
-  /searchTarget|activeFamiliarName/,
-  "the fixed Cave search placeholder should not retain an unused familiar-name target",
-);
+// ── 2. No desktop title row ──────────────────────────────────────────────────
+// The sidebar carries the toggle, history and search (shell-edge-rails.test.ts);
+// everything else sits on the page it belongs to.
 assert.match(
-  menuBar,
-  /placeholder="Search Cave…"/,
-  'the field reads "Search Cave…" so it does not compete with the Nova composer',
+  titlebarCss,
+  /@media \(min-width: 1024px\)[\s\S]*?\n  \.shell-top \{ display: none; \}/,
+  "the top bar takes no row from 1024px",
 );
-assert.match(
-  menuBar,
-  /<div className="menu-bar__group menu-bar__group--status">\s*\{runningStatus\}\s*\{bell\}\s*<\/div>/,
-  "the right cluster hosts the running-processes slot before the bell slot",
-);
-assert.doesNotMatch(
-  menuBar,
-  /className="menu-bar__running"/,
-  "the right cluster no longer uses the old running pill",
-);
-assert.doesNotMatch(
-  menuBar,
-  /menu-bar__running-dot/,
-  "the right cluster no longer uses the old running dot",
-);
-// Detailed trigger, badge, ordering, and accessibility contracts live in
-// needs-you-popover.test.ts. This suite keeps only the shell-level wiring.
-// Two assertions rather than one spanning regex: the prose between these two
-// lines is explanatory and will grow, and a `[\s\S]{0,N}` gap that has to be
-// widened every time someone adds a comment is a test that fails for the wrong
-// reason.
-// The menu bar no longer takes the active familiar: Enhance sweeps every open
-// task through each task's own assigned familiar (#5629), so nothing there is
-// scoped to the selection.
-assert.doesNotMatch(
-  workspace,
-  /<FamiliarMenuBar\s*\n\s*activeFamiliarId=/,
-  "the menu bar is not scoped to the active familiar",
-);
+assert.doesNotMatch(workspace, /FamiliarMenuBar/, "the desktop menu bar stays retired");
 assert.match(
   workspace,
-  /runningStatus=\{\s*<NeedsYouPopover\s*\n?\s*sessions=\{sessions\}/,
-  "the status slot hosts the Needs-you inbox, fed the live session list",
+  /needsYou=\{isMobile \? null : \(\s*<NeedsYouPopover\s+sessions=\{sessions\}\s+familiars=\{familiars\}[\s\S]{0,200}?onOpenSessions=\{showFamiliarChatList\}/,
+  "Chat hosts the Needs-you inbox, and All sessions lands on the list",
 );
+assert.match(chatSurface, /\{needsYou\}/, "Chat draws the Needs-you trigger it is given");
 assert.match(
   workspace,
-  /bell=\{\s*\n\s*<NotificationBell\s*\n\s*items=\{inboxItemsWithEphemeral\}[\s\S]{0,700}?badgeCount=\{notificationUnreadCount\}/,
-  "the desktop bell lists the same items and unread count as the mobile bell",
+  /notifications=\{isMobile \? null : \(\s*<NotificationBell\s+items=\{inboxItemsWithEphemeral\}[\s\S]{0,200}?badgeCount=\{notificationUnreadCount\}/,
+  "Routines hosts the bell, with the same items and unread count as phones",
+);
+assert.match(
+  sidebar,
+  /chatNeedsCount/,
+  "the Chat row counts what needs you, so it shows from every page",
 );
 // The bell popover must not be clipped by the slim band.
 assert.match(
@@ -135,11 +111,7 @@ assert.doesNotMatch(
   /status-bar__chip"[^>]*onClick/,
   "non-interactive chips carry no click handler",
 );
-assert.match(
-  statusBar,
-  /className="status-bar__chip status-bar__chip--action status-bar__chip--tasks focus-ring"\s*\n\s*onClick=\{onViewTasks\}/,
-  "the Tasks chip is a real button",
-);
+assert.doesNotMatch(statusBar, /onViewTasks|taskCount/, "the strip carries no Tasks chip; the Tasks row and page do");
 assert.match(
   statusBar,
   /onClick=\{\(\) => onOpenPr\(pr\.url\)\}/,
@@ -214,8 +186,8 @@ assert.doesNotMatch(
 );
 assert.match(
   workspace,
-  /taskCount=\{boardTaskCount\}\s*\n\s*onViewTasks=\{\(\) => setMode\("board"\)\}\s*\n\s*onOpenPr=\{\(url\) => openUrlInApp\(url\)\}/,
-  "Tasks jumps to the board and the PR chip opens in-app",
+  /<StatusBar[\s\S]{0,700}?onOpenPr=\{\(url\) => openUrlInApp\(url\)\}/,
+  "the PR chip opens in-app",
 );
 assert.match(
   workspace,

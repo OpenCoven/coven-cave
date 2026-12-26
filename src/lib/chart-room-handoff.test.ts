@@ -47,9 +47,11 @@ test("a corrected handoff can be retried without overwriting the original recipi
   // A pre-instruction journal still verifies its captured fields. New facts
   // must not appear retroactively, and an unrelated live edit still fails.
   const legacy = JSON.parse(await readFile(board.BOARD_PATH, "utf8"));
-  const recorded = legacy.chartReplay.projects[0].changes.at(-1).steps[0];
+  const replay = legacy.chartReplay ?? JSON.parse(await readFile(board.BOARD_REPLAY_PATH, "utf8"));
+  const recorded = replay.projects[0].changes.at(-1).steps[0];
   delete recorded.projectionVersion;
   delete recorded.nextInstruction;
+  legacy.chartReplay = replay;
   await writeFile(board.BOARD_PATH, JSON.stringify(legacy));
   const retained = await board.loadProjectReplay(null);
   assert.equal(Object.hasOwn(retained!.changes.at(-1)!.steps[0], "nextInstruction"), false);

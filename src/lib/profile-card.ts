@@ -228,6 +228,24 @@ export function busiestDay(heatmap: ProfileHeatmap): { key: string; count: numbe
   return best;
 }
 
+const SHORT_MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+/**
+ * "week of Nov 15" for a week column's `YYYY-MM-DD` key. Spelled by hand, so
+ * the card reads the same in every browser and on the server. Anything that
+ * is not a day key is returned as it came.
+ */
+export function weekOfLabel(key: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(key);
+  const month = match ? SHORT_MONTHS[Number(match[2]) - 1] : undefined;
+  return match && month ? `week of ${month} ${Number(match[3])}` : key;
+}
+
+/** "1 session" / "12 sessions" */
+export function sessionsLabel(count: number): string {
+  return `${count.toLocaleString("en-US")} session${count === 1 ? "" : "s"}`;
+}
+
 /** Sessions per week column, labeled by the column's first in-window day. */
 export function weeklySeries(heatmap: ProfileHeatmap): ProfileSeriesPoint[] {
   return heatmap.weeks.map((week) => {

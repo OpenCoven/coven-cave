@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Source-invariant pins for the iOS operator-profile feature (cave-8xb): iOS
 // reads GET /api/profile and shows the operator's name/avatar in chat instead
@@ -9,7 +10,7 @@ const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 
 const profile = await read("apps/ios/CovenCave/CovenCave/State/OperatorProfile.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const chatView = await read("apps/ios/CovenCave/CovenCave/Views/ChatView.swift");
 const bubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");
 const avatar = await read("apps/ios/CovenCave/CovenCave/Views/AvatarView.swift");

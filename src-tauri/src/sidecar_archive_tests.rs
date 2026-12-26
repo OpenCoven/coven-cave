@@ -628,6 +628,29 @@ fn rejects_a_payload_digest_mismatch_without_activation() {
         .expect("read cache")
         .filter_map(Result::ok)
         .any(|entry| entry.path().is_dir()));
+
+    // Single-pass archive verification must also reject a mismatched archiveSha256
+    // without leaving staging or activating the cache.
+    let root_b = root.join("archive-digest");
+    fs::create_dir_all(&root_b).expect("create archive digest root");
+    let (archive_b, manifest_path_b, _) = write_fixture(&root_b);
+    let mut manifest_b: serde_json::Value =
+        serde_json::from_slice(&fs::read(&manifest_path_b).expect("read manifest"))
+            .expect("parse manifest");
+    manifest_b["archiveSha256"] = serde_json::json!("f".repeat(64));
+    fs::write(
+        &manifest_path_b,
+        serde_json::to_vec(&manifest_b).expect("serialize mismatched manifest"),
+    )
+    .expect("write mismatched manifest");
+    let cache_b = root.join("cache-archive-digest");
+    let error_b = prepare_runtime_from_files(&archive_b, &manifest_path_b, &cache_b)
+        .expect_err("archive digest mismatch must fail");
+    assert!(error_b.contains("archive SHA-256"));
+    assert!(!fs::read_dir(&cache_b)
+        .expect("read cache")
+        .filter_map(Result::ok)
+        .any(|entry| entry.path().is_dir()));
     fs::remove_dir_all(root).expect("remove test root");
 }
 

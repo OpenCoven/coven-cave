@@ -1,4 +1,4 @@
-import { compareProjectsAlphabetically, normalizeProjectRoot, type CaveProject } from "./cave-projects-types.ts";
+import { compareProjectLabels, compareProjectsAlphabetically, normalizeProjectRoot, type CaveProject } from "./cave-projects-types.ts";
 import { gitHubRepoSlug } from "./github-repo-link.ts";
 import type { ChatProjectGroup } from "./chat-projects.ts";
 
@@ -57,9 +57,9 @@ function latestTimestamp(items: { updatedAt: string | null }[]): string | null {
 function compareOrganizations(a: ProjectOrganization, b: ProjectOrganization): number {
   if (a.key === NO_PROJECT_ORGANIZATION.key) return b.key === NO_PROJECT_ORGANIZATION.key ? 0 : 1;
   if (b.key === NO_PROJECT_ORGANIZATION.key) return -1;
-  const byLabel = a.label.localeCompare(b.label, undefined, { sensitivity: "base", numeric: true });
+  const byLabel = compareProjectLabels(a.label, b.label);
   if (byLabel !== 0) return byLabel;
-  const byKey = a.key.localeCompare(b.key, undefined, { sensitivity: "base", numeric: true });
+  const byKey = compareProjectLabels(a.key, b.key);
   if (byKey !== 0) return byKey;
   return a.source.localeCompare(b.source);
 }

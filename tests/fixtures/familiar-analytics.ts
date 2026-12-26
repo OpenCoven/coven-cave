@@ -4,7 +4,10 @@ import {
   buildFamiliarExecutionAnalytics,
   type FamiliarExecutionAnalytics,
 } from "../../src/lib/familiar-execution-analytics";
+import type { FamiliarOutcome } from "../../src/lib/familiar-outcomes";
 import { runtimeAttemptSeries } from "../../src/lib/server/client-v1/testing/familiar-analytics-fixture";
+import { snapshotFromReport } from "../../src/lib/signal-trends";
+import type { ThreadSelfReport } from "../../src/lib/thread-self-report";
 
 /**
  * Daemon-less routes for the familiar analytics page
@@ -97,16 +100,68 @@ export function novaExecutionAnalytics(now: number): FamiliarExecutionAnalytics 
   });
 }
 
+/**
+ * One thread self-report from Nova, `daysAgo` days before `now`. The four
+ * scores default to a steady, reliable thread; pass the ones a test is about.
+ */
+export function novaSelfReport(
+  now: number,
+  daysAgo: number,
+  scores: Partial<{ confidence: number; tools: number; memory: number; files: number; pressure: ThreadSelfReport["contextPressure"] }> = {},
+): ThreadSelfReport {
+  const id = `nova-report-${++sequence}`;
+  return {
+    id,
+    familiarId: NOVA.id,
+    sessionId: `nova-report-session-${sequence}`,
+    threadTitle: `Nova thread ${sequence}`,
+    reportedAt: new Date(now - daysAgo * DAY_MS - 60_000).toISOString(),
+    overallConfidence: scores.confidence ?? 80,
+    toolReliability: { score: scores.tools ?? 85, failedTools: [], unreliableTools: [] },
+    contextPressure: scores.pressure ?? "adequate",
+    skillsUsed: [],
+    skillsNeedingClarity: [],
+    skillsNeedingAccess: [],
+    capabilitiesLacking: [],
+    capabilitiesVital: [],
+    memoryRecallScore: scores.memory ?? 75,
+    fileLocatabilityScore: scores.files ?? 80,
+    persistentBlockers: [],
+  };
+}
+
+/** One recorded outcome for Nova's work, `daysAgo` days before `now`. */
+export function novaOutcome(
+  now: number,
+  daysAgo: number,
+  kind: FamiliarOutcome["kind"],
+  source: FamiliarOutcome["source"] = "board",
+): FamiliarOutcome {
+  const id = `nova-outcome-${++sequence}`;
+  return {
+    id,
+    familiarId: NOVA.id,
+    sessionId: null,
+    kind,
+    evidence: "strong",
+    source,
+    refs: [],
+    at: new Date(now - daysAgo * DAY_MS - 60_000).toISOString(),
+  };
+}
+
 export type FamiliarAnalyticsRoutes = {
   now: number;
   sessions?: unknown[];
+  /** Thread self-reports, newest first. Omitted: none, so trust is unmeasured. */
+  reports?: ThreadSelfReport[];
   /**
    * The execution analytics response. Omit it to leave the route unmocked (a
    * 503, which the page reports as telemetry it could not load).
    */
   execution?: FamiliarExecutionAnalytics;
   /** The outcomes response. Omit it to leave the route unmocked. */
-  outcomes?: unknown[];
+  outcomes?: FamiliarOutcome[];
 };
 
 export async function installFamiliarAnalyticsRoutes(page: Page, routes: FamiliarAnalyticsRoutes) {
@@ -128,11 +183,14 @@ export async function installFamiliarAnalyticsRoutes(page: Page, routes: Familia
       return;
     }
     if (pathname === "/api/familiars/nova/self-reports/snapshots") {
-      await route.fulfill({ json: { ok: true, snapshots: [], total: 0 } });
+      // The server keeps one metric snapshot per report, so the fixture does too.
+      const snapshots = (routes.reports ?? []).map(snapshotFromReport);
+      await route.fulfill({ json: { ok: true, snapshots, total: snapshots.length } });
       return;
     }
     if (pathname === "/api/familiars/nova/self-reports") {
-      await route.fulfill({ json: { ok: true, reports: [], total: 0 } });
+      const reports = routes.reports ?? [];
+      await route.fulfill({ json: { ok: true, reports, total: reports.length } });
       return;
     }
     if (pathname === "/api/familiars/nova/execution-analytics" && routes.execution) {

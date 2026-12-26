@@ -80,6 +80,7 @@ test("session trace refresh resumes after the last event and suppresses repeat r
     }] } });
   });
   await page.goto("/dashboard/familiars/sage/analytics");
+  await page.getByRole("tab", { name: /^Sessions/ }).click();
   const opener = page.getByRole("button", { name: "Trace Review a change", exact: true }).first();
   await opener.focus();
   await opener.press("Enter");

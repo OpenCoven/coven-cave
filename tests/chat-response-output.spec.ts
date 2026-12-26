@@ -347,6 +347,16 @@ test("reading older output retains the same visible composer", async ({ page }) 
   await expect(mainChat.getByRole("button", { name: "Latest" })).toBeVisible();
   await expect(composer).toBeVisible();
   expect(await composer.evaluate((element, original) => element === original, originalComposer)).toBe(true);
+  // #6927 item 14: Latest centres on the reading column (the composer shell is
+  // centred on the same column), clear of tool blocks' right-edge controls.
+  const centreX = async (locator: typeof composer) => {
+    const rect = await locator.boundingBox();
+    if (!rect) throw new Error("element has no box");
+    return rect.x + rect.width / 2;
+  };
+  const latestCentre = await centreX(mainChat.getByRole("button", { name: "Latest" }));
+  const columnCentre = await centreX(mainChat.locator(".cave-composer-shell").first());
+  expect(Math.abs(latestCentre - columnCentre), "Latest centres on the reading column").toBeLessThanOrEqual(2);
   // Failed drops remain recoverable while reading earlier output, without
   // replacing the persistent composer or losing its focus-return destination.
   await mainChat.locator(".cave-chat-linear").evaluate(element => {

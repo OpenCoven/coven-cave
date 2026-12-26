@@ -15,8 +15,16 @@
 // copy of the data, and memory READS still draw no edge because none can be
 // verified yet (Phase 5).
 
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
-import { buildBipartiteWeaveMap, weaveMapRows, type WeaveMapTone } from "@/lib/weave-map";
+import {
+  buildBipartiteWeaveMap,
+  middleEllipsis,
+  weaveMapLayout,
+  weaveMapRows,
+  WRITER_LANE,
+  type WeaveMapTone,
+} from "@/lib/weave-map";
 import type { AuditEntryView, ProposalView, ThreadView } from "@/lib/threads-read";
 
 const TONE_VAR: Record<WeaveMapTone, string> = {
@@ -26,11 +34,22 @@ const TONE_VAR: Record<WeaveMapTone, string> = {
   blocked: "var(--border-strong)",
 };
 
-const VIEW_WIDTH = 720;
-const LANE_LEFT = 168;
-const LANE_RIGHT = 552;
-const ROW_HEIGHT = 34;
-const LANE_PAD = 30;
+const LEGEND: { tone: WeaveMapTone; label: string }[] = [
+  { tone: "holds", label: "Holds" },
+  { tone: "frayed", label: "Frayed" },
+  { tone: "snapped", label: "Snapped" },
+  { tone: "blocked", label: "Can't verify" },
+];
+
+/** Width before the first measurement; the server and first paint use it. */
+const INITIAL_WIDTH = 720;
+
+function activateOnKey(event: KeyboardEvent, run: () => void) {
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+    run();
+  }
+}
 
 export function WeaveMapCanvas({
   threads,
@@ -39,6 +58,9 @@ export function WeaveMapCanvas({
   asList,
   onPresentation,
   blockedReason,
+  highlightThreadId,
+  onHighlightThread,
+  onOpenThread,
 }: {
   threads: ThreadView[];
   audit: AuditEntryView[];
@@ -47,15 +69,33 @@ export function WeaveMapCanvas({
   onPresentation: (asList: boolean) => void;
   /** Set when the weave's threads could not be enumerated at all. */
   blockedReason: string | null;
+  /** The thread hovered or focused anywhere on the surface; others dim. */
+  highlightThreadId: string | null;
+  onHighlightThread: (threadId: string | null) => void;
+  /** Opens the thread in the list below, where its evidence is. */
+  onOpenThread: (threadId: string) => void;
 }) {
   const map = buildBipartiteWeaveMap({ threads, proposals });
   const rows = weaveMapRows({ threads, audit, proposals });
-  // Height follows the thread count so a one-thread weave is a short band, not
-  // a mostly-empty panel; a lane with a single node centres rather than pinning
-  // to the top pad, which otherwise reads as a diagram that failed to draw.
-  const height = Math.max(120, ROW_HEIGHT * Math.max(threads.length, 2) + 46);
-  const spread = (index: number, count: number) =>
-    count <= 1 ? height / 2 : LANE_PAD + (index * (height - 2 * LANE_PAD)) / (count - 1);
+  // Drawn at the container's own width so labels keep their type size; a
+  // scaled viewBox shrank them on narrow panes and clipped long paths.
+  const frame = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(INITIAL_WIDTH);
+  useEffect(() => {
+    const node = frame.current;
+    if (!node || typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(([entry]) => {
+      if (entry) setWidth(Math.round(entry.contentRect.width));
+    });
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [asList, blockedReason]);
+  const layout = weaveMapLayout({
+    width,
+    writers: map.writers,
+    surfaces: map.surfaces.map((entry) => entry.surface),
+  });
+  const dim = (threadId: string) => highlightThreadId !== null && highlightThreadId !== threadId;
 
   return (
     <section aria-label="Weave map">
@@ -77,100 +117,139 @@ export function WeaveMapCanvas({
         ) : asList ? (
           <ul className="wv-maplist">
             {rows.map((row) => (
-              <li key={row.threadId}>
-                <span className="wv-maplist__dot" data-tone={row.tone} aria-hidden />
-                <span className="wv-maplist__label">{row.label}</span>
-                <span className="wv-maplist__edges">{row.evidence}</span>
+              <li key={row.threadId} data-highlight={highlightThreadId === row.threadId ? "true" : undefined}>
+                <button
+                  type="button"
+                  className="wv-maplist__row focus-ring-inset"
+                  onClick={() => onOpenThread(row.threadId)}
+                  onMouseEnter={() => onHighlightThread(row.threadId)}
+                  onMouseLeave={() => onHighlightThread(null)}
+                  onFocus={() => onHighlightThread(row.threadId)}
+                  onBlur={() => onHighlightThread(null)}
+                >
+                  <span className="wv-maplist__dot" data-tone={row.tone} aria-hidden />
+                  <span className="wv-maplist__label">{row.label}</span>
+                  <span className="wv-maplist__edges">{row.evidence}</span>
+                </button>
               </li>
             ))}
           </ul>
         ) : (
-          <div className="wv-map">
+          <div className="wv-map" ref={frame}>
             <svg
-              viewBox={`0 0 ${VIEW_WIDTH} ${height}`}
-              height={height}
-              role="img"
-              aria-label={`Weave map: ${map.links.length} threads binding ${map.writers.length} writers to ${map.surfaces.length} protected surfaces. The List view carries the same rows as text.`}
+              viewBox={`0 0 ${layout.width} ${layout.height}`}
+              width={layout.width}
+              height={layout.height}
+              role="group"
+              aria-label={`Weave map: ${map.links.length} threads binding ${map.writers.length} writers to ${map.surfaces.length} protected surfaces. Each surface opens its thread. The List view carries the same rows as text.`}
             >
-              {map.links.map((link) => {
-                const y1 = spread(link.writerIndex, map.writers.length);
-                const y2 = spread(link.surfaceIndex, map.surfaces.length);
-                return (
-                  <path
-                    key={link.threadId}
-                    d={`M${LANE_LEFT} ${y1} C${LANE_LEFT + 130} ${y1} ${LANE_RIGHT - 130} ${y2} ${LANE_RIGHT} ${y2}`}
-                    fill="none"
-                    stroke={TONE_VAR[link.tone]}
-                    strokeWidth={link.pending ? 1.4 : Math.min(1.2 + link.strandCount * 0.5, 3.2)}
-                    strokeDasharray={link.pending ? "5 4" : undefined}
-                    opacity={link.tone === "holds" ? 0.5 : 0.95}
-                  />
-                );
-              })}
+              <text
+                x={layout.laneLeft}
+                y={layout.headerY}
+                textAnchor="end"
+                className="wv-map__lane"
+                fill="var(--text-muted)"
+                aria-hidden
+              >
+                {WRITER_LANE}
+              </text>
+              <text
+                x={layout.laneRight + 14}
+                y={layout.headerY}
+                className="wv-map__lane"
+                fill="var(--text-muted)"
+                aria-hidden
+              >
+                {layout.surfaceLane}
+              </text>
               {map.writers.map((writer, index) => {
-                const y = spread(index, map.writers.length);
+                const y = layout.writerY[index] ?? 0;
                 return (
-                  <g key={writer}>
-                    <circle cx={LANE_LEFT} cy={y} r={5} fill="var(--accent-presence)" />
+                  <g key={writer} aria-hidden>
+                    <circle cx={layout.laneLeft} cy={y} r={5} fill="var(--accent-presence)" />
                     <text
-                      x={LANE_LEFT - 12}
+                      x={layout.laneLeft - 12}
                       y={y + 4}
                       textAnchor="end"
                       className="wv-map__label"
                       fill="var(--text-secondary)"
                     >
-                      {writer}
+                      <title>{writer}</title>
+                      {middleEllipsis(writer, layout.writerLabelChars)}
                     </text>
                   </g>
                 );
               })}
-              {map.surfaces.map((entry, index) => {
-                const y = spread(index, map.surfaces.length);
+              {map.links.map((link) => {
+                const y1 = layout.writerY[link.writerIndex] ?? 0;
+                const y2 = layout.surfaceY[link.surfaceIndex] ?? 0;
+                const tone = TONE_VAR[link.tone];
+                const curve = Math.min(130, (layout.laneRight - layout.laneLeft) / 2.5);
+                const d = `M${layout.laneLeft} ${y1} C${layout.laneLeft + curve} ${y1} ${layout.laneRight - curve} ${y2} ${layout.laneRight} ${y2}`;
+                const label = middleEllipsis(link.surface, layout.surfaceLabelChars);
+                const open = () => onOpenThread(link.threadId);
                 return (
-                  <g key={`${entry.surface}:${index}`}>
-                    <rect
-                      x={LANE_RIGHT - 4}
-                      y={y - 4}
-                      width={8}
-                      height={8}
-                      rx={1.5}
-                      fill={TONE_VAR[entry.tone]}
+                  <g
+                    key={link.threadId}
+                    role="button"
+                    tabIndex={0}
+                    aria-label={`Open thread ${link.surface} written by ${link.writer}`}
+                    className="wv-map__thread"
+                    data-dim={dim(link.threadId) ? "true" : undefined}
+                    onClick={open}
+                    onKeyDown={(event) => activateOnKey(event, open)}
+                    onMouseEnter={() => onHighlightThread(link.threadId)}
+                    onMouseLeave={() => onHighlightThread(null)}
+                    onFocus={() => onHighlightThread(link.threadId)}
+                    onBlur={() => onHighlightThread(null)}
+                  >
+                    <title>{`${link.surface} ← ${link.writer}`}</title>
+                    {/* Wide transparent stroke: the edge is a target, not a hairline. */}
+                    <path d={d} fill="none" stroke="transparent" strokeWidth={12} />
+                    <path
+                      d={d}
+                      fill="none"
+                      stroke={tone}
+                      strokeWidth={link.pending ? 1.4 : Math.min(1.2 + link.strandCount * 0.5, 3.2)}
+                      strokeDasharray={link.pending ? "5 4" : undefined}
+                      opacity={link.tone === "holds" ? 0.5 : 0.95}
                     />
-                    <text
-                      x={LANE_RIGHT + 14}
-                      y={y + 4}
-                      className="wv-map__label"
-                      fill="var(--text-primary)"
-                    >
-                      {entry.surface}
+                    <rect
+                      className="wv-map__focus"
+                      x={layout.laneRight - 10}
+                      y={y2 - layout.rowHeight / 2 + 3}
+                      width={layout.width - layout.laneRight - 2}
+                      height={layout.rowHeight - 6}
+                      rx={4}
+                    />
+                    <rect x={layout.laneRight - 4} y={y2 - 4} width={8} height={8} rx={1.5} fill={tone} />
+                    <text x={layout.laneRight + 14} y={y2 + 4} className="wv-map__label" fill="var(--text-primary)">
+                      {label}
                     </text>
                   </g>
                 );
               })}
-              <text
-                x={LANE_LEFT}
-                y={height - 6}
-                textAnchor="end"
-                className="wv-map__lane"
-                fill="var(--text-muted)"
-              >
-                WRITERS
-              </text>
-              <text
-                x={LANE_RIGHT + 14}
-                y={height - 6}
-                className="wv-map__lane"
-                fill="var(--text-muted)"
-              >
-                PROTECTED SURFACES
-              </text>
             </svg>
           </div>
         )}
-        <p className="wv-card__note">
-          Weight = strands behind the binding · dashed = a staged write waiting on you. Memory reads
-          aren&rsquo;t audited yet, so the map shows verified writes and contracts only.
-        </p>
+        <div className="wv-card__note">
+          <ul className="wv-map__legend" aria-label="Map legend">
+            {LEGEND.map((item) => (
+              <li key={item.tone}>
+                <span className="wv-maplist__dot" data-tone={item.tone} aria-hidden />
+                {item.label}
+              </li>
+            ))}
+            <li>
+              <span className="wv-map__dash" aria-hidden />
+              Staged write waiting on you
+            </li>
+          </ul>
+          <p>
+            A thicker line has more strands behind the binding. Memory reads
+            aren&rsquo;t audited yet, so the map shows verified writes and contracts only.
+          </p>
+        </div>
       </div>
     </section>
   );

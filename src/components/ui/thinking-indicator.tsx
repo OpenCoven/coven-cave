@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
+import { useVisibleInterval } from "@/lib/use-visible-interval";
 
 export type ThinkingIndicatorProps = {
   /** Label next to the dots (e.g. "Thinking", "Reaching out"). */
@@ -21,11 +22,9 @@ function formatElapsed(ms: number): string {
 
 export function ThinkingIndicator({ label = "Thinking", startedAt, className }: ThinkingIndicatorProps) {
   const [elapsed, setElapsed] = useState(() => (startedAt ? Date.now() - startedAt : 0));
-  useEffect(() => {
-    if (!startedAt) return;
-    const t = setInterval(() => setElapsed(Date.now() - startedAt), 200);
-    return () => clearInterval(t);
-  }, [startedAt]);
+  useVisibleInterval(() => {
+    if (startedAt) setElapsed(Date.now() - startedAt);
+  }, 200, Boolean(startedAt));
 
   return (
     <div className={["ui-thinking", className ?? ""].filter(Boolean).join(" ")} role="status" aria-live="polite">

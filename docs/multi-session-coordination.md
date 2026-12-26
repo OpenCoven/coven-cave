@@ -73,11 +73,11 @@ Listed cheapest first.
 
 ### 1. Surface-claim file — `.claude/claims.json` ✅ IMPLEMENTED
 
-**Status:** Built as an automatic PreToolUse hook —
-`scripts/surface-claim-guard.mjs`, wired in `.claude/settings.json` (matcher
-`Edit|Write|NotebookEdit`). It removes the "nothing forces sessions to write
-claims" fragility below: claims are now a *byproduct* of editing, requiring zero
-discipline.
+The project registers both `PreToolUse` and [`SessionEnd`](https://code.claude.com/docs/en/hooks#sessionend) in `.claude/settings.json`. Both use `scripts/surface-claim-guard.mjs` and the primary checkout’s ledger, including when Claude starts in `.worktrees/<unit>`.
+
+On exit, the hook removes only the entry for the session ID supplied by Claude. It leaves other sessions and metadata intact. Merging a PR does not end a session. Existing sessions need to load the updated settings before the exit hook can run.
+
+The two hooks serialize changes with a short-lived `.claude/.claims.lock` directory and replace the ledger atomically. If a crash leaves a claim, the next tracked edit prunes it after two hours of inactivity. Elapsed time alone does not update the file. A busy lock, a malformed ledger or a redirected ledger prevents updates. A lock left after a crash requires owner investigation. Never simulate an exit, remove another session’s lock or edit the ledger to enable retirement. The branch curator still requires fresh ownership and recovery checks.
 
 On every Edit/Write, from the primary checkout or a worktree, the hook:
 - records this session's claim on the target file (keyed by `session_id`);
@@ -97,8 +97,7 @@ clobber would otherwise happen silently. Covered by
 ---
 
 A flat file recording "Session X has begun work touching surfaces Y and Z."
-Updated when a session starts a non-trivial task on a surface; cleared on
-session exit or when the task lands.
+The edit hook records the surface and the exit hook releases the session’s entry.
 
 ```jsonc
 {
