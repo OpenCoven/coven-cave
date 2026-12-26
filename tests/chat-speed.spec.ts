@@ -40,8 +40,8 @@ const TURNS = [
 ];
 type Send = { prompt?: string; sessionId?: string; modelControls?: Record<string, string> };
 
-async function openChat(page: Page, options: { chat?: string | null; thinking?: boolean; harness?: "codex" | "claude" } = {}) {
-  const { chat: opened = "one", thinking = true, harness = "codex" } = options;
+async function openChat(page: Page, options: { chat?: string | null; thinking?: boolean; harness?: "codex" | "claude"; metadata?: object } = {}) {
+  const { chat: opened = "one", thinking = true, harness = "codex", metadata } = options;
   const sends: Send[] = [];
   let model = harness === "claude" ? OPUS.id : ASTRA.id;
   await page.context().addCookies([{ name: "cave_onboarding_dismissed", value: "1", domain: "127.0.0.1", path: "/" }]);
@@ -89,7 +89,7 @@ async function openChat(page: Page, options: { chat?: string | null; thinking?: 
     else if (path === "/api/board") payload = { ok: true, cards: [] };
     else if (path === "/api/memory") payload = { ok: true, entries: [] };
     else if (path === "/api/sessions/list") payload = { ok: true, sessions: ["one", "two"].map((id) => ({ id, title: `Chat ${id}`, status: "completed", origin: "chat", project_root: project.root, harness, familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO })) };
-    else if (path.startsWith("/api/chat/conversation/")) payload = { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: "a1", createdAt: ISO, turns: TURNS } };
+    else if (path.startsWith("/api/chat/conversation/")) payload = { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: "a1", createdAt: ISO, turns: TURNS.map((turn) => turn.role === "assistant" && metadata ? { ...turn, responseMetadata: metadata } : turn) } };
     await route.fulfill({ json: payload });
   });
   await installCompletedFirstUse(page, { project, familiarIds: ["nova"], actingFamiliarId: "nova", permissionMode: "full", harness, seedWorkspaceScope: true });
@@ -118,6 +118,13 @@ async function showChips(chat: Chat) {
     await more.focus();
     await more.press("Enter");
   }
+}
+
+async function setMode(page: Page, mode: "dark" | "light") {
+  await page.evaluate((next) => {
+    document.documentElement.setAttribute("data-mode", next);
+    window.dispatchEvent(new CustomEvent("cave:theme-changed", { detail: { themeId: document.documentElement.dataset.theme, mode: next } }));
+  }, mode);
 }
 
 async function openPanel(page: Page, chat: Chat, chip: ReturnType<Page["getByRole"]>) {
@@ -190,10 +197,7 @@ test("Claude's Fast says it uses credits before it is turned on, in light and da
   const background = () => panel.evaluate((element) => getComputedStyle(element).backgroundColor);
   const backgrounds = new Set<string>();
   for (const mode of ["dark", "light"] as const) {
-    await page.evaluate((next) => {
-      document.documentElement.setAttribute("data-mode", next);
-      window.dispatchEvent(new CustomEvent("cave:theme-changed", { detail: { themeId: document.documentElement.dataset.theme, mode: next } }));
-    }, mode);
+    await setMode(page, mode);
     await expect.poll(async () => !backgrounds.has(await background()), { message: `the panel follows the ${mode} theme` }).toBe(true);
     backgrounds.add(await background());
     await use.scrollIntoViewIfNeeded();
@@ -208,6 +212,27 @@ test("Claude's Fast says it uses credits before it is turned on, in light and da
   await page.keyboard.press("Escape");
   await expect(chip).toContainText("Fast");
   expect((await send(chat, sends, "Quickly")).modelControls).toEqual({ performance: "fast-mode" });
+});
+
+test("a reply Claude couldn't run at Fast says so, and what to do", async ({ page }) => {
+  // What a real run without usage credits left: fast mode on, replied at standard.
+  const { chat } = await openChat(page, { harness: "claude", metadata: {
+    familiarId: "nova", harness: "claude", model: OPUS.id, runtime: `local:${project.root}`,
+    requestedControls: { performance: "fast-mode" }, forwardedControls: { performance: "fast-mode" },
+    claudeFast: { served: "standard", reason: "credits" },
+  } });
+  const details = chat.locator("[data-turn-run-details]").first();
+  const trigger = details.locator("button.ui-disclosure__trigger");
+  await expect(trigger).toHaveAccessibleName(/ran at Standard speed/);
+  await trigger.click();
+  const reason = details.getByText("Your Claude account is out of usage credits. Add credits to use Fast, or switch back to Standard.");
+  await expect(reason).toBeVisible();
+  await reason.scrollIntoViewIfNeeded();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "nothing spills sideways").toBe(true);
+  await setMode(page, "light");
+  await page.screenshot({ path: test.info().outputPath("claude-credits-light.png"), animations: "disabled" });
+  await setMode(page, "dark");
+  await page.screenshot({ path: test.info().outputPath("claude-credits-dark.png"), animations: "disabled" });
 });
 
 test("switching chats in the list switches speed with them", async ({ page }) => {

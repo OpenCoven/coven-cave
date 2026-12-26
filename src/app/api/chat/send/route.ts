@@ -267,7 +267,8 @@ import { hasGitHubTokenInEnv, parseConnectorIds, prepareTurnConnectors } from "@
 import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import { parseCostUsd, parseStreamJsonUsage, type TurnUsage } from "@/lib/usage-format";
-import { claudeFastModeState, type ChatResponseMetadata, type ClaudeFastModeState } from "@/lib/chat-response-metadata";
+import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
+import { claudeFastTracker } from "@/lib/claude-fast-mode";
 
 import { LegacyReasoningStreamProjection, projectLegacyAssistantText, projectLegacyToolOffsets } from "@/lib/server/legacy-reasoning-projection";
 import type { StreamEvent } from "@/lib/stream-events";
@@ -2942,8 +2943,8 @@ async function postAdmittedChat(
       // a tool dumping one huge value cannot retain unbounded route memory.
       const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 * 1024;
       let claudeWriteDenied = false;
-      // What Claude says about a turn that asked for Fast (#7104).
-      let fastModeState: ClaudeFastModeState | undefined;
+      // How a turn that asked for Claude's Fast really ran (#7104).
+      const fastTracker = forwardFastMode ? claudeFastTracker() : null;
       let claudeScopeRefused = false;
       let claudeScopeStderr = "";
       let result: {
@@ -4178,7 +4179,6 @@ async function postAdmittedChat(
               is_error?: boolean;
               total_cost_usd?: number;
               usage?: unknown;
-              fast_mode_state?: unknown;
               /** Coven's relayed harness failure reason on `result` frames. */
               error?: unknown;
               /** Claude Code's own result text; on an is_error result it is
@@ -4203,6 +4203,7 @@ async function postAdmittedChat(
                 }>;
               };
             };
+            fastTracker?.observe(ev);
             // Coven may synthesize system.init with the forwarded model before
             // launching the downstream harness. Only the validated native
             // assistant envelope below establishes its reported model.
@@ -4216,7 +4217,6 @@ async function postAdmittedChat(
               announceSession(ev.session_id);
             }
             if (ev.type === "result") {
-              if (forwardFastMode) fastModeState = claudeFastModeState(ev.fast_mode_state);
               // Claude reports a refused call as a plain error first, and names
               // it only here (#7104).
               if (binding.harness === "claude") {
@@ -6404,11 +6404,12 @@ async function postAdmittedChat(
         modelState.applicationState = application.state;
         modelState.reason = reason;
       }
-      if (fastModeState) responseMetadata.fastModeState = fastModeState;
+      const claudeFast = fastTracker?.result();
+      if (claudeFast) responseMetadata.claudeFast = claudeFast;
       // Claude can take the request and still reply at the usual speed, so Fast
-      // counts as applied only when Claude says it was on.
+      // counts as applied only when Claude says the reply ran fast.
       const { performance: appliedSpeed, ...otherAppliedControls } = appliedModelControlValues;
-      const confirmedControls = forwardFastMode && fastModeState !== "on"
+      const confirmedControls = forwardFastMode && claudeFast?.served !== "fast"
         ? otherAppliedControls
         : appliedModelControlValues;
       if (!result.is_error && Object.keys(confirmedControls).length > 0) {

@@ -6,9 +6,10 @@ import path from "node:path";
 
 // Claude's fast mode, end to end (#7104): offered only for a model Claude Code
 // lists it for and a Coven that has `--fast-mode`, sent only when picked, and
-// recorded as applied only when Claude reports it was on. The model rows and
-// `fast_mode_state` frames are constructed from the field names in Claude Code
-// 2.1.358; no real fast run has been captured.
+// recorded as applied only when Claude reports the reply ran at fast speed. The
+// "credits" frames follow a real run of Claude Code 2.1.358 on an account out of
+// usage credits: it reports fast mode on and replies at standard speed. The
+// model rows and the other frames are constructed.
 if (process.platform === "win32") {
   console.log("route-claude-fast-mode skipped on Windows (POSIX fake launcher)");
   process.exit(0);
@@ -33,10 +34,11 @@ const MODELS = [
   { value: "sonnet", resolvedModel: "claude-sonnet-5-6", displayName: "Sonnet 5.6", ...LEVELS },
 ];
 const covenHelp = path.join(home, "coven-help.txt");
-const reported = path.join(home, "fast-mode-state.txt");
+const reported = path.join(home, "fast-run.json");
 const HELP = "--model --permission --add-dir --write-scope <FILE> --speed <LEVEL> --output-format stream-json";
 await writeFile(covenHelp, `${HELP} --fast-mode`);
-await writeFile(reported, "on");
+const claudeReports = (ran: { speed?: string; state?: string; credits?: boolean }) => writeFile(reported, JSON.stringify(ran));
+await claudeReports({ speed: "fast", state: "on" });
 
 const script = `const fs = require('node:fs');
 const args = process.argv.slice(2);
@@ -61,9 +63,11 @@ if (args.includes('--input-format')) {
 if (args[0] !== 'run') process.exit(0);
 fs.appendFileSync(${JSON.stringify(log)}, JSON.stringify({ argv: args, effort: process.env.CLAUDE_CODE_EFFORT_LEVEL ?? null }) + '\\n');
 console.log(JSON.stringify({type:'system',subtype:'init',session_id:'64c936fa-736e-4218-b279-e72dd318b2da'}));
-console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic reply'}]}}));
-const state = fs.readFileSync(${JSON.stringify(reported)}, 'utf8');
-console.log(JSON.stringify({type:'result',is_error:false,...(state ? {fast_mode_state:state} : {})}));
+const ran = JSON.parse(fs.readFileSync(${JSON.stringify(reported)}, 'utf8'));
+const usage = {input_tokens:2,output_tokens:6,service_tier:'standard',...(ran.speed ? {speed:ran.speed} : {})};
+if (ran.credits) console.log(JSON.stringify({type:'system',subtype:'notification',key:'fast-mode-overage-rejected',text:'Fast mode disabled · Out of usage credits',priority:'immediate',color:'error'}));
+console.log(JSON.stringify({type:'assistant',message:{content:[{type:'text',text:'Synthetic reply'}],usage}}));
+console.log(JSON.stringify({type:'result',is_error:false,usage,...(ran.state ? {fast_mode_state:ran.state} : {})}));
 `;
 const js = path.join(bin, "coven-fixture.cjs");
 await writeFile(js, script);
@@ -134,7 +138,7 @@ assert.equal(run.argv.filter((arg) => arg === "--fast-mode").length, 1);
 assert.ok(run.argv.indexOf("--fast-mode") < run.argv.indexOf("--"), "the flag is an option, not part of the prompt");
 assert.equal(run.effort, "high");
 assert.deepEqual(fast.done?.responseMetadata?.appliedControls, { reasoning: "high", performance: "fast-mode" });
-assert.equal(fast.done?.responseMetadata?.fastModeState, "on");
+assert.deepEqual(fast.done?.responseMetadata?.claudeFast, { served: "fast" });
 
 // 4. Without a pick, and for the word older chats saved for a thinking level,
 //    nothing asks for it.
@@ -142,25 +146,31 @@ for (const modelControls of [undefined, { performance: "standard" }, { performan
   const standard = await send({ sessionId: fast.done.sessionId, modelControls });
   assert.equal(standard.done?.isError, false, standard.body);
   assert.equal((await fastRuns()).at(-1), false, JSON.stringify(modelControls));
-  assert.equal(standard.done?.responseMetadata?.fastModeState, undefined, "a turn that didn't ask has nothing to report");
+  assert.equal(standard.done?.responseMetadata?.claudeFast, undefined, "a turn that didn't ask has nothing to report");
 }
 
-// 5. Applied means Claude said so. Paused, off, or not reported is not applied.
-for (const reportedState of ["cooldown", "off", "", "bogus"]) {
-  await writeFile(reported, reportedState);
+// 5. Applied means the reply ran fast. Fast mode being "on" is not enough.
+for (const [ran, claudeFast] of [
+  [{ speed: "standard", state: "on", credits: true }, { served: "standard", reason: "credits" }],
+  [{ speed: "standard", state: "cooldown" }, { served: "standard", reason: "cooldown" }],
+  [{ speed: "standard", state: "off" }, { served: "standard", reason: "off" }],
+  [{ state: "on" }, undefined],
+]) {
+  await claudeReports(ran);
   const turn = await send({ sessionId: fast.done.sessionId, modelControls: { performance: "fast-mode" } });
   assert.equal(turn.done?.isError, false, turn.body);
+  assert.ok(turn.events.some((event) => event.kind === "assistant_chunk" && /Synthetic reply/.test(event.text)), "the reply still arrives");
   assert.equal((await fastRuns()).at(-1), true);
-  assert.equal(turn.done?.responseMetadata?.appliedControls?.performance, undefined, reportedState);
-  assert.equal(turn.done?.responseMetadata?.fastModeState, ["cooldown", "off"].includes(reportedState) ? reportedState : undefined);
+  assert.equal(turn.done?.responseMetadata?.appliedControls?.performance, undefined, JSON.stringify(ran));
+  assert.deepEqual(turn.done?.responseMetadata?.claudeFast, claudeFast, JSON.stringify(ran));
 }
 
 // 6. A saved chat keeps what Claude reported.
-await writeFile(reported, "cooldown");
+await claudeReports({ speed: "standard", state: "on", credits: true });
 const paused = await send({ modelControls: { performance: "fast-mode" } });
 const { GET: readConversation } = await import("../conversation/[id]/route.ts");
 const saved = await (await readConversation(new Request("http://localhost/api/chat/conversation/x"), { params: Promise.resolve({ id: paused.done.sessionId }) })).json();
-assert.equal(saved.conversation?.turns.at(-1)?.responseMetadata?.fastModeState, "cooldown", JSON.stringify(saved).slice(0, 400));
+assert.deepEqual(saved.conversation?.turns.at(-1)?.responseMetadata?.claudeFast, { served: "standard", reason: "credits" }, JSON.stringify(saved).slice(0, 400));
 
 // 7. A Coven without the option: Fast isn't offered, and isn't sent.
 await writeFile(covenHelp, HELP);

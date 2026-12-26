@@ -199,6 +199,7 @@ export const SUITES = {
     "src/lib/model-control-capabilities.test.ts",
     "src/lib/thinking-levels.test.ts",
     "src/lib/chat-speed.test.ts",
+    "src/lib/claude-fast-mode.test.ts",
     "src/lib/handoff-document.test.ts",
     "src/lib/handoff-deliveries.test.ts",
     "src/lib/chat-transcript-groups.test.ts",

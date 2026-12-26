@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { USAGE_LIMIT_APPLICATION_REASON } from "./chat-model-state.ts";
+import type { ClaudeFastResult } from "./claude-fast-mode.ts";
 import { responseRunDetails, runDetailsLineTexts, runDetailsSummaryText } from "./chat-run-details.ts";
 
 // #6026: the per-turn trail folds into one disclosure. Its closed line names
@@ -211,20 +212,28 @@ for (const state of ["unknown", "saved", "pending", "unsupported", "failed"] as 
 }
 
 {
-  // #7104: a Claude turn that asked for Fast says when Claude reports it ran
-  // at the usual speed, and never calls an unreported speed applied.
-  const turn = (fastModeState?: "on" | "cooldown" | "off", applied = false) => responseRunDetails({
+  // #7104: a Claude turn that asked for Fast says when the reply ran at the
+  // usual speed, and never calls an unreported speed applied.
+  const turn = (claudeFast?: ClaudeFastResult) => responseRunDetails({
     ...base,
     requestedControls: { performance: "fast-mode" },
     forwardedControls: { performance: "fast-mode" },
-    ...(applied ? { appliedControls: { performance: "fast-mode" } } : {}),
-    ...(fastModeState ? { fastModeState } : {}),
+    ...(claudeFast?.served === "fast" ? { appliedControls: { performance: "fast-mode" } } : {}),
+    ...(claudeFast ? { claudeFast } : {}),
   })!;
   const controls = (details: ReturnType<typeof turn>) => details.groups.find((group) => group.id === "controls")!.lines;
-  assert.deepEqual(controls(turn("on", true)), [{ label: "Applied", value: "speed fast" }]);
-  assert.deepEqual(controls(turn("cooldown")), [{ label: "Ran at Standard speed", value: "Claude paused Fast after a rate limit. It comes back by itself." }]);
-  assert.deepEqual(controls(turn("off")), [{ label: "Ran at Standard speed", value: "Claude didn’t use Fast for this reply. Check that your Claude account has fast mode and usage credits, or switch back to Standard." }]);
-  assert.ok(turn("cooldown").facts.includes("ran at Standard speed"), "the closed line says it");
+  assert.deepEqual(controls(turn({ served: "fast" })), [{ label: "Applied", value: "speed fast" }]);
+  for (const [reason, value] of [
+    ["credits", "Your Claude account is out of usage credits. Add credits to use Fast, or switch back to Standard."],
+    ["cooldown", "Claude paused Fast after a rate limit. It comes back by itself."],
+    ["off", "Claude had Fast turned off. Check that your Claude account has fast mode and usage credits, or switch back to Standard."],
+    [undefined, "Claude didn’t say why. Switch back to Standard if this keeps happening."],
+  ] as const) {
+    assert.deepEqual(controls(turn({ served: "standard", reason })), [{ label: "Ran at Standard speed", value }]);
+  }
+  assert.ok(turn({ served: "standard" }).facts.includes("ran at Standard speed"), "the closed line says it");
+  assert.equal(controls(turn({ served: "partly", reason: "cooldown" }))[0]!.label, "Partly ran at Standard speed");
+  assert.ok(turn({ served: "partly" }).facts.includes("partly ran at Standard speed"));
   assert.equal(controls(turn())[0]!.label, "Forwarded — not confirmed");
 }
 
