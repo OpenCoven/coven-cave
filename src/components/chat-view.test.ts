@@ -18,6 +18,7 @@ const styles = [
 const assistantTurnRule = styles.match(/\.cave-turn-assistant\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 const assistantContentRule = styles.match(/\.cave-turn-content\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 const source = [
+  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),

@@ -232,7 +232,10 @@ test("a build with local dotenv files is refused without reading or modifying th
 
 test("every trial clears the drafts the booted composer can restore (#6795)", () => {
   const namespaces = SHELL_BOOT_PERFORMANCE_PROFILE.composerDraftNamespaces;
-  const chatView = readFileSync(new URL("../src/components/chat-view.tsx", import.meta.url), "utf8");
+  const chatView = [
+    readFileSync(new URL("../src/components/chat-view.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../src/components/chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  ].join("\n");
   const chatNamespace = chatView.match(/export const DEFAULT_CHAT_COMPOSER_DRAFT_KEY = "([^"]+)"/)?.[1];
   assert.ok(chatNamespace, "the Chat composer declares its draft namespace");
   assert.ok(namespaces.includes(chatNamespace), "the profile clears the Chat composer's namespace");

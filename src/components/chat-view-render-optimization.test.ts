@@ -8,10 +8,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chatViewSource = readFileSync(
-  new URL("./chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatViewSource = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+].join("\n");
 const transcriptGroupsSource = readFileSync(
   new URL("../lib/chat-transcript-groups.ts", import.meta.url),
   "utf8",
