@@ -169,6 +169,7 @@ export type FamiliarsTomlEntry = {
   role?: string;
   description?: string;
   emoji?: string;
+  order?: string;
 };
 
 /** Reverse of `tomlString` for the escapes it writes. */
@@ -218,6 +219,7 @@ export function parseFamiliarsToml(toml: string): FamiliarsTomlEntry[] {
         role: current.role,
         description: current.description,
         emoji: current.emoji,
+        order: current.order,
       });
     }
     current = null;

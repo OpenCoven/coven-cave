@@ -252,6 +252,7 @@ id = "salem"
 display_name = "Salem"
 role = "Archivist"
 description = "Keeps the archives."
+order = "sentinel"
 
 [other-table]
 id = "not-a-familiar"
@@ -263,6 +264,7 @@ id = "not-a-familiar"
       role: "Guide",
       description: "Line one.\nLine two.",
       emoji: "ph:cat-fill",
+      order: undefined,
     },
     {
       id: "salem",
@@ -270,6 +272,7 @@ id = "not-a-familiar"
       role: "Archivist",
       description: "Keeps the archives.",
       emoji: undefined,
+      order: "sentinel",
     },
   ]);
 }

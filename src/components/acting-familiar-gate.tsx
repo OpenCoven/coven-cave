@@ -49,7 +49,7 @@ function FamiliarChoices({ eligibleFamiliars, projectName, onChoose }: Pick<Prop
         {matches.map(({ familiar, name, nameKey }) => {
           const sameName = (nameCounts.get(nameKey) ?? 0) > 1;
           const role = familiar.role?.trim() || familiar.harness?.trim();
-          const monogram = !familiar.avatarImage && !familiar.avatarImageFallback && familiar.glyph === DEFAULT_FAMILIAR_GLYPH;
+          const monogram = !familiar.avatarImage && !familiar.avatarImageFallback && !familiar.orderEmblemImage && familiar.glyph === DEFAULT_FAMILIAR_GLYPH;
           const detailId = `${listId}-${encodeURIComponent(familiar.id)}`;
           return <li key={familiar.id}>
             <button type="button" className="familiar-chooser__card focus-ring"

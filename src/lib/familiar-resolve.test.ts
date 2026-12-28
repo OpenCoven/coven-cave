@@ -164,3 +164,34 @@ console.log("familiar-resolve.test.ts: ok");
   const plain = resolveFamiliar(base, { override: { color: " oklch(0.82 0.08 20) " }, archived: false });
   assert.equal(plain.color, "oklch(0.82 0.08 20)");
 }
+
+// ── Order emblem: the default avatar (lib/familiar-orders.ts) ───────────────
+{
+  // A declared Order gives the familiar its emblem tile, normalized.
+  const r = resolveFamiliar({ ...base, order: " Builder " }, { archived: false });
+  assert.equal(r.orderEmblemImage, "/familiar-orders/builder.webp");
+  // Portraits still come first: the emblem is a separate, later source.
+  const withImage = resolveFamiliar(
+    { ...base, order: "builder", avatarUrl: "/api/familiars/cody/avatar?v=1" },
+    { archived: false },
+  );
+  assert.equal(withImage.avatarImage, "/api/familiars/cody/avatar?v=1");
+  assert.equal(withImage.orderEmblemImage, "/familiar-orders/builder.webp");
+  // A glyph picked by hand in Cave beats the default.
+  const picked = resolveFamiliar({ ...base, order: "builder" }, { glyphOverride: "ph:cat-fill", archived: false });
+  assert.equal(picked.orderEmblemImage, undefined);
+  assert.equal(picked.glyph.name, "ph:cat-fill");
+  // Unknown or missing orders fall back to the glyph chain as before.
+  assert.equal(resolveFamiliar({ ...base, order: "guardian" }, { archived: false }).orderEmblemImage, undefined);
+  assert.equal(resolveFamiliar(base, { archived: false }).orderEmblemImage, undefined);
+}
+
+// Every Order has a tile on disk.
+{
+  const { existsSync } = await import("node:fs");
+  const { FAMILIAR_ORDER_IDS, familiarOrderEmblemUrl } = await import("./familiar-orders.ts");
+  for (const order of FAMILIAR_ORDER_IDS) {
+    const file = new URL(`../../public${familiarOrderEmblemUrl(order)}`, import.meta.url);
+    assert.ok(existsSync(file), `missing emblem tile for ${order}`);
+  }
+}

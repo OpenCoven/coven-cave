@@ -2,6 +2,7 @@
 
 import { useMemo } from "react";
 import { resolveFamiliarGlyph, type FamiliarGlyph } from "./familiar-glyph.ts";
+import { familiarOrderEmblemUrl, normalizeFamiliarOrder } from "./familiar-orders.ts";
 import { applyFamiliarOrder, useFamiliarOrder } from "./cave-familiar-order.ts";
 import { useFamiliarOverrides, type FamiliarOverride } from "./cave-familiar-overrides.ts";
 import { useFamiliarImages, type FamiliarImage } from "./cave-familiar-images.ts";
@@ -29,6 +30,13 @@ export type ResolvedFamiliar = Omit<Familiar, "display_name" | "role"> & {
    * only one source exists.
    */
   avatarImageFallback?: string;
+  /**
+   * The Order's emblem tile (`/familiar-orders/<order>.webp`): the DEFAULT
+   * avatar, tried after the familiar's own portraits and before any glyph.
+   * Undefined when the familiar has no known Order, or when someone picked a
+   * glyph for it in Cave (a deliberate choice beats a default).
+   */
+  orderEmblemImage?: string;
   /** Resolved glyph for fallback rendering when no image is set. */
   glyph: FamiliarGlyph;
   archived: boolean;
@@ -83,6 +91,13 @@ export function normalizeFamiliarColor(color: string | null | undefined): string
   return LEGACY_COLOR_ALIASES[trimmed] ?? trimmed;
 }
 
+/** The Order emblem default, unless a glyph was picked by hand in Cave. */
+export function orderEmblemFor(order: string | undefined, glyphOverride: string | undefined): string | undefined {
+  if (glyphOverride?.trim()) return undefined;
+  const known = normalizeFamiliarOrder(order);
+  return known ? familiarOrderEmblemUrl(known) : undefined;
+}
+
 export function resolveFamiliar(base: Familiar, ctx: ResolveContext): ResolvedFamiliar {
   const ov = ctx.override ?? {};
   const glyphOverrides = ctx.glyphOverride ? { [base.id]: ctx.glyphOverride } : {};
@@ -97,6 +112,7 @@ export function resolveFamiliar(base: Familiar, ctx: ResolveContext): ResolvedFa
     // Rank the two portrait stores by recency, retaining the other source as
     // the fallback so a failed image never skips straight to the glyph.
     ...orderAvatarSources(base.avatarUrl, ctx.image),
+    orderEmblemImage: orderEmblemFor(base.order, ctx.glyphOverride),
     glyph: resolveFamiliarGlyph(
       { id: base.id, icon: base.icon, emoji: base.emoji, role: ov.role ?? base.role },
       glyphOverrides,
