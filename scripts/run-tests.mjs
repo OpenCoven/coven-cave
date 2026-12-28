@@ -974,6 +974,7 @@ export const SUITES = {
     "src/lib/chat-browse-scope.test.ts",
     "src/components/chat-context-navigation.test.ts",
     "src/lib/chat-transcript-window.test.ts",
+    "src/lib/chat-reading-place.test.ts",
     "src/lib/chat-transcript-load.test.ts",
     "src/lib/chat/history-load.test.ts",
     "src/lib/chat/history-sources.test.ts",

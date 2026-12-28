@@ -189,6 +189,13 @@ import {
   chatTranscriptWindowForTurn,
   pageChatTranscriptWindow,
 } from "@/lib/chat-transcript-window";
+import {
+  forgetReadingPlace,
+  readReadingPlace,
+  resolveReadingTurn,
+  saveReadingPlace,
+  type ReadingPlace,
+} from "@/lib/chat-reading-place";
 import { generateChatTitle } from "@/lib/chat-title-generation";
 import { defaultChatTitleForSession } from "@/lib/cave-chat-titles";
 import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
@@ -1577,6 +1584,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return resolveActivePath(turns, activeLeafId) as Turn[];
   }, [turns, activeLeafId]);
   const { groupedTurns, turnIndexMap } = useMemo(() => groupTranscriptTurns(activePath), [activePath]);
+  const activePathRef = useRef(activePath);
+  useLayoutEffect(() => {
+    activePathRef.current = activePath;
+  });
   const transcriptGroupCountRef = useRef(groupedTurns.length);
   useLayoutEffect(() => {
     transcriptGroupCountRef.current = groupedTurns.length;
@@ -1624,7 +1635,25 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const expandAnchorRef = useRef<number | null>(null);
   const pageDirectionRef = useRef<-1 | 1 | null>(null);
   const releasedScrollAnchorRef = useRef<{ turnId: string | null; node: HTMLElement | null; top: number } | null>(null);
+  // Where that anchor sat in the viewport and the branch, for leaving the chat (#6069).
+  const readingAnchorRef = useRef<{ turnId: string; index: number; offset: number } | null>(null);
   const releasedAnchorFrameRef = useRef<number | null>(null);
+  // The reading place being returned to after a chat switch (#6069). It is held
+  // while late layout settles, until the person scrolls, presses or types.
+  const [returningPlace, setReturningPlace] = useState<ReadingPlace | null>(null);
+  const returningPlaceRef = useRef<{ place: ReadingPlace; turnId: string | null; framesLeft: number } | null>(null);
+  const holdReturningPlace = useCallback((): "missing" | "short" | "there" => {
+    const scroller = scrollRef.current;
+    const returning = returningPlaceRef.current;
+    if (!scroller || !returning?.turnId) return "missing";
+    const node = scroller.querySelector<HTMLElement>(`[data-turn-id="${CSS.escape(returning.turnId)}"]`);
+    if (!node) return "missing";
+    const drift = () => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - returning.place.offset;
+    const before = drift();
+    if (Math.abs(before) < 0.5) return "there";
+    scroller.scrollTop += before;
+    return Math.abs(drift()) < 1.5 ? "there" : "short";
+  }, []);
   const captureReleasedScrollAnchor = useCallback(() => {
     const scroller = scrollRef.current;
     if (!scroller) {
@@ -1643,13 +1672,31 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     releasedScrollAnchorRef.current = candidate
       ? { turnId: candidate.dataset.turnId ?? null, node: candidate, top: candidate.getBoundingClientRect().top }
       : null;
+    const turnId = candidate?.dataset.turnId;
+    readingAnchorRef.current = candidate && turnId
+      ? {
+          turnId,
+          index: activePathRef.current.findIndex((turn) => turn.id === turnId),
+          offset: candidate.getBoundingClientRect().top - viewport.top,
+        }
+      : null;
   }, []);
   const restoreReleasedScrollAnchor = useCallback(() => {
     if (followingRef.current) return;
     if (releasedAnchorFrameRef.current !== null) return;
-    releasedAnchorFrameRef.current = requestAnimationFrame(() => {
+    const restore = () => {
       releasedAnchorFrameRef.current = null;
       if (followingRef.current) return;
+      const returning = returningPlaceRef.current;
+      if (returning) {
+        // A message mounts before its text, so the page can be too short to
+        // reach the place. Its text can also land within one frame and match
+        // the last chat's height, which reports no resize: look again.
+        if (holdReturningPlace() === "short" && returning.framesLeft-- > 0) {
+          releasedAnchorFrameRef.current = requestAnimationFrame(restore);
+        }
+        return;
+      }
       const scroller = scrollRef.current;
       const anchor = releasedScrollAnchorRef.current;
       if (!scroller || !anchor) {
@@ -1669,11 +1716,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       const delta = anchoredNode.getBoundingClientRect().top - anchor.top;
       if (Math.abs(delta) >= 0.5) scroller.scrollTop += delta;
       captureReleasedScrollAnchor();
-    });
-  }, [captureReleasedScrollAnchor]);
+    };
+    releasedAnchorFrameRef.current = requestAnimationFrame(restore);
+  }, [captureReleasedScrollAnchor, holdReturningPlace]);
   const updateFollowing = useCallback((next: boolean) => {
     followingRef.current = next;
     setFollowing(next);
+    returningPlaceRef.current = null;
     if (next) {
       setTranscriptWindowStart(null);
       setNewResponseContent(false);
@@ -2580,6 +2629,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       // stream follow-pin (CHAT-D10-01) so the next SSE chunk doesn't yank
       // the reader back to the bottom.
       if (followingRef.current) updateFollowing(false);
+      returningPlaceRef.current = null;
       expandAnchorRef.current = null;
       pageDirectionRef.current = null;
       setFoldOpen(true);
@@ -3213,6 +3263,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const activeAssistantSource = activeAssistantResponse.source;
 
   useEffect(() => {
+    // Until a returning reader's place is back, what loads is not news.
+    if (returningPlaceRef.current && !returningPlaceRef.current.turnId) return;
     const turnChanged = observedAssistantTurnIdRef.current !== activeAssistantTurnId;
     const sourceChanged = observedAssistantSourceRef.current !== activeAssistantSource;
     observedAssistantTurnIdRef.current = activeAssistantTurnId;
@@ -3484,6 +3536,81 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     releasedScrollAnchorRef.current = null;
   }, [sessionId, updateFollowing]);
 
+  // Unless the person was reading further up when they left this chat (#6069).
+  useEffect(() => {
+    const place = readReadingPlace(sessionId);
+    setReturningPlace(place);
+    if (place) {
+      followingRef.current = false;
+      setFollowing(false);
+      setFoldOpen(place.foldOpen);
+      returningPlaceRef.current = { place, turnId: null, framesLeft: 120 };
+    }
+  }, [sessionId]);
+
+  // Leaving a chat saves the place, or clears it when following the newest
+  // message. A chat left before its place was back keeps the one it had. The
+  // anchor was measured while the old transcript was still on screen.
+  useEffect(() => {
+    if (!sessionId) return;
+    return () => {
+      const returning = returningPlaceRef.current;
+      if (returning && !returning.turnId) return;
+      const anchor = readingAnchorRef.current;
+      if (followingRef.current) forgetReadingPlace(sessionId);
+      else if (!returning && anchor) {
+        saveReadingPlace(sessionId, {
+          ...anchor,
+          foldOpen: foldOpenRef.current,
+          seenTurnId: observedAssistantTurnIdRef.current,
+          seenLength: observedAssistantSourceRef.current.length,
+        });
+      }
+    };
+  }, [sessionId]);
+
+  // Return to the saved place as soon as its message is loaded, before paint.
+  useLayoutEffect(() => {
+    const returning = returningPlaceRef.current;
+    if (!returning || returning.place !== returningPlace || returning.turnId || currentSessionRef.current !== sessionId) return;
+    const failed = historyState === "missing" || historyState === "denied" || historyState === "error";
+    const loaded = (historyState === "loaded" || historyState === "offline") && activePath.length > 0;
+    const turnId = resolveReadingTurn(returning.place, activePath, failed || loaded);
+    if (turnId === undefined) return;
+    const target = turnId ? chatTranscriptWindowForTurn(groupedTurns, turnId, transcriptWindowStart) : null;
+    if (!turnId || !target) {
+      updateFollowing(true);
+      schedulePin();
+      return;
+    }
+    if (target.start !== transcriptWindowStart) {
+      setTranscriptWindowStart(target.start);
+      return;
+    }
+    returning.turnId = turnId;
+    if (holdReturningPlace() === "missing") {
+      updateFollowing(true);
+      schedulePin();
+      return;
+    }
+    restoreReleasedScrollAnchor();
+    observedAssistantTurnIdRef.current = returning.place.seenTurnId;
+    observedAssistantSourceRef.current =
+      activeAssistantSource.length === returning.place.seenLength ? activeAssistantSource : "";
+  }, [activeAssistantSource, activePath, groupedTurns, historyState, holdReturningPlace, restoreReleasedScrollAnchor, returningPlace, schedulePin, sessionId, transcriptWindowStart, updateFollowing]);
+
+  // The person takes over with any input; the ordinary anchor holds from there.
+  useEffect(() => {
+    const takeOver = () => {
+      if (!returningPlaceRef.current?.turnId) return;
+      returningPlaceRef.current = null;
+      captureReleasedScrollAnchor();
+    };
+    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    for (const input of inputs) window.addEventListener(input, takeOver, { capture: true, passive: true });
+    return () => { for (const input of inputs) window.removeEventListener(input, takeOver, { capture: true }); };
+  }, [captureReleasedScrollAnchor]);
+
   useEffect(() => {
     const el = scrollRef.current;
     if (el) return observeScrollRelease(el, followingRef, () => updateFollowing(false));
@@ -3497,6 +3624,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (!el) return;
     const onScroll = () => {
       if (followingRef.current) return;
+      if (returningPlaceRef.current) return;
       captureReleasedScrollAnchor();
       const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
       const mountedWindow = chatTranscriptWindow(
