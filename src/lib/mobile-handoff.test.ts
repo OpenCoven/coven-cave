@@ -1195,10 +1195,16 @@ const signingKey = ["handoff", "mobile", "key"].join("-");
     "/Users/coven/.coven/cave/tailscale-serve-ownership.lock",
     "Node and Rust share one deterministic machine-wide lock path",
   );
-  const rustReachability = readFileSync(
-    new URL("../../src-tauri/src/desktop_reachability.rs", import.meta.url),
-    "utf8",
-  );
+  const rustReachability = [
+    "mod.rs",
+    "tailscale.rs",
+    "launch_agent.rs",
+    "process.rs",
+    "daemon.rs",
+    "tests.rs",
+  ]
+    .map((file) => readFileSync(new URL(`../../src-tauri/src/desktop_reachability/${file}`, import.meta.url), "utf8"))
+    .join("\n");
   const typescriptHandoff = readFileSync(new URL("./mobile-handoff.ts", import.meta.url), "utf8");
   assert.match(
     typescriptHandoff,

@@ -4,7 +4,10 @@ import { readFile } from "node:fs/promises";
 import { formatAttachmentBytes } from "../lib/chat-attachments.ts";
 
 const cards = await readFile(new URL("./chat-attachment-cards.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const readerStyles = await readFile(new URL("../styles/chat-attachment-reader.css", import.meta.url), "utf8");
 
 assert.match(cards, /export \{ formatAttachmentBytes \}/, "Chat attachments expose the shared display formatter");
@@ -39,7 +42,8 @@ assert.match(readerStyles, /\.document-reader__column a\s*\{\s*text-decoration:\
 assert.match(cards, /export function AttachmentList/, "attachment chips have a dedicated presentation component");
 assert.match(cards, /export function InlineImageAttachments/, "familiar-produced images have an inline presentation component");
 assert.match(cards, /export function AttachmentThumb/, "staged attachments have a chip-sized preview component");
-assert.match(chatView, /import \{[^}]*\bAttachmentList\b[^}]*\bAttachmentThumb\b[^}]*\bInlineImageAttachments\b[^}]*\bformatAttachmentBytes\b[^}]*\bisInlineImageAttachment\b[^}]*\} from "\.\/chat-attachment-cards"/, "ChatView consumes the attachment presentation boundary");
+assert.match(chatView, /import \{[^}]*\bAttachmentThumb\b[^}]*\bformatAttachmentBytes\b[^}]*\} from "\.\/chat-attachment-cards"/, "ChatView composer consumes AttachmentThumb and formatAttachmentBytes");
+assert.match(chatView, /import \{[^}]*\bAttachmentList\b[^}]*\bInlineImageAttachments\b[^}]*\bisInlineImageAttachment\b[^}]*\} from "\.\.\/chat-attachment-cards"/, "ChatTranscript consumes AttachmentList, InlineImageAttachments, and isInlineImageAttachment");
 
 // Both transcript paths — the turn you sent and the turn a familiar produced —
 // render images as images and keep the chip list for everything that has no

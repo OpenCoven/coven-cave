@@ -16,7 +16,14 @@ const [
   server,
   copilotFlow,
 ] = await Promise.all([
-  read("../src-tauri/src/desktop_reachability.rs"),
+  Promise.all([
+    read("../src-tauri/src/desktop_reachability/mod.rs"),
+    read("../src-tauri/src/desktop_reachability/tailscale.rs"),
+    read("../src-tauri/src/desktop_reachability/launch_agent.rs"),
+    read("../src-tauri/src/desktop_reachability/process.rs"),
+    read("../src-tauri/src/desktop_reachability/daemon.rs"),
+    read("../src-tauri/src/desktop_reachability/tests.rs"),
+  ]).then((parts) => parts.join("\n")),
   read("../src-tauri/src/tauri_setup.rs"),
   read("../src-tauri/src/sidecar_startup.rs"),
   read("../src-tauri/src/sidecar_lifecycle.rs"),
