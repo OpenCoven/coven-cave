@@ -199,6 +199,7 @@ import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
 import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
 import {
+  CLAUDE_SCOPE_LIMITS,
   buildClaudeWriteScope,
   ClaudeAuthorityRootError,
   loadClaudeFamiliarMcpServers,
@@ -1967,6 +1968,11 @@ async function postAdmittedChat(
         // the familiar is told so (#6824). Nothing passed to Codex changes.
         ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
           ? { runtimeLimits: [CODEX_SANDBOX_BOUNDARY] }
+          : {}),
+        // Claude's scoped launch blocks writes but may not block reads, and the
+        // familiar is told which is which (OpenCoven/coven#2311).
+        ...(binding.harness === "claude" && body.permissionMode !== "read"
+          ? { runtimeLimits: [...CLAUDE_SCOPE_LIMITS] }
           : {}),
       };
   // Boundary sentinel: watches the harness's streamed tool calls for paths

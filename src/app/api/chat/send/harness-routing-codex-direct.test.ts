@@ -309,6 +309,8 @@ try {
   // so the familiar stops after one refusal and names the setting.
   const { CODEX_SANDBOX_BOUNDARY } = await import("@/lib/chat-refusal");
   assert.ok(execRun[execRun.length - 1].includes(`- ${CODEX_SANDBOX_BOUNDARY}`), "the Codex boundary names its own sandbox");
+  const { CLAUDE_SCOPE_LIMITS } = await import("@/lib/claude-write-scope");
+  assert.ok(CLAUDE_SCOPE_LIMITS.every((limit) => !execRun[execRun.length - 1].includes(limit)), "Codex isn't told about Claude's sandbox");
   // The fixture's declined command is that sandbox. The card names it, with
   // the project, and never the command (#6356).
   const sandboxErrors = events.filter((event) => event.kind === "error");

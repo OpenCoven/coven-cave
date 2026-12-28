@@ -48,6 +48,7 @@ for (const name of ["coven", "claude"]) {
   if (name === "coven") process.env.COVEN_BIN = file;
 }
 const { saveConfig } = await import("@/lib/cave-config");
+const { CLAUDE_SCOPE_LIMITS } = await import("@/lib/claude-write-scope");
 const { createProject } = await import("@/lib/cave-projects");
 const { grantProjectToFamiliar, revokeProjectFromFamiliar } = await import("@/lib/project-permissions");
 const { POST } = await import("./route.ts");
@@ -104,6 +105,9 @@ if (noPermission) {
   assert.equal(launches[0].argv[launches[0].argv.indexOf("--permission")+1],"read-only");
   assert.match(launches[0].argv.at(-1), /Effective access for this turn: Read-only/, "explicit Explore receives the truthful runtime boundary");
   assert.match(launches[0].argv.at(-1), /Do not edit, create, delete, commit, or push/, "the preamble does not promise execution in Explore");
+  for (const limit of CLAUDE_SCOPE_LIMITS) {
+    assert.ok(!launches[0].argv.at(-1).includes(limit), "Explore doesn't run in the scoped write sandbox, so it can't claim its limits");
+  }
   const buildAgain = await send({sessionId:explore.done.sessionId,allowReadOnlyFallback:true});
   assert.equal(buildAgain.done?.isError,true,buildAgain.body);
   assert.ok(buildAgain.events.some(e=>e.kind === "error" && e.code === "scoped_write_unavailable"),buildAgain.body);
@@ -118,6 +122,10 @@ if (noPermission) {
   assert.ok(!first.events.some(e=>e.kind==="progress"&&e.id==="runtime-write-scope-read-only"),first.body);
   assert.ok(scope,"the real route must forward a separate scope document");
   assert.doesNotMatch(launches[0].argv.at(-1),/Effective access for this turn: Read-only/);
+  // OpenCoven/coven#2311: the boundary says which limits are enforced and which are only asked for.
+  for (const limit of CLAUDE_SCOPE_LIMITS) {
+    assert.ok(launches[0].argv.at(-1).split("\n").includes(`- ${limit}`), launches[0].argv.at(-1));
+  }
   const authorityDirectory = path.dirname(launches[0].scopeFile);
   assert.equal(path.dirname(authorityDirectory),await realpath(path.join(process.env.COVEN_CAVE_HOME,"claude-authority")),"authority files live under Cave's home, not temp");
   assert.ok(scope.protectedRoots.includes(authorityDirectory),"a launch denies its own authority directory to its own sandbox");

@@ -6,7 +6,7 @@ import * as nodeFs from "node:fs/promises";
 import { mkdtemp, mkdir, lstat, readFile, readdir, rename, rm, symlink, access, writeFile, realpath } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
-import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, retireAbandonedClaudeAuthorityFiles, countClaudeWriteDenials, claudeWriteScopeRefusal } from "./claude-write-scope.ts";
+import { buildClaudeWriteScope, ClaudeAuthorityRootError, loadClaudeFamiliarMcpServers, prepareClaudeWriteScopeFile, retireAbandonedClaudeAuthorityFiles, countClaudeWriteDenials, claudeWriteScopeRefusal, CLAUDE_SCOPE_LIMITS } from "./claude-write-scope.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "cave-write-scope-test-"));
 const caveHomeForTest = path.join(root, "cave");
@@ -436,5 +436,22 @@ await retireAbandonedClaudeAuthorityFiles();
 await assert.rejects(access(startupAbandoned));
 await sweeping.assertIntact();
 await sweeping.dispose();
+
+// OpenCoven/coven#2311: the boundary keeps enforced limits apart from requests.
+// Only writes are blocked on every supported Coven, so reads must never be
+// described as blocked, and a command that works must not read as permission.
+{
+  const [enforced, requested, refused, ...rest] = CLAUDE_SCOPE_LIMITS;
+  assert.equal(rest.length, 0);
+  assert.match(enforced, /^Enforced: .*writ/);
+  assert.match(enforced, /paths or commands the owner has exempted/, "an exempted command runs outside the sandbox");
+  assert.doesNotMatch(enforced, /read(ing)? files|reads/, "the enforced line promises nothing about reads");
+  assert.match(requested, /^Not guaranteed by the sandbox: .*reading/);
+  assert.match(requested, /depends on the installed Coven version/);
+  assert.match(requested, /isn’t permission/);
+  assert.match(requested, /worktree/, "the folder that was opened by mistake in #2311");
+  assert.match(refused, /don’t try another way/);
+  for (const limit of CLAUDE_SCOPE_LIMITS) assert.ok(!limit.includes("\n"), "one boundary line each");
+}
 await rm(root, { recursive: true, force: true });
 console.log("claude-write-scope.test.ts: ok");
