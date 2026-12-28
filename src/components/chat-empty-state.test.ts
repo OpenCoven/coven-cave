@@ -9,7 +9,10 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
 const emptyState = readFileSync(new URL("./chat-empty-state.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const styles = ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"]
   .map((sheet) => readFileSync(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"))
   .join("\n");
