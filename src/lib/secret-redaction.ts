@@ -67,6 +67,184 @@ export function redactSecretText(text: string, knownSecrets: readonly string[] =
   return redactSecretTextPlain(text);
 }
 
+const MAX_CARRIED_KEY_LENGTH = 128;
+// No credential token or URL password contains these characters unescaped.
+const TOKEN_BOUNDARY_PATTERN = /[\s"'`<>]/g;
+
+/**
+ * Drop the start of a long text without losing track of a secret in progress.
+ *
+ * Cutting between a label and its value would leave the rest of the value
+ * looking like ordinary text. When the cut lands inside a secret, the returned
+ * text starts with a short stand-in for what was dropped (the label and any
+ * open quotes or brackets), so redactSecretText still hides the remainder and
+ * stops where the value really ends.
+ *
+ * `midToken` reports that the text starts inside an unbroken token whose
+ * beginning, and so whose kind, is unknown. Use redactMidTokenText to display it.
+ */
+export function dropSecretTextStart(
+  text: string,
+  start: number,
+): { text: string; midToken: boolean } {
+  // Move the cut past the token it lands in, so no unlabelled part is left.
+  TOKEN_BOUNDARY_PATTERN.lastIndex = Math.max(0, start - 1);
+  const boundary = TOKEN_BOUNDARY_PATTERN.exec(text)?.index;
+  const cut = boundary ?? start;
+
+  let index = 0;
+  while (index < cut) {
+    const assignment = readAssignment(text, index);
+    if (!assignment) {
+      index += 1;
+      continue;
+    }
+    if (!isSecretKey(assignment.key)) {
+      index = assignment.keyEnd;
+      continue;
+    }
+    const valueEnd = scanAssignmentValue(
+      text,
+      assignment.valueStart,
+      assignment.key,
+      assignment.separator,
+    );
+    if (valueEnd > cut || valueEnd >= text.length) {
+      return { text: carrySecretAssignment(text, assignment, cut), midToken: false };
+    }
+    index = Math.max(assignment.keyEnd, valueEnd);
+  }
+  if (boundary === undefined) return { text: text.slice(start), midToken: true };
+
+  // "Bearer <token>" and "KEY   =" can be separated by whitespace. The word
+  // before the gap may be the end of an unknown token, so carry its meaning only.
+  const before = text.slice(0, boundary).trimEnd();
+  const rest = text.slice(boundary);
+  const label = secretLabelAtEnd(before.slice(-MAX_CARRIED_KEY_LENGTH));
+  if (label && (label === "Bearer" || /^\s*(?:[=:]|$)/.test(rest))) {
+    return { text: `${label} ${rest.trimStart()}`, midToken: false };
+  }
+  return { text: rest, midToken: false };
+}
+
+/**
+ * Redact the recognisable tokens that have fully arrived. redactSecretText does
+ * this before it reads labels, so a cut has to see the same text.
+ */
+export function redactArrivedSecretTokens(text: string): string {
+  let lastToken = text.length;
+  while (lastToken > 0 && !hasTokenBoundary(text[lastToken - 1]!)) lastToken -= 1;
+  // "Bearer" belongs to the token after it, not to a token it is joined to.
+  const arrived = text.slice(0, lastToken).trimEnd();
+  if (secretLabelAtEnd(arrived.slice(-MAX_CARRIED_KEY_LENGTH)) === "Bearer") {
+    lastToken = arrived.length - "Bearer".length;
+  }
+  return redactSecretTokens(text.slice(0, lastToken)) + text.slice(lastToken);
+}
+
+/** Redact a text that dropSecretTextStart reported as starting mid-token. */
+export function redactMidTokenText(text: string): string {
+  TOKEN_BOUNDARY_PATTERN.lastIndex = 0;
+  const end = TOKEN_BOUNDARY_PATTERN.exec(text)?.index ?? text.length;
+  // The token can end in the label of a secret that follows it.
+  for (let index = 0; index < end; index += 1) {
+    const assignment = readAssignment(text, index);
+    if (!assignment || assignment.keyEnd > end) continue;
+    if (isSecretKey(assignment.key)) {
+      const carried = carrySecretAssignment(text, assignment, assignment.valueStart);
+      return `${REDACTED_SECRET} ${redactSecretTextPlain(carried)}`;
+    }
+    index = assignment.keyEnd - 1;
+  }
+  const label = secretLabelAtEnd(text.slice(Math.max(0, end - MAX_CARRIED_KEY_LENGTH), end));
+  const rest = text.slice(end);
+  return label === "Bearer"
+    ? `${REDACTED_SECRET} ${redactSecretTextPlain(`${label}${rest}`)}`
+    : `${REDACTED_SECRET}${redactSecretTextPlain(rest)}`;
+}
+
+/** What the last word of a text would label, without repeating the word. */
+function secretLabelAtEnd(text: string): string | undefined {
+  if (/\bBearer$/i.test(text)) return "Bearer";
+  const key = /([A-Za-z0-9_-]+)["']?$/.exec(text)?.[1];
+  if (!key || !isSecretKey(key)) return undefined;
+  return isAuthorizationKey(key) ? "authorization" : "secret";
+}
+
+function hasTokenBoundary(text: string): boolean {
+  return /[\s"'`<>]/.test(text);
+}
+
+/** The rest of a secret value, behind a label and openers that keep it hidden. */
+function carrySecretAssignment(text: string, assignment: Assignment, start: number): string {
+  const { key, separator, valueStart } = assignment;
+  const authorization = isAuthorizationKey(key);
+  // The key itself can be joined to an unknown token, so it is not repeated.
+  const label = authorization ? "authorization" : "secret";
+  const first = text[valueStart];
+  // Nothing of the value has arrived, so its form is still unknown.
+  if (!first) return `${label}${separator} `;
+  if (separator === ":" && (authorization || !"\"'`{[".includes(first))) {
+    // The "x" keeps a quote or bracket at the cut from starting a new value.
+    return `${label}: x${text.slice(Math.max(start, valueStart))}`;
+  }
+  // Digest is the widest authorization form: it hides every parameter up to
+  // the end of the line, so it also covers the narrower ones.
+  const open = readOpenValue(text, valueStart, start, authorization);
+  return `${label}${separator}${authorization ? "Digest " : ""}${open.openers}${text.slice(open.index)}`;
+}
+
+/**
+ * The unclosed quotes and brackets of a secret value at the first safe cut.
+ * Nesting that is malformed or too deep hides everything after it, exactly as
+ * scanAssignmentValue does, so its last character is carried to keep it so.
+ */
+function readOpenValue(
+  text: string,
+  valueStart: number,
+  start: number,
+  authorization: boolean,
+): { openers: string; index: number } {
+  const stack: string[] = [];
+  const endless = (last: string) => ({ openers: stack.join("") + last, index: start });
+  let index = valueStart;
+  while (index < start) {
+    const char = text[index]!;
+    const inside = stack.at(-1);
+    if (char === "\\") {
+      index += 2;
+      continue;
+    }
+    if (inside === '"' || inside === "'" || inside === "`") {
+      if (char === inside) stack.pop();
+      index += 1;
+      continue;
+    }
+    const balanced = inside === "{" || inside === "[";
+    const substitution = inside === "$(" || inside === "(";
+    if (char === '"' || char === "'" || (char === "`" && !balanced)) {
+      stack.push(char);
+    } else if (!authorization && (char === "{" || char === "[") && !substitution) {
+      if (stack.length >= MAX_ASSIGNMENT_NESTING) return endless(char);
+      stack.push(char);
+    } else if (!authorization && char === "$" && text[index + 1] === "(" && !balanced) {
+      if (stack.length >= MAX_ASSIGNMENT_NESTING) return endless("$(");
+      stack.push("$(");
+      index += 1;
+    } else if (char === "(" && substitution) {
+      if (stack.length >= MAX_ASSIGNMENT_NESTING) return endless("(");
+      stack.push("(");
+    } else if (char === ")" && substitution) {
+      stack.pop();
+    } else if ((char === "}" || char === "]") && balanced) {
+      if ((inside === "{" ? "}" : "]") !== char) return endless(char);
+      stack.pop();
+    }
+    index += 1;
+  }
+  return { openers: stack.join(""), index };
+}
+
 /**
  * Detects actual credential material without comparing against redacted output,
  * which may serialize otherwise safe JSON or authorization documentation.
@@ -221,8 +399,13 @@ function isSingleTokenAuthorizationCredential(value: string): boolean {
 }
 
 function redactSecretTextPlain(text: string): string {
-  let next = text;
-  next = redactUrlParameters(next);
+  const next = redactSecretAssignments(redactSecretTokens(text));
+  return next.replace(/\b(https?:\/\/[^:/\s]+:)[^@\s/]+(@)/gi, `$1${REDACTED_SECRET}$2`);
+}
+
+/** Redact credentials that are recognisable without a label. */
+function redactSecretTokens(text: string): string {
+  let next = redactUrlParameters(text);
   for (const pattern of WHOLE_SECRET_PATTERNS) {
     next = next.replace(pattern, REDACTED_SECRET);
   }
@@ -230,13 +413,10 @@ function redactSecretTextPlain(text: string): string {
     GENERIC_BASE64_SECRET_PATTERN,
     REDACTED_SECRET,
   );
-  next = next.replace(
+  return next.replace(
     /([?&](?:access_token|api_key|auth|password|secret|token)=)[^&#\s]+/gi,
     `$1${REDACTED_SECRET}`,
   );
-  next = redactSecretAssignments(next);
-  next = next.replace(/\b(https?:\/\/[^:/\s]+:)[^@\s/]+(@)/gi, `$1${REDACTED_SECRET}$2`);
-  return next;
 }
 
 function containsSecretUrlParameter(text: string): boolean {
