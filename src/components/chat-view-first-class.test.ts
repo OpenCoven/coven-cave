@@ -132,7 +132,7 @@ assert.match(
 
 assert.match(
   source,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*response=\{\{[\s\S]*hostValue:\s*composerHostValue[\s\S]*className="cave-composer-edge-actions">\s*\{isMobile \? composerActionsMenu : null\}/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*response=\{\{[\s\S]*hostValue:\s*composerHostValue[\s\S]*className="cave-composer-edge-actions">\s*\{composerOnEdge \? composerActionsMenu : null\}/,
   "Composer builds the grouped Tools menu once: on the edge for narrow layouts, in the action cluster on desktop (#5954)",
 );
 
