@@ -1,0 +1,239 @@
+{
+  "candidate": {
+    "version": "0.5.28",
+    "tag": "v0.5.28",
+    "commit": "8323d9613079055a87fb97d735c5c0faf49730af"
+  },
+  "artifacts": [
+    {
+      "name": "CovenCave-v0.5.28-aarch64.dmg",
+      "sha256": "1d12442e43bfe857f08a03a347170cad80672b974824dd4f9e533c1e2d12f610"
+    },
+    {
+      "name": "CovenCave_0.5.28_amd64.AppImage",
+      "sha256": "b93b130909dfc642fcc8954f241daa3bbffae4873340baf6292b75e587e50564"
+    },
+    {
+      "name": "CovenCave_0.5.28_x64_en-US.msi",
+      "sha256": "419cb448c7c926af34d8204a2a4acba35e289eb17d3174c45ccd195499074451"
+    },
+    {
+      "name": "Coven.Chat_0.1.12_aarch64.dmg",
+      "sha256": "88a922d901fa65449a3f3c5ed595555fda07500b6c9376285a39421c87bc16a4"
+    },
+    {
+      "name": "Coven.Chat_0.1.12_amd64.deb",
+      "sha256": "5d11fc76c939a83469f54d58f841e2525b5a05ab0b1de6de364fa4345156f1ae"
+    },
+    {
+      "name": "Coven.Chat_0.1.12_x64_en-US.msi",
+      "sha256": "aad1c4163b13cc2418dcfd0a7a2223f8837d5fad7bc710aebb95c3c08a388338"
+    }
+  ],
+  "runs": [
+    {
+      "os": "macos",
+      "osVersion": "macOS 27.2.1 (26B131), arm64, VM",
+      "caveVersion": "0.5.28",
+      "chatVersion": "0.1.12",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "On a VM copy with Cave 0.5.23, checked the published checksum, signature and notarization, installed the DMG and opened the app normally."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Checked the published checksum, signature and notarization, replaced Chat 0.1.5 with 0.1.12 and opened it normally."
+        },
+        "runtime-setup": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Cave first showed Coven's version as unreadable (#7282). Check tools cleared that, and Cave updated Coven 0.5.2 to 0.5.3 and restarted it. Update Coven in Chat then worked; the engine became 0.9.4."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Replies came from a free local model (gpt-oss:20b) through a credential made for this test, not from a paid provider. No saved provider account was used."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The familiar Birch and its earlier conversation appeared."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a message in the earlier conversation and got cedar as a separate reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The model endpoint returned HTTP 503. The message failed and its text stayed in the message box. With the endpoint back, one resend got the reply fir."
+        },
+        "restart-history": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Quit and reopened both apps. The conversation was there, and the familiar repeated its last word, fir."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the 21-byte attachment sent before the upgrade and read cave-4781-attachment. Sent a new 47-byte file through the system file picker; the familiar read LARCH from it. Reopened the new file after restarting Chat."
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Asked the familiar to create cave-7235-test.txt in its own disposable workspace and read it back. Chat showed two tool calls and replied hazel. The file on disk contained hazel. One of the two tool calls was marked in red although the file was correct."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the chat and it left the list. Turned on Show archived chats, opened it, chose Restore chat, then sent a message and got elm."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Large text stayed selected. All 16 chat and attachment files saved before the upgrade were unchanged. This was an installer replacement, not the in-app updater."
+        }
+      }
+    },
+    {
+      "os": "windows",
+      "osVersion": "Windows 11 Pro 10.0.26300, ARM64 VM running x64 installers",
+      "caveVersion": "0.5.28",
+      "chatVersion": "0.1.12",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "On a VM copy with Cave 0.5.22, checked the published checksum and MSI signature and installed it with exit code 0 in 18 seconds. The PC is ARM64 running the x64 installer, so this is not evidence from x64 hardware."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Checked the published checksum and MSI signature and replaced Chat 0.1.5 with 0.1.12, exit code 0. The x64 installer ran on ARM64."
+        },
+        "runtime-setup": {
+          "result": "fail",
+          "diagnosticId": "OpenCoven/chat#1121",
+          "notes": "Cave moved Coven 0.4.10 to 0.5.3, but a red npm error stayed beside Up to date (#7282). Update Coven in Chat failed three times out of three with Could not activate the staged Coven release. The operator moved the folder by hand to continue. The engine update failed once and worked on the second try."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Chat first showed Signed in with ChatGPT, kept from before the upgrade. That account was then set aside on the copy so it would not be used. Replies came from a free local model (gpt-oss:20b) through a credential made for this test, not from a paid provider."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The familiar Release tester and its earlier conversation appeared."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a message in the earlier conversation and got CEDAR as a separate reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The model endpoint returned HTTP 503. The message failed and its text stayed in the message box. With the endpoint back, one resend got the reply FIR."
+        },
+        "restart-history": {
+          "result": "fail",
+          "diagnosticId": "OpenCoven/coven-cave#7281",
+          "notes": "Closed and reopened both apps. Coven had stopped and did not start again; neither app could load the familiar, and Retry did not help. Setup said the service was running when it was not. Run setup again started it. The conversation was then intact and the familiar repeated FIR. A second reopening started Coven without help."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the 21-byte attachment sent before the upgrade and read cave-4781-attachment. Sent a new 49-byte file through the system file picker; the familiar read LARCH from it. Reopened the new file after restarting Chat."
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Asked the familiar to create cave-7235-test.txt in its own disposable workspace and read it back. Chat showed two tool calls and replied hazel. The file on disk contained hazel."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the chat and it left the list. Turned on Show archived chats, opened it, chose Restore chat, then sent a message and got ELM."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Large text stayed selected. All 10 chat and attachment files saved before the upgrade were unchanged. This was an installer replacement, not the in-app updater."
+        }
+      }
+    },
+    {
+      "os": "linux",
+      "osVersion": "Ubuntu 24.04.5 LTS, x86_64, emulated VM",
+      "caveVersion": "0.5.28",
+      "chatVersion": "0.1.12",
+      "steps": {
+        "install-cave": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "On an emulated x86_64 VM copy with Cave 0.5.23, checked the published checksum and opened the 0.5.28 AppImage."
+        },
+        "install-chat": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Checked the published checksum and replaced Chat 0.1.5 with the 0.1.12 deb package."
+        },
+        "runtime-setup": {
+          "result": "fail",
+          "diagnosticId": "OpenCoven/coven-cave#7282",
+          "notes": "Cave could not read Coven's version in time and Repair did not succeed. The operator updated Coven to 0.5.3 with the npm inside Cave and restarted it to continue. Chat's own Coven and engine updates then worked from their buttons. The VM is emulated, so slower than a real PC."
+        },
+        "runtime-auth": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Chat first showed Signed in with ChatGPT, kept from before the upgrade. That account was then set aside on the copy so it would not be used. Replies came from a free local model (gpt-oss:20b) through a credential made for this test, not from a paid provider."
+        },
+        "load-lists": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The familiar Release tester and its earlier conversation appeared."
+        },
+        "create-send": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Sent a message in the earlier conversation and got cedar as a separate reply."
+        },
+        "disconnect-resume": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "The model endpoint returned HTTP 503. The message failed and its text stayed in the message box. With the endpoint back, one resend got the reply fir."
+        },
+        "restart-history": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Quit and reopened both apps. The conversation was there, and the familiar repeated its last word, fir."
+        },
+        "attachment": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Opened the 21-byte attachment sent before the upgrade and read cave-4781-attachment. Sent a new 47-byte file through the system file picker; the familiar read LARCH from it. Reopened the new file after restarting Chat."
+        },
+        "safe-action": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Asked the familiar to create cave-7235-test.txt in its own disposable workspace and read it back. Chat showed two tool calls and replied hazel. The file on disk contained hazel. One of the two tool calls was marked in red although the file was correct."
+        },
+        "archive-restore": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Archived the chat and it left the list. Turned on Show archived chats, opened it, chose Restore chat, then sent a message and got elm."
+        },
+        "update-migration": {
+          "result": "pass",
+          "diagnosticId": "",
+          "notes": "Large text stayed selected. All 17 chat and attachment files saved before the upgrade were unchanged. This was an installer replacement, not the in-app updater."
+        }
+      }
+    }
+  ]
+}
