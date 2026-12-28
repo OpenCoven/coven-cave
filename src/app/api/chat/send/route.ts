@@ -199,6 +199,7 @@ import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
 import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
 import {
+  CLAUDE_SANDBOX_BOUNDARY,
   buildClaudeWriteScope,
   ClaudeAuthorityRootError,
   loadClaudeFamiliarMcpServers,
@@ -242,6 +243,7 @@ import {
   RuntimeScopeError,
   buildRuntimeAccessFingerprint,
   buildPromptWithRuntimeScope,
+  lockedRootsWithin,
   resolveLocalRuntimeCwd,
   runtimeGrantDirs,
   type RuntimeScope,
@@ -1952,6 +1954,10 @@ async function postAdmittedChat(
           ...(resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : []),
         ],
       });
+  // Claude's Build launch locks every runtime resource folder, including the
+  // ones a grant covers, which the list above leaves out as already readable.
+  const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
+  const protectedRuntimeRoots = claudeScopedWrite ? await resolveRuntimeResourceRoots() : runtimeResourceRoots;
   // The selected project is always the runtime root. Familiar identity files
   // are injected separately and remain an allowed side directory below.
   const runtimeScope: RuntimeScope = sshRuntime
@@ -1963,6 +1969,16 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        ...(claudeScopedWrite
+          ? {
+              lockedRoots: lockedRootsWithin(protectedRuntimeRoots, [
+                cwd,
+                ...grantedProjectRoots.filter((root) => grantedProjectRootAccess[root] === "write"),
+                ...(resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : []),
+              ]),
+              runtimeLimits: [CLAUDE_SANDBOX_BOUNDARY],
+            }
+          : {}),
         // Full access passes no sandbox to Codex, so Codex keeps its own and
         // the familiar is told so (#6824). Nothing passed to Codex changes.
         ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
@@ -2234,11 +2250,9 @@ async function postAdmittedChat(
           : agyDirect
             ? agySelectedModel
             : forwardModel) ?? undefined;
-  const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
   const claudeWriteScopeSupported = claudeScopedWrite
     ? ((await probeCovenCapability(covenRunSupportsWriteScope)) ?? false) : false;
   let writeScopeFile: ReturnType<typeof prepareClaudeWriteScopeFile> | undefined;
-  const protectedRuntimeRoots = claudeScopedWrite ? await resolveRuntimeResourceRoots() : runtimeResourceRoots;
   if (claudeScopedWrite) {
     const primaryAccess = authorizedProjectId
       ? effectiveAccessibleProjects.find(entry => entry.project.id === authorizedProjectId)?.access
