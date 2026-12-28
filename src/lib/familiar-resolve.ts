@@ -93,9 +93,9 @@ export function normalizeFamiliarColor(color: string | null | undefined): string
 }
 
 /** The Order emblem for a familiar's declared Order, if it is a known one. */
-export function orderEmblemFor(order: string | undefined): string | undefined {
+export function orderEmblemFor(order: string | undefined, pronouns?: string): string | undefined {
   const known = normalizeFamiliarOrder(order);
-  return known ? familiarOrderEmblemUrl(known) : undefined;
+  return known ? familiarOrderEmblemUrl(known, pronouns) : undefined;
 }
 
 export function resolveFamiliar(base: Familiar, ctx: ResolveContext): ResolvedFamiliar {
@@ -112,7 +112,7 @@ export function resolveFamiliar(base: Familiar, ctx: ResolveContext): ResolvedFa
     // Rank the two portrait stores by recency, retaining the other source as
     // the fallback so a failed image never skips straight to the glyph.
     ...orderAvatarSources(base.avatarUrl, ctx.image),
-    orderEmblemImage: orderEmblemFor(base.order),
+    orderEmblemImage: orderEmblemFor(base.order, base.pronouns),
     glyph: resolveFamiliarGlyph(
       { id: base.id, icon: base.icon, emoji: base.emoji, role: ov.role ?? base.role },
       glyphOverrides,

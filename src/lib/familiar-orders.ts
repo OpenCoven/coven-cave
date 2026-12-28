@@ -6,8 +6,9 @@
  * `/api/v1/familiars`. Cave uses it for one thing here: the default avatar.
  *
  * A familiar with no portrait of its own shows its Order's emblem from the
- * Nine Orders card set (crown, cat, spider, owl, rabbit, bat, fox, raven
- * signal, moth) instead of a generic sparkle. The tiles live in
+ * Nine Orders card set (lioness, cat, spider, owl, rabbit, bat, fox, raven,
+ * moth) instead of a generic sparkle. The Supreme is a lioness by default and
+ * a lion only when the familiar's pronouns are explicitly masculine. The tiles live in
  * `public/familiar-orders/<order>.webp` and are built from the card art by
  * Lucian's `nine-orders/template/build_avatars.py`.
  *
@@ -38,8 +39,24 @@ export function normalizeFamiliarOrder(raw: unknown): FamiliarOrderId | null {
   return KNOWN.has(id) ? (id as FamiliarOrderId) : null;
 }
 
-/** Same-origin static path of the Order's emblem tile. */
-export function familiarOrderEmblemUrl(order: FamiliarOrderId): string {
+/**
+ * Explicitly masculine pronouns: he / him / his and no feminine set. Anything
+ * else (she/her, they/them, it, absent, "any") keeps the default.
+ */
+export function isMasculinePronouns(pronouns: unknown): boolean {
+  if (typeof pronouns !== "string") return false;
+  const words = new Set(pronouns.toLowerCase().split(/[^a-z]+/).filter(Boolean));
+  const masculine = words.has("he") || words.has("him") || words.has("his");
+  const feminine = words.has("she") || words.has("her") || words.has("hers");
+  return masculine && !feminine;
+}
+
+/**
+ * Same-origin static path of the Order's emblem tile. The Supreme's emblem is
+ * the lioness, or the lion for explicitly masculine pronouns.
+ */
+export function familiarOrderEmblemUrl(order: FamiliarOrderId, pronouns?: string | null): string {
+  if (order === "supreme" && isMasculinePronouns(pronouns)) return "/familiar-orders/supreme-lion.webp";
   return `/familiar-orders/${order}.webp`;
 }
 
@@ -50,9 +67,9 @@ export function familiarOrderEmblemUrl(order: FamiliarOrderId): string {
  * familiar looks the same on every surface.
  */
 export function familiarAvatarSrc(
-  familiar: { order?: string | null; avatarUrl?: string | null } | null | undefined,
+  familiar: { order?: string | null; pronouns?: string | null; avatarUrl?: string | null } | null | undefined,
 ): string | undefined {
   const order = normalizeFamiliarOrder(familiar?.order);
-  if (order) return familiarOrderEmblemUrl(order);
+  if (order) return familiarOrderEmblemUrl(order, familiar?.pronouns);
   return familiar?.avatarUrl ?? undefined;
 }

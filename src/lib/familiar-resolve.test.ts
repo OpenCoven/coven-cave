@@ -195,6 +195,21 @@ console.log("familiar-resolve.test.ts: ok");
     const file = new URL(`../../public${familiarOrderEmblemUrl(order)}`, import.meta.url);
     assert.ok(existsSync(file), `missing emblem tile for ${order}`);
   }
+  assert.ok(existsSync(new URL(`../../public${familiarOrderEmblemUrl("supreme", "he/him")}`, import.meta.url)), "missing supreme-lion tile");
+}
+
+// The Supreme is a lioness unless the pronouns are explicitly masculine.
+{
+  const { familiarOrderEmblemUrl, isMasculinePronouns } = await import("./familiar-orders.ts");
+  for (const p of ["he/him", "He / Him", "he", "him/his"]) assert.equal(isMasculinePronouns(p), true, p);
+  for (const p of [undefined, null, "", "she/her", "they/them", "he/she", "she/he", "any", "it/its"]) assert.equal(isMasculinePronouns(p), false, String(p));
+  assert.equal(familiarOrderEmblemUrl("supreme"), "/familiar-orders/supreme.webp");
+  assert.equal(familiarOrderEmblemUrl("supreme", "she/her"), "/familiar-orders/supreme.webp");
+  assert.equal(familiarOrderEmblemUrl("supreme", "he/him"), "/familiar-orders/supreme-lion.webp");
+  assert.equal(familiarOrderEmblemUrl("builder", "he/him"), "/familiar-orders/builder.webp");
+  const { resolveFamiliar } = await import("./familiar-resolve.ts");
+  const fam = { id: "v", name: "V", order: "supreme", pronouns: "he/him" } as never;
+  assert.equal(resolveFamiliar(fam, { archived: false }).orderEmblemImage, "/familiar-orders/supreme-lion.webp");
 }
 
 // Direct AuthedImage renders use the same rule: emblem over portrait.
@@ -204,4 +219,5 @@ console.log("familiar-resolve.test.ts: ok");
   assert.equal(familiarAvatarSrc({ order: "guardian", avatarUrl: "/api/familiars/x/avatar" }), "/api/familiars/x/avatar");
   assert.equal(familiarAvatarSrc({ avatarUrl: null }), undefined);
   assert.equal(familiarAvatarSrc(undefined), undefined);
+  assert.equal(familiarAvatarSrc({ order: "supreme", pronouns: "he/him" }), "/familiar-orders/supreme-lion.webp");
 }
