@@ -82,9 +82,15 @@ if (noPermission) {
   assert.equal(refused.status,200,refused.body);
   const refusal = refused.events.find(e=>e.kind === "error" && e.code === "scoped_write_unavailable");
   assert.ok(refusal,refused.body);
-  assert.doesNotMatch(refusal.message,/Update Coven/,"no released Coven has the flag, so updating can't help");
-  assert.equal(refusal.fix,undefined,"nor is an update offered");
-  assert.match(refusal.message,/runtime that can enforce project write access/);
+  // Coven 0.5.0 and later apply write scope on a Mac, so the update is offered
+  // there. Elsewhere no Coven does, and the refusal says so (#6393).
+  if (process.platform === "darwin") {
+    assert.match(refusal.message,/Update Coven/);
+    assert.equal(refusal.fix,"update-coven");
+  } else {
+    assert.match(refusal.message,/only on a Mac/);
+    assert.equal(refusal.fix,undefined,"no update is offered where none helps");
+  }
   assert.doesNotMatch(refusal.message,/Switch Access to Read-only/);
   await assert.rejects(access(log),"a caller that didn't opt in must never receive a model launch");
   await assert.rejects(access(path.join(process.env.COVEN_CAVE_HOME,"claude-authority")),"a Coven that can't use authority files never gets any written");

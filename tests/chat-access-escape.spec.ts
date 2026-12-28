@@ -269,7 +269,7 @@ test("a Build turn refused for an old Coven offers the update, and Explore (#710
 });
 
 test("a runtime that cannot apply Build explains why instead of offering it", async ({ page }) => {
-  const reason = "Full access is unavailable for Claude on this runtime. Choose a runtime that can enforce project write access, then retry.";
+  const reason = "Claude can change files from Chat only on a Mac for now. Explore still works here. To make changes, choose another runtime for this familiar.";
   const { chat } = await setup(page, { access: "read", turns: [PLANNED], buildUnavailable: reason, send: ok });
   const bar = chat.getByRole("region", { name: "Chat access" });
   await expect(bar).toContainText("Explore · read only");
@@ -442,13 +442,13 @@ test("a runtime write-scope blocker offers Explore, never a Build that cannot ru
     send: (route, count) => count === 1
       ? route.fulfill(stream([
         { kind: "error", code: "scoped_write_unavailable", harness: "claude",
-          message: "Full access is unavailable for Claude on this runtime. Choose a runtime that can enforce project write access, then retry." },
+          message: "Claude can change files from Chat only on a Mac for now. Explore still works here. To make changes, choose another runtime for this familiar." },
         { kind: "done", sessionId: SESSION_ID, isError: true },
       ]))
       : ok(route),
   });
   await send(chat, "Rename the helper.");
-  await expect(chat.getByText("Full access is unavailable for Claude on this runtime.", { exact: false })).toBeVisible();
+  await expect(chat.getByText("Claude can change files from Chat only on a Mac for now.", { exact: false })).toBeVisible();
   await expect(chat.getByRole("button", { name: "Use Build and retry" })).toHaveCount(0);
   // Retry stays: after a runtime switch in the composer it is a working way out (#6419).
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
