@@ -10,6 +10,11 @@ import { readFileSync } from "node:fs";
 const source = [
   readFileSync(new URL("./github-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./github-view-data.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-view-client.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-profile-popover.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-actions.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-comments-checks.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-detail.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const boardCss = readFileSync(new URL("../styles/board.css", import.meta.url), "utf8");
 const userRoute = readFileSync(
