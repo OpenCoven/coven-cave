@@ -219,7 +219,7 @@ import { authRecoveryHarness, runtimeSignIn, type HarnessAuthFailure } from "@/l
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ErrorState } from "@/components/ui/error-state";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
-import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { useIsMobile, useIsPhone, useVisualViewport } from "@/lib/use-viewport";
 import { openChatWindow } from "@/lib/chat-window";
 import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
@@ -2746,6 +2746,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  // The composer's edge tabs are phone geometry. A narrow desktop window or a
+  // tablet has room for the desktop action row, so it gets that row.
+  const composerOnEdge = useIsPhone();
   const tauriPlatform = useTauriPlatform();
   const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
     && !session?.archived_at && session?.status !== "archived"
@@ -7117,9 +7120,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     />
   );
 
-  // One Tools menu, placed by width (#5954): desktop puts it in the action
-  // cluster beside Send, where the context meter sat; narrower layouts keep
-  // the floating tab and the phone's rest-state geometry unchanged.
+  // One Tools menu, placed by width (#5954): from tablet width up it sits in
+  // the action cluster beside Send, where the context meter sat; phones keep
+  // the floating tab and their rest-state geometry unchanged.
   const composerActionsMenu = (
     <ComposerActionsMenu
       attach={{
@@ -7514,8 +7517,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               }}
             >
               <div className="cave-composer-edge-actions">
-                {isMobile ? composerActionsMenu : null}
-                {isMobile && composerModeTabs}
+                {composerOnEdge ? composerActionsMenu : null}
+                {composerOnEdge && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -7740,10 +7743,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 />
                 <div className="cave-composer-control-row">
                   <div className="cave-composer-utility-row">
-                    {isMobile ? (
+                    {composerOnEdge ? (
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : composerActionsMenu}
-                    {!isMobile && composerModeTabs}
+                    {!composerOnEdge && composerModeTabs}
                   </div>
                   <div className="cave-composer-submit-row">
                     {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
@@ -7841,7 +7844,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 {!offlineReadOnly ? (
                   <div className="cave-composer-footer-band__cluster">
                     {chatContextControls}
-                    {!isMobile ? (
+                    {!composerOnEdge ? (
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : null}
                   </div>
