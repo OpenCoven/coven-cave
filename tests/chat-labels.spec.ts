@@ -116,11 +116,14 @@ test("a tool card says who reported the call, and what it can't show", async ({ 
   }
   await expect(card).toContainText("No result reported");
   await card.locator(".ui-disclosure__trigger").first().click();
+  // Where it came from is one step away, below what came back (#7260).
+  await expect(card.getByText("Tool name:")).toBeHidden();
+  await card.getByRole("button", { name: "Details" }).click();
   await expect(card.getByText("Cave has no record of what reported this call.")).toBeVisible();
   await expect(card.getByText("This card can’t show who approved this call, or confirm what it changed.")).toBeVisible();
   await expect(card.getByText("Cave can't tell whether this ran", { exact: false })).toBeVisible();
   // A short command stays on one line, however little room the card has.
-  expect((await card.locator(".cave-tool-field-inline").first().boundingBox())!.height).toBeLessThan(30);
+  expect((await card.locator(".tool-card__mono").first().boundingBox())!.height).toBeLessThan(30);
   await expect(card).not.toContainText(VAGUE);
 });
 

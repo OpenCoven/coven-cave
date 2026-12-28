@@ -19,7 +19,7 @@ import type { ToolStatus } from "./chat-tool-state.ts";
 // is unit-testable with bare node and can never disagree with the rows it
 // annotates.
 
-import { describeToolCall, type ToolActionKind } from "@/lib/tool-action";
+import { describeToolCall, toolServerLabel, type ToolActionKind } from "@/lib/tool-action";
 import { mcpToolName, toolCategory, type ToolCategory } from "@/lib/tool-visual";
 
 /** Minimal structural slice of chat-turn-state's ToolEvent the model reads. */
@@ -230,7 +230,7 @@ export function turnSkills(tools: readonly BatchTool[]): TurnSkill[] {
       continue;
     }
     const server = mcpToolName(raw)?.server;
-    if (server) bump(`mcp:${server}`, server, "mcp");
+    if (server) bump(`mcp:${server}`, toolServerLabel(server), "mcp");
   }
   return [...found.values()];
 }

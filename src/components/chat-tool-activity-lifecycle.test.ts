@@ -3,7 +3,8 @@ import { test } from "node:test";
 import { source, turnRow } from "./chat-view-polish-fixtures.ts";
 
 test("TurnRow keeps ordered tools in stable rows and preserves the legacy activity slots", () => {
-  const turnRender = turnRow.match(/function TurnRowImpl[\s\S]*?\n}\n\nfunction ReasoningBlock/)?.[0] ?? "";
+  const turnRender = turnRow;
+  assert.ok(turnRender, "TurnRowImpl source block is extractable");
   assert.match(
     turnRender,
     /segmentTurn\(\s*presentedProjection\.visible,\s*turn\.tools,\s*\)[\s\S]*?node: <ToolRuns tools=\{segment\.tools\} \/>/,

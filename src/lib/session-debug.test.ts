@@ -491,7 +491,7 @@ assert.match(
   "settled turns partition edit cards from grouped non-edit activity",
 );
 assert.doesNotMatch(
-  chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\nfunction ReasoningBlock/)?.[0] ?? "",
+  chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "",
   /<ChatToolActivityLayout/,
   "TurnRow no longer routes the shared response through the obsolete fixed-slot layout",
 );
@@ -502,7 +502,7 @@ assert.doesNotMatch(
 // while the component was banned outright, and unusable once it became the
 // legitimate path. Counting keeps the protection without the ban.
 assert.equal(
-  (chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\nfunction ReasoningBlock/)?.[0] ?? "")
+  (chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "")
     .match(/<ToolRuns\b/g)?.length ?? 0,
   1,
   "TurnRow renders <ToolRuns> exactly once — a second call site double-renders every tool",

@@ -8,7 +8,10 @@ import { readFileSync } from "node:fs";
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 // ── Chat meta line: the offline notice is self-remedying ────────────────────
-const chatView = read("./chat-view.tsx");
+const chatView = [
+  read("./chat-view.tsx"),
+  read("./chat-view/chat-view-meta-line.tsx"),
+].join("\n");
 assert.doesNotMatch(
   chatView,
   /start it from the banner above/,

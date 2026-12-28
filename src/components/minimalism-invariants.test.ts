@@ -58,10 +58,19 @@ for (const file of walk(SRC)) {
     offendersStateInk.push(rel);
   }
 
-  // 2. reveal-on-hover applied as a class needs a reveal-scope in the file.
+  // 2. reveal-on-hover applied as a class needs a reveal-scope in the file
+  //    (or, for a decomposed subcomponent under `<host>/<part>.tsx`, in its
+  //    parent host `<host>.tsx` that wraps it).
   const applies = /(?:className|class)=[^>\n]*reveal-on-hover/.test(src);
   if (applies && !src.includes("reveal-scope")) {
-    offendersScope.push(rel);
+    const parentHost = `${path.dirname(file)}.tsx`;
+    let parentHasScope = false;
+    try {
+      parentHasScope = readFileSync(parentHost, "utf8").includes("reveal-scope");
+    } catch {
+      parentHasScope = false;
+    }
+    if (!parentHasScope) offendersScope.push(rel);
   }
 }
 
