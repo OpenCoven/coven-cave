@@ -95,9 +95,13 @@
     "src/components/github-pr-reader.tsx": {
       "button  focus-ring pr-reader__external": 2
     },
-    "src/components/github-view.tsx": {
-      "button  gh-action-popover-item": 2,
-      "button  gh-check-logs": 2,
+    "src/components/github-view/github-comments-checks.tsx": {
+      "button  gh-check-logs": 2
+    },
+    "src/components/github-view/github-item-actions.tsx": {
+      "button  gh-action-popover-item": 2
+    },
+    "src/components/github-view/github-profile-popover.tsx": {
       "button  gh-profile-link": 2
     },
     "src/components/grimoire-launcher.tsx": {

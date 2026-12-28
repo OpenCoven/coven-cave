@@ -48,7 +48,10 @@ assert.match(diffLineClass("meta"), /gh-diff__line--meta/, "meta class");
 assert.match(diffLineClass("context"), /gh-diff__line--ctx/, "context class");
 
 // ── Wiring: the renderer is used where GitHub review content lands ────────────
-const ghView = readFileSync(new URL("../components/github-view.tsx", import.meta.url), "utf8");
+const ghView = [
+  readFileSync(new URL("../components/github-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../components/github-view/github-comments-checks.tsx", import.meta.url), "utf8"),
+].join("\n");
 assert.match(ghView, /import \{ DiffHunk \} from "@\/components\/gh-diff-view"/, "github-view imports DiffHunk");
 assert.match(ghView, /<DiffHunk hunk=\{thread\.diffHunk\}/, "review threads render the diff via DiffHunk, not a raw <pre>");
 assert.match(ghView, /<DiffHunk hunk=\{thread\.diffHunk\} path=\{thread\.path\}/, "review threads pass the file path so the diff can pick a Shiki grammar");
