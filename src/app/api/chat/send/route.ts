@@ -197,7 +197,7 @@ import { projectsIncludingFamiliarWorkspace } from "@/lib/server/familiar-worksp
 import { overlapsCavePrivateState } from "@/lib/cave-private-state";
 import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
-import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
+import { claudeBuildUnavailable } from "@/lib/chat-access-escape";
 import {
   CLAUDE_SANDBOX_BOUNDARY,
   buildClaudeWriteScope,
@@ -4976,9 +4976,7 @@ async function postAdmittedChat(
                 }
                 if (claudeScopedWrite && !claudeWriteScopeSupported) {
                   launchFailure = { code: "scoped_write_unavailable",
-                    message: claudeBuildUnavailableMessage(permissionForwardingEnabled),
-                    // Too old to forward permissions: updating Coven clears it (#7104).
-                    ...(permissionForwardingEnabled ? {} : { fix: "update-coven" as const }) };
+                    ...claudeBuildUnavailable({ permissionForwarding: permissionForwardingEnabled, onMac: process.platform === "darwin" }) };
                   result.is_error = true;
                   pushProgress("harness-start", "Scoped writes unavailable", "error", launchFailure.message);
                   push({ kind: "error", ...launchFailure, harness: binding.harness });
