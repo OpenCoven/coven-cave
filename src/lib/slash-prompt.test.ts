@@ -106,7 +106,10 @@ assert.match(
 assert.match(chatView, /onOpenPromptSnippets=\{\(\) => setPromptSnippetsOpen\(true\)\}/, "empty state can open the snippets modal");
 
 // ── Prompt snippets modal ────────────────────────────────────────────────────
-const modal = await readFile(new URL("../components/prompt-snippets-modal.tsx", import.meta.url), "utf8");
+const modal = [
+  await readFile(new URL("../components/prompt-snippets-modal.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./prompt-icon.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(modal, /Pick a starter prompt to drop into the composer/, "modal keeps the insert-not-send subtitle");
 assert.match(modal, /export function promptIconName/, "icon names from data are validated against the curated set");
 assert.match(modal, /breadcrumb=\{\["Chat", "Prompt snippets"\]\}/, "modal is built on the shared Modal primitive");

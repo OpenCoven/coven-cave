@@ -9,6 +9,7 @@ const bubble = readFileSync(new URL("./message-bubble.tsx", import.meta.url), "u
 const view = [
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 
 // ── MessageBubble exposes an onReply action in BOTH role action rows ───────

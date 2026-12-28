@@ -10,6 +10,7 @@ const source = [
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const turnStateSource = readFileSync(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");
@@ -559,7 +560,7 @@ assert.match(
 
 // The readout lives in the assistant turn's meta row, after the timestamp.
 const usageTurnRow =
-  source.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "";
+  source.match(/function TurnRowImpl[\s\S]*?\n}\n\n(?:export )?type TurnRowProps/)?.[0] ?? "";
 assert.ok(usageTurnRow, "TurnRow body should be extractable (CHAT-D12-02)");
 assert.match(
   usageTurnRow,

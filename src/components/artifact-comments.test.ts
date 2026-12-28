@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const comp = await readFile(new URL("./artifact-comments.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const css = await readFile(new URL("../styles/artifact-comments.css", import.meta.url), "utf8");
 
 // ── ArtifactComments: select-to-comment + request revision ───────────────────
@@ -43,7 +46,7 @@ assert.match(comp, /aria-label="Comment note"/, "each comment has an editable no
 assert.match(comp, /aria-label="Remove comment"/, "each comment can be removed");
 
 // ── chat-view wiring ─────────────────────────────────────────────────────────
-assert.match(chatView, /import \{ ArtifactComments \}/, "chat-view imports ArtifactComments");
+assert.match(chatView, /(?:import \{ ArtifactComments \}|import\("@\/components\/artifact-comments"\)\.then\(\(m\) => m\.ArtifactComments\))/, "chat-view imports ArtifactComments");
 assert.match(
   chatView,
   /<div className="cave-artifact-content">\s*<MessageBubble/,
