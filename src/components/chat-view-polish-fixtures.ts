@@ -11,6 +11,8 @@ export const source = [
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-segment-splitters.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 export const toolRunDisclosureSource = readFileSync(
   new URL("./chat-tool-run-disclosure.ts", import.meta.url),
