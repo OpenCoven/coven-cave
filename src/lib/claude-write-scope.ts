@@ -20,6 +20,19 @@ export type ClaudeWriteScope = {
 type ClaudeMcpServer = Record<string, unknown>;
 type ClaudeMcpServers = Record<string, ClaudeMcpServer>;
 
+/**
+ * Boundary lines for a scoped Claude launch, so the familiar knows which limits
+ * are enforced and which it is only asked to keep (OpenCoven/coven#2311). True
+ * on every Coven that supports `--write-scope`: newer ones also block shell
+ * reads outside the grants, but Cave can't tell which one is installed. Don't
+ * claim reads are blocked until Cave requires a version that blocks them.
+ */
+export const CLAUDE_SCOPE_LIMITS: readonly string[] = [
+  "Enforced: Claude’s sandbox blocks commands from writing outside the primary root, the roots marked read + write and your own workspace, apart from its temp folder and any paths or commands the owner has exempted. Claude’s file tools are held to the same roots.",
+  "Not guaranteed by the sandbox: reading, or running files from, folders outside the listed roots. Whether that is blocked depends on the installed Coven version, so a command that works isn’t permission. Stay inside the listed roots, even when a tool shows you another folder, such as a second worktree of a granted project.",
+  "If access is refused, don’t try another way: tell the user which folder you need and why.",
+];
+
 export function buildClaudeWriteScope(input: {
   primaryRoot: string;
   primaryAccess: ProjectAccessLevel;
