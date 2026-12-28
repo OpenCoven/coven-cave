@@ -18,9 +18,6 @@ import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-pr
 import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
 
-import { mergeReasoningBlock, normalizeReasoningBlock } from "@/lib/chat-reasoning-blocks";
-import { normalizeToolActivity } from "@/lib/chat-activity";
-import { mergeToolObservation, normalizeToolStatus, settleToolObservations, toolProgressStatus, toolStatusLabel } from "@/lib/chat-tool-state";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
@@ -31,13 +28,6 @@ import dynamic from "next/dynamic";
 import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
 import type { FeedbackContext } from "@/lib/message-feedback";
 import { matchesStopPhrase, readStopPhrase } from "@/lib/stop-phrase";
-import { extractLinks } from "@/lib/link-extractor";
-import { createResearchMission } from "@/lib/research-mission-client";
-import {
-  buildResearchChatRunInput,
-  formatResearchRunStarted,
-} from "@/lib/research-chat-command";
-import { LINK_CATEGORY_META, type LinkCategory } from "@/lib/link-organizer";
 import {
   CodeReadingContext,
   FileLinkResolverContext,
@@ -107,8 +97,6 @@ import { filesInProject, useChatProjectFileIndex } from "@/lib/use-chat-project-
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
 import { ChatSessionContextRow } from "@/components/chat-session-context-row";
 import { ChatActivityMap } from "@/components/chat-run-rail";
-import { buildSketchPrompt } from "@/lib/canvas-artifacts";
-import { buildDiagramGuidePrompt, DIAGRAM_COMMAND_START } from "@/lib/diagram-command";
 import {
   CHAT_OPEN_COVEN_EVENT,
   markCovenGroupPending,
@@ -128,7 +116,6 @@ import { createChatStreamAccessGuard, invalidateChatAccess, subscribeChatAccessI
 import {
   CODEX_SANDBOX_GUIDE_URL,
   continueWithoutPrompt,
-  normalizeTurnRefusal,
   refusalCopy,
   type TurnRefusal,
 } from "@/lib/chat-refusal";
@@ -168,16 +155,13 @@ import {
   clearLiveChatGenerationAliases,
   publishLiveChatGenerationMetadata,
   readLiveChatGeneration,
-  reconcileLiveChatGenerationSession,
   recordLiveChatGeneration,
   forgetFailedSendModel,
   retryTurnModelRequest,
   stageLiveChatGenerationMetadata,
   subscribeLiveChatGeneration,
-  type ChatTurnLifecycle,
   type LiveChatGenerationMetadata,
   type LiveChatGenerationSnapshot,
-  type ToolEvent,
   type Turn,
 } from "@/lib/chat-turn-state";
 import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
@@ -198,14 +182,11 @@ import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
 import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
 import { defaultFamiliarProject } from "@/lib/cave-projects-types";
 import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
-import { CHAT_REPLY_COMPLETED_EVENT } from "@/lib/setup-events";
-import { stampFirstReplyOnce } from "@/lib/first-run-stamps";
 import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
 import {
   applyChatPromptEnhancement,
   prepareChatPromptEnhancement,
 } from "@/lib/chat-prompt-enhance";
-import { canonicalize, formatHelp, splitSlashCommandPrompt } from "@/lib/slash-commands";
 import { Icon } from "@/lib/icon";
 import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
@@ -215,11 +196,11 @@ import {
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
 import { CONTINUE_STOPPED_REPLY } from "@/lib/chat-stopped-reply";
-import { authRecoveryHarness, runtimeSignIn, type HarnessAuthFailure } from "@/lib/harness-failure";
+import { authRecoveryHarness, type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ErrorState } from "@/components/ui/error-state";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
-import { useIsMobile, useVisualViewport } from "@/lib/use-viewport";
+import { useIsMobile, useIsPhone, useVisualViewport } from "@/lib/use-viewport";
 import { openChatWindow } from "@/lib/chat-window";
 import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
@@ -250,7 +231,6 @@ import {
 import { LinkedContextRow } from "@/components/composer-linked-work-actions";
 import { ComposerContextChips } from "@/components/composer-context-pill";
 import {
-  cleanImageDataUrl,
   MAX_CHAT_ATTACHMENTS,
   stripPreviewOnlyAttachmentFieldsKeepingImages,
   type ChatAttachment,
@@ -275,18 +255,13 @@ import { ComposerSubmitButton } from "@/components/composer-submit-button";
 import { ComposerModeTabs } from "@/components/composer-mode-tabs";
 import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
-import { isRuntimeDefaultModelArg, resolveModelArg, formatModelList, runtimeDefaultModelUnavailableNote } from "@/lib/slash-model";
 import {
-  resolveSkillInvocation,
-  formatSkillList,
   buildSkillPrompt,
   skillCarryOverText,
   skillComposerInsertion,
   type SkillOption,
 } from "@/lib/slash-skill";
 import {
-  resolvePromptArg,
-  formatPromptList,
   promptInsertion,
   type PromptOption,
 } from "@/lib/slash-prompt";
@@ -295,7 +270,7 @@ import {
   modelForRuntimeSwitch,
 } from "@/lib/runtime-models";
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
-import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
+import { canonicalHarnessId } from "@/lib/harness-adapters";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
 import {
@@ -311,19 +286,15 @@ import {
   responseMetadataIdentity,
   runtimeIdentityGaps,
 } from "@/lib/chat-response-metadata";
-import type { StreamEvent, ToolOffsetCorrection } from "@/lib/stream-events";
-import { rebaseToolTextOffsets } from "@/lib/tool-offset-correction";
+import type { StreamEvent } from "@/lib/stream-events";
 import { type ApproveSubmissionResult } from "@/components/chat-approve-card";
 import {
   chatTurnVisibleText,
   extractChatRenderedText,
 } from "@/lib/chat-rendered-text";
 import {
-  AUTO_BRIEFED_KEY,
   AUTO_MISSION_CHANGED_EVENT,
   autoMissionStatusDraft,
-  cancelAutoMission,
-  clearAutoMission,
   isAutoMissionArmed,
   isAutoModeDraft,
   readAutoMission,
@@ -332,7 +303,6 @@ import {
   writeAutoMission,
   type AutoMissionRecord,
 } from "@/lib/auto-mission-state";
-import { buildAutoModeDirective } from "@/lib/auto-mode-directive";
 import {
   APPROVE_MISSION_MESSAGE,
   DENY_MISSION_MESSAGE,
@@ -385,7 +355,6 @@ import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecisi
 import { useAddProjectFlow } from "@/components/project-picker";
 import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
-import { toolArgSummary } from "@/lib/tool-arg-summary";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
 import { findTranscriptHits } from "@/lib/transcript-find";
@@ -419,12 +388,8 @@ import { preloadMarkdownPreview } from "@/lib/markdown-preview";
 import {
   type CreationRefreshState,
   onSendStart,
-  onCreationSessionIdentified,
-  onDoneCreationRefresh,
   onCreationRunTerminated,
-  shouldReplacementRefreshOnDone,
 } from "@/lib/chat-creation-refresh";
-import { canPromoteDisplayedSession, ownsDisplayedView } from "@/lib/chat-session-ownership";
 import { startSpan } from "@/lib/perf/marks";
 import type { ChatSessionPromotionRequest } from "@/lib/chat-router-promotion";
 import { markStartupSettled } from "@/lib/startup-gate";
@@ -458,11 +423,8 @@ import {
   ownWords,
   runWithCatch,
   runWithFinally,
-  settleProgressEventById,
-  settleRunningProgress,
   settleStoppedTurn,
   shouldKeepLiveNewChatState,
-  upsertProgressEvent,
   type ChatSendControls,
   type ChatSendOptions,
   type ChatViewHandle,
@@ -491,6 +453,8 @@ import {
   TranscriptRows,
   type TranscriptHandlers,
 } from "./chat-view/chat-transcript";
+import { runChatSlashCommand } from "./chat-view/chat-slash-commands";
+import { createChatStreamEventController } from "./chat-view/chat-stream-events";
 
 // Chat history commonly arrives before syntax highlighting is needed. Warm the
 // lightweight browser-only serializer while that request is in flight so
@@ -2746,6 +2710,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // desktop both are equal so the offset stays 0.
   const vv = useVisualViewport();
   const isMobile = useIsMobile();
+  // The composer's edge tabs are phone geometry. A narrow desktop window or a
+  // tablet has room for the desktop action row, so it gets that row.
+  const composerOnEdge = useIsPhone();
   const tauriPlatform = useTauriPlatform();
   const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
     && !session?.archived_at && session?.status !== "archived"
@@ -3553,168 +3520,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     updateLiveTurns((prev) => [...prev, newTurn], live?.activeLeafId ?? activeLeafId);
   };
 
-  const runCovenExec = async (subcommand: "doctor" | "daemon") => {
-    appendSystem(`$ coven ${subcommand}${subcommand === "daemon" ? " status" : ""}\nrunning…`);
-    await runWithCatch(async () => {
-      const res = await fetch("/api/coven/exec", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ command: subcommand }),
-      });
-      const json = await res.json();
-      const out = [json.stdout, json.stderr].filter(Boolean).join("\n").trim();
-      appendSystem(
-        json.ok
-          ? `coven ${subcommand} — exit 0\n\n${out || "(no output)"}`
-          : `coven ${subcommand} — failed${json.exitCode != null ? ` (exit ${json.exitCode})` : ""}\n\n${out || json.error || "(no output)"}`,
-      );
-    }, (err) => {
-      appendSystem(
-        `coven ${subcommand} — error: ${err instanceof Error ? err.message : "unknown"}`,
-      );
-    });
-  };
-
-  // /image (cave-i6dx): generate an image via POST /api/images/generate and
-  // land it as a real user→assistant turn pair with the picture attached —
-  // rendered inline and persisted to the conversation (unlike appendSystem's
-  // ephemeral output). The generation is deliberately outside the busy/stream
-  // machinery: it's a bounded fetch, not a harness stream.
-  const runImageGeneration = async (prompt: string) => {
-    const targetSessionId = currentSessionRef.current;
-    const now = new Date().toISOString();
-    // Mid-stream, the registry's leaf is fresher than this view's state
-    // (same reasoning as appendSystem).
-    const live = targetSessionId ? readLiveChatGeneration(targetSessionId) : null;
-    const parentId = (live?.activeLeafId ?? activeLeafId) || null;
-    const userTurn: Turn = {
-      id: crypto.randomUUID(),
-      parentId,
-      role: "user",
-      text: `/image ${prompt}`,
-      createdAt: now,
-    };
-    const assistantTurn: Turn = {
-      id: crypto.randomUUID(),
-      parentId: userTurn.id,
-      role: "assistant",
-      text: "",
-      pending: true,
-      createdAt: now,
-      progress: [
-        { id: "image-gen", label: "Generating image", status: "running", createdAt: now },
-      ],
-    };
-    updateLiveTurns((prev) => [...prev, userTurn, assistantTurn], assistantTurn.id);
-    setActiveLeafId(assistantTurn.id);
-    announce("Generating image");
-
-    // Settle the pending assistant turn in place (success or failure).
-    const settle = (settled: Turn) => {
-      updateLiveTurns(
-        (prev) => prev.map((t) => (t.id === assistantTurn.id ? settled : t)),
-        settled.id,
-      );
-    };
-
-    let settledTurn: Turn = {
-      ...assistantTurn,
-      pending: false,
-      text: "Couldn't generate the image: network error",
-      progress: [
-        { id: "image-gen", label: "Image generation failed", status: "error", createdAt: now },
-      ],
-    };
-    await runWithCatch(async () => {
-      const res = await fetch("/api/images/generate", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ prompt, familiarId: familiar.id }),
-      });
-      const json = (await res.json().catch(() => null)) as {
-        ok?: boolean;
-        dataUrl?: string;
-        mime?: string;
-        provider?: string;
-        model?: string;
-        size?: string;
-        error?: string;
-        hint?: string;
-        providerMessage?: string;
-      } | null;
-      if (!res.ok || !json?.ok || !json.dataUrl) {
-        const detail = json?.hint ?? json?.providerMessage ?? json?.error ?? `HTTP ${res.status}`;
-        settledTurn = {
-          ...assistantTurn,
-          pending: false,
-          text: `Couldn't generate the image: ${detail}`,
-          progress: [
-            { id: "image-gen", label: "Image generation failed", status: "error", createdAt: now },
-          ],
-        };
-      } else {
-        // Validate + bound the payload exactly like user-attached images; an
-        // oversized image degrades to a note instead of a broken turn.
-        const image = cleanImageDataUrl(json.dataUrl);
-        const ext = (json.mime ?? "image/png").split("/")[1] ?? "png";
-        const detailBits = [json.model, json.size].filter(Boolean).join(", ");
-        if (image) {
-          settledTurn = {
-            ...assistantTurn,
-            pending: false,
-            text: `Generated image — “${prompt}”${detailBits ? ` (${detailBits})` : ""}`,
-            attachments: [
-              {
-                name: `image-${Date.now()}.${ext}`,
-                mimeType: image.mimeType,
-                dataUrl: image.dataUrl,
-              },
-            ],
-            progress: [],
-          };
-        } else {
-          settledTurn = {
-            ...assistantTurn,
-            pending: false,
-            text: `The generated image was too large to attach${detailBits ? ` (${detailBits})` : ""}. Try a smaller size in Familiar Studio → Brain → Image generation.`,
-            progress: [],
-          };
-        }
-      }
-    }, (err) => {
-      settledTurn = {
-        ...assistantTurn,
-        pending: false,
-        text: `Couldn't generate the image: ${err instanceof Error ? err.message : "network error"}`,
-        progress: [
-          { id: "image-gen", label: "Image generation failed", status: "error", createdAt: now },
-        ],
-      };
-    });
-    settle(settledTurn);
-    announce(settledTurn.attachments?.length ? "Image ready" : "Image generation failed");
-
-    // Persist both turns so the image survives reloads. Brand-new chats have
-    // no session id yet — the turns stay view-local there (same as /doctor).
-    if (targetSessionId) {
-      invalidateConversation(targetSessionId);
-      try {
-        await fetch(`/api/chat/conversation/${encodeURIComponent(targetSessionId)}`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            turns: [userTurn, settledTurn],
-            activeLeafId: settledTurn.id,
-            familiarId: familiar.id,
-            harness: modelHarness,
-          }),
-        });
-      } catch {
-        // Optimistic — the transcript already shows the image.
-      }
-    }
-  };
-
   // Drop a prompt template into the composer for editing — never a send. When
   // the body carries a {{placeholder}}, select the first one so typing
   // replaces it; otherwise park the caret at the end.
@@ -3752,399 +3557,37 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     inputRef.current?.focus();
   };
 
-  const intentFromSlash = (raw: string): boolean => {
-    const trimmed = raw.trim();
-    if (!trimmed.startsWith("/")) return false;
-    const { token, args } = splitSlashCommandPrompt(trimmed);
-    const command = canonicalize(token) ?? token;
-
-    if (command === "/clear") {
-      // Tear down any in-flight stream first (no-op when idle). Otherwise the
-      // live registry stays the source of truth and the next assistant_chunk
-      // mirrors the just-cleared turns back, while busy stays set.
-      cancelSend();
-      liveSessionIdRef.current = null;
-      transcriptResetRevisionRef.current += 1;
-      setTurns([]);
-      setActiveLeafId("");
-      setInput("");
-      setAutoMission(null);
-      setAutoFeedbackOpen(false);
-      clearAutoMission(sessionId, typeof window === "undefined" ? null : window.localStorage);
-      return true;
-    }
-    if (command === "/help") {
-      appendSystem(formatHelp());
-      setInput("");
-      return true;
-    }
-    if (command === "/model") {
-      const current =
-        modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-          ? modelState.effectiveModel
-          : null;
-      if (!args.trim()) {
-        appendSystem(
-          formatModelList(
-            modelHarness,
-            current,
-            composerModelOptions,
-            composerModelInventory.allowCustom,
-          ),
-        );
-        setInput("");
-        return true;
-      }
-      if (isRuntimeDefaultModelArg(args)) {
-        const noDefault = runtimeDefaultModelUnavailableNote(modelHarness);
-        if (noDefault) {
-          appendSystem(noDefault);
-          setInput("");
-          return true;
-        }
-        handleSelectModel(null);
-        appendSystem("Model reset to the Harness default.");
-        setInput("");
-        return true;
-      }
-      const id = resolveModelArg(
-        args,
-        modelHarness,
-        composerModelOptions,
-        composerModelInventory.allowCustom,
-      );
-      if (!id) {
-        appendSystem(`Unknown model "${args.trim()}". Type /model to list the options.`);
-        setInput("");
-        return true;
-      }
-      handleSelectModel(id);
-      appendSystem(`Model set to ${id}.`);
-      setInput("");
-      return true;
-    }
-    if (command === "/auto" || command === "/autopilot") {
-      const storage = typeof window === "undefined" ? null : window.localStorage;
-      const sub = args.trim().toLowerCase();
-      // `/auto stop` is the escape hatch: a mission only ends on its own when
-      // the familiar emits a `done` marker, and nothing guarantees it ever
-      // does. Without a manual end a mission that quietly derails stays armed
-      // forever, and the human has no way to rate what did happen.
-      if (sub === "stop" || sub === "end" || sub === "cancel") {
-        setInput("");
-        const ended = sessionId
-          ? cancelAutoMission(sessionId, storage)
-          : autoMission && !autoMission.completedAt
-            ? {
-                ...autoMission,
-                completedAt: new Date().toISOString(),
-                outcome: "cancelled" as const,
-                feedbackPending: true,
-              }
-            : null;
-        if (!ended) {
-          appendSystem("No auto mission is running in this chat.");
-          return true;
-        }
-        setAutoMission(ended);
-        setAutoFeedbackOpen(true);
-        appendSystem("Auto mission ended. Rate it so the next one goes better.");
-        return true;
-      }
-      if (sub === "status") {
-        setInput("");
-        appendSystem(
-          autoMission && !autoMission.completedAt
-            ? `Auto mission running since ${new Date(autoMission.startedAt).toLocaleString()} — ${autoMission.mission}`
-            : "No auto mission is running in this chat.",
-        );
-        return true;
-      }
-      if (!args.trim()) {
-        appendSystem(
-          "Give it a mission — e.g. /auto clean up the failing tests in src/lib. It may ask a few clarifying questions up front, then works silently and only pings you again on completion or when blocked. Use /auto stop to end one early, /auto status to check.",
-        );
-        setInput("");
-        return true;
-      }
-      const mission = args.trim();
-      // First-run framing. /auto is the one command that changes the shape of
-      // the conversation itself — the familiar stops answering until it is
-      // finished — and silence is indistinguishable from a broken session if
-      // nobody told you to expect it. So the first mission spends one beat
-      // explaining the contract, with the command still loaded in the composer
-      // so confirming costs a single keystroke.
-      if (storage && !storage.getItem(AUTO_BRIEFED_KEY)) {
-        try {
-          storage.setItem(AUTO_BRIEFED_KEY, "1");
-        } catch {
-          /* storage unavailable — brief once per session rather than never */
-        }
-        appendSystem(
-          [
-            "Autonomous mission mode — how this goes:",
-            "• It may ask everything it needs up front, then goes quiet and works. Silence means working, not stuck.",
-            "• It comes back to you exactly twice-worth: when it finishes, or when it genuinely needs you (permissions, credentials, a call that is yours to make). Either way you get a notification, so you can close this and walk away.",
-            "• It won't take an irreversible action on your behalf without asking first.",
-            "• `/auto stop` ends it whenever you like; `/auto status` checks in without interrupting it.",
-            "",
-            "Press enter to start the mission.",
-          ].join("\n"),
-        );
-        setInput(trimmed);
-        return true;
-      }
-      setInput("");
-      const record: AutoMissionRecord = {
-        mission,
-        familiarId: familiar.id,
-        startedAt: new Date().toISOString(),
-        notified: [],
-        completedAt: null,
-        outcome: null,
-        lastActivityAt: Date.now(),
-        feedbackPending: false,
-      };
-      writeAutoMission(sessionId, record, storage);
-      setAutoMission(record);
-      setAutoFeedbackOpen(false);
-      void fetch(`/api/auto-mode/feedback?familiarId=${encodeURIComponent(familiar.id)}`)
-        .then((res) => (res.ok ? res.json() : null))
-        .then((json: { digest?: string } | null) => {
-          setTimeout(() => sendRaw(buildAutoModeDirective(mission, json?.digest)), 0);
-        })
-        .catch(() => {
-          setTimeout(() => sendRaw(buildAutoModeDirective(mission)), 0);
-        });
-      return true;
-    }
-    if (command === "/skill" || command === "/skills") {
-      if (!args.trim()) {
-        // Bare /skill or /skills: list everything (the inline picker shows the
-        // same list while typing; this is the submitted fallback).
-        appendSystem(formatSkillList(skills));
-        setInput("");
-        return true;
-      }
-      const invocation = resolveSkillInvocation(args, skills);
-      if (!invocation) {
-        // Keep the draft: an unknown skill is usually a typo, and clearing the
-        // composer would destroy whatever else the operator had written.
-        appendSystem(`Unknown skill "${args.trim()}". Type /skills to list the options.`);
-        return true;
-      }
-      const { skill, args: skillArgs } = invocation;
-      // A hinted skill submitted without arguments (and not already the exact
-      // `/skill <id>` form — that means "run it anyway") autofills for editing.
-      if (skill.argumentHint && !skillArgs && trimmed.toLowerCase() !== `/skill ${skill.id}`.toLowerCase()) {
-        const next = `/skill ${skill.id} `;
-        completeComposerText(next, next.length);
-        return true;
-      }
-      setInput("");
-      // Invoke by sending a directive to the active familiar's harness, which
-      // owns Skill execution (mirrors the /run prompt-send pattern).
-      setTimeout(() => sendRaw(buildSkillPrompt(skill, skillArgs), [], [], { draftText: trimmed }), 0);
-      return true;
-    }
-    if (command === "/prompt" || command === "/prompts") {
-      if (!args.trim()) {
-        // Bare /prompt or /prompts: list everything (the inline picker shows
-        // the same list while typing; this is the submitted fallback).
-        appendSystem(formatPromptList(prompts));
-        setInput("");
-        return true;
-      }
-      const prompt = resolvePromptArg(args, prompts);
-      if (!prompt) {
-        appendSystem(`Unknown prompt "${args.trim()}". Type /prompts to list the options.`);
-        setInput("");
-        return true;
-      }
-      insertPrompt(prompt);
-      return true;
-    }
-    if (command === "/save") {
-      // Save links to the Research desk (cave-avrt): extract every http(s)
-      // URL from the arguments, persist auto-organized, report the buckets.
-      const urls = extractLinks(args);
-      if (urls.length === 0) {
-        appendSystem(
-          "Paste one or more links — e.g. /save https://example.com/post. They're saved to the Research desk's Links shelf, auto-organized by kind.",
-        );
-        setInput("");
-        return true;
-      }
-      setInput("");
-      void fetch("/api/links", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ urls, source: "chat" }),
-      })
-        .then(async (res) => {
-          const data = (await res.json().catch(() => null)) as {
-            ok?: boolean;
-            added?: { category: string }[];
-            duplicates?: string[];
-            error?: string;
-          } | null;
-          if (!res.ok || !data?.ok) {
-            appendSystem(`Couldn't save: ${data?.error ?? `HTTP ${res.status}`}`);
-            return;
-          }
-          const added = data.added ?? [];
-          const buckets = [...new Set(added.map((l) => LINK_CATEGORY_META[l.category as LinkCategory]?.label ?? l.category))];
-          const dupes = data.duplicates?.length ?? 0;
-          if (added.length === 0) {
-            appendSystem(dupes > 0 ? "Already saved — the Research desk has those links." : "Nothing new to save.");
-            return;
-          }
-          appendSystem(
-            `Saved ${added.length} link${added.length === 1 ? "" : "s"} to the Research desk (${buckets.join(", ")})${dupes > 0 ? ` — ${dupes} already saved` : ""}.`,
-          );
-        })
-        .catch(() => appendSystem("Couldn't save — is the desktop reachable?"));
-      return true;
-    }
-    if (command === "/research") {
-      // Chat-invoked research (#4808): this does NOT create a chat-local
-      // research widget. It creates the same ResearchMission the Research Desk
-      // creates, stamped with a chat origin naming this conversation, so the
-      // run is one object the desk can work on and project back to here.
-      const built = buildResearchChatRunInput({
-        familiarId: familiar.id,
-        sessionId: sessionId ?? "",
-        intent: args,
-      });
-      if (!built.ok) {
-        appendSystem(built.message);
-        setInput("");
-        return true;
-      }
-      setInput("");
-      void createResearchMission(built.input)
-        .then(async (result) => {
-          if (!result.ok || !result.mission) {
-            appendSystem(`Research couldn't start: ${result.error ?? "the run was refused"}`);
-            return;
-          }
-          // Persist the run id on the turns, not a frozen copy of the card's UI
-          // state (#4808): after a reload the inline projection rehydrates from
-          // the canonical ResearchMission via researchRunId.
-          const now = new Date().toISOString();
-          const targetSessionId = currentSessionRef.current;
-          const live = targetSessionId ? readLiveChatGeneration(targetSessionId) : null;
-          const parentId = (live?.activeLeafId ?? activeLeafId) || null;
-          const userTurn: Turn = {
-            id: crypto.randomUUID(),
-            parentId,
-            role: "user",
-            text: `/research ${args}`,
-            createdAt: now,
-            researchRunId: result.mission.id,
-          };
-          const assistantTurn: Turn = {
-            id: crypto.randomUUID(),
-            parentId: userTurn.id,
-            role: "assistant",
-            text: formatResearchRunStarted(result.mission),
-            createdAt: now,
-            researchRunId: result.mission.id,
-          };
-          updateLiveTurns((prev) => [...prev, userTurn, assistantTurn], assistantTurn.id);
-          // The appended pair becomes the active path (same as the /image flow) so
-          // the confirmation and its run card render immediately.
-          setActiveLeafId(assistantTurn.id);
-          if (targetSessionId) {
-            invalidateConversation(targetSessionId);
-            try {
-              await fetch(`/api/chat/conversation/${encodeURIComponent(targetSessionId)}`, {
-                method: "POST",
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify({
-                  turns: [userTurn, assistantTurn],
-                  activeLeafId: assistantTurn.id,
-                  familiarId: familiar.id,
-                  harness: modelHarness,
-                }),
-              });
-            } catch {
-              // Optimistic — the transcript already shows the run card.
-            }
-          }
-        })
-        .catch(() => appendSystem("Research couldn't start — is the desktop reachable?"));
-      return true;
-    }
-    if (command === "/login") {
-      setInput("");
-      const label = runtimeDisplayLabel(modelHarness) ?? "This runtime";
-      const signIn = runtimeSignIn(modelHarness);
-      if (composerHostValue !== LOCAL_HOST_ID) {
-        appendSystem(`This chat runs on ${composerHostValue}. Sign in to ${label} in a terminal on that computer.`);
-      } else if (signIn) {
-        setSignInFailure(signIn);
-      } else {
-        appendSystem(`Cave can’t open a sign-in for ${label}. Check its setup in Settings.`);
-      }
-      return true;
-    }
-    if (command === "/doctor" || command === "/daemon") {
-      setInput("");
-      void runCovenExec(command === "/doctor" ? "doctor" : "daemon");
-      return true;
-    }
-    if (command === "/image") {
-      if (!args.trim()) {
-        appendSystem(
-          "Describe the image to generate — e.g. /image a watercolor fox reading by candlelight. Provider and model come from Familiar Studio → Brain → Image generation.",
-        );
-        setInput("");
-        return true;
-      }
-      setInput("");
-      void runImageGeneration(args.trim());
-      return true;
-    }
-    if (command === "/canvas") {
-      if (!args.trim()) {
-        // The Canvas page retired — /canvas generates inline; saved sketches live in the Canvas tab.
-        appendSystem("Describe what to sketch — e.g. /canvas a pricing page with three tiers. Saved sketches live in the Canvas tab.");
-        setInput("");
-        return true;
-      }
-      setInput("");
-      const wrapped = buildSketchPrompt(args);
-      setTimeout(() => void sendRaw(args, [], [], { promptOverride: wrapped, draftText: trimmed }), 0);
-      return true;
-    }
-    if (command === "/diagram") {
-      const brief = args.trim();
-      setInput("");
-      const wrapped = buildDiagramGuidePrompt(brief);
-      setTimeout(
-        () => void sendRaw(brief || DIAGRAM_COMMAND_START, [], [], { promptOverride: wrapped, draftText: trimmed }),
-        0,
-      );
-      return true;
-    }
-    // Workspace-level commands routed through the parent
-    if (onSlashCommand?.(command, args)) {
-      setInput("");
-      return true;
-    }
-    // /run, /codex, /claude — fall through into a normal send
-    if (command === "/run" || command === "/codex" || command === "/claude") {
-      if (!args.trim()) return true;
-      setInput("");
-      setTimeout(() => sendRaw(args), 0);
-      return true;
-    }
-    // Unknown slash command: surface inline rather than send to the harness
-    appendSystem(`Unknown command: ${token}. Try /help.`);
-    setInput("");
-    return true;
-  };
+  const intentFromSlash = (raw: string): boolean => runChatSlashCommand(raw, {
+    familiarId: familiar.id,
+    sessionId,
+    activeLeafId,
+    modelHarness,
+    modelState,
+    composerHostValue,
+    composerModelOptions,
+    composerModelInventory,
+    skills,
+    prompts,
+    autoMission,
+    currentSessionRef,
+    liveSessionIdRef,
+    transcriptResetRevisionRef,
+    appendSystem,
+    updateLiveTurns,
+    setActiveLeafId,
+    setTurns,
+    setInput,
+    setAutoMission,
+    setAutoFeedbackOpen,
+    setSignInFailure,
+    announce,
+    cancelSend: () => cancelSend(),
+    handleSelectModel,
+    completeComposerText,
+    insertPrompt,
+    onSlashCommand,
+    sendRaw: (...args) => sendRaw(...args),
+  });
 
   const sendRaw = async (
     text: string,
@@ -6163,506 +5606,68 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     });
   };
 
-  /**
-   * Apply streamed assistant text to the live turn in ONE state update.
-   * Extracted from handleEvent's assistant_chunk case (cave-w50e) so the
-   * stream loop's coalescer can flush a whole buffered window — dozens of
-   * tokens — as a single turns map + registry advance instead of one per
-   * SSE frame. The canonical response buffer's append operation is
-   * chunking-invariant, so buffering never changes the final text.
-   */
+  const getStreamEventController = () => createChatStreamEventController({
+    composeInstance,
+    startNewConversation,
+    effectivePermissionMode,
+    currentSessionRef,
+    liveSessionIdRef,
+    turnsRef,
+    creationRefreshStateRef,
+    displayedCreationRunIdRef,
+    autoMissionMintedSessionRef,
+    taskArmedRef,
+    onSessionsChangedRef,
+    emitAttentionClear,
+    adoptDraftAccess,
+    promoteDraft,
+    onSessionStarted,
+    onOpenOnboarding,
+    setHistoryState,
+    setTaskArmed,
+    setLastFailedSend,
+    setError,
+    setAccessRefusal,
+    raiseDebugError,
+    refreshUsagePlan,
+    ruleOutMode,
+    createLinkedTaskCard,
+    persistLiveTurns,
+    updateLiveTurns,
+  });
+
   const applyAssistantChunk = (
     text: string,
     assistantId: string,
     liveGeneration: LiveStreamGeneration,
-  ) => {
-    const canonicalText = liveGeneration.responseText.append(text);
-    setAssistantLifecycle(
-      assistantId,
-      "streaming",
-      liveGeneration.sessionId,
-      liveStreamMetadata(liveGeneration),
-    );
-    updateLiveTurns((prev) =>
-      prev.map((t) =>
-        t.id === assistantId
-          ? {
-              ...t,
-              text: canonicalText,
-              pending: true,
-              lifecycle: "streaming",
-              // CHAT-D12-01: settle the synthetic row the moment text is
-              // flowing — the streamed text IS the live signal from here
-              // on. Leaving it "running" kept the activity timeline
-              // pulsing for the entire stream. Same evidence settles the
-              // server's "Starting <harness>" step, which the server itself
-              // only closes at process exit.
-              progress: upsertProgressEvent(settleProgressEventById(t.progress, "harness-start"), {
-                id: "stream",
-                label: "Receiving response",
-                status: "done",
-              }),
-            }
-          : t,
-      ),
-      assistantId,
-      undefined,
-      liveGeneration.sessionId,
-      liveStreamMetadata(liveGeneration),
-    );
-  };
-
-  const replaceAssistantText = (
-    text: string,
-    correction: ToolOffsetCorrection | undefined,
-    assistantId: string,
-    liveGeneration: LiveStreamGeneration,
-  ) => {
-    const canonicalText = liveGeneration.responseText.replace(text);
-    setAssistantLifecycle(
-      assistantId,
-      "streaming",
-      liveGeneration.sessionId,
-      liveStreamMetadata(liveGeneration),
-    );
-    updateLiveTurns((prev) =>
-      prev.map((t) =>
-        t.id === assistantId
-          ? {
-              ...t,
-              text: canonicalText,
-              tools: rebaseToolTextOffsets(t.tools, correction),
-              reasoningBlocks: rebaseToolTextOffsets(t.reasoningBlocks, correction),
-              pending: true,
-              lifecycle: "streaming",
-            }
-          : t,
-      ),
-      assistantId,
-      undefined,
-      liveGeneration.sessionId,
-      liveStreamMetadata(liveGeneration),
-    );
-  };
+  ) => getStreamEventController().applyAssistantChunk(text, assistantId, liveGeneration);
 
   const handleEvent = (
     ev: StreamEvent,
     assistantId: string,
     request: FailedSend,
     liveGeneration: LiveStreamGeneration,
-  ) => {
-    switch (ev.kind) {
-      case "session": {
-        // A generation that started with no session id at all is a brand-new
-        // chat: this event mints ev.sessionId for the first time, so no
-        // canonical row can contain stale attention to clear. Resumed sessions
-        // already carry their id at generation start and clear conservatively.
-        const isBrandNewSession = liveGeneration.sessionId == null;
-        if (!isBrandNewSession) {
-          emitAttentionClear(ev.sessionId, liveGeneration.runId, liveGeneration.clearWatermark);
-          liveGeneration.markAttentionCleared(ev.sessionId);
-        }
-        reconcileLiveChatGenerationSession(
-          liveGeneration,
-          ev.sessionId,
-          liveGeneration.runId,
-        );
-        // Bind creation-refresh OUTSIDE the ownership guard. The provenance
-        // gate is now encoded in the helper: only a sessionless generation
-        // (originSessionId === null) may bind an unbound pending creation state;
-        // an existing-session generation is rejected internally.
-        creationRefreshStateRef.current = onCreationSessionIdentified(
-          creationRefreshStateRef.current, liveGeneration.runId, liveGeneration.originSessionId, ev.sessionId,
-        );
-        if (ev.sessionId !== currentSessionRef.current) {
-          // Only adopt the new session id into THIS view's refs when this run
-          // still owns the displayed thread. The run slot blocks both overlapping
-          // sessionless sends and resumed replacements arriving after switch/unmount.
-          const owned = ownsDisplayedView({
-            currentSessionId: currentSessionRef.current,
-            originSessionId: liveGeneration.originSessionId,
-            runId: liveGeneration.runId,
-            displayedCreationRunId: displayedCreationRunIdRef.current,
-          });
-          const shouldPromote = canPromoteDisplayedSession({
-            currentSessionId: currentSessionRef.current,
-            originSessionId: liveGeneration.originSessionId,
-            runId: liveGeneration.runId,
-            displayedCreationRunId: displayedCreationRunIdRef.current,
-          });
-          if (owned) {
-            liveSessionIdRef.current = ev.sessionId;
-            currentSessionRef.current = ev.sessionId;
-            if (liveGeneration.originSessionId == null) adoptDraftAccess(ev.sessionId);
-            // This id was minted BY this view's own generation, which is the
-            // only transition a sessionless /auto mission may be carried onto.
-            // See reconcileAutoMissionOnSessionChange.
-            autoMissionMintedSessionRef.current = ev.sessionId;
-            setHistoryState("loaded");
-            // Clear display ownership after adoption so no late event may
-            // re-adopt via the done stable-ID fallback.
-            displayedCreationRunIdRef.current = null;
-          }
-          // Router promotion: pass originSessionId so ChatRouter can match the
-          // specific thread this generation started from (null for sessionless
-          // new-chat; non-null for replacement/fork on an existing session).
-          if (shouldPromote) {
-            promoteDraft(ev.sessionId);
-            onSessionStarted?.({
-              newSessionId: ev.sessionId,
-              expectedSessionId: liveGeneration.originSessionId,
-              composeInstance,
-            });
-          }
-        }
-        if (taskArmedRef.current) {
-          // One-shot: clear before the async create so a second session event
-          // (or a retried send) can't double-create the card.
-          taskArmedRef.current = false;
-          setTaskArmed(false);
-          void createLinkedTaskCard(ev.sessionId, request.text);
-        }
-        persistLiveTurns(
-          turnsRef.current,
-          assistantId,
-          liveGeneration.controller,
-          liveGeneration.sessionId,
-          {
-            runId: liveGeneration.runId,
-            streamHealth: liveGeneration.streamHealth(),
-          },
-        );
-        return;
-      }
-      case "response_metadata": {
-        updateLiveTurns((prev) => prev.map((turn) => turn.id === assistantId
-          ? { ...turn, responseMetadata: ev.responseMetadata }
-          : turn), assistantId, undefined, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
-        return;
-      }
-      case "assistant_chunk": {
-        // Direct (non-coalesced) path — the stream loop routes chunks through
-        // chunkCoalescer and never reaches this case; it stays for any other
-        // handleEvent caller so a chunk is never silently dropped.
-        applyAssistantChunk(ev.text, assistantId, liveGeneration);
-        return;
-      }
-      case "assistant_replace": {
-        replaceAssistantText(ev.text, ev.toolOffsetCorrection, assistantId, liveGeneration);
-        return;
-      }
-      case "attachment": {
-        // Agent-produced inline attachment: append to the live assistant turn
-        // so a file chip renders immediately (persisted copy arrives on reload).
-        updateLiveTurns((prev) =>
-          prev.map((t) =>
-            t.id === assistantId
-              ? { ...t, attachments: [...(t.attachments ?? []), ev.attachment] }
-              : t,
-          ),
-          assistantId,
-          undefined,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        return;
-      }
-      case "progress": {
-        upsertTurnProgress(
-          assistantId,
-          ev,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        return;
-      }
-      case "reasoning": {
-        const block = normalizeReasoningBlock(ev.block);
-        if (block) updateLiveTurns(
-          (turns) => turns.map((turn) => turn.id === assistantId
-            ? { ...turn, reasoningBlocks: mergeReasoningBlock(turn.reasoningBlocks, block) } : turn),
-          assistantId,
-          liveGeneration.controller,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        return;
-      }
-      case "tool_use": {
-        setAssistantLifecycle(
-          assistantId,
-          "tooling",
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        const incoming: ToolEvent = {
-          id: ev.id ?? crypto.randomUUID(),
-          name: ev.name,
-          input: ev.input,
-          output: ev.output,
-          status: normalizeToolStatus(ev.status ?? "running"),
-          durationMs: ev.durationMs,
-        };
-        incoming.activity = normalizeToolActivity(ev.activity, incoming.id, incoming.status);
-        updateLiveTurns((prev) =>
-          prev.map((t) => {
-            if (t.id !== assistantId) return t;
-            const tools = t.tools ?? [];
-            const existingIdx = tools.findIndex((x) => x.id === incoming.id);
-            const nextTools =
-              existingIdx >= 0
-                ? tools.map((x, i) =>
-                    i === existingIdx
-                      ? {
-                          ...mergeToolObservation(x, incoming),
-                          // Preserve the first chronological position.
-                          textOffset: x.textOffset,
-                        }
-                      : x,
-                  )
-                : // CHAT-D4-01: first event for this call — record how much
-                  // text had streamed so far, so the tool block renders at
-                  // its chronological position between prose spans.
-                  [...tools, { ...incoming, textOffset: t.text.length }];
-            // Post-tool events carry no input, so summarize from the merged
-            // record (which preserves the input captured at pre-tool time).
-            const mergedTool = nextTools[existingIdx >= 0 ? existingIdx : nextTools.length - 1]!;
-            const argSummary = toolArgSummary(
-              incoming.name,
-              existingIdx >= 0 ? nextTools[existingIdx]?.input : incoming.input,
-            );
-            return {
-              ...t,
-              tools: nextTools,
-              lifecycle: t.pending ? "tooling" : t.lifecycle,
-              // A tool event is proof the harness started — settle the
-              // server's "Starting <harness>" step (tooling turns can run
-              // long before any prose streams; see settleProgressEventById).
-              progress: upsertProgressEvent(settleProgressEventById(t.progress, "harness-start"), {
-                id: "tools",
-                label: toolStatusLabel(mergedTool.status),
-                detail: argSummary ? `${incoming.name}(${argSummary})` : incoming.name,
-                status: toolProgressStatus(mergedTool.status),
-                durationMs: mergedTool.durationMs,
-              }),
-            };
-          }),
-          assistantId,
-          undefined,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        return;
-      }
-      case "done": {
-        updateLiveTurns((prev) =>
-          prev.map((t) =>
-            t.id === assistantId
-              ? {
-                  ...t,
-                  pending: false,
-                  tools: settleToolObservations(t.tools),
-                  error: ev.isError ?? false,
-                  lifecycle: ev.isError ? "failed" : "complete",
-                  durationMs: ev.durationMs,
-                  usage: ev.usage,
-                  costUsd: ev.costUsd,
-                  responseMetadata: ev.responseMetadata,
-                  persistedTurnId: ev.persistedTurnId ?? t.persistedTurnId,
-                  progress: settleRunningProgress(t.progress, ev.isError ? "error" : "done"),
-                }
-              : t,
-          ),
-          assistantId,
-          undefined,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        if (ev.isError) {
-          setLastFailedSend(request);
-          // A turn that finishes with isError used to leave no banner — only an
-          // inline failed marker. Surface it in the debug strip too, pulling the
-          // message from the turn's errored step when the stream gave none.
-          setError((prev) => prev ?? "The agent run ended with an error.");
-          raiseDebugError({ turnId: assistantId });
-        } else {
-          liveGeneration.markPersistenceConfirmed();
-          // cave-fy1q phase 3: first completed reply ever — no-op unless the
-          // first-open anchor exists (fresh installs only).
-          stampFirstReplyOnce();
-          window.dispatchEvent(new Event(CHAT_REPLY_COMPLETED_EVENT));
-        }
-        void refreshUsagePlan(ev.responseMetadata?.confirmedModel ?? ev.responseMetadata?.model ?? null);
-        if (ev.sessionId) {
-          reconcileLiveChatGenerationSession(
-            liveGeneration,
-            ev.sessionId,
-            liveGeneration.runId,
-          );
-        }
-        if (ev.sessionId && ev.sessionId !== currentSessionRef.current) {
-          // Same run-and-thread ownership predicate as the "session" event.
-          const owned = ownsDisplayedView({
-            currentSessionId: currentSessionRef.current,
-            originSessionId: liveGeneration.originSessionId,
-            runId: liveGeneration.runId,
-            displayedCreationRunId: displayedCreationRunIdRef.current,
-          });
-          const shouldPromote = canPromoteDisplayedSession({
-            currentSessionId: currentSessionRef.current,
-            originSessionId: liveGeneration.originSessionId,
-            runId: liveGeneration.runId,
-            displayedCreationRunId: displayedCreationRunIdRef.current,
-          });
-          if (owned) {
-            liveSessionIdRef.current = ev.sessionId;
-            currentSessionRef.current = ev.sessionId;
-            if (liveGeneration.originSessionId == null) adoptDraftAccess(ev.sessionId);
-            // This id was minted BY this view's own generation, which is the
-            // only transition a sessionless /auto mission may be carried onto.
-            // See reconcileAutoMissionOnSessionChange.
-            autoMissionMintedSessionRef.current = ev.sessionId;
-            setHistoryState("loaded");
-            // Clear display ownership after adoption (same as session event path).
-            displayedCreationRunIdRef.current = null;
-          }
-          // Router promotion: pass originSessionId so ChatRouter can match the
-          // specific thread this generation started from (mirrors the session event path).
-          if (shouldPromote) {
-            promoteDraft(ev.sessionId);
-            onSessionStarted?.({
-              newSessionId: ev.sessionId,
-              expectedSessionId: liveGeneration.originSessionId,
-              composeInstance,
-            });
-          }
-        }
-        const completedSessionId = ev.sessionId ?? liveGeneration.sessionId;
-        // Bind creation-refresh to this generation's session ID before the done
-        // decision. Covers: (a) the race where done arrives before the "session"
-        // event (no prior binding), and (b) background generations where the user
-        // switched away — session event already bound the state, this is idempotent.
-        // The provenance gate is encoded in the helper: only a sessionless
-        // generation (originSessionId === null) may bind; a retry participates
-        // only when its origin matches the already-bound creation session; an
-        // unrelated existing-session generation is rejected internally.
-        if (completedSessionId) {
-          creationRefreshStateRef.current = onCreationSessionIdentified(
-            creationRefreshStateRef.current, liveGeneration.runId, liveGeneration.originSessionId, completedSessionId,
-          );
-        }
-        const { shouldRefresh: shouldCreationRefresh, nextState: nextCreationRefreshState } =
-          onDoneCreationRefresh(creationRefreshStateRef.current, liveGeneration.runId, completedSessionId, ev.isError);
-        creationRefreshStateRef.current = nextCreationRefreshState;
-        // Replacement refresh: a resumed session (non-null origin) whose server-
-        // assigned stable ID differs from the origin (replacement/fork, e.g.
-        // OpenCode resume) needs a sidebar refresh so the new row appears.
-        // Background replacements refresh the sidebar but must not adopt the
-        // display — ownership is guarded upstream in the "session" and "done" event
-        // handlers via ownsDisplayedView.
-        const shouldReplacementRefresh = shouldReplacementRefreshOnDone(
-          liveGeneration.originSessionId,
-          completedSessionId,
-          ev.isError,
-        );
-        // Consolidate creation, replacement, and board refresh sources to a single
-        // call so no double-invocation is possible regardless of which path fires.
-        // A Board native-chat handoff already owns the stable conversation id, so
-        // its "session" event does not promote the router; refreshing here after
-        // persistence restores the normal work/rail view from the one-shot bridge mode.
-        const shouldRefreshSessions = shouldCreationRefresh || shouldReplacementRefresh || (startNewConversation && !!ev.sessionId && !ev.isError);
-        // Use the latest callback while mounted; stale runs may not refresh a
-        // replacement compose after layout cleanup revokes display ownership.
-        if (shouldRefreshSessions) onSessionsChangedRef.current?.();
-        persistLiveTurns(
-          turnsRef.current,
-          assistantId,
-          liveGeneration.controller,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        return;
-      }
-      case "error": {
-        setError(ev.message);
-        setLastFailedSend(request);
-        if (isAccessRefusalCode(ev.code)) {
-          setAccessRefusal({
-            code: ev.code,
-            requested: request.controls?.permissionMode ?? effectivePermissionMode,
-            ruledOut: ruleOutMode(ev.code, request.options?.projectRoot ?? ""),
-            refusal: normalizeTurnRefusal(ev.refusal),
-            fix: parseAccessBlockerFix(ev.fix),
-          });
-        }
-        markAssistantError(
-          assistantId,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        raiseDebugError({ turnId: assistantId, code: ev.code, harness: ev.harness, model: ev.model });
-        if (ev.code === "ENOENT") onOpenOnboarding?.();
-        return;
-      }
-    }
-  };
+  ) => getStreamEventController().handleEvent(ev, assistantId, request, liveGeneration);
 
   const markAssistantError = (
     id: string,
     targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
-  ) => {
-    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
-    updateLiveTurns((prev) =>
-      prev.map((t) => (
-        t.id === id
-          ? { ...t, pending: false, tools: settleToolObservations(t.tools), error: true, lifecycle: "failed", progress: settleRunningProgress(t.progress, "error") }
-          : t
-      )),
-      id,
-      undefined,
-      targetSessionId,
-      metadata,
-    );
-  };
+  ) => getStreamEventController().markAssistantError(id, targetSessionIdArg, metadata);
 
-  function setAssistantLifecycle(
+  const setAssistantLifecycle = (
     id: string,
-    lifecycle: ChatTurnLifecycle,
+    lifecycle: Parameters<ReturnType<typeof createChatStreamEventController>["setAssistantLifecycle"]>[1],
     targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
-  ) {
-    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
-    updateLiveTurns((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, lifecycle } : t)),
-      id,
-      undefined,
-      targetSessionId,
-      metadata,
-    );
-  }
+  ) => getStreamEventController().setAssistantLifecycle(id, lifecycle, targetSessionIdArg, metadata);
 
-  function upsertTurnProgress(
+  const upsertTurnProgress = (
     id: string,
-    event: {
-      id?: string;
-      label: string;
-      detail?: string;
-      status?: "running" | "done" | "notice" | "error";
-      durationMs?: number;
-    },
+    event: Parameters<ReturnType<typeof createChatStreamEventController>["upsertTurnProgress"]>[1],
     targetSessionIdArg?: string | null,
     metadata?: LiveChatGenerationMetadata,
-  ) {
-    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
-    updateLiveTurns((prev) =>
-      prev.map((t) => (t.id === id ? { ...t, progress: upsertProgressEvent(t.progress, event) } : t)),
-      id,
-      undefined,
-      targetSessionId,
-      metadata,
-    );
-  }
+  ) => getStreamEventController().upsertTurnProgress(id, event, targetSessionIdArg, metadata);
 
   const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
     // One undo after a coven:ui pre-fill restores the draft it replaced.
@@ -7117,9 +6122,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     />
   );
 
-  // One Tools menu, placed by width (#5954): desktop puts it in the action
-  // cluster beside Send, where the context meter sat; narrower layouts keep
-  // the floating tab and the phone's rest-state geometry unchanged.
+  // One Tools menu, placed by width (#5954): from tablet width up it sits in
+  // the action cluster beside Send, where the context meter sat; phones keep
+  // the floating tab and their rest-state geometry unchanged.
   const composerActionsMenu = (
     <ComposerActionsMenu
       attach={{
@@ -7514,8 +6519,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
               }}
             >
               <div className="cave-composer-edge-actions">
-                {isMobile ? composerActionsMenu : null}
-                {isMobile && composerModeTabs}
+                {composerOnEdge ? composerActionsMenu : null}
+                {composerOnEdge && composerModeTabs}
                 {linkedContext?.task && onOpenTask ? (
                   <button
                     type="button"
@@ -7740,10 +6745,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 />
                 <div className="cave-composer-control-row">
                   <div className="cave-composer-utility-row">
-                    {isMobile ? (
+                    {composerOnEdge ? (
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : composerActionsMenu}
-                    {!isMobile && composerModeTabs}
+                    {!composerOnEdge && composerModeTabs}
                   </div>
                   <div className="cave-composer-submit-row">
                     {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
@@ -7841,7 +6846,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
                 {!offlineReadOnly ? (
                   <div className="cave-composer-footer-band__cluster">
                     {chatContextControls}
-                    {!isMobile ? (
+                    {!composerOnEdge ? (
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : null}
                   </div>

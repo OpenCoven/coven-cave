@@ -460,19 +460,9 @@ export function LinkedContextRow({
           </Popover>
         </span>
       ) : null}
-      {canLink && handoff ? (
-        <button
-          type="button"
-          onClick={() => void createTaskFromConversation()}
-          disabled={creatingTask}
-          title="Create a task from this conversation — auto-fills title, subtasks, priority, due date, and links"
-          aria-label="Create a task from this conversation"
-          className="cave-chat-linked-chip cave-chat-linked-chip--create-task focus-ring inline-flex items-center gap-1 border border-dashed border-[color-mix(in_oklch,var(--accent-presence)_45%,transparent)] bg-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--accent-presence)] hover:bg-[color-mix(in_oklch,var(--accent-presence)_9%,transparent)] hover:text-[var(--text-primary)] disabled:opacity-60"
-        >
-          <Icon name="ph:kanban" width={11} className="shrink-0 text-[var(--accent-presence)]" />
-          {creatingTask ? "Creating…" : "Create task"}
-        </button>
-      ) : null}
+      {/* The link chip is hidden until the band is hovered, yet keeps its
+          width. It sits before "Create task" so that reserved width never
+          pushes the visible button off the Send button's edge. */}
       {canLink ? (
         <span className="relative inline-flex">
           <button
@@ -494,6 +484,19 @@ export function LinkedContextRow({
             />
           ) : null}
         </span>
+      ) : null}
+      {canLink && handoff ? (
+        <button
+          type="button"
+          onClick={() => void createTaskFromConversation()}
+          disabled={creatingTask}
+          title="Create a task from this conversation — auto-fills title, subtasks, priority, due date, and links"
+          aria-label="Create a task from this conversation"
+          className="cave-chat-linked-chip cave-chat-linked-chip--create-task focus-ring inline-flex items-center gap-1 border border-dashed border-[color-mix(in_oklch,var(--accent-presence)_45%,transparent)] bg-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--accent-presence)] hover:bg-[color-mix(in_oklch,var(--accent-presence)_9%,transparent)] hover:text-[var(--text-primary)] disabled:opacity-60"
+        >
+          <Icon name="ph:kanban" width={11} className="shrink-0 text-[var(--accent-presence)]" />
+          {creatingTask ? "Creating…" : "Create task"}
+        </button>
       ) : null}
       {github.map((item) => {
         const compactLabel = compactGitHubContextLabel(item);

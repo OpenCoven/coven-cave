@@ -81,3 +81,27 @@ for (const viewport of [{ width: 1024, height: 768 }, { width: 1440, height: 900
     });
   });
 }
+
+// The edge tabs are phone geometry. A narrow desktop window (768–1023px) used
+// to get them too: Tools and the mode tabs straddled the panel's top border
+// and left an empty band above the message. It gets the desktop action row.
+// The hidden "link a task" chip also kept its width after "Create task", so
+// the visible button stopped short of Send's edge.
+for (const viewport of [{ width: 900, height: 768 }, { width: 1440, height: 900 }]) {
+  test.describe(`at ${viewport.width}px`, () => {
+    test.skip(({ isMobile }) => isMobile, "desktop composer geometry");
+    test.use({ viewport });
+
+    test("Tools and the mode tabs sit in the action row and Create task ends at Send's edge", async ({ page }) => {
+      await openChat(page);
+      const panel = page.locator(".cave-composer-panel").first();
+      await expect(panel.locator(".cave-composer-utility-row .cave-composer-tools-tab")).toBeVisible();
+      await expect(panel.locator(".cave-composer-utility-row .hc-modes")).toBeVisible();
+      await expect(panel.locator(".cave-composer-edge-actions button")).toHaveCount(0);
+      await expect.poll(() => panel.evaluate((element) => {
+        const right = (selector: string) => element.querySelector(selector)!.getBoundingClientRect().right;
+        return Math.abs(right(".cave-chat-linked-chip--create-task") - right(".cave-composer-submit-row > button:last-child"));
+      })).toBeLessThanOrEqual(2);
+    });
+  });
+}

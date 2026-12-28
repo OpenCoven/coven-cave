@@ -10,6 +10,7 @@ const source = [
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 const styles = ["cave-md", "cave-md/code", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/activity", "cave-chat/transcript"]
