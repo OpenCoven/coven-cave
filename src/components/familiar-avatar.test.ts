@@ -23,9 +23,9 @@ assert.match(source, /onError=\{\(\) => setSrcIdx\(\(i\) => i \+ 1\)\}/, "img mu
 assert.match(source, /const hasImage = Boolean\(resolvedSrc\)/, "render must gate the img on a resolved authed source");
 assert.match(source, /useAuthedImageState\(rawSrc\)/, "current source must resolve through the authed image state");
 assert.match(source, /if \(status === "error"\) setSrcIdx\(\(i\) => i \+ 1\);/, "a failed authed fetch must advance to the next source");
-assert.match(source, /useEffect\(\s*\(\) => \{\s*setSrcIdx\(0\);\s*\}, \[familiar\.avatarImage, familiar\.avatarImageFallback, familiar\.orderEmblemImage\]\)/, "source index must reset when any avatar src changes");
-// The Order emblem is the default avatar: the LAST image tried, before the glyph.
-assert.match(source, /\[familiar\.avatarImage, familiar\.avatarImageFallback, familiar\.orderEmblemImage\]\.filter/, "Order emblem follows the familiar's own portraits");
+assert.match(source, /useEffect\(\s*\(\) => \{\s*setSrcIdx\(0\);\s*\}, \[familiar\.orderEmblemImage, familiar\.avatarImage, familiar\.avatarImageFallback\]\)/, "source index must reset when any avatar src changes");
+// A familiar with an Order is shown by its Order emblem, ahead of any portrait.
+assert.match(source, /\[familiar\.orderEmblemImage, familiar\.avatarImage, familiar\.avatarImageFallback\]\.filter/, "Order emblem is tried before the familiar's portraits");
 
 // The enlarged preview can carry footer actions (e.g. the inline card's
 // "Edit profile" link) — forwarded through to the AvatarLightbox modal.

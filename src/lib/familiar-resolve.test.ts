@@ -170,16 +170,17 @@ console.log("familiar-resolve.test.ts: ok");
   // A declared Order gives the familiar its emblem tile, normalized.
   const r = resolveFamiliar({ ...base, order: " Builder " }, { archived: false });
   assert.equal(r.orderEmblemImage, "/familiar-orders/builder.webp");
-  // Portraits still come first: the emblem is a separate, later source.
+  // Portraits are kept alongside (FamiliarAvatar tries the emblem first).
   const withImage = resolveFamiliar(
     { ...base, order: "builder", avatarUrl: "/api/familiars/cody/avatar?v=1" },
     { archived: false },
   );
   assert.equal(withImage.avatarImage, "/api/familiars/cody/avatar?v=1");
   assert.equal(withImage.orderEmblemImage, "/familiar-orders/builder.webp");
-  // A glyph picked by hand in Cave beats the default.
+  // The Order emblem applies even with a hand-picked glyph; the glyph stays
+  // resolved as the last-resort fallback.
   const picked = resolveFamiliar({ ...base, order: "builder" }, { glyphOverride: "ph:cat-fill", archived: false });
-  assert.equal(picked.orderEmblemImage, undefined);
+  assert.equal(picked.orderEmblemImage, "/familiar-orders/builder.webp");
   assert.equal(picked.glyph.name, "ph:cat-fill");
   // Unknown or missing orders fall back to the glyph chain as before.
   assert.equal(resolveFamiliar({ ...base, order: "guardian" }, { archived: false }).orderEmblemImage, undefined);
@@ -194,4 +195,13 @@ console.log("familiar-resolve.test.ts: ok");
     const file = new URL(`../../public${familiarOrderEmblemUrl(order)}`, import.meta.url);
     assert.ok(existsSync(file), `missing emblem tile for ${order}`);
   }
+}
+
+// Direct AuthedImage renders use the same rule: emblem over portrait.
+{
+  const { familiarAvatarSrc } = await import("./familiar-orders.ts");
+  assert.equal(familiarAvatarSrc({ order: "Sentinel", avatarUrl: "/api/familiars/salem/avatar" }), "/familiar-orders/sentinel.webp");
+  assert.equal(familiarAvatarSrc({ order: "guardian", avatarUrl: "/api/familiars/x/avatar" }), "/api/familiars/x/avatar");
+  assert.equal(familiarAvatarSrc({ avatarUrl: null }), undefined);
+  assert.equal(familiarAvatarSrc(undefined), undefined);
 }

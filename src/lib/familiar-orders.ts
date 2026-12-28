@@ -42,3 +42,17 @@ export function normalizeFamiliarOrder(raw: unknown): FamiliarOrderId | null {
 export function familiarOrderEmblemUrl(order: FamiliarOrderId): string {
   return `/familiar-orders/${order}.webp`;
 }
+
+/**
+ * The image to draw for a familiar outside `FamiliarAvatar` (cards, docks and
+ * pickers that render `AuthedImage` directly): its Order emblem when it has a
+ * known Order, else its own portrait. Same rule as FamiliarAvatar, so a
+ * familiar looks the same on every surface.
+ */
+export function familiarAvatarSrc(
+  familiar: { order?: string | null; avatarUrl?: string | null } | null | undefined,
+): string | undefined {
+  const order = normalizeFamiliarOrder(familiar?.order);
+  if (order) return familiarOrderEmblemUrl(order);
+  return familiar?.avatarUrl ?? undefined;
+}

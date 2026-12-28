@@ -31,10 +31,11 @@ export type ResolvedFamiliar = Omit<Familiar, "display_name" | "role"> & {
    */
   avatarImageFallback?: string;
   /**
-   * The Order's emblem tile (`/familiar-orders/<order>.webp`): the DEFAULT
-   * avatar, tried after the familiar's own portraits and before any glyph.
-   * Undefined when the familiar has no known Order, or when someone picked a
-   * glyph for it in Cave (a deliberate choice beats a default).
+   * The Order's emblem tile (`/familiar-orders/<order>.webp`). For a familiar
+   * with a known Order this IS the avatar: it is tried first, ahead of any
+   * portrait, so the roster always reads as the Nine Orders set. Portraits
+   * remain as fallbacks and still show in the portrait preview. Undefined when
+   * the familiar has no known Order (portraits, then the glyph, as before).
    */
   orderEmblemImage?: string;
   /** Resolved glyph for fallback rendering when no image is set. */
@@ -91,9 +92,8 @@ export function normalizeFamiliarColor(color: string | null | undefined): string
   return LEGACY_COLOR_ALIASES[trimmed] ?? trimmed;
 }
 
-/** The Order emblem default, unless a glyph was picked by hand in Cave. */
-export function orderEmblemFor(order: string | undefined, glyphOverride: string | undefined): string | undefined {
-  if (glyphOverride?.trim()) return undefined;
+/** The Order emblem for a familiar's declared Order, if it is a known one. */
+export function orderEmblemFor(order: string | undefined): string | undefined {
   const known = normalizeFamiliarOrder(order);
   return known ? familiarOrderEmblemUrl(known) : undefined;
 }
@@ -112,7 +112,7 @@ export function resolveFamiliar(base: Familiar, ctx: ResolveContext): ResolvedFa
     // Rank the two portrait stores by recency, retaining the other source as
     // the fallback so a failed image never skips straight to the glyph.
     ...orderAvatarSources(base.avatarUrl, ctx.image),
-    orderEmblemImage: orderEmblemFor(base.order, ctx.glyphOverride),
+    orderEmblemImage: orderEmblemFor(base.order),
     glyph: resolveFamiliarGlyph(
       { id: base.id, icon: base.icon, emoji: base.emoji, role: ov.role ?? base.role },
       glyphOverrides,
