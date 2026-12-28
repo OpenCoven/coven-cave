@@ -1,9 +1,10 @@
 "use client";
 
 import "@/styles/chat-tool-card.css";
-import { useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { ImageCarousel } from "@/components/image-carousel";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Skeleton, SkeletonGroup } from "@/components/ui/skeleton";
@@ -13,10 +14,11 @@ import { isToolActive, type ToolStatus } from "@/lib/chat-tool-state";
 import type { ToolEvent } from "@/lib/chat-turn-state";
 import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
 import { Icon, type IconName } from "@/lib/icon";
+import { isRenderableImageSrc } from "@/lib/image-blocks";
 import { openExternalUrl } from "@/lib/open-external";
 import { APPROVAL_NOT_SHOWN, toolReportedBy } from "@/lib/tool-action";
 import { prettyToolOutput } from "@/lib/tool-readable";
-import { toolRequestFacts, toolResultView, type ToolFact, type ToolResultBlock, type ToolValue } from "@/lib/tool-result";
+import { toolCommand, toolRequestFacts, toolResultView, type ToolFact, type ToolFile, type ToolResultBlock, type ToolTable, type ToolValue } from "@/lib/tool-result";
 import type { ToolCategory } from "@/lib/tool-visual";
 import { useCopy } from "@/lib/use-copy";
 
@@ -27,8 +29,9 @@ const COPY_VALUE_CHARS = 120;
 const TINY_CODE_LINES = 3;
 const isTinyCode = (text: string) => text.trim().split("\n", TINY_CODE_LINES + 1).length <= TINY_CODE_LINES;
 
-function ToolCode({ text, lang }: { text: string; lang?: string }) {
-  return <SyntaxBlock text={text} lang={lang} bare={isTinyCode(text)} />;
+function ToolCode({ text, lang, focusLine, bare = false }: { text: string; lang?: string; focusLine?: number; bare?: boolean }) {
+  const tiny = isTinyCode(text);
+  return <SyntaxBlock text={text} lang={lang} bare={bare || tiny} className={tiny ? "tool-card__wrap" : undefined} highlightLine={focusLine} highlightInside />;
 }
 
 /** The icon beside a call's outcome. The word next to it carries the meaning. */
@@ -72,28 +75,154 @@ function CopyButton({ text, what }: { text: string; what: string }) {
  *  open to show it in. Anything else stays text rather than a dead button. */
 const opensAsFile = (path: string, projectRoot: string | null) => Boolean(projectRoot) && path.startsWith("/") && /\.[A-Za-z0-9]{1,8}$/.test(path);
 
+function WebLink({ url }: { url: string }) {
+  return (
+    <button type="button" className="tool-card__link focus-ring" title={`Open ${url}`} onClick={() => openExternalUrl(url)}>
+      {url}
+    </button>
+  );
+}
+
+function PathText({ path, projectRoot }: { path: string; projectRoot: string | null }) {
+  // Inside the open project the start of every path is the same, so it goes.
+  const shown = projectRoot && path.startsWith(`${projectRoot}/`) ? path.slice(projectRoot.length + 1) : path;
+  if (!opensAsFile(path, projectRoot)) return <span className="tool-card__mono" title={path}>{shown}</span>;
+  return (
+    <button type="button" className="tool-card__link tool-card__mono focus-ring" title={`Open ${path}`} onClick={() => openToolFile(path, false, dispatchFileRefEvent)}>
+      {shown}
+    </button>
+  );
+}
+
+/** Rows shown before "Show all". */
+const FIRST_ROWS = 10;
+
+function ShowAll({ total, what, onClick }: { total: number; what: string; onClick: () => void }) {
+  return <CovenButton variant="ghost" density="compact" className="tool-card__more" onClick={onClick}>Show all {total} {what}</CovenButton>;
+}
+
+/** A list of records. On a narrow card each row stacks, so the roles are spelled
+ *  out: changing a table's display drops the ones it comes with. */
+function ToolRecords({ table, label, projectRoot }: { table: ToolTable; label: string; projectRoot: string | null }) {
+  const [all, setAll] = useState(false);
+  const rows = all ? table.rows : table.rows.slice(0, FIRST_ROWS);
+  return (
+    <div className="tool-card__records">
+      <div className="tool-card__table-scroll">
+        <table role="table" aria-label={label} aria-rowcount={table.rows.length + 1}>
+          <thead role="rowgroup"><tr role="row">{table.columns.map((column) => <th key={column.key} role="columnheader" scope="col">{column.label}</th>)}</tr></thead>
+          <tbody role="rowgroup">
+            {rows.map((cells, row) => (
+              <tr key={row} role="row">
+                {cells.map((value, index) => {
+                  const column = table.columns[index]!;
+                  return (
+                    <td key={column.key} role="cell" data-label={column.label} data-kind={value?.kind} data-empty={value ? undefined : "true"}>
+                      {value ? <ToolValueView value={value} label={column.label} projectRoot={projectRoot} /> : null}
+                    </td>
+                  );
+                })}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {rows.length < table.rows.length ? <ShowAll total={table.rows.length} what="rows" onClick={() => setAll(true)} /> : null}
+      {table.more ? <p className="tool-card__note">{table.more === 1 ? "1 more field is" : `${table.more} more fields are`} in Raw.</p> : null}
+    </div>
+  );
+}
+
+function ToolFiles({ files, projectRoot }: { files: ToolFile[]; projectRoot: string | null }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? files : files.slice(0, FIRST_ROWS);
+  return (
+    <div className="tool-card__records">
+      <ul className="tool-card__files">
+        {shown.map((file, index) => {
+          const target = file.url ?? file.path;
+          return (
+            <li key={index}>
+              <Icon name={file.url ? "ph:link" : "ph:file-text"} width={14} aria-hidden />
+              <span className="tool-card__file">
+                {file.name !== target ? <span>{file.name}</span> : null}
+                {file.url ? <WebLink url={file.url} /> : file.path ? <PathText path={file.path} projectRoot={projectRoot} /> : null}
+                {file.detail ? <span className="tool-card__file-detail">{file.detail}</span> : null}
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {shown.length < files.length ? <ShowAll total={files.length} what="files" onClick={() => setAll(true)} /> : null}
+    </div>
+  );
+}
+
+/** What a command printed, under what was run and how it ended. */
+function ToolTerminal({ block, failed }: { block: Extract<ToolResultBlock, { kind: "terminal" }>; failed: boolean }) {
+  const { command, exitCode, output, focusLine } = block;
+  return (
+    <div className="tool-card__terminal">
+      <div className="tool-card__terminal-head">
+        <Icon name="ph:terminal-window" width={14} aria-hidden />
+        <code>{command || "Command output"}</code>
+        {exitCode === null ? null : (
+          <span className="tool-card__exit" data-tone={exitCode === 0 ? undefined : failed ? "danger" : "warning"}>
+            {exitCode === 0 ? null : <Icon name="ph:warning-circle" width={12} aria-hidden />}
+            Exit code {exitCode}
+          </span>
+        )}
+        {output ? <CopyButton text={output} what="output" /> : null}
+      </div>
+      {output === null ? null : output.trim() ? <ToolCode text={output} lang="text" focusLine={focusLine} bare /> : <p className="tool-card__note">It printed nothing.</p>}
+    </div>
+  );
+}
+
+const PICTURE_PATH = /^\/.+\.(?:png|jpe?g|webp|gif|avif)$/i;
+
+/** The picture a tool read, from the open project. The project-file route
+ *  decides what may be read; anything it refuses leaves the tool's own words. */
+function ToolPicture({ path }: { path: string }) {
+  const [state, setState] = useState<{ src: string } | "loading" | "failed">("loading");
+  useEffect(() => {
+    let cancelled = false;
+    setState("loading");
+    void fetch(`/api/project-file?${new URLSearchParams({ path })}`, { cache: "no-store", signal: AbortSignal.timeout(30_000) })
+      .then((response) => response.json())
+      .then((body: { ok?: boolean; kind?: string; dataUrl?: string }) => {
+        if (!cancelled) setState(body.ok && body.kind === "image" && isRenderableImageSrc(body.dataUrl) ? { src: body.dataUrl! } : "failed");
+      })
+      .catch(() => { if (!cancelled) setState("failed"); });
+    return () => { cancelled = true; };
+  }, [path]);
+  const name = path.slice(path.lastIndexOf("/") + 1);
+  if (state === "loading") return <div role="status" aria-label="Loading picture…"><Skeleton width="100%" height={160} /></div>;
+  if (state === "failed") return <p className="tool-card__note">Cave can’t show {name} now. It may have moved, or be outside this project.</p>;
+  return (
+    <div className="tool-card__pictures">
+      <ImageCarousel images={[{ src: state.src, alt: name }]} label={name} />
+      <p className="tool-card__note">{name}, as it is now.</p>
+    </div>
+  );
+}
+
 function ToolValueView({ value, label, projectRoot }: { value: ToolValue; label: string; projectRoot: string | null }) {
   switch (value.kind) {
     case "code":
       return <ToolCode text={value.text} lang={value.lang} />;
     case "fields":
       return <ToolFacts facts={value.facts} projectRoot={projectRoot} />;
+    case "table":
+      return <ToolRecords table={value.table} label={label} projectRoot={projectRoot} />;
     case "tags":
       return <ul className="tool-card__tags">{value.items.map((item, index) => <li key={index}>{item}</li>)}</ul>;
     case "flag":
       return <span className="tool-card__flag"><Icon name={value.on ? "ph:check" : "ph:x"} width={12} aria-hidden />{value.on ? "Yes" : "No"}</span>;
     case "url":
-      return (
-        <button type="button" className="tool-card__link focus-ring" title={`Open ${value.text}`} onClick={() => openExternalUrl(value.text)}>
-          {value.text}
-        </button>
-      );
+      return <WebLink url={value.text} />;
     case "path":
-      return opensAsFile(value.text, projectRoot) ? (
-        <button type="button" className="tool-card__link tool-card__mono focus-ring" title={`Open ${value.text}`} onClick={() => openToolFile(value.text, false, dispatchFileRefEvent)}>
-          {value.text}
-        </button>
-      ) : <span className="tool-card__mono">{value.text}</span>;
+      return <PathText path={value.text} projectRoot={projectRoot} />;
     case "command":
     case "number":
       return <span className="tool-card__mono">{value.text}</span>;
@@ -120,10 +249,18 @@ function ToolFacts({ facts, projectRoot }: { facts: ToolFact[]; projectRoot: str
   );
 }
 
-function ResultBlock({ block, projectRoot }: { block: ToolResultBlock; projectRoot: string | null }) {
-  if (block.kind === "message") return <p className="tool-card__message">{block.text}</p>;
-  if (block.kind === "fields") return <ToolFacts facts={block.facts} projectRoot={projectRoot} />;
-  return <ToolCode text={block.text} lang={block.lang} />;
+function ResultBlock({ block, status, projectRoot }: { block: ToolResultBlock; status: ToolStatus; projectRoot: string | null }) {
+  switch (block.kind) {
+    case "message": return <p className="tool-card__message">{block.text}</p>;
+    case "note": return <p className="tool-card__note">{block.text}</p>;
+    case "error": return <p className="tool-card__error"><Icon name="ph:x-circle" width={14} aria-hidden /><span>{block.text}</span></p>;
+    case "fields": return <ToolFacts facts={block.facts} projectRoot={projectRoot} />;
+    case "table": return <ToolRecords table={block.table} label="Result" projectRoot={projectRoot} />;
+    case "terminal": return <ToolTerminal block={block} failed={status === "error"} />;
+    case "images": return <div className="tool-card__pictures"><ImageCarousel images={block.images} label="Images from this tool" /></div>;
+    case "files": return <ToolFiles files={block.files} projectRoot={projectRoot} />;
+    case "code": return <ToolCode text={block.text} lang={block.lang} focusLine={block.focusLine} />;
+  }
 }
 
 /** An older output that isn't in the transcript yet (#5581). */
@@ -170,14 +307,26 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
 }) {
   const [raw, setRaw] = useState(false);
   const hasOutput = Boolean(output?.trim());
-  const result = useMemo(() => (hasOutput ? toolResultView(output!, { category, status: tool.status }) : null), [hasOutput, output, category, tool.status]);
+  const result = useMemo(
+    () => (hasOutput ? toolResultView(output!, { category, status: tool.status, command: category === "shell" ? toolCommand(tool.input) : undefined }) : null),
+    [hasOutput, output, category, tool.status, tool.input],
+  );
   const request = useMemo(() => toolRequestFacts(tool.input), [tool.input]);
+  // The terminal already says what ran, so the request doesn't repeat it.
+  const terminal = result?.blocks.find((block) => block.kind === "terminal");
+  const asked = request?.facts.filter((fact) => !(terminal?.command && fact.value.kind !== "fields" && (fact.key === "command" || fact.key === "cmd"))) ?? null;
+  const readPath = category === "read" && tool.status === "ok" && projectRoot ? request?.facts.find((fact) => fact.value.kind === "path")?.value : undefined;
+  const picture = readPath?.kind === "path" && PICTURE_PATH.test(readPath.text) ? readPath.text : null;
   const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
   const canShowRaw = Boolean(result?.reshaped || request);
   const showRaw = raw && canShowRaw;
   // A longer code block carries its own Copy, so a result that is one needs no second.
   const only = result?.blocks.length === 1 ? result.blocks[0]! : null;
-  const copyable = result?.blocks.length && !(only?.kind === "code" && !isTinyCode(only.text)) ? result.text : null;
+  const ownCopy = Boolean(terminal?.output) || only?.kind === "note" || only?.kind === "images" || (only?.kind === "code" && !isTinyCode(only.text));
+  const copyable = result?.blocks.length && result.text.trim() && !ownCopy ? result.text : null;
+  const showCopy = copyable && !showRaw && !picture;
+  // A table or a file list takes the whole width, so it gets a heading row for its Copy.
+  const count = only?.kind === "table" ? `${only.table.rows.length} rows` : only?.kind === "files" ? (only.files.length === 1 ? "1 file" : `${only.files.length} files`) : undefined;
   // A finished edit's diff is its result; "no output" beside it says nothing.
   const quiet = Boolean(diff) && tool.status === "ok" && !hasOutput && !pending;
 
@@ -186,15 +335,18 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
     <>
       {change}
       {quiet ? null : (
-        <Section label="Result" title={diff ? "Result" : undefined} actions={copyable && !showRaw ? <CopyButton text={copyable} what="result" /> : null}>
+        <Section label="Result" title={diff ? "Result" : count} actions={showCopy ? <CopyButton text={copyable} what="result" /> : null}>
+          {picture ? <ToolPicture path={picture} /> : null}
           {pending ? <PendingOutput {...pending} />
-            : result?.blocks.length ? result.blocks.map((block, index) => <ResultBlock key={index} block={block} projectRoot={projectRoot} />)
+            : picture && only?.kind === "code" && isTinyCode(only.text) ? <p className="tool-card__note">{only.text.trim()}</p>
+            : result?.blocks.length ? result.blocks.map((block, index) => <ResultBlock key={index} block={block} status={tool.status} projectRoot={projectRoot} />)
             : <p className="tool-card__note">{result ? "The tool returned an empty result." : missingOutputText(tool.status)}</p>}
+          {result?.cut && !pending ? <p className="tool-card__note">Only the start of this result was saved.</p> : null}
         </Section>
       )}
-      {!diff && tool.input ? (
+      {!diff && tool.input && (asked ? asked.length > 0 : !terminal?.command) ? (
         <Section label="Request" title="Request">
-          {request ? <ToolFacts facts={request.facts} projectRoot={projectRoot} /> : <ToolCode text={tool.input} />}
+          {asked ? <ToolFacts facts={asked} projectRoot={projectRoot} /> : <ToolCode text={tool.input} />}
         </Section>
       ) : null}
     </>

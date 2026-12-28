@@ -73,7 +73,7 @@
   min-width: 0;
 }
 /* Code and grouped values take the full width under their name. */
-.tool-card__fact:is([data-kind="code"], [data-kind="fields"]) { grid-template-columns: minmax(0, 1fr); }
+.tool-card__fact:is([data-kind="code"], [data-kind="fields"], [data-kind="table"]) { grid-template-columns: minmax(0, 1fr); }
 .tool-card__fact .tool-card__facts {
   border-inline-start: 1px solid var(--border-hairline);
   padding-inline-start: var(--space-3);
@@ -158,8 +158,8 @@
 }
 
 /* A few lines of code wrap, so an error is read without scrolling sideways. */
-.tool-card .cave-syntax-block--bare :is(pre, code, .cave-line) { white-space: pre-wrap; overflow-wrap: anywhere; }
-.tool-card .cave-syntax-block--bare .cave-line { display: block; line-height: 1.5; }
+.tool-card .tool-card__wrap :is(pre, code, .cave-line) { white-space: pre-wrap; overflow-wrap: anywhere; }
+.tool-card .tool-card__wrap .cave-line { display: block; line-height: 1.5; }
 
 /* A card already folds and names itself, so its code blocks don't repeat that. */
 .tool-card :is(.cave-code-collapse-btn, .cave-code-prov) { display: none; }
@@ -167,4 +167,140 @@
 @media (max-width: 767px), (pointer: coarse) {
   .tool-card :is(.tool-card__copy, .tool-card__link) { min-height: var(--touch-target); }
   .tool-card__details button { min-height: var(--touch-target); }
+}
+
+/* ── Tables, commands, failures, pictures and files (#7260, part 2) ───────── */
+.tool-card__records,
+.tool-card__pictures {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-2);
+  min-width: 0;
+}
+.tool-card__table-scroll { position: relative; min-width: 0; overflow-x: auto; }
+.tool-card__records table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.tool-card__records :is(th, td) {
+  max-width: 24rem;
+  padding: var(--space-2) var(--space-3) var(--space-2) 0;
+  text-align: start;
+  vertical-align: top;
+}
+.tool-card__records :is(th, td):last-child { padding-inline-end: 0; }
+.tool-card__records th {
+  padding-block-start: 0;
+  color: var(--text-muted);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tool-card__records td { border-block-start: 1px solid var(--border-hairline); color: var(--text-primary); }
+.tool-card__records td:is([data-kind="number"], [data-kind="flag"]) { white-space: nowrap; }
+/* "anywhere" would let a narrow column split a short word. */
+.tool-card__records td .tool-card__text { overflow-wrap: break-word; }
+.tool-card__more { justify-self: start; color: var(--text-secondary); }
+
+.tool-card__files {
+  display: grid;
+  gap: var(--space-1);
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--text-primary);
+  font-size: var(--text-xs);
+  line-height: 1.5;
+}
+.tool-card__files > li {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: baseline;
+  gap: var(--space-2);
+}
+.tool-card__files > li > svg { align-self: start; margin-block-start: 0.2em; color: var(--text-muted); }
+.tool-card__file { display: grid; justify-items: start; min-width: 0; overflow-wrap: anywhere; }
+.tool-card__file-detail { color: var(--text-muted); }
+
+.tool-card__error {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--color-danger);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+.tool-card__error > svg { margin-block-start: 0.25em; }
+
+/* One dark panel, like every code block in every theme: the command and its
+   exit code are its header, so the code block inside gives up its own frame. */
+.tool-card__terminal {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--code-surface);
+}
+.tool-card__terminal-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--code-chrome-surface-raised);
+  color: var(--code-chrome-ink);
+  font-size: var(--text-xs);
+}
+.tool-card__terminal-head > svg { flex: none; color: var(--code-chrome-ink-faint); }
+.tool-card__terminal-head > code {
+  flex: 1 1 12rem;
+  min-width: 0;
+  max-height: 7.5em;
+  overflow-y: auto;
+  font-family: var(--font-mono);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.tool-card__terminal-head .tool-card__copy { color: var(--code-chrome-ink-faint); }
+@media (hover: hover) {
+  .tool-card__terminal-head .tool-card__copy:hover { background: var(--code-chrome-surface-control-hover); color: var(--code-chrome-ink); }
+}
+/* The chip brings its own surface: a theme's warning ink isn't made for the dark panel. */
+.tool-card__exit {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--code-chrome-ink-faint);
+  font-variant-numeric: tabular-nums;
+}
+.tool-card__exit[data-tone] {
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--bg-base);
+}
+.tool-card__exit[data-tone="warning"] { color: var(--color-warning); }
+.tool-card__exit[data-tone="danger"] { color: var(--color-danger); }
+.tool-card__terminal .cave-code-wrap { margin: 0; border: 0; border-radius: 0; background: transparent; box-shadow: none; }
+.tool-card__terminal > .tool-card__note { padding: var(--space-2) var(--space-3); color: var(--code-chrome-ink-faint); }
+
+@container (max-width: 480px) {
+  /* Each record becomes its own short list, named by its columns. */
+  .tool-card__records :is(table, tbody, tr, td) { display: block; }
+  .tool-card__records thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .tool-card__records tr { display: grid; gap: var(--space-1); padding-block: var(--space-2); }
+  .tool-card__records tr + tr { border-block-start: 1px solid var(--border-hairline); }
+  .tool-card__records td { display: grid; grid-template-columns: 6rem minmax(0, 1fr); align-items: baseline; gap: var(--space-2); max-width: none; padding: 0; border: 0; }
+  .tool-card__records td::before { content: attr(data-label); color: var(--text-muted); overflow-wrap: anywhere; }
+  .tool-card__records td[data-empty] { display: none; }
+}
+@media (max-width: 767px), (pointer: coarse) {
+  .tool-card__more { min-height: var(--touch-target); }
+  .tool-card__files > li { align-items: center; }
+  .tool-card__files > li > svg { align-self: center; margin-block-start: 0; }
 }

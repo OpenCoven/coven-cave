@@ -233,3 +233,49 @@ test("a card keeps its long lines and its switch inside its frame on a phone", a
   expect(Math.abs(readable.y - raw.y)).toBeLessThanOrEqual(1);
   expect(raw.x + raw.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
 });
+
+// #7260 part 2: a result takes the form its data suits, on a wide card and a phone.
+test("commands, records, files and pictures each get their own form", async ({ page }) => {
+  const log = [...Array.from({ length: 40 }, (_, index) => `step ${index}`), "src/a.ts(3,1): error TS2322: wrong type", ...Array.from({ length: 25 }, (_, index) => `  at frame ${index}`)].join("\n");
+  const pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
+  const { main, finish } = await open(page, [
+    { id: "log", name: "bash", status: "ok", durationMs: 900, textOffset: 0, activity: activity("log", "ok", 1), input: JSON.stringify({ command: "pnpm typecheck" }), output: `${log}\n<shellId: 4 completed with exit code 2>` },
+    { id: "rows", name: "mcp__github__list_issues", status: "ok", durationMs: 90, textOffset: 0, activity: activity("rows", "ok", 2), input: JSON.stringify({ state: "open" }), output: JSON.stringify([{ number: 1, title: "First", url: "https://example.com/1" }, { number: 2, title: "Second" }]) },
+    { id: "mixed", name: "docs:find", status: "ok", durationMs: 90, textOffset: 0, activity: activity("mixed", "ok", 3), input: JSON.stringify({ query: "launch" }), output: JSON.stringify({ content: [{ type: "resource_link", uri: "https://example.com/plan", name: "Launch plan" }, { type: "image", data: pixel, mimeType: "image/png" }] }) },
+  ]);
+  finish();
+  await page.reload();
+  await expect(main.getByText(ANSWER, { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => rows(page)).toHaveLength(3);
+  const card = (text: string) => main.locator(".cave-tool-block").filter({ has: page.locator(".cave-tool-summary, .ui-disclosure__trigger", { hasText: text }) }).first();
+  const openCard = async (text: string) => { const found = card(text); await found.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click(); return found.locator(".tool-card"); };
+
+  // The runtime called this a success; its exit code says otherwise.
+  await expect(card("pnpm typecheck").locator(".cave-tool-preview")).toContainText("error TS2322");
+  const before = await main.evaluate(() => window.scrollY);
+  const terminal = await openCard("pnpm typecheck");
+  await expect(terminal.getByText("Exit code 2")).toBeVisible();
+  await expect(terminal.locator(".tool-card__error")).toHaveText("src/a.ts(3,1): error TS2322: wrong type");
+  const wrap = terminal.locator(".cave-code-wrap");
+  const line = wrap.locator('.cave-line[data-line="41"]');
+  await expect(line).toBeVisible();
+  // The log opens at its error, and only the log scrolls.
+  await expect.poll(async () => { const [a, b] = [(await wrap.boundingBox())!, (await line.boundingBox())!]; return b.y >= a.y && b.y + b.height <= a.y + a.height; }).toBe(true);
+  expect(await wrap.evaluate((node) => node.scrollTop)).toBeGreaterThan(0);
+  expect(await main.evaluate(() => window.scrollY)).toBe(before);
+
+  const records = await openCard("list issues");
+  await expect(records.getByRole("columnheader")).toHaveText(["Number", "Title", "URL"]);
+  await expect(records.getByRole("row")).toHaveCount(3);
+
+  const mixed = await openCard("find");
+  await expect(mixed.getByRole("button", { name: "https://example.com/plan" })).toBeVisible();
+  await expect(mixed.getByRole("img", { name: "Image the tool returned" })).toBeVisible();
+
+  // On a phone each record stacks, and nothing runs past the card.
+  await page.setViewportSize({ width: 390, height: 844 });
+  const cell = main.locator(".tool-card").getByRole("cell").filter({ hasText: "First" });
+  await expect(cell).toBeVisible();
+  expect(await cell.evaluate((node) => getComputedStyle(node, "::before").content)).toContain("Title");
+  for (const body of await main.locator(".tool-card").all()) expect(await body.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});

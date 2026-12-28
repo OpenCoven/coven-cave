@@ -406,6 +406,9 @@ type SyntaxBlockProps = {
   /** Without the block's own header, under an owner that already offers its
    *  actions (#5781): the desk viewer had two "Copy" buttons. */
   bare?: boolean;
+  /** Bring `highlightLine` into view inside the block only, so a block that
+   *  opens in a page (a tool card, #7260) doesn't move the page. */
+  highlightInside?: boolean;
 };
 
 /**
@@ -413,7 +416,7 @@ type SyntaxBlockProps = {
  * inspector pane. Uses the same Shiki singleton as MessageBubble, so the
  * highlighter is only initialised once per session.
  */
-export function SyntaxBlock({ text, lang, className, highlightLine, label, bare = false }: SyntaxBlockProps) {
+export function SyntaxBlock({ text, lang, className, highlightLine, label, bare = false, highlightInside = false }: SyntaxBlockProps) {
   const [html, setHtml] = useState<string | null>(null);
   const containerRef = useWireCopyButtons(html);
   const resolvedLang = lang ?? autoDetectLang(text);
@@ -486,8 +489,10 @@ export function SyntaxBlock({ text, lang, className, highlightLine, label, bare 
     row.classList.add("cave-line--active");
     if (scrolledLineRef.current === highlightLine) return;
     scrolledLineRef.current = highlightLine;
-    row.scrollIntoView({ block: "center" });
-  }, [html, highlightLine, containerRef]);
+    const wrap = highlightInside ? row.closest<HTMLElement>(".cave-code-wrap") : null;
+    if (wrap) wrap.scrollTop += row.getBoundingClientRect().top - wrap.getBoundingClientRect().top - (wrap.clientHeight - row.offsetHeight) / 2;
+    else row.scrollIntoView({ block: "center" });
+  }, [html, highlightLine, highlightInside, containerRef]);
 
   // Said once above the block (#5781): the characters themselves are drawn
   // as code points inside it.
