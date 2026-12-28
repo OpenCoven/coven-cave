@@ -207,7 +207,7 @@ export const PREREQUISITES: readonly PrerequisiteDefinition[] = [
     dependsOn: ["managed-node"],
     minimumVersion: "0.4.0",
     probe: "npm-package",
-    install: { kind: "managed-npm", package: npmPackage("@opencoven/cli", "0.4.10", "sha512-3sJy/55/3X9W7paERLmHb/76tIHV4OSXD2HInqOTDEBhLCIaO422VPJQhhmhJNgu7a/mIzJKEODgwcDCKW0UUA==", "coven") },
+    install: { kind: "managed-npm", package: npmPackage("@opencoven/cli", "0.5.3", "sha512-7qETqqgHo5zJltvsyO2Uhngv1vN6vY8pGUbBS5aid0BTiDF2CnakuOzIWRZ1O5i8D/GT4J7+2JA1AQkKBGCXQA==", "coven") },
     requiresPrivilege: false,
     restart: "none",
     manualRecovery: "Run the exact documented package version with the Cave-managed Node/npm lane, then re-check.",
