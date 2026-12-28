@@ -26,7 +26,10 @@ Steps 1 to 10 are the release and candidate sequence in
 [Branching](branching.md#release-and-testflight), which holds their full rules.
 Steps 11 to 13 are what follows a release.
 
-1. Confirm no open PR is meant for this release.
+1. Confirm no open PR is meant for this release. Also compare
+   `npm view @opencoven/cli version` with the Coven version setup installs. If
+   npm is newer, review it and move the pin, or record why it stays. See
+   [Reviewed CLI install verification](../reviewed-cli-install-verification.md#moving-the-pin).
    `pnpm release:train preflight`
 2. Confirm `origin/main` is current, holds every intended commit and is green.
    Preflight reports the latest scheduled default-branch nightly, its age and tested commit, the distance to current main, and any open stamp PR. A successful completed nightly on the current commit satisfies the health check.

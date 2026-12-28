@@ -48,6 +48,7 @@ const USAGE = "usage: coven-automations-release-canary.ts [--coven <path to cove
 const ROUTINE_ID = "cave-release-canary";
 const FORM_ROUTINE_ID = "cave-release-canary-form";
 const RUN_ROUTINE_ID = "cave-release-canary-run";
+const HELD_ROUTINE_ID = "cave-release-canary-held";
 const MISSING_ROUTINE_ID = "cave-release-canary-missing";
 const READINESS_TIMEOUT_MS = 30_000;
 const SHUTDOWN_TIMEOUT_MS = 15_000;
@@ -389,28 +390,50 @@ export async function runCaveAutomationsScenario(
   const occurrences = Array.isArray(listed.body.occurrences) ? listed.body.occurrences as Record<string, unknown>[] : [];
   const occurrence = occurrences[0];
   if (listed.status !== 200 || listed.body.kind !== "available" || occurrences.length !== 1 || listed.body.nextCursor !== null ||
-    occurrence.kind !== "manual" || occurrence.state !== "claimed" || occurrence.automationRevision !== 1 || occurrence.reasonRecorded !== true) {
-    fail(`occurrences: expected one claimed manual occurrence at revision 1 with its reason withheld, received ${listed.status} ${describe(listed.body)}.`);
+    occurrence.kind !== "manual" || occurrence.state !== "failed" || occurrence.automationRevision !== 1 || occurrence.reasonRecorded !== true) {
+    fail(`occurrences: expected one failed manual occurrence at revision 1 with its reason withheld, received ${listed.status} ${describe(listed.body)}.`);
   }
   const inspected = await cave.occurrence(RUN_ROUTINE_ID, String(occurrence.id));
   const inspectedOccurrence = inspected.body.occurrence as { runs?: Record<string, unknown>[] } | null | undefined;
   const run = inspectedOccurrence?.runs?.length === 1 ? inspectedOccurrence.runs[0] : undefined;
   const attempts = Array.isArray(run?.attempts) ? run.attempts as Record<string, unknown>[] : [];
-  if (inspected.status !== 200 || inspected.body.kind !== "available" || run?.status !== "running" || run.runtime !== "coven-code" ||
-    run.finishedAt !== null || attempts.length !== 1 || attempts[0].state !== "failed" || attempts[0].failureClass !== "runtime_unavailable" ||
+  if (inspected.status !== 200 || inspected.body.kind !== "available" || run?.status !== "failed" || run.runtime !== "coven-code" ||
+    typeof run.finishedAt !== "string" || attempts.length !== 1 || attempts[0].state !== "failed" || attempts[0].failureClass !== "runtime_unavailable" ||
     attempts[0].retryClassification !== "initial" || attempts[0].reasonRecorded !== true || typeof attempts[0].settledAt !== "string") {
-    fail(`occurrence: expected one open run whose only attempt failed with runtime_unavailable, received ${inspected.status} ${describe(inspected.body)}.`);
+    fail(`occurrence: expected one failed run whose only attempt failed with runtime_unavailable, received ${inspected.status} ${describe(inspected.body)}.`);
   }
   if (/spawn|No such file/u.test(JSON.stringify(listed.body) + JSON.stringify(inspected.body))) {
     fail("occurrences: the daemon's free-text reason reached Cave's answer.");
   }
-  // The overview rows: Coven's scheduler views name the one claimed occurrence, for the one routine that has it.
+  // The overview rows: Coven settled the refused run, so nothing is still in flight.
   const overview = await cave.inFlight();
   expectAnswer("in-flight overview", { status: overview.status, body: { kind: overview.body.kind, byAutomation: overview.body.byAutomation, truncated: overview.body.truncated } }, 200, {
     kind: "available",
-    byAutomation: { [RUN_ROUTINE_ID]: { state: "claimed", count: 1, since: occurrence.scheduledFor, manual: true } },
+    byAutomation: {},
     truncated: [],
   });
+  // An active routine can still retry, so Coven holds its refused run, and the
+  // overview must name that one claimed occurrence.
+  await cave.createRoutine({ ...draft, id: HELD_ROUTINE_ID, name: "Cave release canary (held run)", rrule: `FREQ=DAILY;BYHOUR=${formHour}`, cwd: runCwd });
+  expectAnswer("resume the held routine", await cave.lifecycleCommand(HELD_ROUTINE_ID,
+    { command: "activate", expectedRevision: 1, adoptionKey: `cave-${randomUUID()}` }), 200, { kind: "committed", revision: 2, replayed: false });
+  const heldRun = await cave.runNow(HELD_ROUTINE_ID);
+  if (heldRun.status === 200 || heldRun.body.ok !== false) {
+    fail(`run now on an active routine without a runtime: expected Cave to report the failed run, received ${heldRun.status} ${describe(heldRun.body)}.`);
+  }
+  const heldList = await cave.occurrences(HELD_ROUTINE_ID);
+  const heldOccurrences = Array.isArray(heldList.body.occurrences) ? heldList.body.occurrences as Record<string, unknown>[] : [];
+  if (heldList.status !== 200 || heldOccurrences.length !== 1 || heldOccurrences[0].kind !== "manual" || heldOccurrences[0].state !== "claimed") {
+    fail(`held occurrences: expected one claimed manual occurrence, received ${heldList.status} ${describe(heldList.body)}.`);
+  }
+  const heldOverview = await cave.inFlight();
+  expectAnswer("in-flight overview of a held run", { status: heldOverview.status, body: { kind: heldOverview.body.kind, byAutomation: heldOverview.body.byAutomation, truncated: heldOverview.body.truncated } }, 200, {
+    kind: "available",
+    byAutomation: { [HELD_ROUTINE_ID]: { state: "claimed", count: 1, since: heldOccurrences[0].scheduledFor, manual: true } },
+    truncated: [],
+  });
+  expectAnswer("pause the held routine", await cave.lifecycleCommand(HELD_ROUTINE_ID,
+    { command: "pause", expectedRevision: 2, adoptionKey: `cave-${randomUUID()}` }), 200, { kind: "committed", revision: 3, replayed: false });
 
   // Every compatibility-facade read the browser still sends is served from Coven.
   const facadeList = await cave.listViaRoute();
@@ -452,10 +475,12 @@ export async function runCaveAutomationsScenario(
     "Attempt changed:none → adopted",
     "Attempt changed:adopted → dispatching",
     "Attempt changed:dispatching → failed",
+    "Run changed:running → failed",
   ]);
   expectFeed("run stream from its checkpoint", await cave.feed(RUN_ROUTINE_ID, { ...runStream, checkpoint: runCheckpoint }), []);
   expectFeed("occurrence stream", await cave.feed(RUN_ROUTINE_ID, { stream: "occurrence", streamId: String(occurrence.id) }), [
     "Occurrence changed:none → claimed",
+    "Occurrence changed:claimed → failed",
   ]);
   const definitionCheckpoint = expectFeed("automation stream", await cave.feed(RUN_ROUTINE_ID, {}), ["Definition created:Revision 1"]);
   // A position Coven does not hold is a reset for the caller, not an outage.
@@ -558,7 +583,7 @@ export async function runCaveAutomationsScenario(
     }
   }
 
-  return { mutations: 11, historyEntries: 3, historyPages: 3, lifecycleCommands: 4, occurrences: 1, attempts: 1, feedEvents: 6 };
+  return { mutations: 12, historyEntries: 3, historyPages: 3, lifecycleCommands: 6, occurrences: 2, attempts: 1, feedEvents: 8 };
 }
 
 /** How a pinned release binary is launched: a `.js` entry runs under this process's own Node. */
@@ -569,7 +594,9 @@ export function covenCommand(coven: string): [string, string[]] {
 /** A minimal environment: no harness on PATH and no inherited Coven settings. */
 function daemonEnvironment(home: string): NodeJS.ProcessEnv {
   return {
-    HOME: home, COVEN_HOME: home, PATH: [path.dirname(process.execPath), "/usr/bin", "/bin"].join(":"), NO_COLOR: "1",
+    // Node's own folder can hold globally installed runtimes, and "run now"
+    // must not start a real one.
+    HOME: home, COVEN_HOME: home, PATH: "/usr/bin:/bin", NO_COLOR: "1",
   } as unknown as NodeJS.ProcessEnv;
 }
 
@@ -1033,7 +1060,7 @@ async function main(signal: AbortSignal): Promise<void> {
     "feedLostPosition=expired",
     "staleSave=refused",
     "conflictRebase=kept-both",
-    "inFlight=claimed",
+    "inFlight=settled,held",
     "facadeReadsListGetRunsLastRunsLogImport=served",
     "offline=reported-unavailable",
     "facadeOffline=degraded",
