@@ -8,6 +8,7 @@ import { readFileSync } from "node:fs";
 const chatView = [
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-segment-splitters.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const carousel = readFileSync(new URL("./image-carousel.tsx", import.meta.url), "utf8");
 const attachmentCards = readFileSync(new URL("./chat-attachment-cards.tsx", import.meta.url), "utf8");
