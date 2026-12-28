@@ -268,7 +268,10 @@ assert.match(
 // jumps resolve to a TURN, blank queries match nothing, the nav is labelled,
 // and ⌘F stays scoped to the chat section rather than the window.
 
-const chatViewSource = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatViewSource = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 // The controls moved into the band, so the find-chrome pins read both files.
 const findChromeSource =
   chatViewSource + readFileSync(new URL("./chat-find-band.tsx", import.meta.url), "utf8");

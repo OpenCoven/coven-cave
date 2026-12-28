@@ -447,7 +447,11 @@ assert.equal(
 }
 
 // ── Source pins ─────────────────────────────────────────────────────────────
-const chatViewSource = readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatViewSource = [
+  readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../components/chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const bubbleSource = readFileSync(new URL("../components/message-bubble.tsx", import.meta.url), "utf8");
 const turnSegmentsSource = readFileSync(new URL("./turn-segments.ts", import.meta.url), "utf8");
 const convRouteSource = readFileSync(
@@ -491,7 +495,7 @@ assert.match(
   "settled turns partition edit cards from grouped non-edit activity",
 );
 assert.doesNotMatch(
-  chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "",
+  chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\n(?:export )?type TurnRowProps/)?.[0] ?? "",
   /<ChatToolActivityLayout/,
   "TurnRow no longer routes the shared response through the obsolete fixed-slot layout",
 );
@@ -502,7 +506,7 @@ assert.doesNotMatch(
 // while the component was banned outright, and unusable once it became the
 // legitimate path. Counting keeps the protection without the ban.
 assert.equal(
-  (chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "")
+  (chatViewSource.match(/function TurnRowImpl[\s\S]*?\n}\n\n(?:export )?type TurnRowProps/)?.[0] ?? "")
     .match(/<ToolRuns\b/g)?.length ?? 0,
   1,
   "TurnRow renders <ToolRuns> exactly once — a second call site double-renders every tool",

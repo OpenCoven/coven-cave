@@ -20,6 +20,11 @@ Two other ways were set aside. Restyling the old layout would leave the JSON in 
 - **Unwrapping** happens only when every item in a tool's content list is text.
 - **Links** open only for `http` and `https`, and always show their full address. File paths open only when absolute, with a project open.
 - **Previews** on closed rows cover short results and failure reasons. They skip outputs over 8,000 characters, because a long chat holds thousands of rows.
+- **Tables** need two or more records and show at most six columns that hold short values. The card says how many fields are only in Raw.
+- **Commands** show what ran, its exit code and what it printed. The runtime's exit line is read only where the runtime writes it. A row the runtime calls a success still says when its command exited with an error.
+- **Failures** longer than three lines lead with the line that says why, and the log opens there. Cave guesses nothing when no line does.
+- **Pictures** come from whole inline data or from the open project through `/api/project-file`. Cave never loads a picture from a web address a tool returned, because loading it would tell that site.
+- **Cut results** say that only their start was saved.
 - **Bodies mount on first open** (#5572), and omitted output still loads on open (#5581).
 - **Statuses** keep their exact words (#7104). The icon is decoration.
 

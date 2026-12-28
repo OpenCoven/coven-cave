@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const main = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const main = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const quick = readFileSync(new URL("./quick-chat-thread.tsx", import.meta.url), "utf8");
 
 for (const [name, source, requiredNow] of [

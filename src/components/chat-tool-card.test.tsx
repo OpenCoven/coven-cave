@@ -6,7 +6,8 @@ import { ToolCardBody, toolStatusIcon } from "./chat-tool-card";
 const spies = vi.hoisted(() => ({ announce: vi.fn(), copy: vi.fn(), openUrl: vi.fn(), openFile: vi.fn() }));
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: spies.announce }) }));
-vi.mock("@/components/message-bubble", () => ({ SyntaxBlock: ({ text, lang, bare }) => <pre data-lang={lang} data-bare={bare}>{text}</pre> }));
+vi.mock("@/components/message-bubble", () => ({ SyntaxBlock: ({ text, lang, bare, highlightLine }) => <pre data-lang={lang} data-bare={bare} data-line={highlightLine}>{text}</pre> }));
+vi.mock("@/components/image-carousel", () => ({ ImageCarousel: ({ images }) => images.map((image) => <img key={image.src} src={image.src} alt={image.alt} />) }));
 vi.mock("@/lib/use-copy", () => ({ useCopy: () => ({ copied: false, copy: spies.copy }) }));
 vi.mock("@/lib/open-external", () => ({ openExternalUrl: spies.openUrl }));
 vi.mock("@/lib/file-ref-open", () => ({ openToolFile: spies.openFile, dispatchFileRefEvent: () => true }));
@@ -16,6 +17,7 @@ const renderers = [];
 afterEach(async () => {
   for (const renderer of renderers.splice(0)) await act(async () => renderer.unmount());
   vi.clearAllMocks();
+  vi.unstubAllGlobals();
 });
 
 const REPLY = JSON.stringify({ content: [{ type: "text", text: "Completion summary received." }], _meta: "[withheld provider state]" });
@@ -84,12 +86,12 @@ test("links and project files open; other paths stay text", async () => {
   const root = await mount({ input: JSON.stringify({ url: "https://example.com/a", file_path: "/repo/a.ts", cwd: "/repo/src", path: "src/b.ts" }), output: "Done." });
   await act(async () => button(root, "https://example.com/a").props.onClick());
   expect(spies.openUrl).toHaveBeenCalledWith("https://example.com/a");
-  await act(async () => button(root, "/repo/a.ts").props.onClick());
+  await act(async () => button(root, "a.ts").props.onClick());
   expect(spies.openFile.mock.calls[0].slice(0, 2)).toEqual(["/repo/a.ts", false]);
   expect(button(root, "/repo/src")).toBeUndefined();
   expect(button(root, "src/b.ts")).toBeUndefined();
   const noProject = await mount({ input: JSON.stringify({ file_path: "/repo/a.ts" }), output: "Done." }, { projectRoot: null });
-  expect(button(noProject, "/repo/a.ts")).toBeUndefined();
+  expect(button(noProject, "a.ts")).toBeUndefined();
 });
 
 test("a missing, loading or failed output says which it is", async () => {
@@ -112,4 +114,71 @@ test("an edit leads with its diff and doesn't add an empty result", async () => 
 test("every outcome has an icon, and refusals don't borrow success's", () => {
   const icons = Object.fromEntries(["ok", "error", "rejected", "cancelled", "unknown", "running", "approval-requested"].map((status) => [status, toolStatusIcon(status)]));
   expect(new Set(Object.values(icons)).size).toBe(7);
+});
+
+const shell = (output, extra = {}) => mount({ name: "Bash", input: JSON.stringify({ command: "pnpm test", description: "Run tests" }), output, ...extra }, { category: "shell" });
+
+test("a command shows what ran, its exit code and its output, and isn't repeated in the request", async () => {
+  const root = await shell("one\ntwo\n<shellId: 3 completed with exit code 1>");
+  const all = text(root);
+  expect(all.match(/pnpm test/g)).toHaveLength(1);
+  expect(all).toContain("Exit code 1");
+  expect(all).not.toContain("shellId");
+  expect(text(root.findAllByType("section")[1])).toContain("Run tests");
+  await act(async () => button(root, "Copy output").props.onClick());
+  expect(spies.copy).toHaveBeenCalledWith("one\ntwo");
+  expect(button(root, "Copy result")).toBeUndefined();
+  expect(text(await shell("<exited with exit code 0>"))).toContain("It printed nothing.");
+});
+
+test("a long failed log leads with its reason and opens there", async () => {
+  const log = [...Array(20).keys()].map((n) => `step ${n}`).concat("error: no space left", "<exited with exit code 1>").join("\n");
+  const root = await shell(log);
+  expect(text(root.findAllByType("section")[0]).startsWith("error: no space left")).toBe(true);
+  expect(root.findByType("pre").props["data-line"]).toBe(21);
+});
+
+test("records are a table that keeps its roles, ten rows at a time", async () => {
+  const rows = [...Array(12).keys()].map((n) => ({ number: n, title: `Issue ${n}`, user: { login: "x" } }));
+  const root = await mount({ output: JSON.stringify(rows) });
+  expect(root.findAllByProps({ role: "columnheader" }).map(text)).toEqual(["Number", "Title"]);
+  expect(root.findAllByType("tr")).toHaveLength(11);
+  expect(text(root)).toContain("12 rows");
+  expect(text(root)).toContain("1 more field is in Raw.");
+  await act(async () => button(root, "Show all 12 rows").props.onClick());
+  expect(root.findAllByType("tr")).toHaveLength(13);
+  expect(root.findAllByProps({ role: "cell" })[1].props["data-label"]).toBe("Title");
+});
+
+test("files a search found open, and a pointer Cave can't open is only a name", async () => {
+  const root = await mount({ name: "Glob", output: "/repo/a.ts\n/repo/b.ts" }, { category: "search" });
+  await act(async () => button(root, "b.ts").props.onClick());
+  expect(spies.openFile.mock.calls[0][0]).toBe("/repo/b.ts");
+  const odd = await mount({ input: "x", output: JSON.stringify({ content: [{ type: "resource_link", uri: "javascript:alert(1)", name: "Report" }] }) });
+  expect(text(odd)).toContain("Report");
+  expect(button(odd, "Report")).toBeUndefined();
+});
+
+test("a picture the tool read comes from the open project, and only when the route allows it", async () => {
+  const read = { name: "Read", input: JSON.stringify({ file_path: "/repo/shot.png" }), output: "Viewed image" };
+  const fetcher = vi.fn(async () => ({ json: async () => ({ ok: true, kind: "image", dataUrl: "data:image/png;base64,aGk=" }) }));
+  vi.stubGlobal("fetch", fetcher);
+  const root = await mount(read, { category: "read" });
+  expect(fetcher.mock.calls[0][0]).toBe("/api/project-file?path=%2Frepo%2Fshot.png");
+  expect(root.findByType("img").props.alt).toBe("shot.png");
+  expect(text(root)).toContain("shot.png, as it is now.Viewed image");
+  expect(button(root, "Copy result")).toBeUndefined();
+  vi.stubGlobal("fetch", async () => ({ json: async () => ({ ok: false }) }));
+  const refused = await mount(read, { category: "read" });
+  expect(refused.findAllByType("img")).toHaveLength(0);
+  expect(text(refused)).toContain("Cave can’t show shot.png now.");
+  fetcher.mockClear();
+  vi.stubGlobal("fetch", fetcher);
+  await mount(read, { category: "read", projectRoot: null });
+  await mount({ ...read, status: "error" }, { category: "read" });
+  expect(fetcher).not.toHaveBeenCalled();
+});
+
+test("a result that was cut short says so", async () => {
+  expect(text(await mount({ output: "a\n  b\n[tool payload truncated]" }))).toContain("Only the start of this result was saved.");
 });

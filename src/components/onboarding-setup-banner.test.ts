@@ -63,7 +63,10 @@ assert.match(
   /if \(dialogOpen\) \{[\s\S]*?if \(state\?\.complete\) \{\s*clearSetupBackgrounded\(\);\s*setPhase\("idle"\);/,
   "a run that completes inside the dialog never echoes as a banner afterwards",
 );
-const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(chat, /liveGeneration\.markPersistenceConfirmed\(\);[\s\S]*?window\.dispatchEvent\(new Event\(CHAT_REPLY_COMPLETED_EVENT\)\)/, "a successful conversation signals use");
 assert.match(banner, /if \(state\.complete\) \{\s*if \(conversationUsed\) \{\s*dismissBanner\(SETUP_BANNER_ID\);\s*clearSetupBackgrounded\(\);\s*setPhase\("idle"\);\s*return;/, "conversation use clears only a completed setup notice");
 assert.match(banner, /useAnnouncer\(\)/, "transitions use the shared live region");

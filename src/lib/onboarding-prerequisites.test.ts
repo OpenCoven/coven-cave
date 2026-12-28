@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { probeLinuxDesktop } from "./server/onboarding-prerequisite-probes.ts";
 import {
@@ -64,13 +65,29 @@ test("npm installers are exact manifest records and Hermes remains manual-only",
   assert.equal(coven.install.kind, "managed-npm");
   if (coven.install.kind === "managed-npm") {
     assert.equal(coven.install.package.packageName, "@opencoven/cli");
-    assert.equal(coven.install.package.version, "0.4.10");
+    assert.equal(coven.install.package.version, "0.5.3");
     assert.equal(
       coven.install.package.integrity,
-      "sha512-3sJy/55/3X9W7paERLmHb/76tIHV4OSXD2HInqOTDEBhLCIaO422VPJQhhmhJNgu7a/mIzJKEODgwcDCKW0UUA==",
+      "sha512-7qETqqgHo5zJltvsyO2Uhngv1vN6vY8pGUbBS5aid0BTiDF2CnakuOzIWRZ1O5i8D/GT4J7+2JA1AQkKBGCXQA==",
     );
   }
   assert.equal(prerequisiteById("runtime-codex").dependsOn?.includes("coven-cli"), true);
+});
+
+test("setup installs the Coven release that the release canary drives", () => {
+  const lock = JSON.parse(readFileSync(
+    new URL("../../fixtures/coven-automations-release/package-lock.json", import.meta.url),
+    "utf8",
+  ));
+  const tested = lock.packages["node_modules/@opencoven/cli"];
+  const { install } = prerequisiteById("coven-cli");
+  assert.equal(install.kind, "managed-npm");
+  if (install.kind !== "managed-npm") return;
+  assert.deepEqual(
+    { version: install.package.version, integrity: install.package.integrity },
+    { version: tested.version, integrity: tested.integrity },
+    "move the setup pin and fixtures/coven-automations-release together",
+  );
 });
 
 const webkit = "\tlibwebkit2gtk-4.1.so.0 (libc6,x86-64) => /lib/libwebkit2gtk-4.1.so.0";

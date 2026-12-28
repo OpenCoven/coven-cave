@@ -327,7 +327,7 @@ test("Windows bundles explicitly bootstrap WebView2 before onboarding can render
 });
 
 test("macOS reachability daemon uses the managed Piper runtime", async () => {
-  const daemon = await readNativeHost("desktop_reachability.rs");
+  const daemon = await readNativeHost("desktop_reachability/daemon.rs");
 
   assert.match(
     daemon,

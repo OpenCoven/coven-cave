@@ -25,7 +25,7 @@ A disposition records what happened to the work. It does not make the document c
 
 ## Plans
 
-132 documents: 118 shipped, 3 partly shipped, 5 live, 3 superseded, 3 not built.
+133 documents: 118 shipped, 3 partly shipped, 6 live, 3 superseded, 3 not built.
 
 | Document | Disposition | Evidence | Note |
 |---|---|---|---|
@@ -46,10 +46,11 @@ A disposition records what happened to the work. It does not make the document c
 | [`2026-08-30-chat-v1-phase-7-rollout-status`](plans/2026-08-30-chat-v1-phase-7-rollout-status.md) | Live | #4781 open; #4820 closed not_planned; `scripts/release-rollout.mjs` | Program status record for open #4781; its stale 2026-09-21 statements are already labelled historical. |
 | [`2026-08-30-research-cloud-ownership-decision`](plans/2026-08-30-research-cloud-ownership-decision.md) | Not built | #4898 closed not_planned 2026-09-15; `src/lib/feature-flags.ts` caveResearchHostedRuns returns false | Decision never ratified; gate issue closed not planned and no cloud code exists, yet the banner reads as a pending blocked gate. |
 | [`2026-10-21-windows-window-geometry`](plans/2026-10-21-windows-window-geometry.md) | Live | #5980 open; #6167; `src-tauri/src/window_placement.rs` | Code merged 2026-10-21 but #5980 stays open for Windows hardware acceptance and the native-chrome and hotkey decisions. |
+| [`2026-11-14-ios-black-pill`](plans/2026-11-14-ios-black-pill.md) | Live | #6331; pull request #6537 | iPhone chat restyle; waits for Val to compare it with the reference. |
 
 ## Specs
 
-98 documents: 89 shipped, 1 partly shipped, 2 live, 1 superseded, 5 not built.
+99 documents: 89 shipped, 1 partly shipped, 3 live, 1 superseded, 5 not built.
 
 | Document | Disposition | Evidence | Note |
 |---|---|---|---|
@@ -150,4 +151,5 @@ A disposition records what happened to the work. It does not make the document c
 | [`2026-11-11-guided-first-use-design`](specs/2026-11-11-guided-first-use-design.md) | Shipped | #6462; issue #6458 closed; `src/components/first-use-guide.tsx` | Guided first use merged, then #6489 replaced its required tutorial with the three-step flow. |
 | [`2026-11-13-short-onboarding-design`](specs/2026-11-13-short-onboarding-design.md) | Shipped | #6489; issue #6485 closed; `src/components/first-use-assistant-picker.tsx` | Three-step onboarding merged. |
 | [`2026-11-14-desktop-titlebar-reference-design`](specs/2026-11-14-desktop-titlebar-reference-design.md) | Shipped | #6507; issue #6496 closed; `src/styles/desktop-titlebar.css` | Title bar and left icon rail restyle merged. |
+| [`2026-11-14-ios-black-pill-design`](specs/2026-11-14-ios-black-pill-design.md) | Live | #6331; pull request #6537 | iPhone chat restyle; waits for Val to compare it with the reference. |
 | [`2026-11-17-native-harness-ownership-design`](specs/2026-11-17-native-harness-ownership-design.md) | Shipped | #6508; issue #6195 closed; `scripts/native-harness-command.mjs`, `scripts/native-harness-command.py` | Process-group anchored native command runner merged. |

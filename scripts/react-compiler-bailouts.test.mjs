@@ -24,6 +24,7 @@ const ZERO_BAILOUT_FILES = [
   "src/components/chat-view.tsx",
   "src/components/chat-view/chat-view-meta-line.tsx",
   "src/components/chat-view/chat-view-activity.tsx",
+  "src/components/chat-view/chat-transcript.tsx",
 ];
 
 const NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES = [
