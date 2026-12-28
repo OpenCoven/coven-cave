@@ -11,6 +11,7 @@
 
 import { NextResponse } from "next/server";
 import { resolveGitHubToken } from "@/lib/github-token";
+import { clearQueueLists } from "@/lib/server/github-queue-cache";
 import { upstreamFetch } from "@/lib/server/upstream-fetch";
 import { ambiguousWrite, isAmbiguousWriteStatus, isRecord, resourceId, writeThrew, upstreamFailureResponse } from "@/lib/server/upstream-answer";
 
@@ -60,6 +61,9 @@ export async function POST(req: Request) {
       // The request may have reached GitHub before this failed; only a
       // write that provably never left is a plain, retryable failure (#6369).
       return writeThrew("GitHub", resolved ? "resolve" : "unresolve", e, "failed to resolve thread");
+    } finally {
+      // It can unblock a merge. The request names no repository, so clear all.
+      clearQueueLists({}, ["pull-requests"]);
     }
     // A 5xx after GitHub received the write leaves its outcome unknown (#6369).
     if (isAmbiguousWriteStatus(res.status)) return ambiguousWrite("GitHub", resolved ? "resolve" : "unresolve");

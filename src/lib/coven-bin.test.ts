@@ -381,7 +381,7 @@ for (const rel of [
 // packaged Finder/Spotlight launch otherwise finds Git during setup but loses
 // git/gh when Queue performs its own repository work.
 for (const rel of [
-  "../app/api/queue/prs/route.ts",
+  // Queue pull request reads use this module's runGh.
   "./server/github-issue-queue.ts",
   "./server/issue-worktree-provision.ts",
   "./queue-project-readiness.ts",

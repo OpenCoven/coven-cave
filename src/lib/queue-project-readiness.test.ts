@@ -41,8 +41,8 @@ try {
     invalidateQueueProjectReadinessCache,
     queueProjectReadiness,
     selectQueueProject,
-    takeQueueIssueSnapshot,
   } = await import("./queue-project-readiness.ts");
+  const { readSharedIssueQueue } = await import("./server/github-issue-queue.ts");
   const snapshot = { repository: "OpenCoven/example", ready: [], blocked: [], blockers: [] };
   const readyProbe = async () => ({ ok: true, snapshot });
 
@@ -82,8 +82,21 @@ try {
   assert.equal(ready.code, "ready");
   assert.equal(ready.ok, true);
   assert.equal("canGenerate" in ready, false, "GitHub Issues need no local workspace to generate");
-  assert.deepEqual(takeQueueIssueSnapshot(projectRoot), snapshot, "the first list read reuses the issues readiness just read");
-  assert.equal(takeQueueIssueSnapshot(projectRoot), null, "the reused snapshot is consumed once");
+
+  // Readiness, ready and blocked share one cached read. The scratch repository
+  // has no GitHub remote, so a probe that skipped the cache would fail here.
+  const ghCalls = [];
+  const fakeGh = async (_root, args) => {
+    ghCalls.push(args[0]);
+    const stdout = args[0] === "repo"
+      ? "OpenCoven/example\n"
+      : JSON.stringify({ data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] } } } });
+    return { ok: true, stdout, stderr: "" };
+  };
+  assert.equal((await readSharedIssueQueue(projectRoot, { run: fakeGh })).value.ok, true);
+  assert.equal((await queueProjectReadiness()).code, "ready", "readiness reuses the shared issue queue");
+  assert.equal((await readSharedIssueQueue(projectRoot, { run: fakeGh })).value.ok, true);
+  assert.deepEqual(ghCalls, ["repo", "api"], "the three reads asked GitHub for the queue once");
 
   let probeCalls = 0;
   const cachedProbe = async () => {
@@ -191,7 +204,12 @@ try {
   );
   assert.match(prBridgeRoute, /projectRoot is required/, "the PR bridge rejects anonymous Queue requests");
   assert.doesNotMatch(prBridgeRoute, /projectRoot\) \|\| process\.cwd\(\)/, "the PR bridge cannot use the app cwd as a project fallback");
-  assert.match(prBridgeRoute, /caveToolSpawnEnv(?:Async)?\(\)/, "Queue PR reads use Cave's launch PATH for gh");
+  assert.match(prBridgeRoute, /readSharedPullRequests\(root\.repoRoot/, "the PR bridge reads through the shared cache");
+  const prReader = await (await import("node:fs/promises")).readFile(
+    new URL("./server/queue-pull-requests.ts", import.meta.url),
+    "utf8",
+  );
+  assert.match(prReader, /options\.run \?\? runGh/, "Queue PR reads use runGh, which carries Cave's launch PATH");
 } finally {
   if (previousProjectsPath === undefined) delete process.env.CAVE_PROJECTS_PATH_OVERRIDE;
   else process.env.CAVE_PROJECTS_PATH_OVERRIDE = previousProjectsPath;
