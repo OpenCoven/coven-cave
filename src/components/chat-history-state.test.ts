@@ -3,22 +3,26 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 import ts from "typescript";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
-const chatViewSource = ts.createSourceFile(
-  "chat-view.tsx",
-  chatView,
+const metaLine = readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  metaLine,
+].join("\n");
+const metaLineSource = ts.createSourceFile(
+  "chat-view-meta-line.tsx",
+  metaLine,
   ts.ScriptTarget.Latest,
   true,
   ts.ScriptKind.TSX,
 );
-const historyNoticeDeclaration = chatViewSource.statements.find(
+const historyNoticeDeclaration = metaLineSource.statements.find(
   (statement) =>
     ts.isFunctionDeclaration(statement)
     && statement.name?.text === "ChatHistoryNotice",
 );
 const historyNotice = historyNoticeDeclaration
-  ? chatView.slice(
-      historyNoticeDeclaration.getStart(chatViewSource),
+  ? metaLine.slice(
+      historyNoticeDeclaration.getStart(metaLineSource),
       historyNoticeDeclaration.getEnd(),
     )
   : "";

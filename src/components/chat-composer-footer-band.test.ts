@@ -15,6 +15,7 @@ const read = (relativePath: string) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
 const source = read("./chat-view.tsx");
+const metaLineSource = read("./chat-view/chat-view-meta-line.tsx");
 const pill = read("./composer-context-pill.tsx");
 const activityCss = read("../styles/cave-chat/activity.css");
 const transcriptCss = read("../styles/cave-chat/transcript.css");
@@ -234,12 +235,12 @@ assert.doesNotMatch(
 // aria-live region. The row is no longer one — the live region was narrowed to
 // the meta text span that actually changes.
 assert.doesNotMatch(
-  source,
+  metaLineSource,
   /className=\{`cave-chat-meta-line[^`]*`\}[^>]*aria-live/,
   "the meta-line row is not an aria-live region, so inline controls are not announced",
 );
 assert.match(
-  source,
+  metaLineSource,
   /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live="polite"/,
   "the live region is the meta text span",
 );

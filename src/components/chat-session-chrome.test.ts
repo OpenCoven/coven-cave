@@ -16,6 +16,7 @@ import { readFileSync } from "node:fs";
 
 const contextRow = readFileSync(new URL("./chat-session-context-row.tsx", import.meta.url), "utf8");
 const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatViewActivity = readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8");
 const emptyState = readFileSync(new URL("./chat-empty-state.tsx", import.meta.url), "utf8");
 const sidebar = readFileSync(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 const sidebarMinimal = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
@@ -86,7 +87,7 @@ test("2a ③ — the row is presentation over a pure model and never renders emp
   // row's facts open nothing of their own.
   assert.doesNotMatch(contextRow, /<Popover|<button/, "usage facts carry no second popover");
   assert.match(contextRow, /export function RunTotalsBreakdown\(/, "the chat's breakdown renders inside the run summary");
-  assert.match(chatView, /<h3 id=\{`\$\{panelId\}-chat`\}[^>]*>This chat<\/h3>\s*<RunTotalsBreakdown totals=\{totals\} \/>/, "under its own This chat heading");
+  assert.match(chatViewActivity, /<h3 id=\{`\$\{panelId\}-chat`\}[^>]*>This chat<\/h3>\s*<RunTotalsBreakdown totals=\{totals\} \/>/, "under its own This chat heading");
 });
 
 test("2a ③ — the instrument strip keeps every metric reachable at narrow widths", () => {
