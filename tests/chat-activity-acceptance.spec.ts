@@ -148,8 +148,8 @@ for (const summaries of [true, false]) {
     for (const card of await live.locator(".cave-tool-block").all()) {
       if (!await card.evaluate((node) => node.getAttribute("data-expanded") === "true")) await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
     }
-    await expect(live.getByText("File unavailable", { exact: true })).toBeVisible();
-    await expect(live.getByText("First file after retry", { exact: true })).toBeVisible();
+    await expect(live.locator(".tool-card").getByText("File unavailable", { exact: true })).toBeVisible();
+    await expect(live.locator(".tool-card").getByText("First file after retry", { exact: true })).toBeVisible();
     await page.reload();
     await expect(main.getByText(ANSWER, { exact: true })).toBeVisible();
     await expect(main.getByText(SUMMARY, { exact: true })).toHaveCount(summaries ? 1 : 0);
@@ -258,10 +258,10 @@ test("large trace production measurements", async ({ page }, info) => {
     const cards = main.locator(".cave-tool-block");
     await expect(cards).toHaveCount(500, { timeout: 45_000 });
     const reloadMs = performance.now() - started;
-    await expect(main.locator(".cave-tool-io")).toHaveCount(0);
+    await expect(main.locator(".tool-card")).toHaveCount(0);
     const opened = performance.now();
     await cards.first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
-    await expect(cards.first().locator(".cave-tool-io").first()).toBeVisible();
+    await expect(cards.first().locator(".tool-card").first()).toBeVisible();
     const openMs = performance.now() - opened;
     const scroll = await main.locator(".cave-chat-transcript").evaluate(async (element) => {
       const start = performance.now();
@@ -413,7 +413,7 @@ test("denied approval stays rejected when stale frames are replayed, live and af
     await expect(summary).toContainText("Rejected by user");
     await expect(summary).not.toContainText(/Succeeded|Running|Approval requested/);
     await summary.click();
-    await expect(bubble.getByText("Not admitted", { exact: true })).toBeVisible();
+    await expect(bubble.locator(".tool-card").getByText("Not admitted", { exact: true })).toBeVisible();
     await expect(bubble.getByText("Second effect", { exact: true })).toHaveCount(0);
     await expect(bubble.getByRole("button", { name: /^(Approve|Deny|Allow|Reject|Execute|Commit)$/i })).toHaveCount(0);
   }
@@ -545,7 +545,7 @@ test("output access revocation clears history and a live owner without replaying
   const { main, denyOutputs } = await setup(page, false, false, false, undefined, undefined, undefined, true);
   const card = main.locator(".cave-tool-block").first();
   await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
-  await expect(card.getByText("Authorized lazy output", { exact: true })).toBeVisible();
+  await expect(card.locator(".tool-card").getByText("Authorized lazy output", { exact: true })).toBeVisible();
   await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await main.getByRole("textbox", { name: "Message", exact: true }).fill("Continue the comparison");
   await main.getByRole("button", { name: "Send message", exact: true }).click();

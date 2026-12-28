@@ -125,16 +125,17 @@ test("tool calls say what was done and what happened, live and after a reload", 
   await expect(refused.getByRole("button", { name: /Undo/ })).toHaveCount(0);
   await refused.locator(".ui-disclosure__trigger").first().click();
   await expect(refused.getByText("Proposed changes", { exact: true })).toBeVisible();
+  await refused.getByRole("button", { name: "Details" }).click();
   await expect(refused.getByText("Tool name: edit")).toBeVisible();
 
-  // Fields first; the raw JSON is one toggle away.
+  // Fields first; the raw JSON is one switch away.
   const run = main.locator(".cave-tool-block").nth(1);
   await run.locator(".ui-disclosure__trigger").first().click();
+  await run.getByRole("button", { name: "Details" }).click();
   await expect(run.getByText("Tool name: Bash")).toBeVisible();
   await expect(run.getByText('"command":')).toHaveCount(0);
-  const raw = run.locator(".cave-tool-raw-toggle");
-  await raw.click();
-  await expect(run.locator(".cave-tool-input")).toContainText('"command"');
+  await run.getByRole("button", { name: "Raw", exact: true }).click();
+  await expect(run.locator(".tool-card")).toContainText('"command"');
 
   // When Cave can't know, it says so.
   const lost = main.locator(".cave-tool-block").nth(4);
@@ -174,4 +175,61 @@ test("a saved edit counts the files it no longer lists", async ({ page }) => {
   await expect(main.locator(".cave-edit-card__stat")).toHaveText("+7 −5");
   await expect(main.getByRole("button", { name: "Open a.md", exact: true }), "a change to 12 files opens none alone").toHaveCount(0);
   await expect(main.getByRole("button", { name: /Undo/ })).toHaveCount(0);
+});
+
+// #7260: an open card answers "what came back?" first, in words.
+test("a connected tool's reply reads as its sentence, on the closed row and first in the card", async ({ page }) => {
+  const { main, finish } = await open(page, [{
+    id: "reply", name: "cua_repl:js", status: "ok", durationMs: 100, textOffset: 0, activity: activity("reply", "ok", 1),
+    input: JSON.stringify({ completion_summary: "Confirmed GitHub connectivity remains blocked", url: "https://example.com/a", labels: ["network"], notify: true }),
+    output: JSON.stringify({ content: [{ type: "text", text: "Completion summary received." }], _meta: "[withheld provider state]" }),
+  }]);
+  finish();
+  await page.reload();
+  await expect(main.getByText(ANSWER, { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => rows(page)).toEqual(["Use Cua repl js | Succeeded | 0.1s"]);
+  const card = main.locator(".cave-tool-block").first();
+  const preview = card.locator(".cave-tool-preview");
+  await expect(preview).toHaveText("Completion summary received.");
+  await card.locator(".ui-disclosure__trigger").first().click();
+  await expect(preview).toBeHidden();
+
+  const result = card.getByRole("region", { name: "Result" });
+  await expect(result.getByText("Completion summary received.", { exact: true })).toBeVisible();
+  const request = card.getByRole("region", { name: "Request" });
+  expect((await result.boundingBox())!.y).toBeLessThan((await request.boundingBox())!.y);
+  await expect(request.getByRole("button", { name: "https://example.com/a" })).toBeVisible();
+  await expect(card.locator(".cave-code-wrap")).toHaveCount(0);
+  await expect(card.getByText("withheld", { exact: false })).toHaveCount(0);
+  await card.getByRole("button", { name: "Raw", exact: true }).click();
+  await expect(card).toContainText("[withheld provider state]");
+  expect(await card.evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+});
+
+test("a card keeps its long lines and its switch inside its frame on a phone", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  const { main, finish } = await open(page, [{
+    id: "push", name: "Bash", status: "error", durationMs: 900, textOffset: 0, activity: activity("push", "error", 1),
+    input: JSON.stringify({ command: "git push origin feature" }),
+    output: "Exit code 128\nfatal: unable to access 'https://github.com/OpenCoven/coven-cave.git/': Could not resolve host: github.com",
+  }]);
+  finish();
+  await page.reload();
+  await expect(main.getByText(ANSWER, { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(() => rows(page)).toHaveLength(1);
+  const card = main.locator(".cave-tool-block").first();
+  await expect(card.locator(".cave-tool-preview")).toContainText("fatal: unable to access");
+  await card.locator(".ui-disclosure__trigger").first().click();
+  const body = card.locator(".tool-card");
+  const code = body.locator(".cave-code-wrap").first();
+  await expect(code).toContainText("Could not resolve host");
+  const frame = (await body.boundingBox())!;
+  const box = (await code.boundingBox())!;
+  expect(box.x + box.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
+  // The error wraps instead of hiding its reason off to the side.
+  expect(await code.locator("pre").evaluate((node) => node.scrollWidth - node.clientWidth)).toBeLessThanOrEqual(1);
+  const readable = (await body.getByRole("button", { name: "Readable", exact: true }).boundingBox())!;
+  const raw = (await body.getByRole("button", { name: "Raw", exact: true }).boundingBox())!;
+  expect(Math.abs(readable.y - raw.y)).toBeLessThanOrEqual(1);
+  expect(raw.x + raw.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
 });

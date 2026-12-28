@@ -163,7 +163,7 @@ test("skills are the capabilities the turn actually reached for", () => {
     skills.map((s) => [s.id, s.name, s.source, s.calls]),
     [
       ["skill:release-audit", "release-audit", "skill", 2],
-      ["mcp:github", "github", "mcp", 2],
+      ["mcp:github", "GitHub", "mcp", 2],
     ],
     "first-use order, one chip per capability, counted",
   );

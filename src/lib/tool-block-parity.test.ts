@@ -180,7 +180,7 @@ async function cases(): Promise<Record<string, Case[]>> {
       { type: "item.completed", item: { id: "n", type: "command_execution", command: "/bin/zsh -lc 'rm x'", aggregated_output: "", status: "declined" } },
       { type: "item.completed", item: { id: "m", type: "mcp_tool_call", server: "github", tool: "list_runs", arguments: { repo: "a" }, status: "completed" } },
     ], "codex-jsonl-v1"),
-      blocks: [shown("Edit 2 files", "Succeeded", "edit"), shown("Delete /w/c.md", "Succeeded", "edit"), shown("Run rm x", "Rejected", "shell"), shown("Use github: list runs", "Succeeded", "mcp")],
+      blocks: [shown("Edit 2 files", "Succeeded", "edit"), shown("Delete /w/c.md", "Succeeded", "edit"), shown("Run rm x", "Rejected", "shell"), shown("Use GitHub: list runs", "Succeeded", "mcp")],
       summary: "4 calls · changed 3 files, made 1 other call" },
     { evidence: "source", calls: codexWarmCalls([
       { type: "fileChange", id: "f", changes: [{ path: "/w/a.md", kind: { type: "update" }, diff: "@@ -1 +1 @@\n-a\n+b\n" }], status: "completed" },

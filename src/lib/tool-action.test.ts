@@ -21,8 +21,9 @@ test("a call reads as an action and its target", () => {
   assert.equal(say("WebSearch", { query: "news" }), "Search the web for news");
   assert.equal(say("Task", { description: "Review the diff", prompt: "long" }), "Start an agent: Review the diff");
   assert.equal(say("Skill", { skill: "docx" }), "Use the skill docx");
-  assert.equal(say("mcp__github__list_runs", {}), "Use github: list runs");
-  assert.equal(say("github.list_runs", {}), "Use github: list runs");
+  assert.equal(say("mcp__github__list_runs", {}), "Use GitHub: list runs");
+  assert.equal(say("github.list_runs", {}), "Use GitHub: list runs");
+  assert.equal(say("cua_repl:js", {}), "Use Cua repl: js");
 });
 
 test("a call that names nothing still says what it is", () => {
