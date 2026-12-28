@@ -42,6 +42,7 @@ const chatView = [
   await readFile(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const chatTurnState = await readFile(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");
 const conversations = await readFile(new URL("../lib/cave-conversations.ts", import.meta.url), "utf8");

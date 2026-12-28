@@ -450,6 +450,7 @@ assert.equal(
 const chatViewSource = [
   readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("../components/chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const bubbleSource = readFileSync(new URL("../components/message-bubble.tsx", import.meta.url), "utf8");
 const turnSegmentsSource = readFileSync(new URL("./turn-segments.ts", import.meta.url), "utf8");

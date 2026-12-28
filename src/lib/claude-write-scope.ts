@@ -7,6 +7,14 @@ import { cavePrivateStatePath, overlapsCavePrivateState } from "./cave-private-s
 import { shellQuote } from "./familiar-runtime.ts";
 import type { ProjectAccessLevel } from "./project-access-levels.ts";
 
+/**
+ * What Claude Code keeps read-only by itself, whatever Cave grants (#7173).
+ * Measured on 2.1.358 for macOS: the first list in every writable root, the
+ * second in the primary root alone. Scoped writes run on macOS only.
+ */
+export const CLAUDE_SANDBOX_BOUNDARY =
+  "Claude Code also keeps its own files read-only in every writable root: .claude/skills, .claude/hooks, .claude/agents, .claude/commands, .claude/settings.json, .claude/settings.local.json and .mcp.json. In the primary root it also keeps .git/hooks, .git/config, .gitmodules, .vscode and shell startup files such as .zshrc read-only. If work needs a change to one of these, name the file and the change, and ask the person to make it.";
+
 export type ClaudeWriteScope = {
   version: 2;
   primaryRoot: string;

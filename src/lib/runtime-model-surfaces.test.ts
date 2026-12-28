@@ -6,7 +6,10 @@ function source(path: string): string {
   return readFileSync(new URL(path, import.meta.url), "utf8");
 }
 
-const chat = source("../components/chat-view.tsx");
+const chat = [
+  source("../components/chat-view.tsx"),
+  source("../components/chat-view/chat-slash-commands.ts"),
+].join("\n");
 const quick = source("../components/quick-chat-controls.tsx");
 const hero = source("../components/chat-familiar-capabilities.tsx");
 const studio = source("../components/familiar-studio-brain-tab.tsx");
