@@ -199,6 +199,7 @@ import { validateCaveProjectRoot } from "@/lib/server/project-paths";
 import { resolveRuntimeResourceRoots } from "@/lib/server/skill-scan";
 import { claudeBuildUnavailableMessage } from "@/lib/chat-access-escape";
 import {
+  CLAUDE_SANDBOX_BOUNDARY,
   buildClaudeWriteScope,
   ClaudeAuthorityRootError,
   loadClaudeFamiliarMcpServers,
@@ -242,6 +243,7 @@ import {
   RuntimeScopeError,
   buildRuntimeAccessFingerprint,
   buildPromptWithRuntimeScope,
+  lockedRootsWithin,
   resolveLocalRuntimeCwd,
   runtimeGrantDirs,
   type RuntimeScope,
@@ -268,6 +270,7 @@ import { parseWorkflowBuilderContext } from "@/lib/flow/flow-builder-context";
 import { hasGhStoredLogin } from "@/lib/server/gh-login-status";
 import { parseCostUsd, parseStreamJsonUsage, type TurnUsage } from "@/lib/usage-format";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
+import { claudeFastTracker } from "@/lib/claude-fast-mode";
 
 import { LegacyReasoningStreamProjection, projectLegacyAssistantText, projectLegacyToolOffsets } from "@/lib/server/legacy-reasoning-projection";
 import type { StreamEvent } from "@/lib/stream-events";
@@ -288,6 +291,7 @@ import {
   covenRunSupportsStreamJsonInput,
   covenRunSupportsWriteScope,
   covenRunSupportsReplyRetention,
+  covenRunSupportsFastMode,
   covenRunSupportsSpeed,
   openCodeRunCapabilities,
 } from "./chat-send-capabilities";
@@ -321,6 +325,7 @@ import { claudeOpus5Routability } from "@/lib/server/claude-models";
 import {
   appliedModelControls,
   CLAUDE_EFFORT_CONTROL_PARAMETER,
+  CLAUDE_FAST_MODE_CONTROL_PARAMETER,
   CODEX_REASONING_CONTROL_PARAMETER,
   COPILOT_REASONING_CONTROL_PARAMETER,
   AGY_EFFORT_CONTROL_PARAMETER,
@@ -1555,6 +1560,11 @@ async function postAdmittedChat(
     !sshRuntime &&
     binding.harness === "claude" &&
     ((await probeCovenCapability(covenRunSupportsSpeed)) ?? false);
+  // Claude's Fast speed, gated the same way on `coven run --fast-mode`.
+  const fastModeForwardingEnabled =
+    !sshRuntime &&
+    binding.harness === "claude" &&
+    ((await probeCovenCapability(covenRunSupportsFastMode)) ?? false);
   // The Thinking control for Codex and Copilot rides their direct transports
   // (`codex exec -c model_reasoning_effort=…`, `copilot --reasoning-effort`),
   // so it is forwardable exactly when that transport was selected above with
@@ -1574,6 +1584,7 @@ async function postAdmittedChat(
   const forwardableControlParameters = new Set<string>([
     ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
+    ...(fastModeForwardingEnabled ? [CLAUDE_FAST_MODE_CONTROL_PARAMETER] : []),
     ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
@@ -1819,6 +1830,10 @@ async function postAdmittedChat(
   const forwardSpeed = speedForwardingEnabled && controlCapabilities.some(
     (capability) => capability.parameter === COVEN_SPEED_CONTROL_PARAMETER,
   ) ? covenSpeedForLevel(controlValidation.values.reasoning) : null;
+  // Only an explicit, validated pick turns fast mode on: it costs more.
+  const forwardFastMode = controlValidation.values.performance !== undefined && controlCapabilities.some(
+    (capability) => capability.parameter === CLAUDE_FAST_MODE_CONTROL_PARAMETER,
+  );
   // Standard is sent by name wherever the model has another speed. Left out,
   // Codex uses its own default for the model, which can be a faster one, or
   // keeps the last turn's speed in a warm worker (#7104).
@@ -1939,6 +1954,10 @@ async function postAdmittedChat(
           ...(resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : []),
         ],
       });
+  // Claude's Build launch locks every runtime resource folder, including the
+  // ones a grant covers, which the list above leaves out as already readable.
+  const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
+  const protectedRuntimeRoots = claudeScopedWrite ? await resolveRuntimeResourceRoots() : runtimeResourceRoots;
   // The selected project is always the runtime root. Familiar identity files
   // are injected separately and remain an allowed side directory below.
   const runtimeScope: RuntimeScope = sshRuntime
@@ -1950,6 +1969,16 @@ async function postAdmittedChat(
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
+        ...(claudeScopedWrite
+          ? {
+              lockedRoots: lockedRootsWithin(protectedRuntimeRoots, [
+                cwd,
+                ...grantedProjectRoots.filter((root) => grantedProjectRootAccess[root] === "write"),
+                ...(resolvedFamiliarWorkspace ? [resolvedFamiliarWorkspace] : []),
+              ]),
+              runtimeLimits: [CLAUDE_SANDBOX_BOUNDARY],
+            }
+          : {}),
         // Full access passes no sandbox to Codex, so Codex keeps its own and
         // the familiar is told so (#6824). Nothing passed to Codex changes.
         ...(isCodexFamilyHarness(binding.harness) && body.permissionMode !== "read"
@@ -2221,11 +2250,9 @@ async function postAdmittedChat(
           : agyDirect
             ? agySelectedModel
             : forwardModel) ?? undefined;
-  const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
   const claudeWriteScopeSupported = claudeScopedWrite
     ? ((await probeCovenCapability(covenRunSupportsWriteScope)) ?? false) : false;
   let writeScopeFile: ReturnType<typeof prepareClaudeWriteScopeFile> | undefined;
-  const protectedRuntimeRoots = claudeScopedWrite ? await resolveRuntimeResourceRoots() : runtimeResourceRoots;
   if (claudeScopedWrite) {
     const primaryAccess = authorizedProjectId
       ? effectiveAccessibleProjects.find(entry => entry.project.id === authorizedProjectId)?.access
@@ -2532,6 +2559,7 @@ async function postAdmittedChat(
     // mapped by the daemon onto Claude's `--effort`. Only an explicit, validated pick is
     // forwarded; an unset control leaves the runtime's own default in place.
     if (forwardSpeed) a.push("--speed", forwardSpeed);
+    if (forwardFastMode) a.push("--fast-mode");
     // Trust each granted root at the harness level; repeatable flag.
     if (!writeScopeFile) for (const dir of forwardAddDirs) a.push("--add-dir", dir);
     // Inject identity preamble. coven-cli renders this through the best
@@ -2929,6 +2957,8 @@ async function postAdmittedChat(
       // a tool dumping one huge value cannot retain unbounded route memory.
       const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 * 1024;
       let claudeWriteDenied = false;
+      // How a turn that asked for Claude's Fast really ran (#7104).
+      const fastTracker = forwardFastMode ? claudeFastTracker() : null;
       let claudeScopeRefused = false;
       let claudeScopeStderr = "";
       let result: {
@@ -4187,6 +4217,7 @@ async function postAdmittedChat(
                 }>;
               };
             };
+            fastTracker?.observe(ev);
             // Coven may synthesize system.init with the forwarded model before
             // launching the downstream harness. Only the validated native
             // assistant envelope below establishes its reported model.
@@ -5233,6 +5264,7 @@ async function postAdmittedChat(
                       fixedArgs: localPlan.fixedArgs,
                       model: forwardModel ?? null,
                       speed: forwardSpeed ?? null,
+                      fastMode: forwardFastMode,
                       permission: forwardPermission ?? null,
                       runtimeAccessFingerprint,
                       addDirs: forwardAddDirs,
@@ -6386,8 +6418,16 @@ async function postAdmittedChat(
         modelState.applicationState = application.state;
         modelState.reason = reason;
       }
-      if (!result.is_error && Object.keys(appliedModelControlValues).length > 0) {
-        responseMetadata.appliedControls = appliedModelControlValues;
+      const claudeFast = fastTracker?.result();
+      if (claudeFast) responseMetadata.claudeFast = claudeFast;
+      // Claude can take the request and still reply at the usual speed, so Fast
+      // counts as applied only when Claude says the reply ran fast.
+      const { performance: appliedSpeed, ...otherAppliedControls } = appliedModelControlValues;
+      const confirmedControls = forwardFastMode && claudeFast?.served !== "fast"
+        ? otherAppliedControls
+        : appliedModelControlValues;
+      if (!result.is_error && Object.keys(confirmedControls).length > 0) {
+        responseMetadata.appliedControls = confirmedControls;
       }
       const routedTurnModel = copilotStream
         ? cleanModelId(desiredModel)

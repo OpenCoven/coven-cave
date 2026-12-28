@@ -207,7 +207,10 @@ assert.match(slashCmds, /name: "\/skills"/, "/skills is registered");
 // The inline-menu machinery (option memos, menuOpen union, skills fetch, the
 // Skills command-menu rows) lives in the shared use-inline-slash-menus hook;
 // what a pick DOES (send in-thread vs start-a-chat) stays per composer.
-const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+].join("\n");
 const menusHook = await readFile(new URL("./use-inline-slash-menus.ts", import.meta.url), "utf8");
 assert.match(menusHook, /skillSlashOptions\(activeInvocation\?\.input \?\? "", skills\)/, "the shared hook computes the caret-scoped inline /skill options");
 assert.match(menusHook, /const menuOpen = modelMenuActive \|\| skillMenuActive \|\| promptMenuActive \|\| slashSuggestions\.length > 0 \|\| skillCommandRows\.length > 0;/, "menuOpen includes the skill picker and the Skills group");

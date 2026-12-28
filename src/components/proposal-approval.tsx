@@ -40,7 +40,7 @@ import {
   responseEnvelopeStateAt,
   useResponseEnvelopeFreshness,
 } from "@/lib/response-envelope-freshness";
-import type { ProposalTerminalReceipt } from "@/lib/proposal-terminal";
+import { describeProposalTerminal, type ProposalTerminalReceipt } from "@/lib/proposal-terminal";
 import "./proposal-terminal.css";
 import type { ProposalView } from "@/lib/threads-read";
 import { blockedMessage, surfaceStateFromPayload, weavesHrefFrom, type SurfaceState } from "@/lib/weave-rail";
@@ -82,8 +82,7 @@ function TerminalOutcomes({ state, onRefresh }: { state: SurfaceState<ProposalTe
     <h2>Recent outcomes</h2>
     <ul tabIndex={0} className="focus-ring" aria-label="Recent proposal outcomes">
       {state.data.map(receipt => <li key={receipt.proposalId}>
-        <p role="status">The daemon confirmed this proposal as {receipt.terminal}.
-          {receipt.reason !== receipt.terminal ? ` Reason: ${receipt.reason}.` : ""}</p>
+        <div role="status">{describeProposalTerminal(receipt).map(line => <p key={line}>{line}</p>)}</div>
         <p className="wv-footmeta">Proposal {receipt.proposalId} · <time dateTime={receipt.decidedAt}>{receipt.decidedAt}</time></p>
       </li>)}
     </ul>

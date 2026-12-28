@@ -18,6 +18,7 @@ export function useMediaQuery(query: string): boolean {
 }
 
 const MOBILE_QUERY = "(max-width: 1023px)";
+const PHONE_QUERY = "(max-width: 767px)";
 const COARSE_POINTER_QUERY = "(pointer: coarse)";
 
 /**
@@ -28,6 +29,15 @@ const COARSE_POINTER_QUERY = "(pointer: coarse)";
  */
 export function useIsMobile(): boolean {
   return useMediaQuery(MOBILE_QUERY);
+}
+
+/**
+ * Live boolean for "phone width": the range the phone-only CSS
+ * (@media (max-width: 767px)) styles. A narrow desktop window or a tablet is
+ * mobile by useIsMobile() but is not a phone.
+ */
+export function useIsPhone(): boolean {
+  return useMediaQuery(PHONE_QUERY);
 }
 
 /**

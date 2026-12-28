@@ -24,10 +24,10 @@ const route = [
   await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
-const chatView = await readFile(
-  new URL("../../../../components/chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatView = [
+  await readFile(new URL("../../../../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../../../../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const renderedText = await readFile(
   new URL("../../../../lib/chat-rendered-text.ts", import.meta.url),
   "utf8",

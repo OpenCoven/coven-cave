@@ -2,7 +2,11 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const start = source.indexOf("async function sendApprovalAnswers(");
 const end = source.indexOf("const transcriptHandlersRef =", start);
 const submit = source.slice(start, end);

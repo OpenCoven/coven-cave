@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { Popover, usePopoverEscapeLayer, usePopoverInitialFocus } from "@/components/ui/popover";
 import "@/styles/desktop-titlebar.css";
+import "@/styles/shell-update-bar.css";
 
 import { ReleaseNotesText } from "@/components/update-release-notes";
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode } from "react";
@@ -20,7 +21,7 @@ import {
 } from "react-resizable-panels";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Icon, CAVE_ICON_SIZE } from "@/lib/icon";
-import { DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
+import { APP_UPDATE_BANNER_IDS, currentAppUpdateBanner, DAEMON_SHELL_BANNER_IDS, useShellBanners, type ShellBanner } from "@/lib/shell-banners";
 import { SidecarRecoveryTrigger } from "@/components/sidecar-recovery";
 import { UpdateBannerTrigger } from "@/components/update-available";
 import { OpenCovenToolsBannerTrigger } from "@/components/open-coven-tools-update";
@@ -1361,6 +1362,7 @@ function ShellInner({
       {/* Keyboard/SR users can jump straight past the chrome to the active
           surface. Visually hidden until focused (see .skip-link in globals). */}
       <a className="skip-link" href="#shell-main-content">Skip to main content</a>
+      <ShellUpdateBar />
       <div className="shell-window-titlebar" data-tauri-drag-region="deep" aria-label="Coven window">
         <div className="shell-window-titlebar__rail">
           <span className="shell-window-titlebar__title">OpenCoven</span>
@@ -1476,12 +1478,26 @@ function ConnectionStatusControl({ banner, onDismiss }: { banner: ShellBanner; o
   );
 }
 
+/** An app update gets the window's first row on every page: it pushes the page
+ *  down instead of floating over it. ShellBannerStrip is always mounted and
+ *  re-lays out the native browser view whenever the banners change. */
+function ShellUpdateBar() {
+  const { banners, dismissBanner } = useShellBanners();
+  const banner = currentAppUpdateBanner(banners);
+  if (!banner) return null;
+  return (
+    <section className="shell-update-bar" aria-label="App update" data-tauri-drag-region="deep">
+      <ShellBannerRow key={banner.releaseNotes ? `${banner.id}:${banner.title}` : banner.id} banner={banner} appUpdate onDismiss={() => { banner.onDismiss?.(); dismissBanner(banner.id); }} />
+    </section>
+  );
+}
+
 function ShellBannerStrip() {
   const { banners, dismissBanner } = useShellBanners();
   useEffect(() => {
     window.dispatchEvent(new Event("cave:native-webview-layout"));
   }, [banners]);
-  const notices = banners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id));
+  const notices = banners.filter(banner => !DAEMON_SHELL_BANNER_IDS.includes(banner.id) && !APP_UPDATE_BANNER_IDS.includes(banner.id));
   if (notices.length === 0) return null;
   return (
     <section className="shell-banner-strip" aria-label="Notifications">
@@ -1494,7 +1510,7 @@ function ShellBannerStrip() {
   );
 }
 
-function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss: () => void }) {
+function ShellBannerRow({ banner, onDismiss, appUpdate = false }: { banner: ShellBanner; onDismiss: () => void; appUpdate?: boolean }) {
   const [expanded, setExpanded] = useState(false);
   const detailId = useId();
   const detailTrigger = useRef<HTMLButtonElement>(null);
@@ -1506,7 +1522,7 @@ function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss:
   const { severity, title, detail, cta } = banner;
   const notes = banner.releaseNotes?.trim() ? banner.releaseNotes : undefined;
   const hasDetails = Boolean(detail || notes);
-  const glyph = { warning: "ph:warning", error: "ph:warning-circle", info: "ph:info" } as const;
+  const glyph = { warning: "ph:warning", error: "ph:warning-circle", info: appUpdate ? "ph:download-simple" : "ph:info" } as const;
 
   useEffect(() => { window.dispatchEvent(new Event("cave:native-webview-layout")); }, [expanded]);
 
@@ -1530,7 +1546,9 @@ function ShellBannerRow({ banner, onDismiss }: { banner: ShellBanner; onDismiss:
                 {detail ? "Details" : "Release notes"}
               </DisclosureButton>
             )}
-            {cta && <Button className="shell-banner__cta" variant="secondary" size="sm" onClick={cta.onClick}>{cta.label}</Button>}
+            {cta && (appUpdate && !cta.quiet
+              ? <Button className="shell-update-bar__cta" variant="primary" size="sm" onClick={cta.onClick}>{cta.label}</Button>
+              : <Button className="shell-banner__cta" variant="secondary" size="sm" onClick={cta.onClick}>{cta.label}</Button>)}
           </div>
         )}
         <Button className="shell-banner__dismiss" variant="ghost" size="sm" aria-label="Dismiss" title="Dismiss" onClick={onDismiss}>

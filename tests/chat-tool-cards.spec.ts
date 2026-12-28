@@ -109,19 +109,19 @@ test("turn activity, tool groups and tool cards mount only once opened (#5572)",
   await expect(bash).toBeVisible();
   await expect(edit).toBeVisible();
   // Closed: no body in the DOM at all, not merely hidden.
-  await expect(bash.locator(".cave-tool-io")).toHaveCount(0);
-  await expect(edit.locator(".cave-tool-io")).toHaveCount(0);
+  await expect(bash.locator(".tool-card")).toHaveCount(0);
+  await expect(edit.locator(".tool-card")).toHaveCount(0);
   await expect(main.getByText(OUTPUT_MARKER)).toHaveCount(0);
 
-  await bash.locator("button.ui-disclosure__trigger").click();
+  await bash.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
   await expect(bash.getByText(OUTPUT_MARKER)).toBeVisible();
 
   // Closing keeps the body mounted, so re-opening doesn't highlight again.
-  await bash.locator("button.ui-disclosure__trigger").click();
-  await expect(bash.locator(".cave-tool-io")).not.toHaveCount(0);
+  await bash.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
+  await expect(bash.locator(".tool-card")).not.toHaveCount(0);
 
-  await edit.locator("button.ui-disclosure__trigger").click();
-  await expect(edit.locator(".cave-tool-io").first()).toBeVisible();
+  await edit.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
+  await expect(edit.locator(".tool-card").first()).toBeVisible();
   await expect(edit.getByText(DIFF_MARKER).first()).toBeVisible();
 });
 
@@ -192,7 +192,7 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
   await main.locator(".streaming-turn-activity").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   await main.locator(".cave-tool-group").first().locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
   const card = main.locator(".cave-tool-block").filter({ has: page.locator("button.ui-disclosure__trigger", { hasText: "Run cat log" }) }).first();
-  await card.locator("button.ui-disclosure__trigger").click();
+  await card.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
 
   // The first fetch fails: the card says so and offers Retry.
   await expect(card.getByRole("alert")).toContainText("Couldn't load this output.");

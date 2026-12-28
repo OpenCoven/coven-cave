@@ -1,0 +1,51 @@
+/* App update bar (#7245): the window's first row on every page. It is opaque,
+   so it reads the same over a custom backdrop. */
+.shell-update-bar {
+  container: banner-strip / inline-size;
+  position: relative;
+  z-index: 3;
+  flex: none;
+  min-inline-size: 0;
+  max-block-size: 50svh;
+  overflow: hidden auto;
+  overscroll-behavior: contain;
+  border-block-end: 1px solid color-mix(in oklch, var(--accent-presence) 40%, var(--border-hairline));
+  background:
+    linear-gradient(color-mix(in oklch, var(--accent-presence) 16%, transparent), color-mix(in oklch, var(--accent-presence) 16%, transparent)),
+    var(--bg-base);
+  color: var(--text-primary);
+}
+.shell-update-bar .shell-banner__inner {
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  min-block-size: var(--space-10);
+  padding: var(--space-1) var(--space-3);
+}
+.shell-update-bar .shell-banner__title { font-size: var(--text-base); font-weight: 600; }
+.shell-update-bar .shell-update-bar__cta { max-inline-size: 100%; min-height: var(--space-8); height: auto; padding-inline: var(--space-3); white-space: normal; }
+
+@container banner-strip (max-width: 34rem) {
+  .shell-update-bar .shell-banner__inner { grid-template-columns: minmax(0, 1fr) auto; }
+}
+@media (pointer: coarse) {
+  .shell-update-bar .shell-update-bar__cta { min-width: var(--touch-target); min-height: var(--touch-target); }
+}
+
+/* macOS draws its window buttons over the first row, which is now this bar.
+   The rows below no longer sit under them, so they give that space back. */
+:root[data-tauri-titlebar] .shell-update-bar .shell-banner__inner {
+  padding-inline-start: max(var(--titlebar-lights-inset, 0px), var(--space-3));
+}
+:root[data-tauri-titlebar] .shell-update-bar ~ * {
+  --shell-lights-clearance: 0px;
+  --shell-column-start: calc(var(--space-1) + 1px);
+  --titlebar-lights-inset: 0px;
+}
+
+/* The compact layout pins this menu under a top bar that starts at the window's
+   edge. With the update bar above it, both sit one row lower. */
+@media (max-width: 1023px) {
+  .shell-update-bar ~ * .notification-bell__popover {
+    top: calc(52px + var(--space-10) + var(--sai-top));
+    max-height: calc(100dvh - 52px - var(--space-10) - var(--sai-top) - var(--space-2) - 60px - max(8px, env(safe-area-inset-bottom)));
+  }
+}

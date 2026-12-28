@@ -1,15 +1,10 @@
-// Human-readable rendering of tool-call inputs and outputs.
+// Human-readable names for tool-call inputs and outputs.
 //
-// Tool inputs arrive as JSON strings (see src/app/api/chat/send/route.ts and
-// chat-tool-events.ts). Rendering that raw JSON blob in the transcript buries
-// the actual intent of the call behind braces and quotes. This module turns a
-// tool's input payload into a labelled list of fields — `File: src/foo.ts`,
-// `Find: …`, `Limit: 100` — with humanised labels and a per-field kind hint the
-// UI uses to choose inline vs. block rendering. The raw JSON stays one toggle
-// away for auditing; this is the default, readable view.
+// Names, order and kind for the fields of a tool's JSON: `file_path` reads
+// "File" and comes first. tool-result.ts builds the card's blocks from these
+// (#7260); chat-tool-card.tsx draws them.
 //
-// Pure and unit-tested. The React layer (ToolBlock in chat-view) consumes the
-// structured output; the colours/spacing live in cave-chat.css.
+// Pure and unit-tested.
 
 /** Coarse render hint for a single field value. */
 export type ReadableFieldKind =
@@ -21,19 +16,6 @@ export type ReadableFieldKind =
   | "boolean"
   | "text"
   | "json";
-
-export type ReadableField = {
-  /** Original JSON key. */
-  key: string;
-  /** Humanised label, e.g. `file_path` → "File". */
-  label: string;
-  /** String representation of the value. */
-  value: string;
-  kind: ReadableFieldKind;
-  /** True when the value wants a wrapped block rather than an inline span
-   *  (long strings, code, multi-line content, nested JSON). */
-  multiline: boolean;
-};
 
 // Render the most identifying keys first; everything else follows in payload
 // order. Mirrors PREFERRED_KEYS in tool-arg-summary.ts but tuned for the full
@@ -116,7 +98,7 @@ export function humaniseKey(key: string): string {
     .join(" ");
 }
 
-function labelFor(key: string): string {
+export function toolFieldLabel(key: string): string {
   return LABEL_OVERRIDES[key] ?? humaniseKey(key);
 }
 
@@ -125,7 +107,7 @@ const CODE_KEYS = new Set(["old_string", "new_string", "old_str", "new_str", "ol
 const PATH_KEYS = new Set(["file_path", "path", "notebook_path", "cwd", "directory", "filePath", "target_file", "Path", "AbsolutePath", "TargetFile", "DirectoryPath", "SearchPath", "Cwd", "workdir"]);
 const COMMAND_KEYS = new Set(["command", "CommandLine", "cmd"]);
 
-function kindFor(key: string, value: unknown): ReadableFieldKind {
+export function toolValueKind(key: string, value: unknown): ReadableFieldKind {
   if (typeof value === "number") return "number";
   if (typeof value === "boolean") return "boolean";
   if (value !== null && typeof value === "object") return "json";
@@ -137,25 +119,6 @@ function kindFor(key: string, value: unknown): ReadableFieldKind {
   return "text";
 }
 
-/** A value wants a wrapped block when it is code, nested JSON, has newlines, or
- *  is simply too long to sit inline next to its label. */
-function isMultiline(kind: ReadableFieldKind, value: string): boolean {
-  if (kind === "code" || kind === "json") return true;
-  if (value.includes("\n")) return true;
-  return value.length > 56;
-}
-
-function stringifyValue(value: unknown): string {
-  if (value === null) return "null";
-  if (typeof value === "string") return value;
-  if (typeof value === "number" || typeof value === "boolean") return String(value);
-  try {
-    return JSON.stringify(value, null, 2);
-  } catch {
-    return String(value);
-  }
-}
-
 function tryParseJson(raw: string): unknown {
   try {
     return JSON.parse(raw);
@@ -164,42 +127,13 @@ function tryParseJson(raw: string): unknown {
   }
 }
 
-/**
- * Turn a tool input payload into an ordered list of labelled fields.
- *
- * Returns null when the input is absent, not JSON, or not a JSON object (bare
- * strings/arrays have no key/value structure to label) — callers fall back to
- * their raw rendering.
- */
-export function toolReadableFields(input?: string | null): ReadableField[] | null {
-  const raw = (input ?? "").trim();
-  if (!raw) return null;
-  const parsed = tryParseJson(raw);
-  if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) return null;
-
-  const record = parsed as Record<string, unknown>;
-  const entries = Object.entries(record).filter(
-    ([, v]) => v !== undefined && v !== null && !(typeof v === "string" && v.trim() === ""),
-  );
-  if (entries.length === 0) return null;
-
+/** A payload's entries, the most identifying keys first. */
+export function orderedToolEntries(record: Record<string, unknown>): Array<[string, unknown]> {
   const orderIndex = (key: string): number => {
     const i = (KEY_ORDER as readonly string[]).indexOf(key);
     return i === -1 ? KEY_ORDER.length : i;
   };
-  entries.sort(([a], [b]) => orderIndex(a) - orderIndex(b));
-
-  return entries.map(([key, value]) => {
-    const kind = kindFor(key, value);
-    const str = stringifyValue(value);
-    return {
-      key,
-      label: labelFor(key),
-      value: str,
-      kind,
-      multiline: isMultiline(kind, str),
-    };
-  });
+  return Object.entries(record).sort(([a], [b]) => orderIndex(a) - orderIndex(b));
 }
 
 /**

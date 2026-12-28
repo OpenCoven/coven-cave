@@ -9,7 +9,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
+].join("\n");
 const mdEditor = readFileSync(new URL("./md-editor/md-editor.tsx", import.meta.url), "utf8");
 const activityCss = readFileSync(new URL("../styles/cave-chat/activity.css", import.meta.url), "utf8");
 const mdEditorCss = readFileSync(new URL("../styles/md-editor.css", import.meta.url), "utf8");

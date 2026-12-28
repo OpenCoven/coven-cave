@@ -167,6 +167,11 @@ assert.match(
   "the Speed probe is a cached coven run --help probe",
 );
 assert.match(
+  harnessAdapters,
+  /export function covenRunSupportsFastModeFlag\(helpText: string\): boolean \{[\s\S]*?--fast-mode\(\?!\[\\w-\]\)/,
+  "the --fast-mode probe parses coven run --help the same way",
+);
+assert.match(
   chatRoute,
   /const speedForwardingEnabled =\s*\n\s*!sshRuntime &&\s*\n\s*binding\.harness === "claude" &&\s*\n\s*\(\(await probeCovenCapability\(covenRunSupportsSpeed\)\) \?\? false\);/,
   "Speed forwarding is gated on a local Claude binding and the ready-plan coven run --speed probe",

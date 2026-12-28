@@ -79,7 +79,10 @@ assert.match(slashCmds, /name: "\/prompts"/, "/prompts is registered");
 // The picker machinery (option memo, menuOpen union, the /api/prompts fetch,
 // the built-in seed) lives in the shared use-inline-slash-menus hook, consumed
 // by BOTH composers; the insert-not-send contract stays pinned per composer.
-const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+].join("\n");
 const menusHook = await readFile(new URL("./use-inline-slash-menus.ts", import.meta.url), "utf8");
 assert.match(
   menusHook,
@@ -106,7 +109,10 @@ assert.match(
 assert.match(chatView, /onOpenPromptSnippets=\{\(\) => setPromptSnippetsOpen\(true\)\}/, "empty state can open the snippets modal");
 
 // ── Prompt snippets modal ────────────────────────────────────────────────────
-const modal = await readFile(new URL("../components/prompt-snippets-modal.tsx", import.meta.url), "utf8");
+const modal = [
+  await readFile(new URL("../components/prompt-snippets-modal.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./prompt-icon.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(modal, /Pick a starter prompt to drop into the composer/, "modal keeps the insert-not-send subtitle");
 assert.match(modal, /export function promptIconName/, "icon names from data are validated against the curated set");
 assert.match(modal, /breadcrumb=\{\["Chat", "Prompt snippets"\]\}/, "modal is built on the shared Modal primitive");

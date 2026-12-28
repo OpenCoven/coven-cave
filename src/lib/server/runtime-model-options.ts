@@ -78,7 +78,7 @@ function sanitizeModels(
       : EFFORT_REPORTING_RUNTIMES.has(runtime) ? cleanThinkingLevels(option.efforts) : undefined;
     const defaultEffort = efforts && isThinkingLevel(option.defaultEffort) && efforts.includes(option.defaultEffort)
       ? option.defaultEffort : undefined;
-    const speeds = runtime === "codex" ? cleanRuntimeSpeeds(option.speeds) : undefined;
+    const speeds = runtime === "codex" || runtime === "claude" ? cleanRuntimeSpeeds(option.speeds) : undefined;
     models.set(id, {
       id,
       label,

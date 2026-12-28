@@ -2,7 +2,12 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+].join("\n");
 const styles = ["cave-md", "cave-composer", "chat-list", "calendar", "cave-chat"]
   .map((sheet) => readFileSync(new URL(`../styles/${sheet}.css`, import.meta.url), "utf8"))
   .join("\n");
@@ -129,7 +134,7 @@ assert.match(
 
 assert.match(
   source,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*response=\{\{[\s\S]*hostValue:\s*composerHostValue[\s\S]*className="cave-composer-edge-actions">\s*\{isMobile \? composerActionsMenu : null\}/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*response=\{\{[\s\S]*hostValue:\s*composerHostValue[\s\S]*className="cave-composer-edge-actions">\s*\{composerOnEdge \? composerActionsMenu : null\}/,
   "Composer builds the grouped Tools menu once: on the edge for narrow layouts, in the action cluster on desktop (#5954)",
 );
 

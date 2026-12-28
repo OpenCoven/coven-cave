@@ -95,13 +95,22 @@ function seedRepo() {
 const REPO_DIR = seedRepo();
 test.after(() => rmSync(REPO_DIR, { recursive: true, force: true }));
 
+// The release workflow runs these tests in the same step that renders a partial
+// release, with that release's COVEN_RELEASE_* settings already exported. The
+// fixtures must not see them; a case passes the ones it wants through `env`.
+function inheritedEnv() {
+  return Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !name.startsWith("COVEN_RELEASE_")),
+  );
+}
+
 function render(version, previous, env) {
   const args = previous ? [version, previous] : [version];
   return execFileSync(SCRIPT, args, {
     encoding: "utf8",
     stdio: ["ignore", "pipe", "pipe"],
     env: {
-      ...process.env,
+      ...inheritedEnv(),
       COVEN_RELEASE_NOTES_ROOT: REPO_DIR,
       COVEN_REPO_SLUG: SLUG,
       ...(env ?? {}),
@@ -260,4 +269,16 @@ test("the fixture is genuinely self-contained", () => {
   const body = render("v7.0.55");
   assert.doesNotMatch(body, /OpenCoven\/coven-cave/, "renders against the fixture, not this repo");
   assert.match(body, new RegExp(SLUG.replace("/", "\\/")), "uses the fixture slug");
+});
+
+test("the release being described does not leak into the fixtures", () => {
+  const assets = path.join(REPO_DIR, "partial-assets.txt");
+  writeFileSync(assets, "CovenCave_7.0.55_x64_en-US.msi\n");
+  const complete = render("v7.0.55");
+  process.env.COVEN_RELEASE_ASSETS_FILE = assets;
+  try {
+    assert.equal(render("v7.0.55"), complete);
+  } finally {
+    delete process.env.COVEN_RELEASE_ASSETS_FILE;
+  }
 });

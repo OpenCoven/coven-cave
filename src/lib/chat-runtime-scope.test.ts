@@ -286,6 +286,43 @@ assert.equal(
   assert.match(primaryOnly, /Do not edit, create, delete, commit, or push/);
 }
 
+// #7173: a Claude familiar's skill folders stay locked even inside a folder it
+// can write to. The text has to name them, or the familiar plans work there
+// and finds out only when the write fails.
+{
+  const agents = path.join(home, ".agents");
+  const lockedSkills = path.join(agents, "skills");
+  const base = {
+    kind: "local" as const,
+    root: repo,
+    allowedProjectRoots: [agents],
+    projectRootAccess: { [agents]: "write" as const },
+    permissionMode: "full" as const,
+  };
+  const locked = buildRuntimeScopePreamble({ ...base, lockedRoots: [lockedSkills, lockedSkills] });
+  assert.ok(locked.includes(`  - ${agents} (read + write)`), locked);
+  assert.deepEqual(
+    locked.split("\n").filter((line) => line.includes(lockedSkills)),
+    [`  - ${lockedSkills} (read-only)`],
+    "the locked folder is named once, as read-only",
+  );
+  assert.match(locked, /Locked folders inside the writable roots above/);
+  assert.match(locked, /ask the person to make/, "the familiar is told what to do instead");
+
+  const inPrimary = path.join(repo, "locked");
+  const primaryOnly = buildRuntimeScopePreamble({ kind: "local", root: repo, permissionMode: "full", lockedRoots: [inPrimary] });
+  assert.ok(primaryOnly.includes(`  - ${inPrimary} (read-only)`), "a locked folder in the primary root is named with no other grant");
+
+  const none = buildRuntimeScopePreamble({ ...base, lockedRoots: [] });
+  assert.equal(none, buildRuntimeScopePreamble(base), "nothing is added when nothing is locked");
+  assert.doesNotMatch(none, /Locked folders/);
+  assert.doesNotMatch(
+    buildRuntimeScopePreamble({ ...base, permissionMode: "read", lockedRoots: [lockedSkills] }),
+    /Locked folders/,
+    "a read-only turn already says that nothing can be written",
+  );
+}
+
 // REGRESSION (#6210): the spawn root arrives realpathed, while a granted
 // project keeps its registered spelling. A project registered through an alias
 // of the spawn directory (macOS /tmp -> /private/tmp) must not be forwarded
