@@ -6,6 +6,11 @@ const loginDialog = readFileSync(new URL("./github-login-dialog.tsx", import.met
 const source = [
   readFileSync(new URL("./github-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./github-view-data.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-view-client.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-profile-popover.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-actions.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-comments-checks.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-detail.tsx", import.meta.url), "utf8"),
 ].join("\n");
 // The sectioned triage list lives in its own module; its markup pins belong
 // here with the rest of the surface's contract.

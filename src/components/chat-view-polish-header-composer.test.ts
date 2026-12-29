@@ -729,7 +729,7 @@ assert.match(
 
 assert.match(
   source,
-  /import \{ DebugPane \} from "@\/components\/debug-pane"/,
+  /(?:import \{ DebugPane \} from "@\/components\/debug-pane"|import\("@\/components\/debug-pane"\)\.then\(\(m\) => m\.DebugPane\))/,
   "ChatView imports the real DebugPane once its props accept stream health",
 );
 assert.doesNotMatch(

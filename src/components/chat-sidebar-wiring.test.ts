@@ -6,7 +6,13 @@ const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "u
 const workspaceSidebar = await readFile(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 const chatSurface = await readFile(new URL("./chat-surface.tsx", import.meta.url), "utf8");
 const chatRouter = await readFile(new URL("./chat-router.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+].join("\n");
 const chatAttentionEvents = await readFile(new URL("../lib/chat-attention-events.ts", import.meta.url), "utf8");
 const chatAttentionProjection = await readFile(new URL("../lib/chat-attention-projection.ts", import.meta.url), "utf8");
 
@@ -240,8 +246,13 @@ assert.doesNotMatch(
 );
 assert.match(
   chatView,
-  /import \{[\s\S]*createAdoptedAttentionSettlementRegistry,[\s\S]*createChatAttentionAdoptionTracker,[\s\S]*createChatAttentionSettlementTracker,[\s\S]*createExternallySettledGenerationRegistry,[\s\S]*\} from "@\/lib\/chat-attention-lifecycle";/,
+  /import \{[\s\S]*createAdoptedAttentionSettlementRegistry,[\s\S]*createChatAttentionAdoptionTracker,[\s\S]*createExternallySettledGenerationRegistry,[\s\S]*\} from "@\/lib\/chat-attention-lifecycle";/,
   "chat-view should import the shared chat-attention lifecycle helpers, including adopted-clear settlement ownership",
+);
+assert.match(
+  chatView,
+  /import \{[\s\S]*createChatAttentionSettlementTracker,[\s\S]*\} from "@\/lib\/chat-attention-lifecycle";/,
+  "chat-send-controller should import createChatAttentionSettlementTracker from the shared chat-attention lifecycle module",
 );
 assert.match(
   chatView,

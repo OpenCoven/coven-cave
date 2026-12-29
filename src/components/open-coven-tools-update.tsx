@@ -43,9 +43,9 @@ export type ToolStatus = {
   packageVerified: boolean;
   executableVerified: boolean;
   packagePath: string | null;
-  discoveryError: "lookup-failed" | "version-probe-failed" | "launcher-unreadable" | null;
+  discoveryError: "lookup-failed" | "version-probe-failed" | "version-probe-timeout" | "launcher-unreadable" | null;
   minimumVersion: string;
-  installCommand: string;
+  installCommand: string | null;
   checkedAt: string;
 };
 
@@ -92,6 +92,8 @@ export type InstallResult = {
   ok: boolean;
   detail: string;
   tail?: string;
+  /** Coven itself didn't come back, which a version check can't clear. */
+  daemonFailed?: boolean;
 };
 
 type NpmLaneState = {
@@ -169,15 +171,22 @@ function isInstallTarget(id: string): id is InstallTarget {
 }
 
 function toolNeedsCompatibilityUpdate(tool: ToolStatus): boolean {
+  // A read that ran out of time doesn't show that anything needs updating (#7282).
+  if (tool.discoveryError === "version-probe-timeout") return false;
   return tool.installed && (!tool.packageVerified || !tool.current || !tool.compatible);
 }
 
 function toolCompatibilityText(tool: ToolStatus): string | null {
   if (!tool.installed) return null;
   if (!tool.packageVerified) return `Expected ${tool.packageName}`;
+  if (tool.discoveryError === "version-probe-timeout") return null;
   if (!tool.current) return "Version probe failed";
   if (!toolNeedsCompatibilityUpdate(tool)) return null;
   return `Requires >= ${tool.minimumVersion}`;
+}
+
+function daemonNeedsAttention(job: InstallJobView | undefined): boolean {
+  return job?.daemon?.phase === "recovery-failed" || job?.daemon?.phase === "stop-failed";
 }
 
 function installResultFromCompletion(
@@ -186,10 +195,16 @@ function installResultFromCompletion(
   rechecked: ToolStatus | undefined,
 ): InstallResult {
   if (!job.ok) {
+    // The installer can report an error after the update took effect. The
+    // fresh check decides, unless Coven itself didn't come back (#7282).
+    if (rechecked?.state === "current" && !daemonNeedsAttention(job)) {
+      return { ok: true, detail: `Up to date at ${rechecked.current}` };
+    }
     return {
       ok: false,
       detail: job.error ?? "update failed",
       tail: job.tail,
+      daemonFailed: daemonNeedsAttention(job),
     };
   }
   const verification = job.verification;
@@ -389,6 +404,17 @@ export function OpenCovenToolsUpdate({
       const nextTools = (json.tools ?? []).filter((tool) => isInstallTarget(tool.id));
       if (mounted.current) {
         setTools(nextTools);
+        // An old error must not sit beside a newer "Up to date" (#7282).
+        setInstallResults((prev) => {
+          const settled = nextTools.filter((tool) => {
+            const result = prev[tool.id];
+            return tool.state === "current" && result?.ok === false && !result.daemonFailed;
+          });
+          if (settled.length === 0) return prev;
+          const next = { ...prev };
+          for (const tool of settled) delete next[tool.id];
+          return next;
+        });
         setStale(Boolean(json.stale));
         setLastSuccessfulCheckedAt(json.checkedAt ?? nextTools[0]?.checkedAt ?? null);
         setLastCheckError(json.error ?? null);
@@ -581,6 +607,7 @@ export function OpenCovenToolsUpdate({
   };
 
   const copyCommand = async (tool: ToolStatus) => {
+    if (!tool.installCommand) return;
     try {
       await navigator.clipboard.writeText(tool.installCommand);
       setCopiedCommand(tool.id);
@@ -758,7 +785,7 @@ export function OpenCovenToolsUpdate({
                   Check and update
                 </Button>
               ) : null}
-              {!busy && !updatingElsewhere && !starting && result?.ok === false ? (
+              {!busy && !updatingElsewhere && !starting && result?.ok === false && tool.installCommand ? (
                 <Button
                   variant="secondary"
                   size="xs"

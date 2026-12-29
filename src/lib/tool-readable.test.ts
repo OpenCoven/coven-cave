@@ -1,7 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 
-const { humaniseKey, toolReadableFields, prettyToolOutput } = await import("./tool-readable.ts");
+const { humaniseKey, orderedToolEntries, toolFieldLabel, toolValueKind, prettyToolOutput } = await import("./tool-readable.ts");
 
 // ── humaniseKey: snake/kebab/camel → Title case with acronym fixups ──────────
 {
@@ -14,78 +14,16 @@ const { humaniseKey, toolReadableFields, prettyToolOutput } = await import("./to
   assert.equal(humaniseKey(""), "");
 }
 
-// ── toolReadableFields: JSON object → ordered, labelled fields ───────────────
+// ── The most identifying keys lead; names and kinds suit the value ───────────
 {
-  const fields = toolReadableFields(
-    JSON.stringify({ limit: 100, file_path: "/repo/src/a.ts" }),
-  );
-  assert.ok(fields, "parses a JSON object payload");
-  // file_path sorts before limit (KEY_ORDER), regardless of payload order.
-  assert.equal(fields[0].key, "file_path");
-  assert.equal(fields[0].label, "File");
-  assert.equal(fields[0].kind, "path");
-  assert.equal(fields[0].value, "/repo/src/a.ts");
-  assert.equal(fields[1].key, "limit");
-  assert.equal(fields[1].label, "Limit");
-  assert.equal(fields[1].kind, "number");
-  assert.equal(fields[1].value, "100");
-  assert.equal(fields[1].multiline, false);
-}
-
-// Edit-style payload: old/new render as code, multiline.
-{
-  const fields = toolReadableFields(
-    JSON.stringify({ file_path: "/x.ts", old_string: "const a = 1", new_string: "const a = 2" }),
-  );
-  const find = fields.find((f) => f.key === "old_string");
-  assert.equal(find.label, "Find");
-  assert.equal(find.kind, "code");
-  assert.equal(find.multiline, true);
-  const repl = fields.find((f) => f.key === "new_string");
-  assert.equal(repl.label, "Replace with");
-}
-
-// command → command kind; url → url kind.
-{
-  const cmd = toolReadableFields(JSON.stringify({ command: "ls -la" }));
-  assert.equal(cmd[0].kind, "command");
-  const web = toolReadableFields(JSON.stringify({ url: "https://example.com/x" }));
-  assert.equal(web[0].kind, "url");
-  assert.equal(web[0].label, "URL");
-}
-
-// Long strings and newlines flip multiline; short strings stay inline.
-{
-  const fields = toolReadableFields(
-    JSON.stringify({ query: "short", description: "x".repeat(80) }),
-  );
-  assert.equal(fields.find((f) => f.key === "query").multiline, false);
-  assert.equal(fields.find((f) => f.key === "description").multiline, true);
-}
-
-// Nested objects/arrays serialise as pretty JSON, kind "json".
-{
-  const fields = toolReadableFields(JSON.stringify({ todos: [{ id: 1, text: "a" }] }));
-  assert.equal(fields[0].kind, "json");
-  assert.equal(fields[0].multiline, true);
-  assert.match(fields[0].value, /"text": "a"/);
-}
-
-// Empty / null / whitespace values are dropped; all-empty → null.
-{
-  assert.equal(toolReadableFields(JSON.stringify({ a: "", b: null, c: undefined })), null);
-  const fields = toolReadableFields(JSON.stringify({ a: "", keep: "yes" }));
-  assert.equal(fields.length, 1);
-  assert.equal(fields[0].key, "keep");
-}
-
-// Non-object payloads (bare string, array, non-JSON, empty) → null.
-{
-  assert.equal(toolReadableFields(JSON.stringify("just a string")), null);
-  assert.equal(toolReadableFields(JSON.stringify([1, 2, 3])), null);
-  assert.equal(toolReadableFields("ls -la"), null);
-  assert.equal(toolReadableFields(""), null);
-  assert.equal(toolReadableFields(null), null);
+  assert.deepEqual(orderedToolEntries({ limit: 100, other: 1, file_path: "/a.ts" }).map(([key]) => key), ["file_path", "limit", "other"]);
+  assert.deepEqual(["file_path", "old_string", "new_string", "url", "team_id"].map(toolFieldLabel), ["File", "Find", "Replace with", "URL", "Team ID"]);
+  assert.equal(toolValueKind("file_path", "/a.ts"), "path");
+  assert.equal(toolValueKind("old_string", "const a = 1"), "code");
+  assert.equal(toolValueKind("command", "ls -la"), "command");
+  assert.equal(toolValueKind("home", "https://example.com/x"), "url");
+  assert.equal(toolValueKind("limit", 100), "number");
+  assert.equal(toolValueKind("todos", [{ id: 1 }]), "json");
 }
 
 // ── prettyToolOutput: pretty-print JSON output, pass through the rest ────────

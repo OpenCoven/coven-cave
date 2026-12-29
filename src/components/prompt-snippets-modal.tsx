@@ -4,7 +4,8 @@ import { useMemo, useState } from "react";
 import { Modal } from "@/components/ui/modal";
 import { useConfirm } from "@/components/ui/confirm-dialog";
 import { useAnnouncer } from "@/components/ui/live-region";
-import { Icon, ICON_NAMES, type IconName } from "@/lib/icon";
+import { Icon } from "@/lib/icon";
+import { promptIconName } from "@/lib/prompt-icon";
 import {
   orderPrompts,
   promptTags,
@@ -15,15 +16,7 @@ import {
 import type { PromptOption } from "@/lib/slash-prompt";
 import { SaveTemplateModal, broadcastPromptsRefresh } from "@/components/save-template-modal";
 
-const FALLBACK_ICON: IconName = "ph:chat-centered-text";
-
-/** Prompt icons come from data (frontmatter / catalog), so validate against
- *  the curated icon set and fall back rather than trusting the string. */
-export function promptIconName(icon?: string): IconName {
-  return icon && (ICON_NAMES as readonly string[]).includes(icon)
-    ? (icon as IconName)
-    : FALLBACK_ICON;
-}
+export { promptIconName };
 
 /** Muted origin chip for non-user rows ("built-in" / the pack id). */
 function originLabel(source: PromptOption["source"]): string | null {

@@ -2,10 +2,19 @@
 import { readFileSync } from "node:fs";
 
 export const source = [
+  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-segment-splitters.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
 ].join("\n");
 export const toolRunDisclosureSource = readFileSync(
   new URL("./chat-tool-run-disclosure.ts", import.meta.url),
@@ -47,4 +56,4 @@ export const chatRuntimeSource = readFileSync(
   new URL("../app/api/chat/send/chat-send-runtime.ts", import.meta.url),
   "utf8",
 );
-export const turnRow = source.match(/function TurnRowImpl[\s\S]*?\n}\n\ntype TurnRowProps/)?.[0] ?? "";
+export const turnRow = source.match(/function TurnRowImpl[\s\S]*?\n}\n\n(?:export )?type TurnRowProps/)?.[0] ?? "";

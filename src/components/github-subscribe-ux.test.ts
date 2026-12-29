@@ -14,6 +14,9 @@ const automations = [
 const githubView = [
   readFileSync(new URL("./github-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./github-view-data.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-view-client.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-actions.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./github-view/github-item-detail.tsx", import.meta.url), "utf8"),
 ].join("\n");
 
 // ── Routines: the Subscriptions manager stays in the overview options menu ────

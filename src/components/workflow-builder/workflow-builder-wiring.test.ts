@@ -7,7 +7,11 @@ import test from "node:test";
 
 const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.meta.url), "utf8");
 
-const chatView = read("src/components/chat-view.tsx");
+const chatView = [
+  read("src/components/chat-view.tsx"),
+  read("src/components/chat-view/chat-send-controller.ts"),
+  read("src/components/chat-view/chat-transcript.tsx"),
+].join("\n");
 const bridge = read("src/components/workflow-builder/flow-builder-bridge.ts");
 const studio = read("src/components/workflow-builder/workflow-builder-studio.tsx");
 const card = read("src/components/workflow-builder/flow-ops-card.tsx");

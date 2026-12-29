@@ -5,6 +5,7 @@ import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
 
+import { RosterRecoveryButton } from "@/components/roster-recovery-button";
 import { forwardRef, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState, type Ref } from "react";
 import type { ProjectsRetryRoute } from "@/lib/chat-projects-retry";
 import { ChatList } from "@/components/chat-list";
@@ -100,6 +101,7 @@ type Props = {
   familiarsError?: string | null;
   /** Retry a failed roster load. */
   onRetryFamiliars?: () => void;
+  onStartCoven?: () => Promise<unknown>;
   /** Delegate user-initiated blank-chat launches to the shell's actor gate. */
   onRequestNewChat?: (request?: AgentsNewChatRequest) => void;
   onSlashFromChat?: (command: string, args: string) => boolean;
@@ -201,6 +203,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
     familiarsLoaded,
     familiarsError,
     onRetryFamiliars,
+    onStartCoven,
     onRequestNewChat,
     onSlashFromChat,
     onOpenOnboarding,
@@ -799,19 +802,12 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
               Can&apos;t reach your familiars
             </p>
             <p className="mt-1 text-[length:var(--text-sm)]">
-              {daemonRunning === false
-                ? "The daemon is offline, so the roster can't be read. Your familiars are safe."
+              {onStartCoven
+                ? "Coven isn’t running on this computer. Your familiars are safe. Start it to load them."
                 : "The roster didn't load. Your familiars are safe — retrying automatically."}
             </p>
           </div>
-          {onRetryFamiliars ? (
-            <button
-              onClick={onRetryFamiliars}
-              className="rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-1.5 text-[length:var(--text-sm)] text-[var(--text-primary)] hover:bg-[var(--bg-raised)]"
-            >
-              Retry
-            </button>
-          ) : null}
+          <RosterRecoveryButton onStartCoven={onStartCoven} onRetry={onRetryFamiliars} />
         </section>
       );
     }

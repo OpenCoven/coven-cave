@@ -60,6 +60,9 @@ interface Flaws {
   definitionRevisionStale?: boolean;
   rebaseDropsOtherChange?: boolean;
   offlineDefinitionLooksAvailable?: boolean;
+  settledRunLooksClaimed?: boolean;
+  settledRunLooksOpen?: boolean;
+  inFlightKeepsSettled?: boolean;
   inFlightMisses?: boolean;
   inFlightCollapses?: boolean;
   offlineInFlightLooksAvailable?: boolean;
@@ -87,16 +90,19 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
   const formRecord = (id: string) => form === null
     ? { id, kind: "absent" }
     : { id, kind: "present", state: form.state, revision: form.revision, timezone: flaws.localZoneUnresolved === true ? "local" : "Etc/UTC" };
-  // The third routine: Run now with no runtime installed leaves one manual
-  // occurrence, one open run and its failed attempt, as Coven 0.4.10 records them.
+  // The third routine: Run now with no runtime installed. It is paused, so it
+  // cannot retry: Coven 0.5.3 settles the occurrence and the run as failed.
   let ran = false;
+  // The fourth routine is active, so Coven holds its refused run for a retry.
+  const heldId = "cave-release-canary-held";
+  let held: { revision: number; ran: boolean } = { revision: 1, ran: false };
   // The run routine's definition, as Cave's edit and definition routes report it.
   let runDefinition = { name: "Cave release canary (run now)", prompt: "Report that the Cave canary ran.", revision: 1 };
   const occurrenceId = "occ-3ef12c9439ef478aacc4e863682088a7";
   const runId = "run-0ce1422cb4c24b87b33dfd1834a3edf7";
   const feeds: Record<string, string[]> = {
-    [`run:${runId}`]: ["Run changed:none → running", "Attempt changed:none → adopted", "Attempt changed:adopted → dispatching", "Attempt changed:dispatching → failed"],
-    [`occurrence:${occurrenceId}`]: ["Occurrence changed:none → claimed"],
+    [`run:${runId}`]: ["Run changed:none → running", "Attempt changed:none → adopted", "Attempt changed:adopted → dispatching", "Attempt changed:dispatching → failed", "Run changed:running → failed"],
+    [`occurrence:${occurrenceId}`]: ["Occurrence changed:none → claimed", "Occurrence changed:claimed → failed"],
     "automation:cave-release-canary-run": ["Definition created:Revision 1"],
   };
   const degradedAnswer: CanaryResponse = { status: 503, body: { ok: false, error: "daemon request failed: connect ENOENT", degraded: true } };
@@ -116,6 +122,7 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
         return Promise.reject(new CovenAutomationsUnavailableError("id may contain only ASCII letters", flaws.refusalLooksOffline === true));
       }
       if (draft.id === "cave-release-canary-edit") return Promise.resolve({ id: "cave-release-canary-edit", status: "PAUSED" });
+      if (draft.id === heldId) return Promise.resolve({ id: heldId, status: "PAUSED" });
       if (draft.id === "cave-release-canary-run") return Promise.resolve({ id: "cave-release-canary-run", status: "PAUSED" });
       routine = { ...(draft as unknown as CanaryRoutine), ...(flaws.createsActive === true ? { status: "ACTIVE" } : {}) };
       record("created");
@@ -179,8 +186,12 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
       kind: "available", readAt: "2026-10-18T00:00:00.000Z", record: formRecord(id),
       health: { nextDueAt: "2026-10-18T15:00:00.000Z", lastPlannedAt: null, lastStartedAt: null, lastSuccessAt: null, consecutiveFailures: 0, quarantined: false },
     } }),
-    lifecycleCommand: (_id, body): Promise<CanaryResponse> => {
+    lifecycleCommand: (id, body): Promise<CanaryResponse> => {
       if (offline) return Promise.resolve({ status: 503, body: { kind: "unavailable" } });
+      if (id === heldId) {
+        held = { ...held, revision: held.revision + 1 };
+        return Promise.resolve({ status: 200, body: { kind: "committed", revision: held.revision, replayed: false } });
+      }
       const key = String(body.adoptionKey);
       if (adopted.has(key) && flaws.replayReapplies !== true) {
         return Promise.resolve({ status: 200, body: { kind: "committed", revision: adopted.get(key), replayed: true } });
@@ -193,18 +204,20 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
       adopted.set(key, form.revision);
       return Promise.resolve({ status: 200, body: { kind: "committed", revision: form.revision, replayed: false } });
     },
-    runNow: (): Promise<CanaryResponse> => {
-      ran = true;
+    runNow: (id): Promise<CanaryResponse> => {
+      if (id === heldId) held = { ...held, ran: true };
+      else ran = true;
       return Promise.resolve(flaws.runNowLooksStarted === true
         ? { status: 200, body: { ok: true, run: { id: runId, status: "running" } } }
         : { status: 500, body: { ok: false, error: "failed to spawn harness" } });
     },
-    occurrences: (): Promise<CanaryResponse> => {
+    occurrences: (id): Promise<CanaryResponse> => {
       if (offline && flaws.offlineOccurrencesLookAvailable !== true) return Promise.resolve({ status: 503, body: { kind: "unavailable" } });
       return Promise.resolve({ status: 200, body: {
         kind: "available", readAt: "2026-10-18T08:32:00.000Z", nextCursor: null,
         occurrences: ran ? [{
-          id: occurrenceId, automationRevision: 1, scheduledFor: "2026-10-18T08:31:46.886Z", kind: "manual", state: "claimed",
+          id: occurrenceId, automationRevision: 1, scheduledFor: "2026-10-18T08:31:46.886Z", kind: "manual",
+          state: id === heldId || flaws.settledRunLooksClaimed === true ? "claimed" : "failed",
           fenceGeneration: 1, leaseExpiresAt: null, reasonRecorded: true, createdAt: "2026-10-18T08:31:46.886Z", updatedAt: "2026-10-18T08:31:47.199Z",
           ...(flaws.occurrenceReasonLeaks === true ? { failureReason: "failed to spawn harness `coven-code`" } : {}),
         }] : [],
@@ -213,9 +226,9 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
     occurrence: (_id, id): Promise<CanaryResponse> => Promise.resolve({ status: 200, body: {
       kind: "available", readAt: "2026-10-18T08:32:01.000Z",
       occurrence: {
-        id, kind: "manual", state: "claimed", runsTruncated: false,
+        id, kind: "manual", state: "failed", runsTruncated: false,
         runs: [{
-          id: runId, status: "running", runtime: "coven-code", finishedAt: null,
+          id: runId, status: flaws.settledRunLooksOpen === true ? "running" : "failed", runtime: "coven-code", finishedAt: "2026-10-18T08:31:47.199Z",
           attempts: [{ attemptNumber: 1, state: flaws.attemptLooksRunning === true ? "running" : "failed", failureClass: "runtime_unavailable",
             retryClassification: "initial", reasonRecorded: true, settledAt: "2026-10-18T08:31:47.199Z" }],
         }],
@@ -258,7 +271,10 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
       const entry = { state: flaws.inFlightCollapses === true ? "running" : "claimed", count: 1, since: "2026-10-18T08:31:46.886Z", manual: true };
       return Promise.resolve({ status: 200, body: {
         kind: "available", readAt: "2026-10-18T08:32:00.000Z", truncated: [],
-        byAutomation: ran && flaws.inFlightMisses !== true ? { "cave-release-canary-run": entry } : {},
+        byAutomation: {
+          ...(flaws.inFlightKeepsSettled === true ? { "cave-release-canary-run": entry } : {}),
+          ...(held.ran && flaws.inFlightMisses !== true ? { [heldId]: entry } : {}),
+        },
       } });
     },
     listViaRoute: (): Promise<CanaryResponse> => {
@@ -273,7 +289,7 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
     },
     runsViaRoute: (id): Promise<CanaryResponse> => {
       if (offline) return Promise.resolve(degradedAnswer);
-      return Promise.resolve({ status: 200, body: { ok: true, runs: ran ? [{ id: runId, automationId: id, status: "running" }] : [] } });
+      return Promise.resolve({ status: 200, body: { ok: true, runs: ran ? [{ id: runId, automationId: id, status: "failed" }] : [] } });
     },
     runLogViaRoute: (): Promise<CanaryResponse> => {
       if (offline) return Promise.resolve(degradedAnswer);
@@ -346,7 +362,7 @@ const options = { formHour: 15, runCwd: "/tmp/cave-canary-work" };
 
 test("passes against a daemon Cave reports faithfully", async () => {
   assert.deepEqual(await runCaveAutomationsScenario(fakeCave(), options),
-    { mutations: 11, historyEntries: 3, historyPages: 3, lifecycleCommands: 4, occurrences: 1, attempts: 1, feedEvents: 6 });
+    { mutations: 12, historyEntries: 3, historyPages: 3, lifecycleCommands: 6, occurrences: 2, attempts: 1, feedEvents: 8 });
 });
 
 for (const [label, flaws, message] of [
@@ -368,7 +384,7 @@ for (const [label, flaws, message] of [
   ["a missing occurrence read", { missingAction: "coven.automations.occurrence.history.v1" }, /capabilities: expected coven\.automations available with coven\.automations\.occurrence\.history\.v1/u],
   ["a failed Run now reported as started", { runNowLooksStarted: true }, /run now without a runtime: expected Cave to report the failed run/u],
   ["a daemon reason that reaches Cave's answer", { occurrenceReasonLeaks: true }, /occurrences: the daemon's free-text reason reached Cave's answer/u],
-  ["a failed attempt shown as running", { attemptLooksRunning: true }, /occurrence: expected one open run whose only attempt failed with runtime_unavailable/u],
+  ["a failed attempt shown as running", { attemptLooksRunning: true }, /occurrence: expected one failed run whose only attempt failed with runtime_unavailable/u],
   ["a feed checkpoint that replays from the start", { feedReplaysFromStart: true }, /run stream from its checkpoint: expected the caught-up feed \[\]/u],
   ["a lost feed position reported as an outage", { lostPositionLooksOffline: true }, /a checkpoint Coven never issued: expected 410/u],
   ["occurrences that look available when the daemon is gone", { offlineOccurrencesLookAvailable: true }, /occurrences with the daemon stopped: expected 503/u],
@@ -377,8 +393,11 @@ for (const [label, flaws, message] of [
   ["a definition read without its current revision", { definitionRevisionStale: true }, /definition after the change: expected revision 2/u],
   ["a rebased save that undoes the other change", { rebaseDropsOtherChange: true }, /rebased save: expected the new name with the other change kept/u],
   ["a definition that looks available when the daemon is gone", { offlineDefinitionLooksAvailable: true }, /definition with the daemon stopped: expected 503 degraded/u],
-  ["an overview that misses the claimed occurrence", { inFlightMisses: true }, /in-flight overview: expected 200/u],
-  ["a claimed occurrence reported as running", { inFlightCollapses: true }, /in-flight overview: expected 200/u],
+  ["a settled occurrence that still looks claimed", { settledRunLooksClaimed: true }, /occurrences: expected one failed manual occurrence/u],
+  ["a settled run that still looks open", { settledRunLooksOpen: true }, /occurrence: expected one failed run/u],
+  ["an overview that keeps a settled run", { inFlightKeepsSettled: true }, /in-flight overview: expected 200/u],
+  ["an overview that misses the claimed occurrence", { inFlightMisses: true }, /in-flight overview of a held run: expected 200/u],
+  ["a claimed occurrence reported as running", { inFlightCollapses: true }, /in-flight overview of a held run: expected 200/u],
   ["a facade list that looks available when the daemon is gone", { offlineFacadeListLooksAvailable: true }, /facade list with the daemon stopped: expected 503 degraded/u],
   ["a facade get that finds an unknown routine", { facadeGetFindsMissing: true }, /facade get of an unknown routine: expected 404/u],
   ["a last-runs answer that invents a run", { lastRunsInventsMissing: true }, /facade last runs: expected the run routine's newest run and none for the unknown routine/u],

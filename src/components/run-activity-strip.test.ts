@@ -4,7 +4,10 @@ import { readFileSync } from "node:fs";
 
 // RunActivityStrip: a persistent, compact "what's the agent doing now" strip
 // on the title row, with the chat's totals and the last run's status after settle.
-const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const src = [
+  readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 // currentProgress is extracted from ProgressGroup and shared with the strip.
 assert.match(src, /function currentProgress\(progress: ProgressEvent\[\]\)/, "currentProgress helper is extracted");

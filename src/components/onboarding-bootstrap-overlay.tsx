@@ -281,6 +281,7 @@ export function OnboardingOverlay({
   if (!open) return null;
 
   const running = state.status === "running";
+  const serviceStopped = state.complete && state.localService === "stopped";
   const started = state.confirmed || running || state.status === "failed";
 
   return (
@@ -428,7 +429,9 @@ export function OnboardingOverlay({
 
         <footer className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--border-hairline)] p-5">
           <p role="status" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-            {state.complete
+            {serviceStopped
+              ? "Setup is finished, but the local service is stopped."
+              : state.complete
               ? "Local setup is complete. Choose your assistant next."
               : running
                 ? "Setup continues if you close this dialog."
@@ -440,11 +443,11 @@ export function OnboardingOverlay({
             <Button variant="ghost" onClick={suppressAutomaticSetup}>Don’t show again</Button>
             {state.complete ? (
               <Button
-                variant="secondary"
+                variant={serviceStopped ? "primary" : "secondary"}
                 loading={loading}
                 onClick={() => void request("POST", { confirm: true })}
               >
-                Run setup again
+                {serviceStopped ? "Start local service" : "Run setup again"}
               </Button>
             ) : null}
             {!started && !state.complete ? (
@@ -461,7 +464,7 @@ export function OnboardingOverlay({
                 </Button>
               </>
             ) : state.complete ? (
-              <Button variant="primary" onClick={finish}>
+              <Button variant={serviceStopped ? "secondary" : "primary"} onClick={finish}>
                 Open Cave
               </Button>
             ) : running ? (

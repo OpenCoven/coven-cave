@@ -234,7 +234,10 @@ test("/save (alias /link) is a first-class slash command", () => {
   const registry = readFileSync(path.join(repoRoot, "src/lib/slash-commands.ts"), "utf8");
   assert.match(registry, /name: "\/save", aliases: \["\/link"\]/);
 
-  const chat = readFileSync(path.join(repoRoot, "src/components/chat-view.tsx"), "utf8");
+  const chat = [
+    readFileSync(path.join(repoRoot, "src/components/chat-view.tsx"), "utf8"),
+    readFileSync(path.join(repoRoot, "src/components/chat-view/chat-slash-commands.ts"), "utf8"),
+  ].join("\n");
   assert.match(chat, /command === "\/save"/, "the composer handles the canonical command");
   assert.match(
     chat,

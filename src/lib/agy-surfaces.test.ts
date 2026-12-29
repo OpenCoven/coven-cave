@@ -81,7 +81,7 @@ test("every daemon surface checks Coven's AGY support before its daemon call or 
     "Enhance refuses AGY before coven run unless Coven runs it",
   );
   assert.match(
-    read("../components/board-inspector.tsx"),
+    read("../components/board-inspector/board-inspector-enhance.tsx"),
     /result\.code === AGY_SURFACE_UNAVAILABLE && result\.error\s*\? result\.error/,
     "the inspector shows the refusal's own copy instead of a generic retry",
   );

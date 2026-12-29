@@ -257,7 +257,7 @@ export async function GET(req: Request) {
         covenRunSupportsPermission().catch(() => false),
       ])
     : [true, true];
-  const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding });
+  const buildAccess = chatBuildAccessFor({ harness: state.harness, localBinding: buildLocalBinding, writeScopeSupported, permissionForwarding, onMac: process.platform === "darwin" });
   const offered = withForwardableRuntimeCliControls(
     modelControlCapabilities(state.harness, state.effectiveModel, { models: inventory.models })
       .filter((capability) => capability.delivery !== "native-provider" || (hermesDirect && hermesApi !== null)),

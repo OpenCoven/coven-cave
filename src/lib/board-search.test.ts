@@ -103,7 +103,10 @@ assert.match(newCardModal, /cwd: selectedProject\?\.root \?\? null/, "New task m
 assert.match(newCardModal, /label="Links"/, "New task modal should include links");
 assert.match(newCardModal, /label="Session \(optional\)"/, "New task modal should mark session optional");
 
-const boardInspector = await readFile(new URL("../components/board-inspector.tsx", import.meta.url), "utf8");
+const boardInspector = [
+  await readFile(new URL("../components/board-inspector.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/board-inspector/board-inspector-sections.tsx", import.meta.url), "utf8"),
+].join("\n");
 assert.match(boardInspector, /link-item-anchor/, "Task inspector should render task links");
 assert.match(boardInspector, /card\.sessionId/, "Task inspector should render task session context");
 assert.match(boardInspector, /<div className="board-drawer-field-label board-drawer-field-label--split">[\s\S]{0,120}<span>Project<\/span>/, "Task inspector should expose the task project selector");

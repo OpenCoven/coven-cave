@@ -2,7 +2,10 @@
 
 import { useCallback, useEffect, useRef, type RefObject } from "react";
 
-/** Report upward user input while following, including actual scrollbar movement. */
+/**
+ * Report a move away from the bottom while following: upward wheel, touch, key
+ * and scrollbar input, or any scroll up that no layout change explains.
+ */
 export function observeScrollRelease(
   el: HTMLElement,
   followingRef: RefObject<boolean>,
@@ -41,9 +44,17 @@ export function observeScrollRelease(
   const onMouseUp = () => {
     scrollbarGrab = false;
   };
+  // Moving focus scrolls the page without any of that input (#7253). Pins only
+  // move down, so moving up at an unchanged size means the reader went elsewhere.
+  const position = () => ({ top: el.scrollTop, height: el.scrollHeight, viewport: el.clientHeight });
+  let last = position();
   const onScroll = () => {
+    const previous = last;
+    last = position();
+    const sameSize = last.height === previous.height && last.viewport === previous.viewport;
     if (followingRef.current) {
       if (scrollbarGrab && el.scrollHeight - el.scrollTop - el.clientHeight > 4) release();
+      else if (sameSize && last.top < previous.top && last.height - last.top - last.viewport > 4) release();
     } else {
       onReleasedScroll?.();
     }
@@ -94,7 +105,7 @@ export function useCoalescedScrollPin(
 
 /**
  * Follow streaming output in Quick Chat and Group Chat. Pins are immediate
- * and frame-coalesced. Upward user input releases following, and reaching the
+ * and frame-coalesced. Moving up releases following, and reaching the
  * bottom (within 4 px) restores it.
  *
  * Callers choose when to pin and when to follow explicitly on send, jump, or

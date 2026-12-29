@@ -10,6 +10,14 @@ test("a failed roster read only offers recovery and an empty roster opens the ca
     if (roster === "unauthorized") return route.fulfill({ status: 403, json: { ok: false, reason: "unauthorized" } });
     return route.fulfill({ json: { ok: true, familiars: roster === "empty" ? [] : [{ id: "nova", display_name: "Nova" }] } });
   });
+  // The first start fails, the second brings Coven back with nobody in the roster.
+  let starts = 0;
+  await page.route("**/api/daemon/start", route => {
+    starts += 1;
+    if (starts === 1) return route.fulfill({ status: 500, json: { ok: false, error: "private detail" } });
+    roster = "empty";
+    return route.fulfill({ json: { ok: true } });
+  });
   await page.goto("/settings");
   const gate = page.getByRole("dialog", { name: "Workspace setup" });
   const summon = gate.getByRole("button", { name: "Summon a familiar" });
@@ -19,12 +27,21 @@ test("a failed roster read only offers recovery and an empty roster opens the ca
   await expect(gate.getByRole("alert")).toContainText("Check your connection");
   roster = "offline";
   await retry.click();
-  await expect(gate.getByRole("alert")).toContainText("coven daemon start");
-  await expect(retry).toBeFocused();
+  const start = gate.getByRole("button", { name: "Start Coven" });
+  await expect(gate.getByRole("alert")).toContainText("Coven isn’t running");
+  await expect(retry).toHaveCount(0);
+  expect(starts).toBe(0);
+  await start.press("Enter");
+  await expect(gate.getByRole("alert")).toContainText("Coven didn’t start");
+  await expect(gate).not.toContainText("private detail");
+  await expect(start).toBeFocused();
+  await start.press("Enter");
+  await expect(summon).toBeFocused();
+  expect(starts).toBe(2);
   roster = "unauthorized";
-  await retry.press("Enter");
+  await page.evaluate(() => window.dispatchEvent(new Event("focus")));
   await expect(gate.getByRole("alert")).toContainText("Reconnect to the hub");
-  await expect(gate.getByRole("alert")).not.toContainText("coven daemon start");
+  await expect(start).toHaveCount(0);
   await expect(summon).toHaveCount(0);
   roster = "empty";
   await retry.click();
