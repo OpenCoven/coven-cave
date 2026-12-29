@@ -171,7 +171,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*?triggerVariant="tools"[\s\S]*?className="cave-composer-edge-actions">\s*\{isMobile \? composerActionsMenu : null\}[\s\S]*?\) : composerActionsMenu\}/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*?triggerVariant="tools"[\s\S]*?className="cave-composer-edge-actions">\s*\{composerOnEdge \? composerActionsMenu : null\}[\s\S]*?\) : composerActionsMenu\}/,
   "the chat options trigger is always visible, session or not — on the edge for narrow layouts, in the action cluster on desktop (#5954)",
 );
 assert.match(

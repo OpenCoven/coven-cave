@@ -197,6 +197,7 @@ export const SUITES = {
     "src/lib/streaming-markdown-blocks.test.ts",
     "src/lib/streaming-turn-view-model.test.ts",
     "src/lib/use-stick-to-bottom.test.ts",
+    "src/lib/observe-scroll-release.test.ts",
     "src/lib/model-control-capabilities.test.ts",
     "src/lib/thinking-levels.test.ts",
     "src/lib/chat-speed.test.ts",

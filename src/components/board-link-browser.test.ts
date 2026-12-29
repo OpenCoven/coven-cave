@@ -4,7 +4,11 @@ import { readFile } from "node:fs/promises";
 
 const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "utf8");
 const boardView = await readFile(new URL("./board-view.tsx", import.meta.url), "utf8");
-const boardInspector = await readFile(new URL("./board-inspector.tsx", import.meta.url), "utf8");
+const boardInspector = [
+  await readFile(new URL("./board-inspector.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./board-inspector/board-inspector-sections.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./board-inspector/board-inspector-integrations.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 assert.match(
   workspace,

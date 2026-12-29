@@ -14,7 +14,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const bar = await readFile(new URL("./chat-access-bar.tsx", import.meta.url), "utf8");
 
 assert.match(

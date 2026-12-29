@@ -55,7 +55,10 @@ const settingsProfile = await read("./settings-profile.tsx");
 assert.doesNotMatch(settingsProfile, /settings-profile__shortcut">⌘S save</, "ProfileSection no longer hard-codes ⌘S save");
 assert.match(settingsProfile, /platformizeHint\("⌘S save", keys\)/, "ProfileSection platformizes the save hint");
 
-const githubView = await read("./github-view.tsx");
+const githubView = [
+  await read("./github-view/github-comments-checks.tsx"),
+  await read("./github-view.tsx"),
+].join("\n");
 assert.doesNotMatch(githubView, /placeholder="Reply… \(⌘↵ to send\)"|title="Refresh \(⌘R\)"/, "GitHubView no longer hard-codes its reply and refresh hints");
 assert.match(githubView, /platformizeHint\("Reply… \(⌘↵ to send\)", keys\)[\s\S]*platformizeHint\("Refresh \(⌘R\)", keys\)/, "GitHubView platformizes the reply placeholder and refresh title");
 

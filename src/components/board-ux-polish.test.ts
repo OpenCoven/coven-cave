@@ -247,7 +247,10 @@ assert.match(view, /announce\(`Restored /, "undo paths announce restoration");
 assert.doesNotMatch(kanban, /announce\(`Moved '/, "kanban no longer announces the final move");
 
 // ── Intent ops replace full-array PATCHes (2026-07-03 merge-semantics fix) ───
-const inspector = await readFile(new URL("./board-inspector.tsx", import.meta.url), "utf8");
+const inspector = [
+  await readFile(new URL("./board-inspector.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./board-inspector/board-inspector-sections.tsx", import.meta.url), "utf8"),
+].join("\n");
 assert.match(inspector, /ops: \{ stepOps: \[\{ op: "toggle", id \}\] \}/, "step toggle sends an intent op");
 assert.match(inspector, /ops: \{ stepOps: \[\{ op: "add", text, id: crypto\.randomUUID\(\) \}\] \}/, "step add pre-generates its id so optimistic and persisted steps match");
 assert.match(inspector, /ops: \{ labelOps: \[\{ op: "add", value: l \}\] \}/, "label add sends an intent op");
