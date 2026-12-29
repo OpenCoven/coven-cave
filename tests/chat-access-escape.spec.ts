@@ -196,6 +196,39 @@ test("Explore says it is read only, and a confirmed switch puts this chat in Bui
   expect(await storedAccess()).toBe("read");
 });
 
+// #6715: one thing at a time. The question takes the bar's place, says who,
+// what and where in its title and text, and fits a narrow chat.
+test("reviewing write access takes the bar's place, and Cancel puts it back", async ({ page }) => {
+  const { chat, grantWrites } = await setup(page, { access: "read", projectAccess: "read", send: ok });
+  const bar = chat.getByRole("region", { name: "Chat access" });
+  const trigger = bar.getByRole("button", { name: "Give write access…" });
+  await expect(bar.getByText("Explore · read only", { exact: true })).toBeVisible();
+  await trigger.focus();
+  await page.keyboard.press("Enter");
+  const review = bar.getByRole("group", { name: "Confirm write access" });
+  await expect(review.getByText("Give Nova write access?", { exact: true })).toBeVisible();
+  await expect(review).toContainText("Nova will be able to change files in Coven Cave until you change it in Projects. You can undo this.");
+  await expect(trigger).toHaveCount(0);
+  await expect(bar.getByText("Explore · read only", { exact: true })).toHaveCount(0);
+  await expect(review.getByRole("button", { name: "Confirm write access" })).toBeFocused();
+  const layout = await review.evaluate((element) => {
+    const text = element.querySelector("p")!.getBoundingClientRect();
+    const buttons = [...element.querySelectorAll("button")].map((button) => button.getBoundingClientRect());
+    const own = element.getBoundingClientRect();
+    return { width: own.width, overflow: element.scrollWidth - element.clientWidth, textWidth: text.width,
+      below: buttons.every((button) => button.top >= text.bottom), inside: buttons.every((button) => button.left >= own.left && button.right <= own.right) };
+  });
+  expect(layout.overflow).toBeLessThanOrEqual(1);
+  expect(layout.inside).toBe(true);
+  // In a narrow chat the buttons move under the text instead of squeezing it.
+  expect(layout.below).toBe(layout.width <= 560);
+  if (layout.below) expect(layout.textWidth).toBeGreaterThan(layout.width * 0.6);
+  await page.keyboard.press("Escape");
+  await expect(review).toHaveCount(0);
+  await expect(trigger).toBeFocused();
+  expect(grantWrites).toEqual([]);
+});
+
 test("a ready Claude plan offers Build this plan", async ({ page }) => {
   const { chat, sends } = await setup(page, { access: "read", turns: [PLANNED], send: ok });
   const bar = chat.getByRole("region", { name: "Chat access" });

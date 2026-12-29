@@ -118,7 +118,34 @@ export type OnboardingBootstrapState = {
   stages: OnboardingBootstrapStage[];
   failure: OnboardingBootstrapFailure | null;
   updatedAt: string;
+  /**
+   * Finished setup only: what the local service answered when this status was
+   * read. Never saved, because it can change after setup finishes (#7281).
+   */
+  localService?: OnboardingLocalServiceReading;
 };
+
+export type OnboardingLocalServiceReading = "running" | "stopped" | "unknown";
+
+/** Finished setup describes the service as it is now, not as setup left it. */
+export function withLocalServiceReading(
+  state: OnboardingBootstrapState,
+  localService: OnboardingLocalServiceReading,
+): OnboardingBootstrapState {
+  const detail = localService === "running"
+    ? "Cave’s local service is running."
+    : localService === "stopped"
+      ? "Cave’s local service isn’t running. Start it to reach your familiars."
+      : "Cave’s local service didn’t answer in time, so Cave can’t tell if it is running.";
+  return {
+    ...state,
+    localService,
+    stages: state.stages.map((stage) =>
+      stage.id === "daemon"
+        ? { ...stage, detail, status: localService === "running" ? stage.status : localService === "stopped" ? "failed" : "pending" }
+        : stage),
+  };
+}
 
 export type OnboardingBootstrapStageResult =
   | { ok: true; skipped: boolean; detail: string }

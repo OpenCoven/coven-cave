@@ -1,7 +1,7 @@
 import { mkdir, readFile, stat } from "node:fs/promises";
 import path from "node:path";
 import { saveConfig } from "@/lib/cave-config";
-import { callDaemonTarget, localDaemonTarget } from "@/lib/coven-daemon";
+import { callDaemonTarget, extractDaemonError, localDaemonTarget } from "@/lib/coven-daemon";
 import { caveHome, covenHome } from "@/lib/coven-paths";
 import { startLocalDaemon } from "@/lib/daemon-start";
 import { sanitizeAboutDiagnosticText } from "@/lib/about-diagnostics";
@@ -11,11 +11,13 @@ import {
   normalizeResumableBootstrapState,
   prepareOnboardingBootstrapRun,
   runOnboardingBootstrapStages,
+  withLocalServiceReading,
   startSerializedOnboardingBootstrapRun,
   type OnboardingBootstrapRunners,
   type OnboardingBootstrapStageResult,
   type OnboardingBootstrapStageId,
   type OnboardingBootstrapState,
+  type OnboardingLocalServiceReading,
   type OnboardingSetupFailureCode,
   type OnboardingSetupDiagnostics,
 } from "@/lib/onboarding-bootstrap";
@@ -406,6 +408,30 @@ async function currentState(): Promise<OnboardingBootstrapState> {
 
 export async function onboardingBootstrapStatus(): Promise<OnboardingBootstrapState> {
   return currentState();
+}
+
+async function readLocalService(): Promise<OnboardingLocalServiceReading> {
+  const result = await callDaemonTarget<{ ok?: boolean }>(localDaemonTarget(), {
+    path: "/api/v1/health",
+    timeoutMs: 2_000,
+    retryTransportFailure: false,
+  });
+  if (result.ok && result.data?.ok !== false) return "running";
+  // Only a refused connection proves it is stopped; a slow answer does not.
+  return extractDaemonError(result) === "daemon offline" ? "stopped" : "unknown";
+}
+
+/**
+ * Setup status for the screens that show it. A finished setup can be days old,
+ * so its service step is checked now instead of repeated from the saved run
+ * (#7281). The startup gate reads `onboardingBootstrapStatus` and never waits.
+ */
+export async function onboardingBootstrapLiveStatus(
+  dependencies = { status: currentState, readService: readLocalService },
+): Promise<OnboardingBootstrapState> {
+  const state = await dependencies.status();
+  if (!state.complete || state.status !== "complete") return state;
+  return withLocalServiceReading(state, await dependencies.readService());
 }
 
 export async function startOrResumeOnboardingBootstrap(

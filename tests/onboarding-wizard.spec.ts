@@ -803,6 +803,54 @@ test.describe("onboarding bootstrap", () => {
   });
 });
 
+test("finished setup offers to start a stopped local service (#7281)", async ({ page }) => {
+  let starts = 0;
+  const finished = state({ confirmed: true, complete: true, needsSetup: false, status: "complete",
+    stages: state().stages.map((stage) => stage.id === "daemon"
+      ? { ...stage, status: "failed", detail: "Cave’s local service isn’t running. Start it to reach your familiars." }
+      : { ...stage, status: "complete", detail: "Ready." }) });
+  await gotoApp(page, async (route) => {
+    if (route.request().method() === "POST") {
+      starts += 1;
+      await route.fulfill({ json: payload(state({ confirmed: true, status: "running", activeStage: "daemon" })) });
+      return;
+    }
+    await route.fulfill({ json: { ...payload(finished), localService: "stopped" } });
+  }, { dismissed: true });
+  const dialog = setup(page);
+  await expect(dialog.getByRole("status")).toHaveText("Setup is finished, but the local service is stopped.");
+  await expect(dialog.getByText("isn’t running", { exact: false })).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Run setup again" })).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Start local service" }).click();
+  await expect.poll(() => starts).toBe(1);
+});
+
+for (const mode of ["agents", "chat"]) {
+  test(`a stopped Coven can be started from the ${mode} roster error (#7281)`, async ({ page }) => {
+    let running = false;
+    let starts = 0;
+    await page.route("**/api/daemon/connection**", (route) => route.fulfill({ json: running
+      ? { running: true, availability: "online", target: { mode: "local" } }
+      : { running: false, availability: "offline", reason: "daemon offline", target: { mode: "local" } } }));
+    await page.route("**/api/daemon/start", (route) => {
+      starts += 1;
+      running = true;
+      return route.fulfill({ json: { ok: true, alreadyRunning: false } });
+    });
+    await gotoApp(page, (route) => route.fulfill({ json: payload(state({ confirmed: true, complete: true, needsSetup: false, status: "complete" })) }),
+      { dismissed: true, openOnboarding: false });
+    await page.route("**/api/familiars", (route) => running
+      ? route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "General", harness: "codex" }] } })
+      : route.fulfill({ status: 503, json: { ok: false, reason: "local_daemon_offline", error: "daemon offline", familiars: [] } }));
+    await page.goto(`/?mode=${mode}`);
+    const start = page.getByRole("button", { name: "Start Coven", exact: true }).first();
+    await expect(start).toBeVisible({ timeout: 20_000 });
+    await start.click();
+    await expect.poll(() => starts).toBe(1);
+    await expect(start).toHaveCount(0, { timeout: 15_000 });
+  });
+}
+
 test("completed setup can explicitly recheck a later daemon failure", async ({ page }) => {
   let confirmations = 0;
   let current = state({
