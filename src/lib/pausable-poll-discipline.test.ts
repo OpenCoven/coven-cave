@@ -107,7 +107,10 @@ assert.match(
   "a stale in-flight response for the previous project root must not write into the new root's state",
 );
 
-const githubView = readFileSync(path.join(SRC, "components/github-view.tsx"), "utf8");
+const githubView = [
+  readFileSync(path.join(SRC, "components/github-view.tsx"), "utf8"),
+  readFileSync(path.join(SRC, "components/github-view/github-view-client.ts"), "utf8"),
+].join("\n");
 assert.match(
   githubView,
   /usePausablePoll\(\(\) => setTick\(\(t\) => t \+ 1\), 30_000, \{ enabled: rollup === "pending" \}\)/,

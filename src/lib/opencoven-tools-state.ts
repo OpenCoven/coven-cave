@@ -3,6 +3,7 @@ export type OpenCovenToolState =
   | "missing"
   | "unverified"
   | "version-unreadable"
+  | "version-timeout"
   | "below-minimum"
   | "outdated"
   | "current"
@@ -39,6 +40,8 @@ export function openCovenToolState(
   if (tool.discoveryError === "lookup-failed") return "unavailable";
   if (!tool.installed) return "missing";
   if (tool.packageVerified === false) return "unverified";
+  // Slow is not broken: nothing is known to need a repair (#7282).
+  if (tool.discoveryError === "version-probe-timeout") return "version-timeout";
   if (!tool.current) return "version-unreadable";
   if (!tool.compatible) return "below-minimum";
   if (!tool.latest) return "latest-unknown";
@@ -78,6 +81,13 @@ export function openCovenToolPresentation(
         versionText: "Found, version unreadable",
         statusText: "Version unreadable — repair or reinstall it.",
         action: "repair",
+      };
+    case "version-timeout":
+      return {
+        state,
+        versionText: "Version not checked",
+        statusText: "Coven took too long to answer. Check again.",
+        action: null,
       };
     case "below-minimum":
       return {

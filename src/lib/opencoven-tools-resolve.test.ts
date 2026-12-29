@@ -336,7 +336,7 @@ test("npmGlobalPrefixFromNpmPath routes Windows npm.cmd through node npm-cli.js"
       execFile: async (command, args, options) => {
         assert.equal(command, process.execPath);
         assert.deepEqual(args, [npmCli, "prefix", "-g"]);
-        assert.equal(options.timeout, 5000);
+        assert.equal(options.timeout, 30_000);
         return { stdout: "C:\\Users\\dev\\npm-global\n", stderr: "" };
       },
     },

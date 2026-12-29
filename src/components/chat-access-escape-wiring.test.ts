@@ -16,6 +16,8 @@ import { readFile } from "node:fs/promises";
 
 const source = [
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const bar = await readFile(new URL("./chat-access-bar.tsx", import.meta.url), "utf8");
@@ -44,7 +46,7 @@ assert.equal(undoCalls.length, 1, "one undo call site, inside undoChatGrant");
 assert.match(source, /async function grantChatProjectWrite\(retry: boolean, target\?: AccessGrantTarget \| null\) \{[\s\S]*?await grantProjectAccess\(fetch,/);
 assert.match(source, /async function undoChatGrant\(\) \{[\s\S]*?await undoProjectGrant\(fetch, undo\);/);
 const grantHandlerUses = source.match(/grantChatProjectWrite\(/g) ?? [];
-assert.equal(grantHandlerUses.length, 3, "the grant handler is defined once and wired only to the bar and the fix row");
+assert.equal(grantHandlerUses.length, 5, "the grant handler is defined once (with its chat-view delegate) and wired only to the bar and the fix row");
 // A folder holding Cave's private state is never offered Write (#6451, #7104).
 assert.match(source, /const grantableProject = accessProject && !accessProject\.privateState \? accessProject : null;/);
 assert.match(source, /onGrantWrite=\{grantableProject \? \(\) => void grantChatProjectWrite\(false\) : undefined\}/);

@@ -13,6 +13,8 @@ const source = [
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
 ].join("\n");
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const turnStateSource = readFileSync(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");

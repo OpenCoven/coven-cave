@@ -18,6 +18,7 @@ import {
   refreshCovenSpawnEnv,
   refreshCovenSpawnEnvAsync,
 } from "./coven-bin.ts";
+import { managedNodePaths } from "./server/managed-node-toolchain.ts";
 import {
   evaluateOpenCovenToolVerification,
   type OpenCovenToolProbe,
@@ -84,6 +85,7 @@ type NpmLatestCheckDependencies = {
     options: { env: NodeJS.ProcessEnv; timeout: number; windowsHide: true },
   ) => Promise<{ stdout: string }>;
   now?: () => Date;
+  timeoutMs?: number;
 };
 
 export type OpenCovenToolStatus = {
@@ -105,7 +107,8 @@ export type OpenCovenToolStatus = {
   packagePath: string | null;
   discoveryError: OpenCovenToolProbe["error"] | null;
   minimumVersion: string;
-  installCommand: string;
+  /** Null when running it would not update the Coven that Cave uses. */
+  installCommand: string | null;
   checkedAt: string;
 };
 
@@ -138,7 +141,17 @@ function firstSemver(text: string): string | null {
 const LOOKUP_TIMEOUT_MS = 1500;
 const VERSION_PROBE_TIMEOUT_MS = 2500;
 // A freshly installed native engine can incur cold-start or translation costs.
-const POST_INSTALL_PROBE_TIMEOUT_MS = 15_000;
+// Also the second, patient read after a UI-budget read runs out of time.
+export const POST_INSTALL_PROBE_TIMEOUT_MS = 15_000;
+const LATEST_TIMEOUT_MS = 5_000;
+// npm itself can take 20 s or more to start on a slow machine (#7282).
+const PATIENT_LATEST_TIMEOUT_MS = 45_000;
+
+/** execFile's own deadline kills the child; a launcher that fails exits. */
+function ranOutOfTime(error: unknown): boolean {
+  const details = error as { code?: unknown; killed?: unknown } | null;
+  return details?.killed === true || details?.code === "ETIMEDOUT";
+}
 
 async function commandPath(
   binary: string,
@@ -336,7 +349,7 @@ export async function probeOpenCovenBinaryAt(
       packagePath: identity?.path ?? null,
       ...(version ? {} : { error: "version-probe-failed" as const }),
     };
-  } catch {
+  } catch (error) {
     return {
       path: binaryPath,
       executablePath,
@@ -344,7 +357,9 @@ export async function probeOpenCovenBinaryAt(
       version: null,
       packageName: identity?.name ?? null,
       packagePath: identity?.path ?? null,
-      error: executablePath ? "version-probe-failed" : "launcher-unreadable",
+      error: !executablePath
+        ? "launcher-unreadable"
+        : ranOutOfTime(error) ? "version-probe-timeout" : "version-probe-failed",
     };
   }
 }
@@ -488,8 +503,10 @@ export async function checkNpmLatestVersion(
   try {
     const { stdout } = await exec(
       launch.command,
-      [...launch.fixedArgs, "view", tool.packageName, "version", "--json"],
-      { windowsHide: true, env, timeout: 5000 },
+      // The longer wait is for a slow npm, not for repeating a dead request.
+      [...launch.fixedArgs, "view", tool.packageName, "version", "--json"]
+        .concat(dependencies.timeoutMs ? ["--fetch-retries=0"] : []),
+      { windowsHide: true, env, timeout: dependencies.timeoutMs ?? LATEST_TIMEOUT_MS },
     );
     const parsed = JSON.parse(stdout);
     const latest = typeof parsed === "string" ? firstSemver(parsed) : null;
@@ -499,6 +516,40 @@ export async function checkNpmLatestVersion(
   } catch (err) {
     return { status: "failed", checkedAt, error: latestCheckError(err) };
   }
+}
+
+/** Check the latest version, and once more with a long wait if that ran out of time. */
+export async function checkNpmLatestVersionPatiently(
+  tool: Pick<OpenCovenToolSpec, "packageName">,
+  dependencies: NpmLatestCheckDependencies = {},
+): Promise<NpmLatestCheck> {
+  const first = await checkNpmLatestVersion(tool, dependencies);
+  if (first.status !== "failed" || first.error !== "timeout") return first;
+  return checkNpmLatestVersion(tool, { ...dependencies, timeoutMs: PATIENT_LATEST_TIMEOUT_MS });
+}
+
+/** Repeat a version read that ran out of time, with a longer deadline. */
+export async function withPatientVersionRead(
+  read: (timeoutMs?: number) => Promise<OpenCovenToolProbe>,
+): Promise<OpenCovenToolProbe> {
+  const first = await read();
+  return first.error === "version-probe-timeout" ? read(POST_INSTALL_PROBE_TIMEOUT_MS) : first;
+}
+
+/**
+ * The plain npm command updates npm's own global folder. A Coven that lives in
+ * Cave's private folder would stay as it is, so no command is offered (#7282).
+ */
+export function copyableInstallCommand(
+  tool: Pick<OpenCovenToolSpec, "installCommand">,
+  launcherPath: string | null,
+  managed: { root: string; platform: NodeJS.Platform } | null = managedNodePaths(),
+): string | null {
+  if (!launcherPath || !managed) return tool.installCommand;
+  const ops = managed.platform === "win32" ? path.win32 : path.posix;
+  const relative = ops.relative(managed.root, launcherPath);
+  const inside = relative !== "" && !relative.startsWith("..") && !ops.isAbsolute(relative);
+  return inside ? null : tool.installCommand;
 }
 
 export function composeOpenCovenToolStatus(
@@ -552,7 +603,7 @@ export function composeOpenCovenToolStatus(
     discoveryError: probe.error ?? null,
     state,
     minimumVersion: tool.minimumVersion,
-    installCommand: tool.installCommand,
+    installCommand: copyableInstallCommand(tool, probe.path),
     checkedAt: latestCheck.checkedAt,
   };
 }
@@ -600,7 +651,7 @@ export function composeOpenCovenToolReadinessStatus(
     packagePath: probe.packagePath,
     discoveryError: probe.error ?? null,
     minimumVersion: tool.minimumVersion,
-    installCommand: tool.installCommand,
+    installCommand: copyableInstallCommand(tool, probe.path),
     checkedAt: null,
   };
 }
@@ -620,7 +671,7 @@ export async function verifyOpenCovenToolInstall(
     options.binaryPath
       ? probeOpenCovenBinaryAt(tool, options.binaryPath, env, { timeoutMs: POST_INSTALL_PROBE_TIMEOUT_MS })
       : discoverOpenCovenTool(tool, { env, timeoutMs: POST_INSTALL_PROBE_TIMEOUT_MS }),
-    checkNpmLatestVersion(tool, { env: () => env, refreshEnv: () => env }),
+    checkNpmLatestVersion(tool, { env: () => env, refreshEnv: () => env, timeoutMs: PATIENT_LATEST_TIMEOUT_MS }),
   ]);
   const latest = latestCheck.status === "verified" ? latestCheck.latest : null;
   return evaluateOpenCovenToolVerification(tool, probe, latest);
@@ -635,8 +686,10 @@ async function toolStatus(
     ? covenBinaryFromEnvironment({ ...env, COVEN_BIN: process.env.COVEN_BIN })
     : null;
   const [probe, latestCheck] = await Promise.all([
-    configuredPath ? probeOpenCovenBinaryAt(tool, configuredPath, env) : discoverOpenCovenTool(tool, { env }),
-    checkNpmLatestVersion(tool, { env: () => env, refreshEnv: () => env }),
+    withPatientVersionRead((timeoutMs) => configuredPath
+      ? probeOpenCovenBinaryAt(tool, configuredPath, env, { timeoutMs })
+      : discoverOpenCovenTool(tool, { env, timeoutMs })),
+    checkNpmLatestVersionPatiently(tool, { env: () => env, refreshEnv: () => env }),
   ]);
   return composeOpenCovenToolStatus(tool, probe, latestCheck);
 }
@@ -652,6 +705,8 @@ export async function openCovenToolReadinessStatuses(
   options: {
     env?: NodeJS.ProcessEnv;
     discover?: typeof discoverOpenCovenTool;
+    /** Setup installs over whatever it can't read, so it waits for slow reads. */
+    patient?: boolean;
   } = {},
 ): Promise<OpenCovenToolReadinessStatus[]> {
   const env = options.env ?? await refreshCovenSpawnEnvAsync();
@@ -660,7 +715,9 @@ export async function openCovenToolReadinessStatuses(
     OPEN_COVEN_TOOLS.map(async (tool) =>
       composeOpenCovenToolReadinessStatus(
         tool,
-        await discover(tool, { env }),
+        options.patient
+          ? await withPatientVersionRead((timeoutMs) => discover(tool, { env, timeoutMs }))
+          : await discover(tool, { env }),
       ),
     ),
   );

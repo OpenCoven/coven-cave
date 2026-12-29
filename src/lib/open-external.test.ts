@@ -5,7 +5,10 @@ import { readFile } from "node:fs/promises";
 const helper = await readFile(new URL("./open-external.ts", import.meta.url), "utf8");
 const about = await readFile(new URL("../components/settings-about.tsx", import.meta.url), "utf8");
 const boardInspector = await readFile(new URL("../components/board-inspector.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+].join("\n");
 const openExternalModule = await import("./open-external.ts");
 
 assert.match(

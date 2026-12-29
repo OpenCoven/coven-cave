@@ -72,7 +72,7 @@ test("pure truncation discloses the window; complete responses disclose nothing"
 // ── Wiring pins ──────────────────────────────────────────────────────────────
 
 const route = readFileSync(new URL("../app/api/github/assigned/route.ts", import.meta.url), "utf8");
-const inspector = readFileSync(new URL("../components/board-inspector.tsx", import.meta.url), "utf8");
+const inspector = readFileSync(new URL("../components/board-inspector/board-inspector-integrations.tsx", import.meta.url), "utf8");
 
 test("the route fetches each capped source fault-isolated and returns the metadata", () => {
   assert.match(route, /async function fetchSource</, "sources fetch through the fault-isolated helper");

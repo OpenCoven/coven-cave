@@ -1,8 +1,9 @@
 "use client";
 
-import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import "@/styles/chat-access-bar.css";
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
-import { Icon } from "@/lib/icon";
+import { Icon, type IconName } from "@/lib/icon";
 import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat-access-escape";
 
 /**
@@ -34,6 +35,28 @@ function confirmKeys(busy: boolean, onCancel: () => void) {
   };
 }
 
+/** Icon, title, text and actions: the bar and both questions share it (#6715). */
+function AccessRow({ icon, title, children, actions }: { icon: IconName; title: string; children: ReactNode; actions: ReactNode }) {
+  return (
+    <>
+      <span className="chat-access-symbol" aria-hidden>
+        <Icon name={icon} width="var(--icon-md)" />
+      </span>
+      <div className="chat-access-copy">
+        <div className="chat-access-title">{title}</div>
+        {children}
+      </div>
+      <div className="chat-access-actions">{actions}</div>
+    </>
+  );
+}
+
+const BUILD_CONFIRM_TITLE = {
+  switch: "Switch this chat to Build?",
+  retry: "Switch this chat to Build and send again?",
+  plan: "Let {name} build the plan?",
+} as const;
+
 /** Before a chat switches to Build: the lasting permission, and whether it sends. */
 function BuildConfirm({ familiarName, projectName, reachNote, then, busy, onConfirm, onCancel }: {
   familiarName: string;
@@ -45,16 +68,26 @@ function BuildConfirm({ familiarName, projectName, reachNote, then, busy, onConf
   onCancel: () => void;
 }) {
   return (
-    <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Confirm Build" onKeyDown={confirmKeys(busy, onCancel)}>
-      <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-        {`${familiarName} will be able to change files in ${projectName ?? "this chat’s project"}, and in any other project where ${familiarName} has write access.${reachNote ? ` ${reachNote}` : ""} This chat stays in Build until you change it. ${BUILD_CONFIRM_THEN[then].replace("{name}", familiarName)}`}
-      </span>
-      <Button size="sm" variant="primary" leadingIcon="ph:check-bold" disabled={busy} onClick={onConfirm} autoFocus>
-        {then === "switch" ? "Confirm Build" : "Confirm Build and send"}
-      </Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-        Cancel
-      </Button>
+    <div className="chat-access-row" role="group" aria-label="Confirm Build" onKeyDown={confirmKeys(busy, onCancel)}>
+      <AccessRow
+        icon="ph:hammer"
+        title={BUILD_CONFIRM_TITLE[then].replace("{name}", familiarName)}
+        actions={
+          <>
+            <Button size="sm" variant="primary" leadingIcon="ph:check-bold" disabled={busy} onClick={onConfirm} autoFocus>
+              {then === "switch" ? "Confirm Build" : "Confirm Build and send"}
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+          </>
+        }
+      >
+        <p className="chat-access-text">
+          <b>{familiarName}</b> will be able to change files in <b>{projectName ?? "this chat’s project"}</b>, and in any other project where {familiarName} has write access.
+          {reachNote ? ` ${reachNote}` : null} This chat stays in Build until you change it. {BUILD_CONFIRM_THEN[then].replace("{name}", familiarName)}
+        </p>
+      </AccessRow>
     </div>
   );
 }
@@ -76,24 +109,28 @@ type GrantConfirmProps = {
 
 function GrantConfirm({ familiarName, projectName, access = "write", switchesToBuild, retries, reachNote, busy, onConfirm, onCancel }: GrantConfirmProps) {
   return (
-    <div
-      className="flex flex-wrap items-center gap-2"
-      role="group"
-      aria-label={`Confirm ${access} access`}
-      onKeyDown={confirmKeys(busy, onCancel)}
-    >
-      <span className="min-w-0 flex-1 basis-60 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-        {familiarName} will be able to {access === "read" ? "read" : "change"} files in {projectName} until you change it in Projects. You can undo this.
-        {access === "write" && reachNote ? ` ${reachNote}` : null}
-        {switchesToBuild ? " This chat also switches to Build." : null}
-        {retries ? " Confirming also sends your message again." : null}
-      </span>
-      <Button size="sm" variant="primary" leadingIcon="ph:check-bold" loading={busy} disabled={busy} onClick={onConfirm} autoFocus>
-        Confirm {access} access
-      </Button>
-      <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
-        Cancel
-      </Button>
+    <div className="chat-access-row" role="group" aria-label={`Confirm ${access} access`} onKeyDown={confirmKeys(busy, onCancel)}>
+      <AccessRow
+        icon="ph:key"
+        title={`Give ${familiarName} ${access} access?`}
+        actions={
+          <>
+            <Button size="sm" variant="primary" leadingIcon="ph:check-bold" loading={busy} disabled={busy} onClick={onConfirm} autoFocus>
+              Confirm {access} access
+            </Button>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={onCancel}>
+              Cancel
+            </Button>
+          </>
+        }
+      >
+        <p className="chat-access-text">
+          <b>{familiarName}</b> will be able to {access === "read" ? "read" : "change"} files in <b>{projectName}</b> until you change it in Projects. You can undo this.
+          {access === "write" && reachNote ? ` ${reachNote}` : null}
+          {switchesToBuild ? " This chat also switches to Build." : null}
+          {retries ? " Confirming also sends your message again." : null}
+        </p>
+      </AccessRow>
     </div>
   );
 }
@@ -146,6 +183,18 @@ export function ChatAccessBar({
   const buildTriggerRef = useRef<HTMLButtonElement>(null);
   const undoRef = useRef<HTMLButtonElement>(null);
   const grantTriggerRef = useRef<HTMLButtonElement>(null);
+  // The question takes the bar's place, so Cancel returns focus once the button
+  // that opened it is back.
+  const cancelledRef = useRef(false);
+  const cancel = () => {
+    cancelledRef.current = true;
+    setConfirming(null);
+  };
+  useLayoutEffect(() => {
+    if (confirming || !cancelledRef.current) return;
+    cancelledRef.current = false;
+    (grantTriggerRef.current ?? buildTriggerRef.current)?.focus();
+  }, [confirming]);
   useEffect(() => {
     // What it described has changed: the mode, the project or the plan (#7104).
     setConfirming(null);
@@ -184,106 +233,92 @@ export function ChatAccessBar({
     <section
       aria-label="Chat access"
       data-access-bar={explore ? "explore" : "granted"}
-      className="cave-chat-access-bar mb-1.5 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-2"
+      className="cave-chat-access-bar"
     >
-      <div className="flex w-full flex-wrap items-center gap-x-3 gap-y-2">
-        {explore ? (
-          <span className="inline-flex shrink-0 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)]/50 px-1.5 py-0.5 font-mono text-[length:var(--text-2xs)] text-[var(--text-secondary)]">
-            <Icon name="ph:eye" width={11} aria-hidden />
-            Explore · read only
-          </span>
-        ) : (
-          <Icon name="ph:check-circle" width={13} aria-hidden className="shrink-0 text-[var(--accent-presence)]" />
-        )}
-        <span role="status" className="min-w-0 flex-1 basis-56 text-[length:var(--text-xs)] text-[var(--text-secondary)]">
-          {body}
-        </span>
-        <div className="flex shrink-0 flex-wrap items-center gap-1.5">
-          {explore && buildBlocked && buildAccess?.available === false && buildAccess.fix === "update-coven" && onUpdateCoven ? (
-            <Button size="sm" variant="secondary" leadingIcon="ph:download-simple" onClick={onUpdateCoven}>
-              Update Coven
-            </Button>
-          ) : null}
-          {explore && !buildBlocked && projectReadOnly && !projectPrivateState && onGrantWrite ? (
-            <Button
-              ref={grantTriggerRef}
-              size="sm"
-              variant="secondary"
-              leadingIcon="ph:key"
-              aria-expanded={confirming === "grant"}
-              disabled={busy}
-              onClick={() => setConfirming("grant")}
-            >
-              Give write access…
-            </Button>
-          ) : null}
-          {explore && !buildBlocked && !projectReadOnly && planReady ? (
-            <Button ref={buildTriggerRef} size="sm" variant="primary" leadingIcon="ph:hammer" aria-expanded={confirming === "plan"} disabled={busy} onClick={() => setConfirming("plan")}>
-              Build this plan
-            </Button>
-          ) : null}
-          {explore && !buildBlocked && !projectReadOnly && !planReady ? (
-            <Button ref={buildTriggerRef} size="sm" variant="secondary" leadingIcon="ph:hammer" aria-expanded={confirming === "switch"} disabled={busy} onClick={() => setConfirming("switch")}>
-              Switch to Build
-            </Button>
-          ) : null}
-          {!explore && grantUndo && !buildBlocked && planReady ? (
-            <Button size="sm" variant="primary" leadingIcon="ph:hammer" disabled={busy} onClick={onBuildPlan}>
-              Build this plan
-            </Button>
-          ) : null}
-          {!explore && grantUndo ? (
-            <>
-              <Button ref={undoRef} size="sm" variant="secondary" leadingIcon="ph:arrow-counter-clockwise" loading={accessBusy} disabled={accessBusy} onClick={onUndoGrant}>
-                Undo write access
-              </Button>
-              <Button size="sm" variant="ghost" aria-label="Dismiss access change" disabled={accessBusy} onClick={onDismissUndo}>
-                <Icon name="ph:x-bold" width={11} aria-hidden />
-              </Button>
-            </>
-          ) : null}
+      {explore && !buildBlocked && (confirming === "switch" || confirming === "plan") ? (
+        <BuildConfirm
+          familiarName={familiarName}
+          projectName={projectName}
+          reachNote={buildReachNote}
+          then={confirming}
+          busy={busy}
+          onConfirm={() => {
+            setConfirming(null);
+            if (confirming === "plan") onBuildPlan();
+            else onSwitchToBuild();
+          }}
+          onCancel={cancel}
+        />
+      ) : confirming === "grant" && projectName && onGrantWrite ? (
+        <GrantConfirm
+          familiarName={familiarName}
+          projectName={projectName}
+          switchesToBuild={explore}
+          retries={false}
+          reachNote={buildReachNote}
+          busy={accessBusy}
+          onConfirm={() => {
+            setConfirming(null);
+            onGrantWrite();
+          }}
+          onCancel={cancel}
+        />
+      ) : (
+        <div className="chat-access-row">
+          <AccessRow
+            icon={explore ? "ph:eye" : "ph:check-circle"}
+            title={explore ? "Explore · read only" : "Write access given"}
+            actions={
+              <>
+                {explore && buildBlocked && buildAccess?.available === false && buildAccess.fix === "update-coven" && onUpdateCoven ? (
+                  <Button size="sm" variant="secondary" leadingIcon="ph:download-simple" onClick={onUpdateCoven}>
+                    Update Coven
+                  </Button>
+                ) : null}
+                {explore && !buildBlocked && projectReadOnly && !projectPrivateState && onGrantWrite ? (
+                  <Button
+                    ref={grantTriggerRef}
+                    size="sm"
+                    variant="secondary"
+                    leadingIcon="ph:key"
+                    disabled={busy}
+                    onClick={() => setConfirming("grant")}
+                  >
+                    Give write access…
+                  </Button>
+                ) : null}
+                {explore && !buildBlocked && !projectReadOnly && planReady ? (
+                  <Button ref={buildTriggerRef} size="sm" variant="primary" leadingIcon="ph:hammer" disabled={busy} onClick={() => setConfirming("plan")}>
+                    Build this plan
+                  </Button>
+                ) : null}
+                {explore && !buildBlocked && !projectReadOnly && !planReady ? (
+                  <Button ref={buildTriggerRef} size="sm" variant="secondary" leadingIcon="ph:hammer" disabled={busy} onClick={() => setConfirming("switch")}>
+                    Switch to Build
+                  </Button>
+                ) : null}
+                {!explore && grantUndo && !buildBlocked && planReady ? (
+                  <Button size="sm" variant="primary" leadingIcon="ph:hammer" disabled={busy} onClick={onBuildPlan}>
+                    Build this plan
+                  </Button>
+                ) : null}
+                {!explore && grantUndo ? (
+                  <>
+                    <Button ref={undoRef} size="sm" variant="secondary" leadingIcon="ph:arrow-counter-clockwise" loading={accessBusy} disabled={accessBusy} onClick={onUndoGrant}>
+                      Undo write access
+                    </Button>
+                    <Button size="sm" variant="ghost" aria-label="Dismiss access change" disabled={accessBusy} onClick={onDismissUndo}>
+                      <Icon name="ph:x-bold" width={11} aria-hidden />
+                    </Button>
+                  </>
+                ) : null}
+              </>
+            }
+          >
+            <p role="status" className="chat-access-text">{body}</p>
+          </AccessRow>
         </div>
-        {explore && !buildBlocked && (confirming === "switch" || confirming === "plan") ? (
-          <div className="basis-full">
-            <BuildConfirm
-              familiarName={familiarName}
-              projectName={projectName}
-              reachNote={buildReachNote}
-              then={confirming}
-              busy={busy}
-              onConfirm={() => {
-                setConfirming(null);
-                if (confirming === "plan") onBuildPlan();
-                else onSwitchToBuild();
-              }}
-              onCancel={() => {
-                setConfirming(null);
-                buildTriggerRef.current?.focus();
-              }}
-            />
-          </div>
-        ) : null}
-        {confirming === "grant" && projectName && onGrantWrite ? (
-          <div className="basis-full">
-            <GrantConfirm
-              familiarName={familiarName}
-              projectName={projectName}
-              switchesToBuild={explore}
-              retries={false}
-              reachNote={buildReachNote}
-              busy={accessBusy}
-              onConfirm={() => {
-                setConfirming(null);
-                onGrantWrite();
-              }}
-              onCancel={() => {
-                setConfirming(null);
-                grantTriggerRef.current?.focus();
-              }}
-            />
-          </div>
-        ) : null}
-      </div>
+      )}
     </section>
   );
 }
@@ -414,7 +449,7 @@ export function AccessFixActions({
         }
       })}
       {confirming === "build" && actions.includes("retry-build") ? (
-        <div className="basis-full">
+        <div className="chat-access-question basis-full">
           <BuildConfirm
             familiarName={familiarName}
             projectName={buildProjectName}
@@ -433,7 +468,7 @@ export function AccessFixActions({
         </div>
       ) : null}
       {confirming === "grant" && projectName && actions.includes("grant-write-retry") ? (
-        <div className="basis-full">
+        <div className="chat-access-question basis-full">
           <GrantConfirm
             familiarName={familiarName}
             projectName={projectName}

@@ -9,6 +9,7 @@ const read = (path: string) => readFileSync(new URL(`../../../${path}`, import.m
 
 const chatView = [
   read("src/components/chat-view.tsx"),
+  read("src/components/chat-view/chat-send-controller.ts"),
   read("src/components/chat-view/chat-transcript.tsx"),
 ].join("\n");
 const bridge = read("src/components/workflow-builder/flow-builder-bridge.ts");

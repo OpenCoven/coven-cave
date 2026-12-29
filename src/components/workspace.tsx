@@ -126,6 +126,7 @@ import { createDaemonTravelReconcileRequester } from "@/lib/daemon-travel-reconc
 import {
   createDaemonDesktopAutoStartCoordinator,
   runWorkspaceDaemonStart,
+  type WorkspaceDaemonStartOutcome,
 } from "@/lib/daemon-desktop-auto-start";
 import {
   daemonRecoveryPresentation,
@@ -1077,14 +1078,12 @@ export function Workspace() {
   const daemonConfirmedRunningRef = useRef(false);
   const daemonConnectionSupervisorRef = useRef<ReturnType<typeof createDaemonConnectionSupervisor> | null>(null);
   const daemonTravelReconcileRequesterRef = useRef<ReturnType<typeof createDaemonTravelReconcileRequester> | null>(null);
-  const startDaemonRef = useRef<({ automatic }?: { automatic?: boolean }) => Promise<void>>(async () => {});
+  const startDaemonRef = useRef<({ automatic }?: { automatic?: boolean }) => Promise<WorkspaceDaemonStartOutcome>>(async () => "deferred");
   const daemonAutoStartCoordinatorRef = useRef<ReturnType<typeof createDaemonDesktopAutoStartCoordinator> | null>(null);
   const getDaemonAutoStartCoordinator = useCallback(() => {
     if (daemonAutoStartCoordinatorRef.current === null) {
       daemonAutoStartCoordinatorRef.current = createDaemonDesktopAutoStartCoordinator(
-        () => {
-          void startDaemonRef.current({ automatic: true });
-        },
+        () => startDaemonRef.current({ automatic: true }),
         {
           // Read per decision, not captured: Settings → Daemon → Automation can
           // flip this mid-session and the next 5s poll must respect it
@@ -1330,8 +1329,8 @@ export function Workspace() {
       daemonTravelReconcileRequesterRef.current?.observeHubState("inactive");
     }
     const result = classifyDaemonStatusPoll(poll);
-    // The coordinator pins this first accepted decision. Later polls may update
-    // live UI state, but can never turn into a delayed automatic restart.
+    // The coordinator starts a stopped daemon once per launch, on the first
+    // definite answer. After it has run, only the restart preference revives it.
     getDaemonAutoStartCoordinator().observeStatus(result);
     if (result.kind === "running") {
       daemonConfirmedRunningRef.current = true;
@@ -1424,10 +1423,15 @@ export function Workspace() {
     if (automatic) {
       setDaemonRecovery((current) => daemonRecoveryPresentation(current, { type: "start-outcome", outcome }));
     }
+    return outcome;
   }, [dismissBanner, pushBanner, refreshDaemonStatus, openDaemonSetup]);
   useLayoutEffect(() => {
     startDaemonRef.current = startDaemon;
   }, [startDaemon]);
+
+  // Offered on the same terms as the offline banner: Coven is confirmed
+  // stopped here and no automatic start is still under way.
+  const startStoppedCoven = daemonOffline && !daemonRecovery.quiet ? startDaemon : undefined;
 
   useEffect(() => {
     getDaemonAutoStartCoordinator().observePlatform(tauriPlatform);
@@ -4155,7 +4159,7 @@ export function Workspace() {
       <section className="h-full min-w-0 min-h-0" aria-label="Familiar">
         <ChatFamiliarView familiar={active} familiars={familiars} selectedFamiliarIds={scopeIds}
           familiarsLoaded={familiarsLoaded} familiarsError={familiarsError} daemonRunning={daemonRunning}
-          onRetryFamiliars={() => void loadFamiliars()} onCreateFamiliar={requestSummonFamiliar}
+          onRetryFamiliars={() => void loadFamiliars()} onStartCoven={startStoppedCoven} onCreateFamiliar={requestSummonFamiliar}
           onOpenOnboarding={openOnboarding} onFamiliarScopeChange={selectFamiliarScope}
           onStartChat={familiarId => startWorkspaceChat({ familiarId })} onRosterChanged={() => void loadFamiliars({ fresh: true })} />
       </section>
@@ -4188,7 +4192,7 @@ export function Workspace() {
           selectFamiliar(id);
         }}
         familiarsError={familiarsError}
-        onRetryFamiliars={() => void loadFamiliars()}
+        onRetryFamiliars={() => void loadFamiliars()} onStartCoven={startStoppedCoven}
       />
     ) : mode === "chat" ? (
       <ChatSurface
@@ -4211,7 +4215,7 @@ export function Workspace() {
         sessionsAuthoritative={sessionsAuthoritative}
         familiarsLoaded={familiarsLoaded}
         familiarsError={familiarsError}
-        onRetryFamiliars={() => void loadFamiliars()}
+        onRetryFamiliars={() => void loadFamiliars()} onStartCoven={startStoppedCoven}
         onRequestNewChat={startWorkspaceChat}
         pendingProjectRoot={pendingProjectChatRoot}
         pendingChatAction={pendingChatAction}
@@ -4321,7 +4325,7 @@ export function Workspace() {
         daemonRunning={daemonRunning}
         onExit={() => setWorkflowStudioOpen(false)}
         onOpenRoutine={(id) => { setRoutineTarget({ id }); setWorkflowStudioOpen(false); }}
-        onRetryFamiliars={() => void loadFamiliars()}
+        onRetryFamiliars={() => void loadFamiliars()} onStartCoven={startStoppedCoven}
         onSessionsChanged={loadSessions}
         onSessionsDeleted={handleSessionsDeleted}
         onSlashFromChat={handleSlashIntent}
@@ -4835,6 +4839,7 @@ export function Workspace() {
             rosterStatus={familiarRosterLoading ? "loading" : familiarRosterLoadedSuccessfully ? "ready" : "failed"}
             canShow={onboardingResolved && !onboardingOpen}
             onFamiliarsChange={() => { void loadFamiliars({ fresh: true }); }}
+            onStartCoven={startStoppedCoven}
             onOpenCommands={() => {
               firstUse.closeGuide();
               setTopSearchQuery("");
