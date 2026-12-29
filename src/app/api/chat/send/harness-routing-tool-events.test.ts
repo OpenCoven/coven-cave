@@ -22,6 +22,7 @@ import {
 
 const chatRoute = [
   await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
@@ -228,7 +229,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /let claudeEnvelopeToolsEnabled =\s*binding\.harness !== "claude" \|\|\s*\(claudeCompatibility\?\.kind === "compatible" && !claudeCompatibility\.stale\);[\s\S]*?binding\.harness === "claude" &&\s*claudeCompatibility\?\.kind === "compatible" &&\s*!claudeCompatibility\.stale &&\s*claudeEnvelopeToolsEnabled/,
+  /let claudeEnvelopeToolsEnabled =\s*binding\.harness !== "claude" \|\|\s*\(claudeCompatibility\?\.kind === "compatible" && !claudeCompatibility\.stale\);[\s\S]*?binding\.harness === "claude" &&\s*claudeCompatibility\?\.kind === "compatible" &&\s*!claudeCompatibility\.stale &&\s*(?:state\.)?claudeEnvelopeToolsEnabled/,
   "an expired profile must preserve text and local hook evidence while disabling envelope tool decoding",
 );
 
@@ -240,7 +241,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /if \(!isPost && \(binding\.harness !== "claude" \|\| claudeEnvelopeToolsEnabled\)\) \{\s*boundarySentinel\?\.observe\(name, rest\);/,
+  /if \(!isPost && \(binding\.harness !== "claude" \|\| (?:state\.)?claudeEnvelopeToolsEnabled\)\) \{\s*boundarySentinel\?\.observe\(name, rest\);/,
   "quarantined Claude hook evidence must not regain verified boundary-sentinel authority",
 );
 
@@ -323,13 +324,13 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /toolTracker\.hookStart\(name, formatToolPayload\(rest\), assistantText\.length\)/,
+  /(?:state\.)?toolTracker\.hookStart\(name, formatToolPayload\(rest\), (?:state\.)?assistantText\.length\)/,
   "hook tool starts are stamped with the current assistant-text offset",
 );
 
 assert.match(
   chatRoute,
-  /formatToolInputValue\(claudeEvent\.input\),\s*assistantText\.length,/,
+  /formatToolInputValue\(claudeEvent\.input\),\s*(?:state\.)?assistantText\.length,/,
   "profile-decoded envelope tool starts are stamped with the current assistant-text offset",
 );
 
@@ -1146,7 +1147,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /case "usage": \{[\s\S]*?result = \{ \.\.\.result, usage: parseStreamJsonUsage\(event\.usage\) \};/,
+  /case "usage": \{[\s\S]*?(?:state\.)?result = \{ \.\.\.(?:state\.)?result, usage: parseStreamJsonUsage\(event\.usage\) \};/,
   "Codex turn.completed usage must be captured through parseStreamJsonUsage (cave-0osmn)",
 );
 
