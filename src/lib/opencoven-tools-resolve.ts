@@ -6,6 +6,7 @@ import { compareSemver } from "./app-update.ts";
 import { pickWindowsLauncher, refreshCovenSpawnEnv } from "./coven-bin.ts";
 import {
   discoverOpenCovenTool,
+  POST_INSTALL_PROBE_TIMEOUT_MS,
   npmViewLaunchCommandForPath,
   probeOpenCovenBinaryAt,
   OPEN_COVEN_TOOLS,
@@ -126,7 +127,7 @@ export async function npmGlobalPrefixFromNpmPath(
     const { stdout } = await (dependencies.execFile ?? defaultNpmPrefixExecFile)(
       launch.command,
       [...launch.fixedArgs, "prefix", "-g"],
-      { windowsHide: true, env, timeout: 5000 },
+      { windowsHide: true, env, timeout: 30_000 },
     );
     const prefix = stdout.trim();
     return prefix || null;
@@ -264,7 +265,7 @@ export async function resolveStaleOpenCovenLaunchers(
   const platform = dependencies.platform ?? process.platform;
   const refreshEnv = dependencies.refreshEnv ?? refreshCovenSpawnEnv;
   const npmGlobalPrefix = dependencies.npmGlobalPrefix ?? defaultNpmGlobalPrefix;
-  const probeTimeoutMs = dependencies.probeTimeoutMs;
+  const probeTimeoutMs = dependencies.probeTimeoutMs ?? POST_INSTALL_PROBE_TIMEOUT_MS;
   const discover =
     dependencies.discover ??
     ((spec: OpenCovenToolSpec, env: NodeJS.ProcessEnv) =>
