@@ -1,10 +1,10 @@
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DocumentReader } from "@/components/document-reader";
+import { ChatMediaPlayer, MediaPicture, SaveMediaButton, useMediaSource } from "@/components/chat-media";
 import { ImageCarousel } from "@/components/image-carousel";
 import { MarkdownReaderBlock } from "@/components/document-reader-markdown";
 import { AuthedImage } from "@/components/ui/authed-image";
-import { useAuthedImageState } from "@/lib/authed-image";
 import { attachmentIcon, attachmentKindLabel, attachmentMediaKind, chatAttachmentSrc, formatAttachmentBytes, type ChatAttachment } from "@/lib/chat-attachments";
 import { parseMarkdownReaderDocument } from "@/lib/document-reader";
 import { IconButton } from "@/components/ui/icon-button";
@@ -118,6 +118,7 @@ function AttachmentActions({ attachment, text }: { attachment: ChatAttachment; t
 function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatAttachment; origin?: AttachmentOrigin; onClose: () => void }) {
   const isImage = (attachment.mimeType ?? attachment.type)?.startsWith("image/");
   const imageSrc = chatAttachmentSrc(attachment);
+  const picture = useMediaSource(isImage ? imageSrc : null);
   const markdownDocument = useMemo(
     () =>
       attachment.text && isMarkdownAttachment(attachment)
@@ -178,6 +179,7 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
                 </span>
                 {attachment.truncated ? <span className="chat-attachment-header__shortened">Preview shortened</span> : null}
                 {attachment.text ? <AttachmentActions attachment={attachment} text={attachment.text} /> : null}
+                {picture.saveUrl ? <SaveMediaButton url={picture.saveUrl} name={attachment.name} size="lg" /> : null}
                 <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
               </div>
               {markdownDocument ? (
@@ -209,8 +211,8 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
                   />
                 </div>
               ) : isImage && imageSrc ? (
-                <div className="flex items-center justify-center overflow-hidden p-4">
-                  <AuthedImage src={imageSrc} alt={attachment.name} className="rounded-lg object-contain block [max-height:75vh]! [max-width:min(85vw,_100%)]! [width:auto]! [height:auto]!" />
+                <div className="chat-media-viewer">
+                  <MediaPicture source={picture} alt={attachment.name} name={attachment.name} className="chat-media-viewer__picture" />
                 </div>
               ) : attachment.text ? (
                 <div className="flex min-h-0 flex-col">
@@ -308,55 +310,6 @@ export function isInlineMediaAttachment(attachment: ChatAttachment): boolean {
 }
 
 /**
- * One inline player. The stored copy lives behind `/api/chat/attachment`,
- * which the packaged sidecar gates on a header only the patched
- * `window.fetch` carries — a native `<video src="/api/…">` would 401
- * (cave-wgc2). So the bytes come through the shared authed fetch→blob cache;
- * a `blob:` source also gives WebKit free seeking, which the whole-file
- * serving route does not. Native controls only — no autoplay, no motion
- * until the user asks for it.
- */
-function InlineMediaPlayer({ attachment }: { attachment: ChatAttachment }) {
-  const kind = attachmentMediaKind(attachment);
-  const { url, status } = useAuthedImageState(chatAttachmentSrc(attachment));
-  if (!kind) return null;
-  if (status === "error") return null;
-  if (!url) {
-    return (
-      <div
-        className="flex h-12 w-72 max-w-full items-center gap-2 rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-3 text-[length:var(--text-xs)] text-[var(--text-muted)]"
-        role="status"
-        aria-label={`Loading ${attachment.name}`}
-      >
-        <Icon name={attachmentIcon(attachment)} width={13} className="shrink-0" />
-        <span className="truncate">{attachment.name}</span>
-      </div>
-    );
-  }
-  if (kind === "audio") {
-    return (
-      <figure className="max-w-full">
-        <figcaption className="mb-1 flex items-center gap-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          <Icon name="ph:waveform" width={12} className="shrink-0" />
-          <span className="truncate">{attachment.name}</span>
-        </figcaption>
-        <audio controls preload="metadata" src={url} className="block w-80 max-w-full" aria-label={attachment.name} />
-      </figure>
-    );
-  }
-  return (
-    <figure className="max-w-full overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40">
-      <video controls preload="metadata" src={url} className="block max-h-80 max-w-full" aria-label={attachment.name} />
-      <figcaption className="flex items-center gap-1.5 px-3 py-1.5 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        <Icon name="ph:video" width={12} className="shrink-0" />
-        <span className="truncate">{attachment.name}</span>
-        <span className="ml-auto shrink-0">{formatAttachmentBytes(attachment.size)}</span>
-      </figcaption>
-    </figure>
-  );
-}
-
-/**
  * Full-bleed inline players for audio/video attachments — a familiar's
  * generated teaser mp4, a user's voice memo — mirroring how
  * {@link InlineImageAttachments} mounts pictures. Attachments that fail the
@@ -366,9 +319,9 @@ export function InlineMediaAttachments({ attachments }: { attachments: ChatAttac
   const media = attachments.filter(isInlineMediaAttachment);
   if (media.length === 0) return null;
   return (
-    <div className="mt-2 flex flex-col gap-2">
+    <div className="chat-media-list">
       {media.map((attachment, index) => (
-        <InlineMediaPlayer key={`${attachment.name}-${index}`} attachment={attachment} />
+        <ChatMediaPlayer key={`${attachment.name}-${index}`} attachment={attachment} />
       ))}
     </div>
   );
@@ -393,15 +346,37 @@ export function AttachmentThumb({ attachment }: { attachment: ChatAttachment }) 
   );
 }
 
+/** One picture at its own shape: never cropped, never enlarged. */
+function InlinePicture({ attachment, onOpen }: { attachment: ChatAttachment; onOpen: () => void }) {
+  const source = useMediaSource(chatAttachmentSrc(attachment));
+  return (
+    <div className="chat-media-picture">
+      <MediaPicture source={source} alt={attachment.name} name={attachment.name} className="chat-media-picture__image">
+        {(picture, loaded) => (
+          <button
+            type="button"
+            className="chat-media-picture__open focus-ring"
+            data-loaded={loaded || undefined}
+            title={`View ${attachment.name}`}
+            onClick={onOpen}
+          >
+            {picture}
+          </button>
+        )}
+      </MediaPicture>
+    </div>
+  );
+}
+
 /**
- * Full-bleed inline rendering for image attachments (a familiar's /image
- * generations, a user's pasted screenshots). One picture renders bounded in
- * place; TWO OR MORE route through the shared {@link ImageCarousel} so a batch
- * is browsable instead of a ragged wrap of thumbnails — the same deck
- * `<coven:image>` markers mount.
+ * Inline rendering for image attachments (a familiar's /image generations, a
+ * user's pasted screenshots). One picture renders at its own shape; TWO OR
+ * MORE route through the shared {@link ImageCarousel} so a batch is browsable
+ * instead of a ragged wrap of thumbnails — the same deck `<coven:image>`
+ * markers mount.
  */
 export function InlineImageAttachments({ attachments }: { attachments: ChatAttachment[] }) {
-  const [selected, setSelected] = useState<ChatAttachment | null>(null);
+  const [open, setOpen] = useState(false);
   const images = attachments.filter(isInlineImageAttachment);
   if (images.length === 0) return null;
   if (images.length > 1) {
@@ -418,25 +393,8 @@ export function InlineImageAttachments({ attachments }: { attachments: ChatAttac
   }
   return (
     <>
-      <div className="mt-2 flex flex-wrap gap-2">
-        {images.map((attachment, index) => (
-          <button
-            type="button"
-            key={`${attachment.name}-${index}`}
-            className="block max-w-full cursor-zoom-in overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 p-0 transition-colors hover:border-[var(--accent-presence)]/40"
-            title={`View ${attachment.name}`}
-            onClick={() => setSelected(attachment)}
-          >
-            <AuthedImage
-              src={chatAttachmentSrc(attachment)}
-              alt={attachment.name}
-              loading="lazy"
-              className="block max-h-80 max-w-full object-contain"
-            />
-          </button>
-        ))}
-      </div>
-      {selected ? <AttachmentLightbox attachment={selected} onClose={() => setSelected(null)} /> : null}
+      <InlinePicture attachment={images[0]} onOpen={() => setOpen(true)} />
+      {open ? <AttachmentLightbox attachment={images[0]} onClose={() => setOpen(false)} /> : null}
     </>
   );
 }

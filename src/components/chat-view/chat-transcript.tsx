@@ -859,9 +859,6 @@ export function TurnRowImpl({
     : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
-      {hasCheckableAuthor({ ...turn, pending }) && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
-        <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
-      )}
       {streamingFlowOpsActive && streamingFlowOps
         ? streamingFlowOps.pieces.map((piece) =>
             piece.kind === "flow-ops" ? (
@@ -869,9 +866,8 @@ export function TurnRowImpl({
             ) : null,
           )
         : null}
-      {/* Agent-produced inline attachments: images render full-bleed
-          (e.g. /image generations), audio/video mount as players, and
-          everything else stays a file chip that opens the lightbox. */}
+      {/* Files the familiar made sit right under its words: pictures inline,
+          audio and video as players, and everything else as a file card. */}
       {turn.attachments?.length ? (
         <>
           <InlineImageAttachments attachments={turn.attachments} />
@@ -881,6 +877,9 @@ export function TurnRowImpl({
           ) : null}
         </>
       ) : null}
+      {hasCheckableAuthor({ ...turn, pending }) && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
+        <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+      )}
       <SkillRunSummary skills={skillUpdates} live={pending} onRetryResponse={retryFromSkillRun} />
       {autoStatusUpdate ? (
         <div className="mt-2">

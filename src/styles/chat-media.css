@@ -1,0 +1,333 @@
+/* Pictures, video and audio in a chat (#7307).
+ *
+ * One frame for all three: a hairline card whose stage has a fixed shape, so
+ * loading, ready and playing take the same room. Media sits whole and centred
+ * on the stage; a shape that doesn't fill it rests on a quiet ground. */
+
+.chat-media-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-3);
+}
+
+.chat-media {
+  width: 100%;
+  /* In a short window the card narrows, so a video never outgrows the chat. */
+  max-width: min(42rem, max(20rem, 80vh));
+  min-width: 0;
+  margin: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.chat-media--deck {
+  margin-top: var(--space-3);
+}
+
+/* The size sits on the stage, never on the media inside it: a percentage
+   height in flow makes WebKit lay the whole chat out again and again. */
+.chat-media__stage {
+  position: relative;
+  aspect-ratio: 16 / 9;
+  overflow: hidden;
+  background: var(--bg-sunken);
+}
+
+.chat-media__deck-stage {
+  overflow: hidden;
+  background: var(--bg-sunken);
+}
+
+/* ── Loading ─────────────────────────────────────────────────────────── */
+.chat-media__loading {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+
+.chat-media__loading > * {
+  grid-area: 1 / 1;
+}
+
+.chat-media__loading > .chat-media__shimmer {
+  width: 100%;
+  height: 100%;
+  border-radius: 0;
+}
+
+.chat-media__loading-label {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+}
+
+/* ── Video ───────────────────────────────────────────────────────────── */
+.chat-media__video {
+  position: absolute;
+  inset: 0;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0;
+  transition: opacity var(--duration-base) var(--ease-standard);
+}
+
+.chat-media__video[data-shown] {
+  opacity: 1;
+}
+
+.chat-media__play {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  width: 100%;
+  place-items: center;
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+/* Fixed dark ink: the disc and the length sit on the video, not on the theme. */
+.chat-media__play-disc,
+.chat-media__length {
+  background: var(--code-surface);
+  color: var(--code-foreground);
+}
+
+.chat-media__play-disc {
+  display: grid;
+  width: calc(var(--space-8) * 2);
+  height: calc(var(--space-8) * 2);
+  place-items: center;
+  border: 1px solid color-mix(in oklch, var(--code-foreground) 24%, transparent);
+  border-radius: 50%;
+  box-shadow: var(--shadow-popover);
+  transition: transform var(--duration-base) var(--ease-standard);
+}
+
+.chat-media__play:hover .chat-media__play-disc {
+  transform: scale(1.06);
+}
+
+.chat-media__play:active .chat-media__play-disc {
+  transform: scale(0.98);
+}
+
+.chat-media__length {
+  position: absolute;
+  right: var(--space-3);
+  bottom: var(--space-3);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-control);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+/* ── Name, facts and Download ────────────────────────────────────────── */
+.chat-media__caption {
+  display: flex;
+  min-width: 0;
+  min-height: var(--space-10);
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+}
+
+.chat-media__caption-icon {
+  flex: none;
+}
+
+.chat-media__name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.chat-media__caption .chat-media__name {
+  flex: 1;
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+.chat-media__facts {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.chat-media__audio {
+  position: relative;
+  height: 54px;
+  margin: 0 var(--space-3) var(--space-3);
+}
+
+.chat-media__audio audio {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.chat-media__audio .chat-media__shimmer {
+  border-radius: var(--radius-pill);
+}
+
+/* ── Failed ──────────────────────────────────────────────────────────── */
+.chat-media__failure {
+  display: flex;
+  width: 100%;
+  min-width: 0;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  color: var(--text-secondary);
+  font-size: var(--text-xs);
+  text-align: left;
+}
+
+.chat-media--deck .chat-media__failure {
+  /* Clear of the Previous and Next buttons. */
+  padding-inline: var(--space-12);
+  justify-content: center;
+}
+
+.chat-media--deck .chat-media__failure-text {
+  flex: 0 1 auto;
+}
+
+.chat-media__failure-icon {
+  flex: none;
+  color: var(--color-warning);
+}
+
+.chat-media__failure-text {
+  min-width: 0;
+  flex: 1;
+}
+
+.chat-media__failure-text > p {
+  margin: 0;
+}
+
+.chat-media__failure-text > p:first-child {
+  color: var(--text-primary);
+  font-size: var(--text-sm);
+}
+
+/* ── One picture, at its own shape ───────────────────────────────────── */
+.chat-media-picture {
+  display: flex;
+  max-width: 42rem;
+  margin-top: var(--space-3);
+}
+
+.chat-media-picture > .chat-media__failure {
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
+}
+
+.chat-media-picture__open {
+  position: relative;
+  display: block;
+  max-width: 100%;
+  padding: 0;
+  overflow: hidden;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-card);
+  background: var(--bg-sunken);
+  cursor: zoom-in;
+  transition: border-color var(--duration-fast) var(--ease-standard);
+}
+
+.chat-media-picture__open:hover {
+  border-color: var(--border-strong);
+}
+
+/* Until the picture says its size, hold the room most screenshots take. */
+.chat-media-picture__open:not([data-loaded]) {
+  width: min(100%, 35.5rem);
+  aspect-ratio: 16 / 9;
+}
+
+.chat-media-picture__image {
+  display: block;
+  max-width: 100%;
+  max-height: 20rem;
+}
+
+.chat-media-picture__image:not([data-loaded]) {
+  position: absolute;
+  opacity: 0;
+}
+
+/* ── Enlarged ────────────────────────────────────────────────────────── */
+.chat-media-viewer {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 12rem;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  padding: var(--space-4);
+}
+
+.chat-media-viewer--flush {
+  padding: 0;
+}
+
+.chat-media-viewer > .chat-media__failure {
+  width: auto;
+}
+
+.chat-media-viewer__picture {
+  display: block;
+  width: auto;
+  max-width: 100%;
+  height: auto;
+  max-height: 75vh;
+  border-radius: var(--radius-card);
+  object-fit: contain;
+}
+
+.chat-media-viewer__picture:not([data-loaded]) {
+  position: absolute;
+  opacity: 0;
+}
+
+@media (pointer: coarse) {
+  /* Room for Download from the start, so the row doesn't grow when it comes. */
+  .chat-media__caption {
+    min-height: calc(var(--touch-target) + 2 * var(--space-1));
+  }
+
+  .chat-media__save {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .chat-media__video,
+  .chat-media__play-disc {
+    transition: none;
+  }
+
+  .chat-media__play:hover .chat-media__play-disc,
+  .chat-media__play:active .chat-media__play-disc {
+    transform: none;
+  }
+}

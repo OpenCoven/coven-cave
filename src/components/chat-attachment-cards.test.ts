@@ -4,6 +4,7 @@ import { readFile } from "node:fs/promises";
 import { formatAttachmentBytes } from "../lib/chat-attachments.ts";
 
 const cards = await readFile(new URL("./chat-attachment-cards.tsx", import.meta.url), "utf8");
+const media = await readFile(new URL("./chat-media.tsx", import.meta.url), "utf8");
 const chatView = [
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
@@ -94,11 +95,14 @@ assert.doesNotMatch(
   /<img\s+src=\{attachment\.dataUrl\}/,
   "no render site reads dataUrl directly; a stored-only image would show nothing",
 );
+assert.equal((cards.match(/<AuthedImage/g) ?? []).length, 1, "the composer thumb renders through AuthedImage");
 assert.equal(
-  (cards.match(/<AuthedImage/g) ?? []).length,
-  3,
-  "thumb, inline image, and lightbox all render through AuthedImage",
+  (cards.match(/<MediaPicture source=/g) ?? []).length,
+  2,
+  "the inline picture and the lightbox say when a picture is loading or can't be shown",
 );
+assert.match(media, /useAuthedImageState\(src, attempt\)/, "pictures, video and audio all load through the authenticated fetch");
+assert.doesNotMatch(cards, /<(?:img|video|audio)\b/, "no card mounts a native element around the shared loader");
 assert.doesNotMatch(
   cards,
   /<img src="\/api\//,
