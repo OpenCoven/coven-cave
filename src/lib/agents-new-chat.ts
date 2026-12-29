@@ -20,6 +20,17 @@ export type AgentsNewChatRequest = {
   origin?: SessionOrigin;
 };
 
+/** An empty chat with a named familiar: nothing to send, keep or answer, and no
+ *  project whose access has to be checked first. */
+export function isEmptyChatRequest(request: AgentsNewChatRequest): boolean {
+  return Boolean(request.familiarId)
+    && !request.projectRoot
+    && !request.requestId
+    && !request.sourceSessionId
+    && !request.initialPrompt
+    && !request.initialDraft;
+}
+
 function isNullableString(value: unknown): value is string | null {
   return value === null || typeof value === "string";
 }

@@ -42,8 +42,8 @@ assert.match(router, /key=\{`chat-compose-\$\{viewComposerDraftKey\}-\$\{compose
 const paletteSwitch = workspace.slice(workspace.indexOf('if (intent.kind === "switch-familiar")'), workspace.indexOf('if (intent.kind === "open-session")'));
 assert.match(paletteSwitch, /selectFamiliarScope\(intent\.familiarId\)/);
 assert.doesNotMatch(paletteSwitch, /showFamiliarChatList|goToList/);
-assert.match(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?router\.goToList\(\);[\s\S]*?quickChatLaunchRef\.current\(\{ familiarId: id \}\)/,
-  "a single explicit switch withdraws the previous composer and launches the chosen actor through the workspace gate");
+assert.match(workspace, /!opts\?\.multi && !opts\?\.preserveSurface[\s\S]*?if \(!quickChatLaunchRef\.current\(\{ familiarId: id \}\)\) router\.goToList\(\);/,
+  "a single explicit switch launches the chosen actor through the workspace gate, and withdraws the previous composer only while that launch is still checking (#7309)");
 assert.doesNotMatch(surface, /onSelectFamiliar=/,
   "Chat has no familiar picker of its own; the top-of-page switcher and the command palette share selectFamiliarScope (#5565)");
 assert.match(surface, /const onFamiliarSelect =[\s\S]*?router\.newChat\(undefined, undefined, d\.familiarId\)/,

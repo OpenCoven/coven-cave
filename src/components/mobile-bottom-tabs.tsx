@@ -16,6 +16,7 @@
  */
 
 import { Icon } from "@/lib/icon";
+import { preloadFamiliarPage } from "@/components/lazy-surfaces";
 import { PRIMARY_WORKSPACE_NAV_ITEMS } from "@/lib/workspace-navigation";
 
 // Primary daily destinations: exactly the rows the desktop sidebar promotes
@@ -58,6 +59,7 @@ export function MobileBottomTabs({
               "mobile-bottom-tab" +
               (active ? " mobile-bottom-tab--active" : "")
             }
+            onPointerDown={() => preloadFamiliarPage(tab.id)}
             onClick={() => onSelect(tab.id)}
           >
             <span className="mobile-bottom-tab__icon-wrap" aria-hidden>

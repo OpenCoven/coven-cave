@@ -40,12 +40,25 @@ export function effectiveChatBrowseScope(
 }
 
 /** Copy for a scoped chat list with no rows to show. */
-export function chatBrowseEmptyMessage(scope: ChatBrowseScope | undefined, hasSearch = false): string {
+export function chatBrowseEmptyMessage(
+  scope: ChatBrowseScope | undefined,
+  hasSearch = false,
+  { chatsLoaded = true, familiarName = null }: {
+    /** False until the first list read settles: an unread list is not empty. */
+    chatsLoaded?: boolean;
+    /** The one selected familiar, when there is exactly one. */
+    familiarName?: string | null;
+  } = {},
+): string {
+  if (!chatsLoaded) return "Loading chats…";
   if (hasSearch) return "No threads match your search.";
   if (scope && !scope.ready) {
     return scope.loading
       ? "Loading this project's chats…"
       : "Project context is unavailable. Choose another project or retry.";
+  }
+  if (scope?.familiarIds?.length === 1 && scope.selection === "all" && familiarName) {
+    return `No chats with ${familiarName}. Choose All familiars to see the rest.`;
   }
   if (scope?.familiarIds?.length) return "No chats match these filters. Clear filters to see all chats.";
   if (scope && scope.selection !== "all") return "No chats in this project. Start a chat or choose another project.";

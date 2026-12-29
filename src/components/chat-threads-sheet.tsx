@@ -26,6 +26,8 @@ export function ChatThreadsSheet({
   sessions,
   reflectionSourceSessions,
   sessionsError = false,
+  sessionsLoaded = true,
+  selectedFamiliarName = null,
   browseScope,
   outOfScopeActiveSession = null,
   activeFamiliarId,
@@ -42,6 +44,8 @@ export function ChatThreadsSheet({
   /** Unscoped rows for the rail's Reflections section. */
   reflectionSourceSessions?: SessionRow[];
   sessionsError?: boolean;
+  sessionsLoaded?: boolean;
+  selectedFamiliarName?: string | null;
   /** The project scope, so an empty or loading sheet says so (#5585). */
   browseScope?: ChatBrowseScope;
   outOfScopeActiveSession?: SessionRow | null;
@@ -78,6 +82,8 @@ export function ChatThreadsSheet({
           sessions={sessions}
           reflectionSourceSessions={reflectionSourceSessions}
           sessionsError={sessionsError}
+          sessionsLoaded={sessionsLoaded}
+          selectedFamiliarName={selectedFamiliarName}
           browseScope={browseScope}
           outOfScopeActiveSession={outOfScopeActiveSession}
           activeFamiliarId={activeFamiliarId}
