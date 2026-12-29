@@ -1,25 +1,25 @@
 #!/usr/bin/env node
-// cave-udcn7 — staged rollout gate and rollback drill (Chat v1 Phase 7, Task 13).
+// cave-udcn7 — release gate and rollback drill (Chat v1 Phase 7, Task 13).
 //
 //   node scripts/release-rollout.mjs stages
 //   node scripts/release-rollout.mjs gate <state.json>
 //   node scripts/release-rollout.mjs restore-plan <state.json>
 //
-// A release that has shipped a tag has not been rolled out. This decides
-// whether it may widen its audience, returning exactly one of:
+// Every release goes to everyone at once (Val, 26 December 2026, #4781). This
+// decides whether it may stay there, returning exactly one of:
 //
-//   advance  — widen to the next stage.
-//   hold     — stay at this stage; what shipped stays shipped.
-//   rollback — the candidate must not be, or must cease to be, the served
-//              update. Before any stage has distributed it that reads as "do
-//              not ship"; after one, as "restore the prior metadata".
+//   advance  — every check is done; keep serving it.
+//   hold     — it stays out, but a check is missing. Finish that check.
+//   rollback — it must not be, or must cease to be, the served update. Before
+//              it is published that reads as "do not ship"; after, as "restore
+//              the prior metadata".
 //
 // The severity split is the substance here, so it is stated once rather than
 // per-rule: a HARD-STOP class (crash, auth, duplicate-send, data-integrity) is
 // user-visible or data-affecting and means the release goes BACK. Everything
-// else — an unmet observation window, a failing functional canary, acceptance
+// else — an unrecorded time, a failing functional canary, acceptance
 // evidence that is merely incomplete, a metric nobody measured — means the
-// release STAYS PUT. Absent data never advances a rollout and never triggers a
+// release STAYS PUT. Absent data never passes a release and never triggers a
 // rollback: it holds.
 //
 // SCOPE. Two neighbouring questions are deliberately not answered here:
@@ -30,20 +30,12 @@
 //   - "did the three-OS acceptance journey pass?" belongs to
 //     scripts/release-acceptance.mjs, whose summary lands in
 //     `state.acceptance`.
-// Both are preconditions this gate refuses to advance without.
+// This gate refuses to advance without either.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 
-// Stages run in order. `percentage` is the share of installs offered the
-// update automatically; the two manual stages deliberately sit at 0 so no
-// broad automatic update exists before the stable stages.
-export const ROLLOUT_STAGES = [
-  { id: "maintainer", percentage: 0, distribution: "manual", minObservationHours: 24 },
-  { id: "private-beta", percentage: 0, distribution: "manual", minObservationHours: 48 },
-  { id: "stable-5", percentage: 5, distribution: "automatic", minObservationHours: 24 },
-  { id: "stable-25", percentage: 25, distribution: "automatic", minObservationHours: 48 },
-  { id: "stable-100", percentage: 100, distribution: "automatic", minObservationHours: 0 },
-];
+// One stage: the updater has no way to offer a release to a share of installs.
+export const ROLLOUT_STAGES = [{ id: "everyone", percentage: 100, distribution: "automatic" }];
 
 export const HARD_STOP_CLASSES = ["crash", "auth", "duplicate-send", "data-integrity"];
 
@@ -129,12 +121,6 @@ function firstNonEmptyString(...values) {
   return null;
 }
 
-export function nextStageId(id) {
-  const index = ROLLOUT_STAGES.findIndex((stage) => stage.id === id);
-  if (index < 0 || index === ROLLOUT_STAGES.length - 1) return null;
-  return ROLLOUT_STAGES[index + 1].id;
-}
-
 /**
  * The name a baseline goes by in a printed drill, preferring its tag because
  * that is what an operator types.
@@ -199,7 +185,7 @@ export function assertBoundedRestore(operations) {
 }
 
 /**
- * Decide whether the rollout advances, holds, or goes back.
+ * Decide whether the release passes, holds, or goes back.
  *
  * Reasons carry their own severity so the caller can print the whole picture
  * rather than only the one that decided it.
@@ -219,25 +205,24 @@ export function evaluateRolloutGate(state) {
 
   const thresholds = resolveThresholds(state.thresholds, hold);
 
-  // 1. Preconditions. These gate the rollout as a whole, not just this stage.
+  // 1. Preconditions.
   const acceptanceStatus = readWord(state.acceptance?.status);
   if (acceptanceStatus === "failed") {
     // `acceptance` is deliberately not in HARD_STOP_CLASSES, and that is not an
     // omission. HARD_STOP_CLASSES is the vocabulary for classifying an
     // *operator-reported regression* in `state.regressions`; a reason's `class`
     // is a label on the reason, not a membership test. A failed acceptance is
-    // still a rollback because before any stage has distributed the build,
-    // "rollback" reads as "do not ship" — which needs no rollback target, and
-    // may legitimately report none.
+    // still a rollback, and one with no proven way back legitimately
+    // reports no target.
     rollback("release acceptance recorded a failed step", "acceptance");
   } else if (acceptanceStatus !== "complete") {
-    hold(`release acceptance is '${acceptanceStatus}': three-OS acceptance must be complete before rollout`);
+    hold(`release acceptance is '${acceptanceStatus}': three-OS acceptance must be complete`);
   }
 
   const readiness = readRollbackReadiness(state.rollbackReadiness);
   if (!readiness.ready) {
     hold(
-      "rollback readiness is not proven; a rollout with no verified way back may not begin" +
+      "rollback readiness is not proven; a release with no verified way back may not pass" +
         (readiness.error ? `: ${readiness.error}` : ""),
     );
   } else if (!readiness.target && !readiness.waived) {
@@ -328,11 +313,9 @@ export function evaluateRolloutGate(state) {
     if (result !== "pass") hold(`${canary} canary is '${result}'`);
   }
 
-  // 5. The observation window. Same rule as the metrics: `Number(null)` is 0,
-  // which is a recorded window of zero hours rather than an unrecorded one. At
-  // every stage but the last that difference only changes the wording; at
-  // `stable-100`, whose required window is 0, it was the difference between
-  // holding and advancing on a window nobody watched.
+  // 5. How long the release has been out. No minimum, but it must be recorded.
+  // Same rule as the metrics: `Number(null)` is 0, which would read as a
+  // release somebody had watched.
   const observedHours = state.observedHours;
   if (typeof observedHours !== "number" || !Number.isFinite(observedHours)) {
     hold("observedHours is not recorded");
@@ -341,8 +324,6 @@ export function evaluateRolloutGate(state) {
     // operator staring at it that nothing was recorded sends them looking for
     // a missing field instead of at the one in front of them.
     hold(`observedHours ${observedHours} is not a length of time, so nothing was observed`);
-  } else if (observedHours < stage.minObservationHours) {
-    hold(`stage '${stage.id}' has been observed ${observedHours}h of the required ${stage.minObservationHours}h`);
   }
 
   const decision = reasons.some((reason) => reason.severity === "rollback")
@@ -355,7 +336,6 @@ export function evaluateRolloutGate(state) {
     decision,
     stage: stage.id,
     percentage: stage.percentage,
-    nextStage: decision === "advance" ? nextStageId(stage.id) : stage.id,
     rollbackTarget: decision === "rollback" && !unsafeBaseline(readiness) ? readiness.target : null,
     rollbackReady: readiness.ready,
     rollbackBaselineWaived: readiness.waived,
@@ -473,12 +453,10 @@ export function formatGateReport(result) {
   const lines = [
     `decision: ${result.decision}`,
     `stage: ${result.stage} (${result.percentage}%)`,
-    result.decision === "rollback"
-      ? `rollback target: ${describeRollbackTarget(result)}`
-      : `next stage: ${result.nextStage ?? "fully rolled out"}`,
+    ...(result.decision === "rollback" ? [`rollback target: ${describeRollbackTarget(result)}`] : []),
   ];
   // A waived baseline is stated on every decision, not only on a rollback: an
-  // operator advancing a rollout is entitled to know the way back is a patch
+  // operator passing a release is entitled to know the way back is a patch
   // forward rather than a restore. Once, though — a rollback's own target line
   // above already says it, and two differently worded `rollback target:` lines
   // in an incident report read as two findings rather than one fact.
@@ -528,7 +506,7 @@ export function runCli({ argv = process.argv.slice(2), readFileImpl = readFileSy
 
   if (command === "stages") {
     for (const stage of ROLLOUT_STAGES) {
-      log(`${stage.id}\t${stage.percentage}%\t${stage.distribution}\t${stage.minObservationHours}h`);
+      log(`${stage.id}\t${stage.percentage}%\t${stage.distribution}`);
     }
     return 0;
   }

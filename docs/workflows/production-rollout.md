@@ -1,12 +1,11 @@
 # Production Rollout And Rollback Drill
 
-Chat v1 Phase 7, Task 13. This runbook covers staging a release to a widening
-audience, the thresholds that pause it, and the bounded procedure for putting
-the prior release back.
+This runbook covers what a release must pass, what sends it back, and the
+bounded procedure for putting the prior release back.
 
 The decisions are executable: `scripts/release-rollout.mjs` turns a rollout
 state file into exactly one of `advance`, `hold`, or `rollback`, so the call is
-reproducible rather than a judgement re-argued at each stage.
+reproducible rather than a judgement re-argued each time.
 
 ```bash
 pnpm release:rollout stages
@@ -28,7 +27,7 @@ verdicts rather than re-deriving them:
   [Release Acceptance](release-acceptance.md). Its summary lands in
   `acceptance`.
 
-Both are preconditions: the gate holds until acceptance is `complete` and
+The gate needs both: it holds until acceptance is `complete` and
 `rollbackReadiness.ready` is `true`. A missing verdict fails closed — silence
 is not proof of a way back.
 
@@ -79,19 +78,28 @@ rollout gate holds on both rather than guessing which half was meant:
 Both are transcription mistakes, and both are fixed in the state file rather
 than in the gate: copy the verdict as the readiness gate printed it.
 
-## Stages
+## Everyone at once
 
-| Stage | Audience | Distribution | Minimum observation |
-| --- | ---: | --- | ---: |
-| `maintainer` | 0% | manual check only | 24h |
-| `private-beta` | 0% | manual check only | 48h |
-| `stable-5` | 5% | automatic | 24h |
-| `stable-25` | 25% | automatic | 48h |
-| `stable-100` | 100% | automatic | — |
+**Every release goes to everyone as soon as it is published.** Val decided this
+on 26 December 2026
+([#4781](https://github.com/OpenCoven/coven-cave/issues/4781)). There is no 5%
+or 25% stage, and the updater has no way to offer a release to a share of
+installs. The one stage is called `everyone`.
 
-The two manual stages sit at 0% deliberately: no broad automatic update exists
-until the stable stages. Advance one stage at a time, and only after the
-observation window has elapsed with the canaries green.
+Three things keep it safe:
+
+1. **Before it is published:** the release workflow builds, signs and tests it,
+   and proves that the previous release is a usable way back.
+2. **As soon as it is out:** the installed check on macOS, Windows and Linux.
+   Release candidates build no installers, so this can't run earlier.
+3. **If something is wrong:** put the previous `latest.json` back. The drill is
+   below.
+
+| Verdict | What it means | What to do |
+| --- | --- | --- |
+| `advance` | Every check is done | Nothing. Keep serving it |
+| `hold` | A check is missing or unclear | Leave it out, and finish the checks it lists |
+| `rollback` | It can harm people or their data | Before publishing, don't ship. After, restore the previous `latest.json` |
 
 ## What stops a rollout, and how hard
 
@@ -99,8 +107,8 @@ The gate separates two severities, and the distinction is the substance of this
 document.
 
 **`rollback` — the candidate must not be, or must cease to be, the served
-update.** Before any stage has distributed it that reads as "do not ship"; after
-one, as "restore the prior metadata". Triggered by any hard-stop class:
+update.** Before it is published that reads as "do not ship"; after, as
+"restore the prior metadata". Triggered by any hard-stop class:
 
 - `crash` — crash-free launch rate below 99.5%
 - `auth` — pairing success rate below 98%
@@ -112,13 +120,13 @@ by acceptance evidence recording a failed step. The duplicate-send and
 data-integrity thresholds are zero because there is no acceptable rate for
 either.
 
-**`hold` — stay at this stage; what shipped stays shipped.** Triggered by an
-unmet observation window, a failing functional canary (`read`, `send`,
+**`hold` — what shipped stays shipped.** Triggered by an unrecorded time since
+release, a failing functional canary (`read`, `send`,
 `resume`, `restart`, `revoke`), acceptance that is merely incomplete, rollback
 readiness that has not been proven, a regression whose class is unrecognized,
 or a metric nobody measured.
 
-Absent data never advances a rollout and never triggers a rollback: it holds.
+Absent data never passes a release and never triggers a rollback: it holds.
 An unmeasured crash rate is not evidence of health, and not evidence of harm
 either.
 
@@ -133,9 +141,9 @@ gate cannot read is not an absence of regressions.
 
 `observedHours` is held to the same standard as a metric, and it is the field
 where it matters most: it must be a non-negative JSON number, or the gate holds
-with `observedHours is not recorded`. `stable-100` requires zero hours, so
-`null` coercing to `0` was the difference between holding and advancing the
-whole install base on a window nobody watched.
+with `observedHours is not recorded`. It says how long the release has been
+out. There is no minimum, but `null` must not read as a release somebody
+watched for zero hours.
 
 The same rule covers the fields that are words rather than numbers.
 `acceptance.status` and each canary result must be a JSON string; anything else
@@ -145,8 +153,7 @@ recorded. A state file assembled by a workflow is exactly where that shape
 comes from.
 
 `rollback` outranks `hold` when both apply, and the report prints every reason
-rather than only the deciding one, so the record shows what was true at that
-stage.
+rather than only the deciding one, so the record shows what was true.
 
 Thresholds are overridable per state file so a drill can exercise the paths,
 but the defaults are the documented values above:
@@ -171,7 +178,7 @@ gate, it is an absent one, and it would have advanced silently.
 ```json
 {
   "candidate": { "version": "1.0.0", "tag": "v1.0.0" },
-  "stage": "stable-5",
+  "stage": "everyone",
   "observedHours": 25,
   "acceptance": { "status": "complete" },
   "rollbackReadiness": {
@@ -197,7 +204,7 @@ gate, it is an absent one, and it would have advanced silently.
 
 ## The rollback drill
 
-Rehearse this before rollout, not during an incident. `restore-plan` refuses a
+Rehearse this before a release, not during an incident. `restore-plan` refuses a
 state file that names no baseline to restore — a missing, empty, or not-ready
 `rollbackReadiness`, or the waiver — because a drill against a placeholder
 rehearses a procedure nobody can run. A baseline that is named but not yet
@@ -259,8 +266,7 @@ installed without touching Cave or Coven authority state.
 
 ## Recording a rollout decision
 
-Keep the state file alongside the acceptance record and commit it as the stage
-advances, so the trail shows the evidence each decision was made on rather than
+Keep the state file alongside the acceptance record and commit it, so the trail shows the evidence each decision was made on rather than
 only the verdict.
 
 See also: [Release Acceptance](release-acceptance.md),

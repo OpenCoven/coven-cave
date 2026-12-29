@@ -1,6 +1,6 @@
 # Rollback readiness
 
-A staged rollout is only safe if it can be *un*-done — and "un-done" means two
+A release is only safe if it can be *un*-done — and "un-done" means two
 different things for two different populations, because **the updater never
 downgrades anyone**. The desktop app runs `tauri-plugin-updater` (2.14.1, per
 `src-tauri/Cargo.lock`) with no version comparator of its own — the only
@@ -14,7 +14,7 @@ So installs that have not moved yet have to stop moving, which needs the
 previous release's `latest.json` to be intact and pointing at live assets; and
 installs that already moved have to be able to get back **by hand**, which
 needs that release's installers and `SHA256SUMS` to still be there. Lose either
-half and pausing the rollout is not a remedy.
+half and there is no way back.
 
 `scripts/release-rollback-readiness.mjs` proves that before the updater moves
 anyone forward. It runs as the `rollback-readiness` job in
@@ -214,7 +214,7 @@ release-rollback-readiness: no complete rollback target below v0.3.8; newest v0.
 
 That is a fail-closed result, not a flake — do not rerun it. Repair a
 rollback baseline (re-upload the missing asset, regenerate `latest.json`) or
-choose a different rollout plan. The one shortfall the gate cannot repair for
+patch forward with a new version. The one shortfall the gate cannot repair for
 you is a manifest whose signatures were produced by a key the shipped clients
 do not pin; that is verified separately by `scripts/verify-release-updater.mjs`.
 

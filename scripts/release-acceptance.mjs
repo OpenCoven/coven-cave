@@ -39,9 +39,10 @@ export const JOURNEY_STEPS = [
   { id: "update-migration", title: "Update Chat and verify preference/keychain/cache migration" },
 ];
 
-// Val approved the shipped local Chat journey for the v0.5.23 train (#4781).
-// v0.5.28 uses it too: pairing Chat with Cave is parked (#7254), so its three
-// pairing steps can't be run (#7235). Every other release keeps the contract.
+// Val approved the shipped local Chat journey for the v0.5.23 train (#4781)
+// and v0.5.28 (#7235). Pairing Chat with Cave is parked (#7254), so nobody can
+// run the three pairing steps on any release from 0.5.22 until 1.0, which
+// brings them back.
 const localChatSteps = new Map([
   ["discover-cave", { id: "runtime-setup", title: "Complete Chat setup and verify its local engine and familiar" }],
   ["pair-approve", { id: "runtime-auth", title: "Connect the test account to the local harness and verify sign-in" }],
@@ -50,7 +51,8 @@ const localChatSteps = new Map([
 ]);
 
 function journeyFor(version) {
-  if (typeof version === "string" && /^0\.5\.(22|23|28)(?:-rc\.\d+)?$/.test(version)) {
+  const [, minor, patch] = /^0\.(\d+)\.(\d+)(?:-rc\.\d+)?$/.exec(String(version)) ?? [];
+  if (Number(minor) > 5 || (Number(minor) === 5 && Number(patch) >= 22)) {
     return JOURNEY_STEPS.map((step) => localChatSteps.get(step.id) ?? step);
   }
   return JOURNEY_STEPS;

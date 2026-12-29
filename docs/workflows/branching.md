@@ -102,12 +102,11 @@ Release work should start only after branch consolidation:
    target alongside it, and blocks updater publication when the previous
    release is not one — see
    [`release-rollback-readiness.md`](release-rollback-readiness.md).
-10. Before widening the audience, run the three-OS acceptance journey and prove
-    a rollback target exists. See [Release Acceptance](release-acceptance.md)
-    for the journey and its evidence format, and
-    [Production Rollout](production-rollout.md) for the staged rollout
-    thresholds and the bounded rollback drill. A release that has shipped a tag
-    has not yet been rolled out.
+10. The release is now out to everyone. Run the three-OS acceptance journey
+    straight away, with a proven rollback target ready. See
+    [Release Acceptance](release-acceptance.md) for the journey and its evidence
+    format, and [Production Rollout](production-rollout.md) for what sends a
+    release back and the bounded rollback drill.
 
 ```bash
 git fetch origin

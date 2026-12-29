@@ -1,12 +1,12 @@
 # Release Acceptance — Three-OS Journey
 
 Chat v1 Phase 7, Task 12. This runbook covers the acceptance journey an
-operator executes on macOS, Windows, and Linux before a release is allowed to
-begin a staged rollout, and the evidence format that makes "acceptance passed"
+operator executes on macOS, Windows, and Linux as soon as a release is
+published, and the evidence format that makes "acceptance passed"
 checkable rather than asserted.
 
-Rollout is gated on it: `scripts/release-rollout.mjs` refuses to advance a
-rollout whose acceptance summary is anything other than `complete`. See
+The release gate depends on it: `scripts/release-rollout.mjs` refuses to pass a
+release whose acceptance summary is anything other than `complete`. See
 [Production Rollout](production-rollout.md).
 
 ## What is and is not automated
@@ -60,9 +60,24 @@ machine with no developer tools and no source checkout.
 | `revoke-pairing` | Revoke the client and return to pairing |
 | `update-migration` | Update Chat and verify preference/keychain/cache migration |
 
-### Local Chat journey for the v0.5.23 release
+### Local Chat journey, from v0.5.22 until 1.0
 
-For the published v0.5.22 baseline and v0.5.23 candidates, run `pnpm release:acceptance steps 0.5.22` or pass the candidate version. Complete Chat’s local engine and familiar setup, verify sign-in with a test account, restart Chat to check local history, and archive and restore the test conversation. Record these observations on each OS alongside installation, lists, message delivery, reconnect, attachment, safe action and migration. [Maintainer decision on #4781](https://github.com/OpenCoven/coven-cave/issues/4781#issuecomment-7044329920)
+Pairing Chat with Cave is parked
+([#7254](https://github.com/OpenCoven/coven-cave/issues/7254)), so nobody can
+run the pairing steps above. Four steps change for every release from v0.5.22
+until 1.0:
+
+| Instead of | Do this |
+| --- | --- |
+| `discover-cave` | `runtime-setup`: complete Chat's own setup and check its engine and familiar |
+| `pair-approve` | `runtime-auth`: connect a test account to the local runtime and check sign-in |
+| `restart-history` | The same step, reopening the conversation from Chat's local history |
+| `revoke-pairing` | `archive-restore`: archive the test conversation, restore it and check its messages |
+
+`pnpm release:acceptance steps <version>` prints the right list. Record the
+results on each OS with the other steps. Val approved this journey for the
+[v0.5.23 release](https://github.com/OpenCoven/coven-cave/issues/4781#issuecomment-7044329920)
+and again for v0.5.28. If pairing returns before 1.0, change the list then.
 
 ### Deferred: global CLI steps
 

@@ -1,10 +1,10 @@
 // @ts-nocheck
-// cave-udcn7 — staged rollout gate and rollback drill.
+// cave-udcn7 — release gate and rollback drill.
 //
 // Two properties carry the acceptance criteria and are worth stating plainly,
 // because everything else here is detail around them:
 //
-//   1. A rollout may not begin without acceptance and a proven way back.
+//   1. A release may not pass without acceptance and a proven way back.
 //   2. Crash, auth, duplicate-send, and data-integrity regressions stop it,
 //      while merely-missing data holds it. Absent evidence must never read as
 //      evidence of absence in either direction.
@@ -21,7 +21,6 @@ import {
   baselineName,
   evaluateRolloutGate,
   formatGateReport,
-  nextStageId,
   planRollbackRestore,
   runCli,
   stageById,
@@ -68,7 +67,7 @@ const UNPATCHED_FLOOR = Object.freeze({
 function greenState(overrides = {}) {
   return {
     candidate: { version: "1.0.0", tag: "v1.0.0" },
-    stage: "stable-5",
+    stage: "everyone",
     observedHours: 25,
     acceptance: { status: "complete" },
     rollbackReadiness: readinessVerdict(),
@@ -148,21 +147,14 @@ test("the acceptance summary this gate reads is the one that script emits", () =
 
 test("the stage table and the three vocabularies are the ones the runbook publishes", () => {
   // Every other assertion in this file derives its expectation from these four
-  // constants, so the suite moves with them: changing stable-25 to 100%,
-  // maintainer's window to 0h, or dropping `revoke` from the canaries or
-  // `signature-regeneration` from the forbidden operations all leave it green.
+  // constants, so the suite moves with them: adding a partial stage, or
+  // dropping `revoke` from the canaries or `signature-regeneration` from the forbidden operations all leave it green.
   // docs/workflows/production-rollout.md publishes each of these to an
   // operator; this is the other half of that promise.
   assert.deepEqual(
     ROLLOUT_STAGES,
-    [
-      { id: "maintainer", percentage: 0, distribution: "manual", minObservationHours: 24 },
-      { id: "private-beta", percentage: 0, distribution: "manual", minObservationHours: 48 },
-      { id: "stable-5", percentage: 5, distribution: "automatic", minObservationHours: 24 },
-      { id: "stable-25", percentage: 25, distribution: "automatic", minObservationHours: 48 },
-      { id: "stable-100", percentage: 100, distribution: "automatic", minObservationHours: 0 },
-    ],
-    "the audience a stage exposes and the hours it must be watched for are the rollout policy, not an implementation detail",
+    [{ id: "everyone", percentage: 100, distribution: "automatic" }],
+    "every release goes to everyone at once (Val, 26 December 2026, #4781)",
   );
   assert.deepEqual(
     CANARIES,
@@ -186,7 +178,7 @@ test("a threshold is a boundary, and it is the healthy side that includes it", (
   // objected to the swap: every metric in these fixtures sits comfortably away
   // from its threshold, so the one value that distinguishes the two operators
   // was never measured. A rate landing exactly on the documented minimum is
-  // the ordinary case at the end of an observation window, and it advances.
+  // an ordinary case, and it advances.
   for (const [metric, threshold] of [
     ["crashFreeLaunchRate", DEFAULT_THRESHOLDS.minCrashFreeLaunchRate],
     ["pairingSuccessRate", DEFAULT_THRESHOLDS.minPairingSuccessRate],
@@ -208,16 +200,6 @@ test("a threshold is a boundary, and it is the healthy side that includes it", (
     );
   }
 
-  // The same swap on the observation window, where it costs an operator a day:
-  // the runbook promises 24h at stable-5, and `<=` would demand more than 24.
-  const exact = evaluateRolloutGate(greenState({ observedHours: 24 }));
-  assert.equal(exact.decision, "advance", "stable-5 requires 24h, so 24h elapsed is the window having elapsed");
-  assert.equal(
-    evaluateRolloutGate(greenState({ observedHours: 23.9 })).decision,
-    "hold",
-    "just short of the window is short of the window; otherwise the required hours are advisory",
-  );
-
   // A count threshold of 0 is the other boundary, and it is exclusive on the
   // healthy side for the opposite reason: one duplicate send is one too many.
   const zero = greenState();
@@ -225,24 +207,12 @@ test("a threshold is a boundary, and it is the healthy side that includes it", (
   assert.equal(evaluateRolloutGate(zero).decision, "advance", "zero duplicates does not exceed a maximum of zero");
 });
 
-test("stages widen monotonically and the manual ones distribute nothing", () => {
-  const percentages = ROLLOUT_STAGES.map((stage) => stage.percentage);
-  assert.deepEqual(
-    [...percentages].sort((a, b) => a - b),
-    percentages,
-    "a stage that narrows the audience would make 'advance' meaningless",
-  );
-  assert.equal(
-    new Set(ROLLOUT_STAGES.map((stage) => stage.id)).size,
-    ROLLOUT_STAGES.length,
-    "stage ids address a stage, so they have to be unique",
-  );
-  for (const stage of ROLLOUT_STAGES.filter((entry) => entry.distribution === "manual")) {
-    assert.equal(stage.percentage, 0, `${stage.id} is manual-check only: no broad automatic update exists yet`);
+test("the old partial stages are refused by name", () => {
+  // A state file from the staged plan must not be read as the final stage.
+  for (const stage of ["maintainer", "private-beta", "stable-5", "stable-25", "stable-100"]) {
+    assert.equal(stageById(stage), null);
+    assert.throws(() => evaluateRolloutGate(greenState({ stage })), /unknown rollout stage .*known stages: everyone/);
   }
-  assert.equal(nextStageId("stable-100"), null, "the last stage has nowhere further to go");
-  assert.equal(nextStageId("stable-5"), "stable-25", "advancing moves exactly one stage");
-  assert.equal(stageById("nope"), null, "an unknown id resolves to nothing rather than the first stage");
 });
 
 // ── the restore plan (the drill) ──────────────────────────────────────────────
@@ -321,12 +291,12 @@ test("a failed acceptance rolls back without pretending to be a regression class
   );
 });
 
-test("a rollback before distribution may legitimately have no target", () => {
+test("a rollback with no proven way back names no target", () => {
   const result = evaluateRolloutGate(
-    greenState({ stage: "maintainer", observedHours: 30, acceptance: { status: "failed" }, rollbackReadiness: {} }),
+    greenState({ acceptance: { status: "failed" }, rollbackReadiness: {} }),
   );
-  assert.equal(result.decision, "rollback", "'do not ship' is the pre-distribution reading of rollback");
-  assert.equal(result.rollbackTarget, null, "nothing has been distributed, so there is nothing to restore");
+  assert.equal(result.decision, "rollback", "a failed acceptance step is a rollback with or without a way back");
+  assert.equal(result.rollbackTarget, null, "nothing upstream proved a release to restore");
   assert.match(
     formatGateReport(result),
     /not established — rollback readiness was never proven/,
@@ -336,18 +306,17 @@ test("a rollback before distribution may legitimately have no target", () => {
 
 // ── the gate ──────────────────────────────────────────────────────────────────
 
-test("a green stage past its observation window advances", () => {
+test("a release with every check green advances", () => {
   const result = evaluateRolloutGate(greenState());
   assert.deepEqual(result.reasons, [], "nothing should be holding this rollout");
-  assert.equal(result.decision, "advance", "green canaries, met thresholds, and an elapsed window mean widen");
-  assert.equal(result.nextStage, "stable-25", "advancing names where it goes");
+  assert.equal(result.decision, "advance", "green canaries and met thresholds mean the release stays");
   assert.equal(
     result.rollbackTarget,
     null,
     "a rollback target is the answer to a question this decision did not ask; a workflow branching on it must not read one here",
   );
   assert.equal(
-    evaluateRolloutGate(greenState({ observedHours: 0 })).rollbackTarget,
+    evaluateRolloutGate(greenState({ observedHours: null })).rollbackTarget,
     null,
     "and a hold is not a rollback either — what shipped stays shipped",
   );
@@ -392,7 +361,6 @@ test("an unmeasured metric holds rather than advancing or rolling back", () => {
   const result = evaluateRolloutGate(state);
   assert.equal(result.decision, "hold", "absent data is not evidence of health, and not evidence of harm either");
   assert.match(detailsOf(result), /not measured/, "the gap is named");
-  assert.equal(result.nextStage, "stable-5", "a hold stays where it is");
 });
 
 test("a metric that is not a number is unmeasured, in both directions", () => {
@@ -482,39 +450,34 @@ test("a regressions list this gate cannot read is not an absence of regressions"
   );
 });
 
-test("a failing canary or a short window holds the current stage", () => {
+test("a failing canary or an unrecorded time holds", () => {
   const canaryState = greenState();
   canaryState.metrics.canaries.resume = "fail";
   assert.equal(
     evaluateRolloutGate(canaryState).decision,
     "hold",
-    "a functional canary pauses expansion without reversing what shipped",
+    "a functional canary needs a look without reversing what shipped",
   );
-
-  const early = evaluateRolloutGate(greenState({ observedHours: 1 }));
-  assert.equal(early.decision, "hold", "the observation window is the point of a staged rollout");
-  assert.match(detailsOf(early), /24h/, "the report states the window it wants");
 
   assert.equal(
     evaluateRolloutGate(greenState({ observedHours: undefined })).decision,
     "hold",
-    "an unrecorded window is not an elapsed one",
+    "an unrecorded time is not a time somebody watched",
   );
 
-  // `Number(null)` is 0, and stable-100 requires 0 hours — so the last stage
-  // was the one place an unrecorded window advanced instead of holding.
+  // `Number(null)` is 0, which must not read as a release watched for 0 hours.
   for (const unrecorded of [null, "25", "", true, NaN]) {
-    const result = evaluateRolloutGate(greenState({ stage: "stable-100", observedHours: unrecorded }));
+    const result = evaluateRolloutGate(greenState({ observedHours: unrecorded }));
     assert.equal(
       result.decision,
       "hold",
-      `observedHours ${JSON.stringify(unrecorded)} is not a window somebody watched, even where the required one is zero`,
+      `observedHours ${JSON.stringify(unrecorded)} is not a time somebody watched`,
     );
     assert.match(detailsOf(result), /observedHours is not recorded/, "the gap is reported as a gap, not as zero hours");
   }
 
-  const negative = evaluateRolloutGate(greenState({ stage: "stable-100", observedHours: -5 }));
-  assert.equal(negative.decision, "hold", "a window that ran backwards is a broken clock, not an elapsed window");
+  const negative = evaluateRolloutGate(greenState({ observedHours: -5 }));
+  assert.equal(negative.decision, "hold", "time that ran backwards is a broken clock");
   assert.match(
     detailsOf(negative),
     /is not a length of time/,
@@ -691,7 +654,7 @@ test("a waived baseline rolls out, but never silently", () => {
   assert.match(
     formatGateReport(result),
     /patching forward/,
-    "an operator widening a rollout must know a restore is not available to them",
+    "an operator passing a release must know a restore is not available to them",
   );
 
   assert.throws(
@@ -728,7 +691,7 @@ test("a baseline below the bundled-dependency floor rolls out, but is never a re
   assert.match(
     formatGateReport(result),
     /^rollback target: none — 0\.9\.4 is below the bundled-dependency floor \(#5339\); the only remedy is patching forward$/m,
-    "an operator widening the rollout is told the way back is a patch forward, not a restore",
+    "an operator passing the release is told the way back is a patch forward, not a restore",
   );
 
   // A hard-stop regression still rolls the candidate back, but with no target:
@@ -977,7 +940,7 @@ test("an unclassified regression holds instead of being ignored", () => {
 });
 
 test("rollback outranks hold when both apply", () => {
-  const result = evaluateRolloutGate(greenState({ observedHours: 0, regressions: [{ class: "auth", id: "diag-1" }] }));
+  const result = evaluateRolloutGate(greenState({ observedHours: null, regressions: [{ class: "auth", id: "diag-1" }] }));
   assert.equal(result.decision, "rollback", "a regression decides the outcome even when other reasons also apply");
   assert.ok(
     result.reasons.some((reason) => reason.severity === "hold"),
@@ -987,9 +950,9 @@ test("rollback outranks hold when both apply", () => {
 
 test("an unknown stage is a usage error rather than a silent pass", () => {
   assert.throws(
-    () => evaluateRolloutGate(greenState({ stage: "everyone" })),
+    () => evaluateRolloutGate(greenState({ stage: "beta" })),
     /unknown rollout stage/,
-    "an unrecognized stage must not be treated as the final one",
+    "an unrecognized stage must not be treated as everyone",
   );
   assert.throws(() => evaluateRolloutGate("nope"), /must be a JSON object/, "a malformed state is not a green light");
 });
@@ -1072,9 +1035,9 @@ test("the CLI reports stages, the gate decision, and the restore plan", () => {
     "an advancing gate exits 0 so a workflow can branch on it",
   );
   assert.equal(
-    runCli({ argv: ["gate", "state.json"], readFileImpl: () => JSON.stringify(greenState({ observedHours: 0 })), log }),
+    runCli({ argv: ["gate", "state.json"], readFileImpl: () => JSON.stringify(greenState({ observedHours: null })), log }),
     1,
-    "a hold exits non-zero: no automation should widen a rollout on it",
+    "a hold exits non-zero: no automation should pass a release on it",
   );
   assert.equal(
     runCli({ argv: ["restore-plan", "state.json"], readFileImpl: () => JSON.stringify(greenState()), log }),
@@ -1114,6 +1077,7 @@ test("an option this CLI does not have is refused rather than dropped", () => {
 });
 
 test("the gate report leads with the decision", () => {
-  const report = formatGateReport(evaluateRolloutGate(greenState({ observedHours: 0 })));
-  assert.match(report, /^decision: hold/, "the first line answers the only question the operator asked");
+  const report = formatGateReport(evaluateRolloutGate(greenState({ observedHours: null })));
+  assert.match(report, /^decision: hold\nstage: everyone \(100%\)\n/, "the first line answers the only question the operator asked");
+  assert.doesNotMatch(report, /next stage/, "there is no later stage to name");
 });

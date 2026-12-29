@@ -17,7 +17,7 @@ sessions always see the same answer.
 It reads Git and GitHub and runs this repository's own verification scripts.
 It never tags, pushes, commits or merges. It prints those commands, and the
 maintainer runs them. A printed command is not authority to run it: release
-tags, merges and each widening of the audience still need the maintainer's
+tags, merges and rolling a release back still need the maintainer's
 decision at that step.
 
 ## The steps
@@ -53,11 +53,11 @@ Steps 11 to 13 are what follows a release.
 9. Confirm the published release and its updater manifest, and record the
    build, tags, promoted commit and runs.
    `pnpm release:train publish-check`
-10. Before widening the audience, run the three-OS acceptance journey and prove
-    a rollback target exists. See [Release Acceptance](release-acceptance.md)
+10. The release is now out to everyone. Run the three-OS acceptance journey
+    straight away, with a proven rollback target ready. See [Release Acceptance](release-acceptance.md)
     and [Production Rollout](production-rollout.md).
     `pnpm release:train acceptance`, then
-    `pnpm release:train rollout --state <state.json>` for each stage.
+    `pnpm release:train rollout --state <state.json>`.
 11. Recapture the README screenshots from the shipped build.
     `pnpm release:train screenshots`
 12. Review the README and the living docs against the shipped product.

@@ -39,7 +39,7 @@ authorize.
 | `final` | 8 | Confirm the candidate is validated | Pushing the final tag |
 | `publish-check` | 9 | Verify the updater manifest | Re-running release jobs |
 | `acceptance` | 10 | Validate acceptance records | The journey itself, on three OSes |
-| `rollout` | 10 | Run the gate on a state file | Widening or rolling back |
+| `rollout` | 10 | Run the gate on a state file | Rolling back |
 | `screenshots` | 11 | Capture, inspect, open a PR | Merging it |
 | `docs` | 12 | Fix stale docs, open a PR | Merging it |
 | `record` | 13 | Print and fill the record | Posting it, if not yet authorized |

@@ -552,8 +552,8 @@ test("the report names the state of every operating system", () => {
   }
 });
 
-test("the approved releases require the shipped local Chat journey on every OS", () => {
-  for (const version of ["0.5.22", "0.5.23-rc.1", "0.5.23", "0.5.28"]) {
+test("releases from 0.5.22 to 1.0 require the shipped local Chat journey on every OS", () => {
+  for (const version of ["0.5.22", "0.5.23-rc.1", "0.5.23", "0.5.28", "0.5.29", "0.6.0-rc.2", "0.10.0"]) {
     const record = passingRecord({ candidate: { version, tag: `v${version}`, commit: COMMIT } });
     const template = blankAcceptanceRecord(version);
     assert.equal(validateAcceptanceRecord(record).ok, false);
@@ -565,5 +565,13 @@ test("the approved releases require the shipped local Chat journey on every OS",
     assert.equal(validateAcceptanceRecord(record).ok, true);
     delete record.runs[1].steps["runtime-auth"];
     assert.equal(validateAcceptanceRecord(record).ok, false);
+  }
+});
+
+test("1.0 brings the pairing steps back, and older releases keep them", () => {
+  for (const version of ["0.5.21", "0.4.30", "1.0.0-rc.1", "1.0.0", "1.5.28", "10.5.28"]) {
+    const steps = blankAcceptanceRecord(version).runs[0].steps;
+    assert.ok(steps["discover-cave"] && steps["pair-approve"] && steps["revoke-pairing"], version);
+    assert.equal(steps["runtime-setup"], undefined, version);
   }
 });

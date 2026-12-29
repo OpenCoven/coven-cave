@@ -35,7 +35,7 @@ export const PHASES = [
   { id: "final", steps: [8], wraps: [], title: "Tag the final release at the validated commit" },
   { id: "publish-check", steps: [9], wraps: ["release:verify-updater"], title: "Confirm the published release and updater manifest" },
   { id: "acceptance", steps: [10], wraps: ["release:acceptance"], title: "Record the three-OS acceptance journey" },
-  { id: "rollout", steps: [10], wraps: ["release:rollout"], title: "Gate each widening of the audience" },
+  { id: "rollout", steps: [10], wraps: ["release:rollout"], title: "Check what the published release must pass" },
   { id: "screenshots", steps: [11], wraps: ["screenshots:readme"], title: "Recapture the README screenshots" },
   { id: "docs", steps: [12], wraps: ["docs:check"], title: "Review docs against the shipped product" },
   { id: "record", steps: [13], wraps: [], title: "Write the release handoff record" },
@@ -93,7 +93,7 @@ export function handoffRecord(facts) {
     ["Candidate run", known(facts.candidateRun?.url)],
     ["Release", known(facts.releaseUrl)],
     ["Acceptance", facts.acceptance],
-    ["Rollout stage", "not recorded"],
+    ["Release gate", "not recorded"],
     ["README screenshots", "not recorded"],
     ["Docs review", "not recorded"],
   ];
@@ -316,7 +316,7 @@ const RUNNERS = {
       nextLine(log, `review the three-OS results and run \`pnpm release:acceptance validate docs/release-acceptance-results/v${facts.published}.json\`.`);
       return false;
     }
-    nextLine(log, "`pnpm release:train rollout --state <state.json>` before widening the audience.");
+    nextLine(log, "`pnpm release:train rollout --state <state.json>` for the release gate.");
     return true;
   },
   rollout({ options, log }) {
@@ -326,7 +326,7 @@ const RUNNERS = {
       return ok;
     }
     const ok = pnpm(["release:rollout", "gate", options.state]);
-    nextLine(log, "act on the verdict. When the audience is fully widened, `pnpm release:train screenshots`.");
+    nextLine(log, "act on the verdict, then `pnpm release:train screenshots`.");
     return ok;
   },
   screenshots({ log }) {

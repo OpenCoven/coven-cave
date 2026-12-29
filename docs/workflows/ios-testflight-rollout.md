@@ -34,7 +34,7 @@ Decision timestamp and approval reference: pending
 This is an operator record, not input to `pnpm release:rollout`. The existing
 [desktop rollout](production-rollout.md) and
 [rollback-readiness](release-rollback-readiness.md) tools inspect desktop
-updater manifests and installers. Their percentages and baseline verdicts do
+updater manifests and installers. Their verdicts do
 not establish an iOS cohort, downgrade path, or TestFlight approval.
 
 ### Check the evidence index locally
