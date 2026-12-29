@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useId, useMemo, useRef, useState } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -469,7 +470,7 @@ function ProjectDetailsButton({ row, onOpenSettings }: { row: IndexRow; onOpenSe
             ) : (
               <p className="cave-projects__muted">
                 No repository linked.{" "}
-                <button
+                <CovenButton variant="link" density="compact"
                   type="button"
                   className="cave-projects__inline-action focus-ring"
                   onClick={() => {
@@ -478,7 +479,7 @@ function ProjectDetailsButton({ row, onOpenSettings }: { row: IndexRow; onOpenSe
                   }}
                 >
                   Add one in Settings
-                </button>
+                </CovenButton>
               </p>
             )}
           </section>

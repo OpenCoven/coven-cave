@@ -4,9 +4,6 @@
     "src/components/arcade-panel.tsx": {
       "button  arcade-panel__action focus-ring": 2
     },
-    "src/components/automations/familiar-carousel.tsx": {
-      "button  focus-ring rituals-fam-card": 2
-    },
     "src/components/automations/ritual-overview.tsx": {
       "button  focus-ring-inset rituals-overview__need-main": 3
     },
@@ -19,10 +16,6 @@
     "src/components/bottom-terminal.tsx": {
       "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] place-items-center rounded text-[var(--text-muted)] w-5": 3
     },
-    "src/components/browser-pane.tsx": {
-      "button  browser-toolbar-button disabled:cursor-default disabled:opacity-30 focus-ring grid h-[26px] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] place-items-center rounded text-[var(--fg-muted)] w-[26px]": 2,
-      "button  browser-toolbar-button focus-ring grid h-[26px] hover:bg-[var(--bg-raised)] hover:text-[var(--fg-base)] place-items-center rounded text-[var(--fg-muted)] w-[26px]": 3
-    },
     "src/components/canvas-editor.tsx": {
       "button  canvas-editor__apply cave-action-primary focus-ring": 2
     },
@@ -33,24 +26,11 @@
     "src/components/chat-canvas-view.tsx": {
       "button  chat-canvas-preview__expand focus-ring": 2
     },
-    "src/components/chat-familiar-capabilities.tsx": {
-      "button  cave-action-primary focus-ring font-medium gap-1.5 inline-flex items-center min-h-9 px-3 rounded-md text-[length:var(--text-xs)]": 2
-    },
-    "src/components/chat-router.tsx": {
-      "button  bg-[var(--bg-raised)] border border-[var(--border-hairline)] hover:bg-[var(--bg-raised)] px-3 py-1.5 rounded-md text-[length:var(--text-sm)] text-[var(--text-primary)]": 2
-    },
-    "src/components/chat-view.tsx": {
-      "button  cave-edit-card__undo focus-ring": 3,
-      "button  cave-mobile-action-chip": 4
-    },
     "src/components/code-composer.tsx": {
       "button  code-composer__link focus-ring": 2
     },
     "src/components/code-review-rail.tsx": {
       "button  code-rail__action focus-ring": 2
-    },
-    "src/components/code-session-picker.tsx": {
-      "button  code-picker__empty-action focus-ring": 2
     },
     "src/components/code-work-scheduler.tsx": {
       "button  focus-ring wsch-issue-link": 3
@@ -138,9 +118,6 @@
     "src/components/mobile-handoff-modal.tsx": {
       "button  mobile-handoff__copy mobile-handoff__url": 2
     },
-    "src/components/new-chat-launch.tsx": {
-      "button  cave-launch__card focus-ring": 2
-    },
     "src/components/notification-bell.tsx": {
       "button  focus-ring notification-bell__toggle notification-bell__toggle--quiet": 2
     },
@@ -160,13 +137,12 @@
       "button  cr-orch__row focus-ring": 4
     },
     "src/components/role-surfaces/chart-room-step-sheet.tsx": {
-      "button  cr-conn__jump focus-ring": 2,
       "button  cr-conn__trigger focus-ring": 2,
       "button  cr-sheet__arrow focus-ring": 2,
       "button  cr-sheet__neighbour focus-ring": 2
     },
     "src/components/role-surfaces/navigator-surface.tsx": {
-      "button  cr-log__head focus-ring": 3,
+      "button  cr-log__head focus-ring": 2,
       "button option cr-scope__option focus-ring": 2
     },
     "src/components/role-surfaces/scribe-surface.tsx": {
@@ -201,9 +177,7 @@
       "input  bg-transparent flex-1 min-w-0 outline-none placeholder:text-bui-ink-3 text-[length:var(--text-base)] text-bui-ink": 1
     },
     "src/components/vault-panel.tsx": {
-      "button  focus-ring vault-action-btn": 2,
-      "button  focus-ring vault-btn": 2,
-      "button  focus-ring vault-btn vault-paste-button": 2
+      "button  focus-ring vault-action-btn": 2
     },
     "src/components/voice-call-overlay.tsx": {
       "button  focus-ring voice-call-overlay__control": 4,

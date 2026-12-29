@@ -574,6 +574,11 @@
   font-weight: 600;
 }
 
+.cave-mobile-action-chip svg {
+  width: 13px;
+  height: 1em;
+}
+
 .cave-mobile-action-chip--icon {
   width: 34px;
   justify-content: center;

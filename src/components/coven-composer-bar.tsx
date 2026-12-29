@@ -9,6 +9,7 @@
  * visible fact rather than a promise.
  */
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -90,17 +91,17 @@ export function CovenComposerBar({
             {needsReview ? "Review before sending" : "Queued"} · “{queued}”
           </span>
           {needsReview && (
-            <button type="button" className="coven-queued__discard focus-ring" onClick={onReviewQueued} disabled={!onReviewQueued}>
+            <CovenButton variant="outline" density="compact" type="button" className="coven-queued__discard focus-ring" onClick={onReviewQueued} disabled={!onReviewQueued}>
               Edit queued message
-            </button>
+            </CovenButton>
           )}
-          <button
+          <CovenButton variant="outline" density="compact"
             type="button"
             className="coven-queued__discard focus-ring"
             onClick={onDiscardQueued}
           >
             Discard
-          </button>
+          </CovenButton>
         </div>
       ) : null}
 

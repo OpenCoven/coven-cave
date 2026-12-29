@@ -2686,8 +2686,13 @@
 }
 
 .cr-conn__jump {
+  display: block;
   flex: 1;
   min-width: 0;
+  height: auto;
+  padding: 0;
+  font-weight: 400;
+  line-height: 1.5;
   font-size: var(--text-xs);
   font-family: var(--font-mono);
   color: var(--text-secondary);

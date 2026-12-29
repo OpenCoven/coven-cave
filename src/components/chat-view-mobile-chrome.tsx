@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import { githubIcon, githubLabel, repoName } from "@/components/composer-linked-work-actions";
 import { DisclosurePanel } from "@/components/ui/disclosure";
@@ -182,7 +183,7 @@ export function MobileChatActionStrip({
 }) {
   return (
     <div className="cave-mobile-action-strip" aria-label="Chat actions">
-      <button
+      <CovenButton variant="outline" density="compact"
         type="button"
         onClick={onAuto}
         disabled={busy && !autoRunning}
@@ -194,20 +195,20 @@ export function MobileChatActionStrip({
       >
         <Icon name="ph:magic-wand-fill" width={13} aria-hidden />
         Auto
-      </button>
-      <button type="button" onClick={onRetry} disabled={!canRetry || busy} className="cave-mobile-action-chip">
+      </CovenButton>
+      <CovenButton variant="outline" density="compact" type="button" onClick={onRetry} disabled={!canRetry || busy} className="cave-mobile-action-chip">
         <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
         Retry
-      </button>
-      <button type="button" onClick={onStop} disabled={!canStop} className="cave-mobile-action-chip">
+      </CovenButton>
+      <CovenButton variant="outline" density="compact" type="button" onClick={onStop} disabled={!canStop} className="cave-mobile-action-chip">
         <Icon name="ph:x-bold" width={13} aria-hidden />
         Stop
-      </button>
-      <button type="button" onClick={onSummarize} disabled={busy} className="cave-mobile-action-chip">
+      </CovenButton>
+      <CovenButton variant="outline" density="compact" type="button" onClick={onSummarize} disabled={busy} className="cave-mobile-action-chip">
         <Icon name="ph:magnifying-glass" width={13} aria-hidden />
         Summarize
-      </button>
-      <button
+      </CovenButton>
+      <CovenButton variant="outline" density="compact"
         type="button"
         onClick={onAttach}
         disabled={!canAttach || busy}
@@ -216,10 +217,10 @@ export function MobileChatActionStrip({
       >
         <Icon name="ph:paperclip" width={13} aria-hidden />
         Attach
-      </button>
-      <button type="button" onClick={onVoice} disabled={!hasSession} className="cave-mobile-action-chip cave-mobile-action-chip--icon" aria-label="Start voice call">
+      </CovenButton>
+      <CovenButton variant="outline" density="compact" type="button" onClick={onVoice} disabled={!hasSession} className="cave-mobile-action-chip cave-mobile-action-chip--icon" aria-label="Start voice call">
         <Icon name="ph:phone" width={13} aria-hidden />
-      </button>
+      </CovenButton>
     </div>
   );
 }

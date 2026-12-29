@@ -95,7 +95,7 @@ export const ScopeBar = memo(function ScopeBar({
         <span className="fa-scope__label" aria-hidden="true">Lens</span>
         <div className="fa-scope__options">
           {LENS_DEFS.map((def) => (
-            <button
+            <CovenButton variant="ghost" density="compact"
               key={def.id}
               type="button"
               className="fa-scope__option focus-ring"
@@ -107,7 +107,7 @@ export const ScopeBar = memo(function ScopeBar({
               <span className="fa-scope__count">
                 {healRequests.filter((request) => matchesLens(request, def.id)).length}
               </span>
-            </button>
+            </CovenButton>
           ))}
         </div>
       </div> : null}
@@ -115,7 +115,7 @@ export const ScopeBar = memo(function ScopeBar({
         <span className="fa-scope__label" aria-hidden="true">Window</span>
         <div className="fa-scope__options fa-scope__options--window">
           {ANALYTICS_WINDOWS.map((entry) => (
-            <button
+            <CovenButton variant="ghost" density="compact"
               key={entry.id}
               type="button"
               className="fa-scope__option focus-ring"
@@ -124,7 +124,7 @@ export const ScopeBar = memo(function ScopeBar({
               onClick={() => onWindow(entry.id)}
             >
               {entry.label}
-            </button>
+            </CovenButton>
           ))}
         </div>
       </div>
