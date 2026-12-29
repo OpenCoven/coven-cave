@@ -1,5 +1,5 @@
 import { createCovenAutomationsClient, CovenClientError, normalizeCovenError } from "@opencoven/coven-client";
-import type { CovenAutomationCommandRequest } from "@opencoven/coven-client";
+import type { CovenAutomationCommandRequest, CovenAutomationRunControlRequest } from "@opencoven/coven-client";
 import type { OperationContext } from "@opencoven/sdk-core";
 import { callDaemonBytes, type DaemonByteRequest } from "../coven-daemon.ts";
 
@@ -96,7 +96,7 @@ export function createAutomationCommandClient(transport: typeof callDaemonBytes 
       capabilities: context => read(context),
       readDefinitions: (input, context) => read(context, input,
         readResponseBytes(input.action)),
-      sendCommand: (input: CovenAutomationCommandRequest, context) => command(context, input,
+      sendCommand: (input: CovenAutomationCommandRequest | CovenAutomationRunControlRequest, context) => command(context, input,
         input.envelope.command === "definition.create.v1" || input.envelope.command === "definition.revise.v1"
           ? LARGE_RESPONSE_BYTES : RESPONSE_BYTES),
     },

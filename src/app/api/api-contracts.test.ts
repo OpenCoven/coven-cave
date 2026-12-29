@@ -160,7 +160,7 @@ const contracts: RouteContract[] = [
   { route: "/coven-automations/[id]/events", methods: ["GET"], kind: "json" },
   { route: "/coven-automations/[id]/lifecycle", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/coven-automations/[id]/occurrences", methods: ["GET"], kind: "json" },
-  { route: "/coven-automations/[id]/occurrences/[occurrenceId]", methods: ["GET"], kind: "json" },
+  { route: "/coven-automations/[id]/occurrences/[occurrenceId]", methods: ["GET", "POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/coven-automations/[id]/feed", methods: ["GET"], kind: "json" },
   { route: "/codex-automations/[id]/definition", methods: ["GET"], kind: "json" },
   { route: "/coven-automation-lifecycle", methods: ["GET"], kind: "json" },

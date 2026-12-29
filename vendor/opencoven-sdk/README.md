@@ -1,6 +1,6 @@
 # Pinned SDK consumer artifacts
 
-These unmodified packages were built from OpenCoven/sdk commit `89685543a62008533237478c31ecce565798ddf6` for Cave issue #5217. The selected source is OpenCoven/sdk; its experimental packages are not published to npm. Keeping the tarballs in Git makes clean builds independent of a local SDK checkout, temporary directory, mutable branch or install-time build script.
+These unmodified packages were built from OpenCoven/sdk commit `ecc525480dbf957bb3103ea4dfbbe8edd2bf0535` for Cave issue #5217. The selected source is OpenCoven/sdk; its experimental packages are not published to npm. Keeping the tarballs in Git makes clean builds independent of a local SDK checkout, temporary directory, mutable branch or install-time build script.
 
 `provenance.json` records archive SHA-256 and byte sizes. The dependency-policy gate independently pins both hashes and the source revision. pnpm also records archive integrity in its lockfile. The override ensures the Coven package's core dependency resolves to the same reviewed archive. This is a two-package exception to exact registry versions, not a general file-dependency exception.
 

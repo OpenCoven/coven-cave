@@ -98,7 +98,13 @@ export type AutomationOccurrencesResult =
   | AutomationOccurrenceFailure;
 
 export type AutomationOccurrenceResult =
-  | { kind: "available"; readAt: string; occurrence: AutomationOccurrenceDetailView | null }
+  | {
+    kind: "available";
+    readAt: string;
+    occurrence: AutomationOccurrenceDetailView | null;
+    /** This Coven accepts a cancel, and this Cave may send one. */
+    canCancel: boolean;
+  }
   | AutomationOccurrenceFailure;
 
 /** Occurrences one page shows. */
@@ -350,9 +356,11 @@ export function parseOccurrenceResult(value: unknown): AutomationOccurrenceResul
   const failed = failure(value);
   if (failed) return failed;
   if (value.kind !== "available" || !instant(value.readAt)) return unavailable;
-  if (value.occurrence === null) return { kind: "available", readAt: value.readAt as string, occurrence: null };
+  // An answer that doesn't say Cancel is allowed doesn't allow it.
+  const canCancel = value.canCancel === true;
+  if (value.occurrence === null) return { kind: "available", readAt: value.readAt as string, occurrence: null, canCancel };
   const occurrence = projectOccurrenceDetail(value.occurrence);
-  return occurrence ? { kind: "available", readAt: value.readAt as string, occurrence } : unavailable;
+  return occurrence ? { kind: "available", readAt: value.readAt as string, occurrence, canCancel } : unavailable;
 }
 
 /**

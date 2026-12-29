@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CovenClientError, normalizeCovenError } from "@opencoven/coven-client";
-import { readAutomationOccurrence, readAutomationOccurrences } from "./automation-occurrences.ts";
+import { cancelAutomationRun, readAutomationOccurrence, readAutomationOccurrences } from "./automation-occurrences.ts";
 
 const signal = new AbortController().signal;
 const failure = (code: string) => new CovenClientError(normalizeCovenError({ code }, "automations.occurrenceHistory"));
@@ -121,5 +121,73 @@ test("an occurrence id outside Coven's grammar never reaches the daemon", async 
     const { client: reader, calls } = client({});
     assert.deepEqual(await readAutomationOccurrence("nightly", id, signal, reader), { kind: "invalid" });
     assert.equal(calls.length, 0);
+  }
+});
+
+const cancelKey = "cave-0f6f1c9e-0000-4000-8000-000000000001";
+const cancelBody = { command: "cancel", adoptionKey: cancelKey };
+const pending = (retryable: boolean) => ({ outcome: "rejected", error: { code: "CANCEL_PENDING", retryable } });
+
+function canceller(answer: () => Promise<unknown>, automationId = "nightly") {
+  const sent: unknown[] = [];
+  return {
+    sent,
+    client: {
+      getOccurrence: async () => ({ occurrence: { ...occurrence, automationId, runs: [run], runsTruncated: false } }),
+      cancelOccurrence: async (id: string, context: unknown) => { sent.push([id, context]); return answer(); },
+    } as never,
+  };
+}
+
+test("a cancel is sent once, for this automation's own occurrence", async () => {
+  const { client: sender, sent } = canceller(async () => ({ outcome: "committed", result: { occurrenceId: occurrence.id, status: "cancelled" } }));
+  assert.deepEqual(await cancelAutomationRun("nightly", occurrence.id, cancelBody, signal, sender), { kind: "cancelled" });
+  assert.deepEqual(sent, [[occurrence.id, { adoptionKey: cancelKey, intent: "Cancel from Cave", principalId: "cave" }]]);
+
+  const other = canceller(async () => { throw new Error("must not send"); }, "weekly");
+  assert.deepEqual(await cancelAutomationRun("nightly", occurrence.id, cancelBody, signal, other.client), { kind: "absent" });
+  assert.equal(other.sent.length, 0);
+});
+
+test("each cancel answer keeps its own meaning", async () => {
+  for (const [answer, expected] of [
+    [{ outcome: "replayed", result: { status: "cancelled" } }, { kind: "cancelled" }],
+    [{ outcome: "committed", result: { status: "recovery_required" } }, { kind: "recovery" }],
+    [pending(true), { kind: "pending", resend: true }],
+    [pending(false), { kind: "pending", resend: false }],
+    [{ outcome: "rejected", error: { code: "ILLEGAL_TRANSITION", retryable: false } }, { kind: "refused", code: "ILLEGAL_TRANSITION" }],
+    [{ outcome: "rejected", error: { code: "NOT_FOUND", retryable: false } }, { kind: "absent" }],
+  ]) {
+    const { client: sender, sent } = canceller(async () => answer);
+    assert.deepEqual(await cancelAutomationRun("nightly", occurrence.id, cancelBody, signal, sender), expected);
+    assert.equal(sent.length, 1);
+  }
+  for (const [code, kind] of [["outcome_unknown", "unknown"], ["capability_unsupported", "unsupported"], ["unavailable", "unavailable"]]) {
+    const { client: sender } = canceller(async () => { throw failure(code); });
+    assert.deepEqual(await cancelAutomationRun("nightly", occurrence.id, cancelBody, signal, sender), { kind });
+  }
+});
+
+test("a malformed cancel never reaches the daemon", async () => {
+  for (const [id, target, body] of [
+    ["bad id", occurrence.id, cancelBody], ["nightly", "../occ", cancelBody], ["nightly", occurrence.id, null],
+    ["nightly", occurrence.id, { command: "retry", adoptionKey: cancelKey }], ["nightly", occurrence.id, { command: "cancel", adoptionKey: "mine" }],
+    ["nightly", occurrence.id, { ...cancelBody, force: true }],
+  ] as const) {
+    const { client: sender, sent } = canceller(async () => { throw new Error("must not send"); });
+    assert.deepEqual(await cancelAutomationRun(id, target, body, signal, sender), { kind: "invalid" });
+    assert.equal(sent.length, 0);
+  }
+});
+
+test("the read says whether this Coven accepts a cancel", async () => {
+  const get = { getOccurrence: async () => ({ occurrence: { ...occurrence, runs: [run], runsTruncated: false } }) };
+  for (const [capabilities, canCancel] of [
+    [async () => ({ status: "available", actions: ["coven.automations.command.v1", "coven.automations.occurrence.cancel.v1"] }), true],
+    [async () => ({ status: "available", actions: ["coven.automations.command.v1"] }), false],
+    [async () => { throw failure("unavailable"); }, false],
+  ] as const) {
+    const result = await readAutomationOccurrence("nightly", occurrence.id, signal, { ...get, capabilities } as never);
+    assert.equal(result.kind === "available" && result.canCancel, canCancel);
   }
 });

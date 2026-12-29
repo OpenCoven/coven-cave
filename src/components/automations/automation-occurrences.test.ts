@@ -342,3 +342,94 @@ for (const [action, automatic] of [["Show older", false], ["Re-read now", false]
     });
   }
 }
+
+const text2 = (renderer) => text(renderer.toJSON());
+const allowed = { ...detailAnswer, canCancel: true };
+
+/** Mounts the section with the claimed run open; `answers` are the replies to each cancel in turn. */
+async function openForCancel(detail, answers, run) {
+  const original = globalThis.fetch;
+  const originalUuid = globalThis.crypto.randomUUID;
+  const posts = [];
+  let current = detail;
+  let uuids = 0;
+  globalThis.crypto.randomUUID = () => `00000000-0000-4000-8000-00000000000${++uuids}`;
+  globalThis.fetch = async (url, init) => {
+    if (init?.method === "POST") {
+      posts.push([String(url), JSON.parse(init.body)]);
+      const answer = answers.shift();
+      if (answer instanceof Error) throw answer;
+      if (answer.kind === "cancelled") current = { ...detail, occurrence: { ...detail.occurrence, state: "cancelled" } };
+      return { ok: true, status: 200, json: async () => answer };
+    }
+    return { ok: true, json: async () => String(url).endsWith("/occurrences") ? pageAnswer : current };
+  };
+  const asked = [];
+  const answersTo = { confirm: true };
+  let renderer;
+  try {
+    await act(async () => {
+      renderer = create(mount({ confirmCancel: async () => { asked.push(true); return answersTo.confirm; }, cancelResendMs: 0 }).element());
+    });
+    await act(async () => { button(renderer, /Run now: Claimed/).props.onClick(); });
+    await run({ renderer, posts, asked, answersTo, press: (pattern) => act(async () => { await button(renderer, pattern).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 20)); }) });
+  } finally {
+    await act(async () => { renderer?.unmount(); });
+    globalThis.fetch = original;
+    globalThis.crypto.randomUUID = originalUuid;
+  }
+}
+
+test("Cancel run asks first, sends once, and says cancelled only when Coven does", async () => {
+  await openForCancel(allowed, [{ kind: "cancelled" }], async ({ renderer, posts, asked, answersTo, press }) => {
+    answersTo.confirm = false;
+    await press(/^Cancel run$/);
+    assert.equal(asked.length, 1);
+    assert.equal(posts.length, 0, "backing out sends nothing");
+    answersTo.confirm = true;
+    await press(/^Cancel run$/);
+    assert.deepEqual(posts, [[`/api/coven-automations/nightly/occurrences/${occurrence.id}`, { command: "cancel", adoptionKey: "cave-00000000-0000-4000-8000-000000000001" }]]);
+    assert.match(text2(renderer), /Run cancelled\./);
+    assert.equal(button(renderer, /^Cancel run$/), undefined, "a finished run has nothing to cancel");
+  });
+});
+
+test("Cancel run is absent when Coven doesn't accept it or the run has ended", async () => {
+  for (const detail of [detailAnswer, { ...allowed, occurrence: { ...allowed.occurrence, state: "failed" } }, { ...allowed, occurrence: { ...allowed.occurrence, state: "recovery_required" } }]) {
+    await openForCancel(detail, [], async ({ renderer }) => {
+      assert.match(text2(renderer), /Run: Running/);
+      assert.equal(button(renderer, /Cancel run/), undefined);
+    });
+  }
+});
+
+test("a request Coven can move forward is repeated under the same key", async () => {
+  await openForCancel(allowed, [{ kind: "pending", resend: true }, { kind: "cancelled" }], async ({ renderer, posts, press }) => {
+    await press(/^Cancel run$/);
+    assert.equal(posts.length, 2);
+    assert.equal(posts[0][1].adoptionKey, posts[1][1].adoptionKey);
+    assert.match(text2(renderer), /Run cancelled\./);
+  });
+});
+
+test("a pending cancel Coven has stored is not repeated, and the next press is a new request", async () => {
+  await openForCancel(allowed, [{ kind: "pending", resend: false }, { kind: "cancelled" }], async ({ renderer, posts, press }) => {
+    await press(/^Cancel run$/);
+    assert.equal(posts.length, 1);
+    assert.match(text2(renderer), /Cancel requested\. Coven hasn't stopped this run yet\./);
+    assert.doesNotMatch(text2(renderer), /Run cancelled/);
+    await press(/^Cancel run$/);
+    assert.notEqual(posts[0][1].adoptionKey, posts[1][1].adoptionKey);
+  });
+});
+
+test("a lost answer says it isn't confirmed, and trying again repeats the same request", async () => {
+  await openForCancel(allowed, [new Error("dropped"), new Error("dropped"), { kind: "cancelled" }], async ({ renderer, posts, press }) => {
+    await press(/^Cancel run$/);
+    assert.equal(posts.length, 2, "resent once on its own");
+    assert.match(text2(renderer), /couldn't confirm whether Coven got the request/);
+    await press(/^Cancel run$/);
+    assert.equal(new Set(posts.map((post) => post[1].adoptionKey)).size, 1);
+    assert.match(text2(renderer), /Run cancelled\./);
+  });
+});

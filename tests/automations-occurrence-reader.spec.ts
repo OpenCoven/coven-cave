@@ -19,7 +19,7 @@ function occurrence(page: number, index: number) {
   };
 }
 
-async function openReader(page: Page, options: { holdOlder?: boolean; lastPage?: boolean; holdRefresh?: boolean } = {}) {
+async function openReader(page: Page, options: { holdOlder?: boolean; lastPage?: boolean; holdRefresh?: boolean; newestState?: () => string } = {}) {
   let releaseRead = () => {};
   let newestReads = 0;
   const olderReady = new Promise<void>((resolve) => { releaseRead = resolve; });
@@ -52,7 +52,9 @@ async function openReader(page: Page, options: { holdOlder?: boolean; lastPage?:
       const number = cursor === "page-3" ? 2 : cursor === "page-2" ? 1 : 0;
       return route.fulfill({ json: {
         kind: "available", readAt: new Date().toISOString(),
-        occurrences: Array.from({ length: 10 }, (_, index) => occurrence(number, index)),
+        occurrences: Array.from({ length: 10 }, (_, index) => ({
+          ...occurrence(number, index), ...(number === 0 && index === 0 && options.newestState ? { state: options.newestState() } : {}),
+        })),
         nextCursor: number === 2 || (number === 1 && options.lastPage) ? null : `page-${number + 2}`,
       } });
     }
@@ -154,5 +156,69 @@ test.describe("Occurrence reader", () => {
       await page.screenshot({ path: image, animations: "disabled" });
       await testInfo.attach(`reader-${theme}-${mode}-${width}`, { path: image, contentType: "image/png" });
     }
+  });
+
+  test("Cancel run asks first, reports what Coven answered and keeps the keyboard in place", async ({ page }, testInfo) => {
+    let ended = false;
+    const { section, rows } = await openReader(page, { newestState: () => ended ? "cancelled" : "running" });
+    const planned = occurrence(0, 0);
+    const run = {
+      id: "run-reader-1", status: "running", automationRevision: 1, startedAt: planned.createdAt, finishedAt: null,
+      timeoutAt: "2026-10-20T10:00:00.000Z", exitCode: null, runtime: "claude", familiarId: null, sessionId: null, receiptRecorded: false,
+      attempts: [{
+        id: "attempt-reader-1", attemptNumber: 1, state: "started", failureClass: null, retryClassification: "initial", priorDisposition: null,
+        dispatchGeneration: 1, notBefore: planned.createdAt, openedAt: planned.createdAt, settledAt: null, reasonRecorded: false,
+      }],
+    };
+    const keys: string[] = [];
+    await page.route(`**/api/coven-automations/${routine.id}/occurrences/${planned.id}`, (route) => {
+      if (route.request().method() === "POST") {
+        const body = route.request().postDataJSON() as { command: string; adoptionKey: string };
+        expect(body.command).toBe("cancel");
+        keys.push(body.adoptionKey);
+        // Coven first says it is still stopping the run, then that it has.
+        if (keys.length === 1) return route.fulfill({ status: 202, json: { kind: "pending", resend: true } });
+        ended = true;
+        return route.fulfill({ json: { kind: "cancelled" } });
+      }
+      return route.fulfill({ json: { kind: "available", readAt: new Date().toISOString(), canCancel: true, occurrence: {
+        ...planned, state: ended ? "cancelled" : "running", runsTruncated: false,
+        runs: [{ ...run, status: ended ? "cancelled" : "running", finishedAt: ended ? planned.createdAt : null,
+          attempts: [{ ...run.attempts[0], state: ended ? "cancelled" : "started", settledAt: ended ? planned.createdAt : null }] }],
+      } } });
+    });
+    await rows.first().getByRole("button").click();
+    const cancel = section.getByRole("button", { name: "Cancel run", exact: true });
+    await expect(cancel).toBeVisible();
+    const picture = async (name: string) => {
+      const image = testInfo.outputPath(`${name}.png`);
+      await page.screenshot({ path: image, animations: "disabled" });
+      await testInfo.attach(name, { path: image, contentType: "image/png" });
+    };
+    await cancel.scrollIntoViewIfNeeded();
+    await picture("cancel-offered");
+
+    await cancel.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Cancel this run?", exact: true });
+    await expect(dialog).toBeVisible();
+    await picture("cancel-asks");
+    await dialog.getByRole("button", { name: "Keep it", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(keys).toEqual([]);
+    await expect(cancel).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: "Cancel run", exact: true }).click();
+    const said = section.getByRole("status").filter({ hasText: "Run cancelled." });
+    await expect(said).toBeVisible();
+    expect(keys).toHaveLength(2);
+    expect(keys[0]).toBe(keys[1]);
+    await expect(cancel).toHaveCount(0);
+    await expect(said).toBeFocused();
+    await expect(section.getByText("Run: Cancelled", { exact: true })).toBeVisible();
+    const overflow = await section.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await picture("cancel-done");
   });
 });
