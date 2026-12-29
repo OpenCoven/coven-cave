@@ -358,7 +358,7 @@ assert.match(
 );
 assert.match(
   appModel,
-  /private func authoritativeFamiliarID\([\s\S]*row\.familiarId[\s\S]*fallbackFamiliarID/,
+  /(?:private )?func authoritativeFamiliarID\([\s\S]*row\.familiarId[\s\S]*fallbackFamiliarID/,
   "task-linked server sessions must prefer the server row's familiarId before task or caller fallback",
 );
 assert.match(
