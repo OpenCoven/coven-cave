@@ -110,7 +110,7 @@ assert.match(
 // More surfaces converted from a bare "Loading…" string to the shared skeleton.
 for (const [file, label] of [
   ["./github-view.tsx", "GitHub activity"],
-  ["./board-inspector.tsx", "Board inspector linked context"],
+  ["./board-inspector/board-inspector-integrations.tsx", "Board inspector linked context"],
   ["./project-tree.tsx", "Project tree"],
   ["./journal/journal-entries.tsx", "Journal entries pane"],
 ]) {

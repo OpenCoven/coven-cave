@@ -4,6 +4,9 @@ import { readFileSync } from "node:fs";
 
 const src = [
   readFileSync(new URL("./board-inspector.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./board-inspector/board-inspector-integrations.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./board-inspector/board-inspector-sections.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./board-inspector/board-inspector-enhance.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./board-inspector-debug.tsx", import.meta.url), "utf8"),
 ].join("\n");
 
