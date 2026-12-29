@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Honest reconnect UX (bead cave-y482 part 2): once any surface has loaded,
 // a connection drop must NOT tear the tab tree down to the Connect screen.
@@ -10,7 +11,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const gate = await read("apps/ios/CovenCave/CovenCave/Views/ProjectSwitcherView.swift");
 
 // --- RootView: teardown only when there's nothing worth keeping -------------

@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Offline compose (cave-u6k): composing while the phone has no route to the
 // desktop used to dead-end in a transport error. Prose now parks on the
@@ -11,7 +12,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const models = await read("apps/ios/CovenCave/CovenCave/Models/Models.swift");
 const chatView = await read("apps/ios/CovenCave/CovenCave/Views/ChatView.swift");
 const bubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");

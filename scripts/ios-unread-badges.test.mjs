@@ -10,7 +10,7 @@ const model = readIosAppModelSource();
 assert.match(model, /var familiarViews: \[String: Date\] = \[:\]/, "AppModel should track per-familiar last-viewed times");
 assert.match(
   model,
-  /private func familiarViewKey\(for familiarId: String, in context: ProjectContext\?\) -> String/,
+  /(?:private )?func familiarViewKey\(for familiarId: String, in context: ProjectContext\?\) -> String/,
   "AppModel should key unread state by familiar and optional project context",
 );
 assert.match(
