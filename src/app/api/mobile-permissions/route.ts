@@ -20,6 +20,7 @@ export async function GET() {
     grantMutations: config.allowMobileGrantMutations,
     fileWrites: config.allowMobileFileWrites,
     canvasWrites: config.allowMobileCanvasWrites,
+    commandRuns: config.allowMobileCommandRuns,
   });
 }
 
@@ -40,6 +41,7 @@ export async function PATCH(req: Request) {
     allowMobileGrantMutations?: boolean;
     allowMobileFileWrites?: boolean;
     allowMobileCanvasWrites?: boolean;
+    allowMobileCommandRuns?: boolean;
   } = {};
   if (payload.grantMutations !== undefined) {
     if (typeof payload.grantMutations !== "boolean") {
@@ -68,13 +70,23 @@ export async function PATCH(req: Request) {
     }
     patch.allowMobileCanvasWrites = payload.canvasWrites;
   }
+  if (payload.commandRuns !== undefined) {
+    if (typeof payload.commandRuns !== "boolean") {
+      return NextResponse.json(
+        { ok: false, error: "commandRuns must be a boolean" },
+        { status: 400 },
+      );
+    }
+    patch.allowMobileCommandRuns = payload.commandRuns;
+  }
   if (
     patch.allowMobileGrantMutations === undefined
     && patch.allowMobileFileWrites === undefined
     && patch.allowMobileCanvasWrites === undefined
+    && patch.allowMobileCommandRuns === undefined
   ) {
     return NextResponse.json(
-      { ok: false, error: "grantMutations, fileWrites, or canvasWrites is required" },
+      { ok: false, error: "grantMutations, fileWrites, canvasWrites, or commandRuns is required" },
       { status: 400 },
     );
   }
@@ -84,5 +96,6 @@ export async function PATCH(req: Request) {
     grantMutations: next.allowMobileGrantMutations,
     fileWrites: next.allowMobileFileWrites,
     canvasWrites: next.allowMobileCanvasWrites,
+    commandRuns: next.allowMobileCommandRuns,
   });
 }

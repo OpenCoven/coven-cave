@@ -2153,6 +2153,12 @@ export const SUITES = {
     "src/app/api/voice/elevenlabs/catalog/route.test.ts",
     "src/app/api/voice/transcript/route.test.ts",
     "src/server-pty-ws.test.ts",
+    "src/app/api/chat/command-runs/route.test.ts",
+    "src/lib/server/chat-command-review.test.ts",
+    "src/lib/server/chat-command-runs.test.ts",
+    "src/lib/server/chat-command-terminal.test.ts",
+    "src/lib/server/ssh-command-supervisor.test.ts",
+    "apps/ios/markdown/bash-blocks.test.mjs",
     "src/lib/server/server-pty-detach.test.ts",
     "src/server-entry-preload.test.ts",
     "src/server-heap-monitor.test.ts",
@@ -2497,6 +2503,8 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/app/api/chat/command-runs/route.test.ts",
+  "src/lib/server/chat-command-review.test.ts",
     "src/lib/tool-block-parity.test.ts",
   "src/app/api/projects/[id]/sources/route.integration.test.ts",
   "src/lib/agy-bin.test.ts",

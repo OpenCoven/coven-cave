@@ -22,6 +22,7 @@ try {
   const {
     requireTrustedHumanGrantMutation,
     requireTrustedHumanCanvasMutation,
+    requirePhoneCommandRun,
     isVerifiedMobileRequest,
     readGrantMutationPayload,
     rejectRelayedApproval,
@@ -101,7 +102,7 @@ try {
   const initial = await (await getMobilePermissions(mobile())).json();
   assert.deepEqual(
     initial,
-    { ok: true, grantMutations: false, fileWrites: false, canvasWrites: false },
+    { ok: true, grantMutations: false, fileWrites: false, canvasWrites: false, commandRuns: false },
     "GET is readable from the phone and reports every flag off",
   );
 
@@ -130,6 +131,7 @@ try {
     grantMutations: true,
     fileWrites: false,
     canvasWrites: false,
+    commandRuns: false,
   });
 
   assert.equal(
@@ -174,6 +176,7 @@ try {
     grantMutations: true,
     fileWrites: false,
     canvasWrites: true,
+    commandRuns: false,
   });
   assert.equal(
     await requireTrustedHumanCanvasMutation(mobile()),
@@ -190,6 +193,39 @@ try {
   // Relock for the file-write section below (its flag must start clean).
   await updateMobileWriteAccess({ allowMobileCanvasWrites: false });
   assert.equal((await requireTrustedHumanCanvasMutation(mobile()))?.status, 403, "relocked");
+
+  // --- the phone command gate (#6580) --------------------------------------
+
+  const commandDenied = await requirePhoneCommandRun(mobile());
+  assert.equal(commandDenied?.status, 403, "phone commands are refused while the opt-in is off");
+  assert.match((await commandDenied.json()).error, /Allow commands from phone/, "the 403 names the desktop toggle");
+  const phoneCommandPatch = await patchMobilePermissions(
+    mobile(
+      { "content-type": "application/json" },
+      { method: "PATCH", body: JSON.stringify({ commandRuns: true }) },
+    ),
+  );
+  assert.equal(phoneCommandPatch.status, 403, "the phone can never flip the command opt-in itself");
+  const invalidCommandPatch = await patchMobilePermissions(
+    loopback(
+      { "content-type": "application/json" },
+      { method: "PATCH", body: JSON.stringify({ commandRuns: "yes" }) },
+    ),
+  );
+  assert.equal(invalidCommandPatch.status, 400);
+  const commandPatch = await patchMobilePermissions(
+    loopback(
+      { "content-type": "application/json" },
+      { method: "PATCH", body: JSON.stringify({ commandRuns: true }) },
+    ),
+  );
+  assert.equal(commandPatch.status, 200);
+  assert.equal((await commandPatch.json()).commandRuns, true);
+  assert.equal(await requirePhoneCommandRun(mobile()), null, "the desktop opt-in admits the verified phone");
+  assert.equal((await requireTrustedHumanCanvasMutation(mobile()))?.status, 403, "it grants nothing else");
+  assert.equal((await requirePhoneCommandRun(loopback()))?.status, 403, "only a verified phone uses this gate");
+  assert.equal((await requirePhoneCommandRun(request({ host: "evil.example" })))?.status, 403);
+  await updateMobileWriteAccess({ allowMobileCommandRuns: false });
 
   // --- human mobile file writes -----------------------------------------
 

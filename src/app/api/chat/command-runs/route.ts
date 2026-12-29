@@ -1,9 +1,9 @@
-import { createHash } from "node:crypto";
 import { readJsonBody } from "@/lib/server/api-security";
+import { ownerForPhone } from "@/lib/server/chat-command-owner";
 import { CommandReviewError, ChatCommandRuns } from "@/lib/server/chat-command-runs";
 import { resolveCommandReview } from "@/lib/server/chat-command-review";
 import { launchChatCommand } from "@/lib/server/chat-command-terminal";
-import { isValidMobileAccessCredential } from "@/lib/mobile-access-token";
+import { isVerifiedMobileRequest, requirePhoneCommandRun } from "@/lib/server/trusted-grant-mutation";
 import { ProjectAccessDeniedError } from "@/lib/project-permissions";
 
 export const runtime = "nodejs";
@@ -16,19 +16,23 @@ function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
 }
 
+/**
+ * Review, start and follow one Bash block from a saved reply (#6580).
+ *
+ * This is not a terminal: /api/pty* stays refused to phones. Every operation
+ * needs a verified phone and the desktop's "Allow commands from phone" switch.
+ * Stop alone works with the switch off, so turning it off can't strand a
+ * running command.
+ */
 export async function POST(req: Request) {
-  // Like /api/pty-ws, managed-device pairing alone cannot authorize a shell.
-  // The gateway rejects managed ingress to /api/pty*. Require the explicit
-  // terminal credential on every operation, including read-only attachment.
-  const bearer = /^Bearer ([^\s]+)$/i.exec(req.headers.get("authorization") ?? "")?.[1];
-  const secret = process.env.COVEN_CAVE_ACCESS_TOKEN?.trim();
-  if (!bearer || !secret || !(await isValidMobileAccessCredential({ supplied: bearer, expectedSecret: secret })).ok) {
-    return reply({ error: "A valid terminal credential is required." }, 403);
-  }
-  const owner = createHash("sha256").update(bearer).digest("hex");
+  const refused = await requirePhoneCommandRun(req);
+  if (refused && !isVerifiedMobileRequest(req)) return reply(await refused.json(), refused.status);
+  const bearer = /^Bearer ([^\s]+)$/i.exec(req.headers.get("authorization") ?? "")?.[1] ?? null;
+  const owner = ownerForPhone(bearer);
   const parsed = await readJsonBody<Record<string, unknown>>(req, 512 * 1024);
   if (!parsed.ok) return parsed.response;
   const { action, id, sessionId, familiarId, projectId, script, input } = parsed.body;
+  if (refused && action !== "stop") return reply(await refused.json(), refused.status);
   try {
     if (action === "review" && typeof sessionId === "string" && typeof familiarId === "string"
       && typeof projectId === "string" && typeof script === "string") {
@@ -40,10 +44,12 @@ export async function POST(req: Request) {
         return reply(await runs.operate(owner, id, action, typeof input === "string" ? input : undefined));
       }
     }
-    return reply({ error: "Invalid terminal action." }, 400);
+    return reply({ ok: false, error: "Invalid command action." }, 400);
   } catch (error) {
-    if (error instanceof CommandReviewError) return reply({ error: error.message }, error.status);
-    if (error instanceof ProjectAccessDeniedError) return reply({ error: "Project shell access denied." }, 403);
-    return reply({ error: "The command context could not be verified." }, 409);
+    if (error instanceof CommandReviewError) return reply({ ok: false, error: error.message }, error.status);
+    if (error instanceof ProjectAccessDeniedError) {
+      return reply({ ok: false, error: "This familiar can't run commands in that project." }, 403);
+    }
+    return reply({ ok: false, error: "The command's chat and project couldn't be checked." }, 409);
   }
 }

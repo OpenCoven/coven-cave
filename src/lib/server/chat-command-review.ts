@@ -4,7 +4,9 @@ import { loadConversation, isSafeConversationSessionId } from "../cave-conversat
 import { loadConfig, bindingFor } from "../cave-config";
 import { loadProjects } from "../cave-projects";
 import { parseConversationRuntime, resolveRequestedRuntime, sshHostRegistry } from "../chat-hosts";
+import { canonicalPathForOverlap, overlapsCavePrivateState } from "../cave-private-state";
 import { resolveActivePath } from "../conversation-tree";
+import { caveHome } from "../coven-paths";
 import { assertProjectAccess } from "../project-permissions";
 import { bashBlockSources } from "../chat-bash-blocks.mjs";
 import { assertPinnedLaunchRoot } from "./project-root-pin";
@@ -51,6 +53,11 @@ export async function resolveCommandReview(selection: CommandSelection): Promise
     }
   } else {
     assertPinnedLaunchRoot(project, recorded.cwd);
+    // The command may write anywhere in this folder, so it must not hold the
+    // grants, credentials and phone switches Cave keeps for itself.
+    if (overlapsCavePrivateState(recorded.cwd, canonicalPathForOverlap(caveHome()))) {
+      throw new CommandReviewError(403, "This project's folder contains Cave's own settings, so commands can't run there.");
+    }
   }
   return { sessionId, projectId, familiarId, script, cwd: recorded.cwd, access: "write",
     host: resolved.runtime.kind === "ssh" ? resolved.runtime.host : hostname(),

@@ -58,7 +58,7 @@ type MobileHandoffCardState = {
 };
 
 type ReachabilitySettingKey = keyof DesktopReachabilityConfig;
-type MobileWriteFlagKey = "grantMutations" | "fileWrites" | "canvasWrites";
+type MobileWriteFlagKey = "grantMutations" | "fileWrites" | "canvasWrites" | "commandRuns";
 type ChipTone = "success" | "warning" | "muted";
 type PairingAvailabilityGate = "checking" | "needs-consent" | "ready";
 
@@ -97,6 +97,11 @@ const WRITE_ACCESS_ROWS: Array<{
     key: "canvasWrites",
     label: "Allow canvas edits from phone",
     hint: "Generate, refine, comment on, and delete canvas artifacts. Off keeps the phone’s Canvas tab view-only.",
+  },
+  {
+    key: "commandRuns",
+    label: "Allow commands from phone",
+    hint: "Review and run one Bash block at a time from a saved chat reply. It can change files in that chat’s project and has no network access. Off refuses every command.",
   },
 ];
 
@@ -470,6 +475,7 @@ function MobileWriteAccessCard() {
           grantMutations: body.grantMutations === true,
           fileWrites: body.fileWrites === true,
           canvasWrites: body.canvasWrites === true,
+          commandRuns: body.commandRuns === true,
         });
       })
       .catch((cause) => {
@@ -504,11 +510,13 @@ function MobileWriteAccessCard() {
         grantMutations: body.grantMutations === true,
         fileWrites: body.fileWrites === true,
         canvasWrites: body.canvasWrites === true,
+        commandRuns: body.commandRuns === true,
       });
       const labels: Record<MobileWriteFlagKey, string> = {
         grantMutations: "Permission changes from phone",
         fileWrites: "File edits from phone",
         canvasWrites: "Canvas edits from phone",
+        commandRuns: "Commands from phone",
       };
       announce(`${labels[key]} ${next ? "enabled" : "disabled"}.`, "polite");
     } catch {

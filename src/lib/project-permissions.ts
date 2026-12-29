@@ -196,6 +196,12 @@ type HumanPermissionConfigFile = {
    * fully readable.
    */
   allowMobileCanvasWrites: boolean;
+  /**
+   * Desktop opt-in (default false): the human's paired phone may review and
+   * run one Bash block from a saved chat reply, confined to that project and
+   * without network access. Terminal access stays desktop-only regardless.
+   */
+  allowMobileCommandRuns: boolean;
 };
 
 export type ProjectAccessContext = {
@@ -279,6 +285,7 @@ async function loadHumanPermissionConfigUnlocked(): Promise<HumanPermissionConfi
     allowMobileGrantMutations: parsed?.allowMobileGrantMutations === true,
     allowMobileFileWrites: parsed?.allowMobileFileWrites === true,
     allowMobileCanvasWrites: parsed?.allowMobileCanvasWrites === true,
+    allowMobileCommandRuns: parsed?.allowMobileCommandRuns === true,
   };
 }
 
@@ -297,12 +304,13 @@ export type MobileWriteAccessConfig = {
   allowMobileGrantMutations: boolean;
   allowMobileFileWrites: boolean;
   allowMobileCanvasWrites: boolean;
+  allowMobileCommandRuns: boolean;
 };
 
 export async function loadMobileWriteAccess(): Promise<MobileWriteAccessConfig> {
-  const { allowMobileGrantMutations, allowMobileFileWrites, allowMobileCanvasWrites } =
+  const { allowMobileGrantMutations, allowMobileFileWrites, allowMobileCanvasWrites, allowMobileCommandRuns } =
     await loadHumanPermissionConfig();
-  return { allowMobileGrantMutations, allowMobileFileWrites, allowMobileCanvasWrites };
+  return { allowMobileGrantMutations, allowMobileFileWrites, allowMobileCanvasWrites, allowMobileCommandRuns };
 }
 
 /**
@@ -321,12 +329,14 @@ export async function updateMobileWriteAccess(
         patch.allowMobileGrantMutations ?? current.allowMobileGrantMutations,
       allowMobileFileWrites: patch.allowMobileFileWrites ?? current.allowMobileFileWrites,
       allowMobileCanvasWrites: patch.allowMobileCanvasWrites ?? current.allowMobileCanvasWrites,
+      allowMobileCommandRuns: patch.allowMobileCommandRuns ?? current.allowMobileCommandRuns,
     };
     await writeJsonFile(humanPermissionConfigPath(), next);
     return {
       allowMobileGrantMutations: next.allowMobileGrantMutations,
       allowMobileFileWrites: next.allowMobileFileWrites,
       allowMobileCanvasWrites: next.allowMobileCanvasWrites,
+      allowMobileCommandRuns: next.allowMobileCommandRuns,
     };
   });
   if (process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE) return operation();

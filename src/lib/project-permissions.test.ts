@@ -375,6 +375,7 @@ try {
       allowMobileGrantMutations: false,
       allowMobileFileWrites: false,
       allowMobileCanvasWrites: false,
+      allowMobileCommandRuns: false,
     },
     "mobile write access defaults to fully off",
   );
@@ -385,6 +386,7 @@ try {
       allowMobileGrantMutations: true,
       allowMobileFileWrites: false,
       allowMobileCanvasWrites: false,
+      allowMobileCommandRuns: false,
     },
     "a partial patch flips only the addressed flag",
   );
@@ -401,12 +403,14 @@ try {
       supremeFamiliarId: "supreme",
       allowMobileFileWrites: "yes",
       allowMobileCanvasWrites: 1,
+      allowMobileCommandRuns: "true",
     }),
     "utf8",
   );
   const junk = await loadMobileWriteAccess();
   assert.equal(junk.allowMobileFileWrites, false, "non-boolean flag values fail closed");
   assert.equal(junk.allowMobileCanvasWrites, false, "non-boolean canvas flag fails closed");
+  assert.equal(junk.allowMobileCommandRuns, false, "non-boolean command flag fails closed");
 
   // ── revokeAllGrantsForProject: removing a project leaves no orphaned access ──
   await grantProjectToFamiliar({ familiarId: "cascade-a", projectId: "cave", source: "human" });

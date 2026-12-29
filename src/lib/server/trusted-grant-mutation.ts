@@ -65,6 +65,23 @@ export async function requireTrustedHumanCanvasMutation(req: Request): Promise<R
   );
 }
 
+/**
+ * Gate for running a reviewed Bash block from a saved reply (#6580). Only the
+ * human's paired phone uses it, and only behind the desktop opt-in
+ * `allowMobileCommandRuns` (mutable only from loopback). It never admits a
+ * phone to the terminal: /api/pty* stays desktop-only.
+ */
+export async function requirePhoneCommandRun(req: Request): Promise<Response | null> {
+  if (!isVerifiedMobileRequest(req)) {
+    return NextResponse.json({ ok: false, error: "commands can only be run here from a paired phone" }, { status: 403 });
+  }
+  if ((await loadMobileWriteAccess()).allowMobileCommandRuns) return null;
+  return NextResponse.json({
+    ok: false,
+    error: "commands from the phone are disabled — enable “Allow commands from phone” in desktop Settings",
+  }, { status: 403 });
+}
+
 /** Grant mutations require the human to confirm directly. */
 export function rejectRelayedApproval(payload: Record<string, unknown>, error: string): Response | null {
   if (
