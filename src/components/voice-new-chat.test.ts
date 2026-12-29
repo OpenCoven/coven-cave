@@ -12,7 +12,12 @@ const pendingChatAction = read("../lib/pending-chat-action.ts");
 const chatSurface = read("./chat-surface.tsx");
 const chatRouter = read("./chat-router.tsx");
 const plusMenu = read("./composer-add-menu.tsx");
-const chatView = read("./chat-view.tsx");
+const chatView = [
+  read("./chat-view.tsx"),
+  read("./chat-view/chat-composer-dock.tsx"),
+  read("./chat-view/chat-header.tsx"),
+  read("./chat-view/chat-overlays.tsx"),
+].join("\n");
 const startVoiceChat = read("../lib/voice/start-voice-chat.ts");
 
 test("pending-chat-action: open kind carries autoVoice", () => {

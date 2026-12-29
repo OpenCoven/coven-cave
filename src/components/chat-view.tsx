@@ -3,12 +3,8 @@
 import { ChatLinkContext } from "./chat-link-context";
 
 import "@/styles/empty-workspace.css";
-import { ChatErrorStrip, CLAUDE_USAGE_SETTINGS_URL } from "./chat-view-error-strip";
 import {
   KEYBOARD_OPEN_THRESHOLD_PX,
-  MobileChatActionStrip,
-  MobileChatContextMenu,
-  MobileHeaderTask,
   visibleModelId,
 } from "./chat-view-mobile-chrome";
 import {
@@ -21,7 +17,6 @@ import { useFirstUse } from "@/components/first-use-provider";
 import "@/styles/cave-chat.css";
 import "@/styles/cave-md.css";
 import "@/styles/cave-composer.css";
-import { ModelInventoryFeedback } from "@/components/model-inventory-feedback";
 
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
@@ -41,12 +36,6 @@ const CodeReadingInspector = dynamic(
   () => import("@/components/code-reading-inspector").then((m) => m.CodeReadingInspector),
   { ssr: false },
 );
-// The sign-in window carries a terminal, so it loads only when it is needed:
-// for /login, or for a saved reply that only said to sign in (#7201).
-const HarnessAuthTerminal = dynamic(
-  () => import("@/components/harness-auth-terminal").then((m) => m.HarnessAuthTerminal),
-  { ssr: false },
-);
 // Non-initial modals, drawers, and overlays code-split out of `/` first load:
 const ChatFindBand = dynamic(
   () => import("@/components/chat-find-band").then((m) => m.ChatFindBand),
@@ -56,28 +45,12 @@ const DebugPane = dynamic(
   () => import("@/components/debug-pane").then((m) => m.DebugPane),
   { ssr: false },
 );
-const PromptSnippetsModal = dynamic(
-  () => import("@/components/prompt-snippets-modal").then((m) => m.PromptSnippetsModal),
-  { ssr: false },
-);
-const VoiceCallOverlay = dynamic(
-  () => import("./voice-call-overlay").then((m) => m.VoiceCallOverlay),
-  { ssr: false },
-);
 const ThreadSignalCard = dynamic(
   () => import("@/components/thread-signal-card").then((m) => m.ThreadSignalCard),
   { ssr: false },
 );
 const ChatFileReader = dynamic(
   () => import("@/components/chat-file-reader").then((m) => m.ChatFileReader),
-  { ssr: false },
-);
-const AutoModeFeedbackModal = dynamic(
-  () => import("@/components/auto-mode-feedback-modal").then((m) => m.AutoModeFeedbackModal),
-  { ssr: false },
-);
-const SaveTemplateModal = dynamic(
-  () => import("@/components/save-template-modal").then((m) => m.SaveTemplateModal),
   { ssr: false },
 );
 const ProjectSetupModal = dynamic(
@@ -94,8 +67,6 @@ import {
 import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
 import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder-bridge";
 import { filesInProject, useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
-import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
-import { ChatSessionContextRow } from "@/components/chat-session-context-row";
 import { ChatActivityMap } from "@/components/chat-run-rail";
 import {
   CHAT_OPEN_COVEN_EVENT,
@@ -113,15 +84,9 @@ import {
 import { loadGroups, saveGroups } from "@/lib/group-chat";
 import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
 import { subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
+import { type TurnRefusal } from "@/lib/chat-refusal";
 import {
-  CODEX_SANDBOX_GUIDE_URL,
-  refusalCopy,
-  type TurnRefusal,
-} from "@/lib/chat-refusal";
-import {
-  accessRefusalActions,
   buildReachNote,
-  refusalAccessFix,
   COVEN_UPDATE_SETTINGS_HREF,
   type AccessBlockerFix,
   type AccessGrantTarget,
@@ -134,11 +99,8 @@ import {
   type ChatBuildAccess,
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
-import { ChatAccessBar } from "@/components/chat-access-bar";
-import { ChatSpeedResetNotice } from "@/components/chat-speed-reset-notice";
-import { parseChatSpeed, sendSpeedControls } from "@/lib/chat-speed";
+import { parseChatSpeed } from "@/lib/chat-speed";
 import { useChatSpeed } from "@/lib/use-chat-speed";
-import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
 import {
@@ -184,37 +146,26 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { authRecoveryHarness, type HarnessAuthFailure } from "@/lib/harness-failure";
+import { type HarnessAuthFailure } from "@/lib/harness-failure";
 import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ErrorState } from "@/components/ui/error-state";
-import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
+import { useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useIsPhone, useVisualViewport } from "@/lib/use-viewport";
 import { openChatWindow } from "@/lib/chat-window";
 import { useTauriPlatform } from "@/lib/tauri-platform";
-import { ChatPhoneCodeRailToggle, ChatPhoneThreadsToggle } from "@/components/chat-phone-header-controls";
-import { FamiliarIcon } from "@/components/familiar-icon";
 import { ChatEmptyState } from "@/components/chat-empty-state";
 import { ChatNewDashboard } from "@/components/chat-new-dashboard";
-import { ArchiveChatButton, SessionOverflowMenu, VoiceCallButton } from "@/components/chat-session-header";
-import { runtimeDisplayName } from "@/components/runtime-logo";
-import { ChatSendLater } from "@/components/chat-send-later";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useToolMilestones } from "@/lib/use-tool-milestones";
-import { SkillDetailPreview } from "@/components/skill-detail-preview";
-import { ChatArchiveNudge } from "@/components/chat-archive-nudge";
 import type { SessionRemovalReason } from "@/lib/chat-session-removal";
 import {
   isChatArchiveNudgeDismissed,
   markChatArchiveNudgeDismissed,
-  shouldShowChatArchiveNudge,
 } from "@/lib/chat-archive-nudge";
 import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import { openExternalUrl } from "@/lib/open-external";
-import { LinkedContextRow } from "@/components/composer-linked-work-actions";
-import { ComposerContextChips } from "@/components/composer-context-pill";
 import {
   MAX_CHAT_ATTACHMENTS,
-  stripPreviewOnlyAttachmentFieldsKeepingImages,
   type ChatAttachment,
 } from "@/lib/chat-attachments";
 import {
@@ -224,29 +175,22 @@ import {
   MAX_FILE_MENTIONS,
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
-import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { FloatingNotice } from "@/components/ui/floating-notice";
 import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
-import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import { ComposerSubmitButton } from "@/components/composer-submit-button";
-import { ComposerModeTabs } from "@/components/composer-mode-tabs";
-import { planningPrompt, placeholderFor } from "@/components/home/home-destinations";
-import { ComposerActionsMenu } from "@/components/composer-actions-menu";
+import { planningPrompt } from "@/components/home/home-destinations";
 import {
   buildSkillPrompt,
   skillCarryOverText,
-  skillComposerInsertion,
   type SkillOption,
 } from "@/lib/slash-skill";
 import {
   promptInsertion,
   type PromptOption,
 } from "@/lib/slash-prompt";
-import { promptIconName } from "@/lib/prompt-icon";
 import {
   modelForRuntimeSwitch,
 } from "@/lib/runtime-models";
@@ -264,8 +208,6 @@ import { readUserProfileSnapshot, useUserProfile, userDisplayName } from "@/lib/
 import { type ChatUsagePlanSnapshot } from "@/lib/chat-usage-plan";
 import {
   responseMetadataModel,
-  responseMetadataIdentity,
-  runtimeIdentityGaps,
 } from "@/lib/chat-response-metadata";
 import type { StreamEvent } from "@/lib/stream-events";
 import { type ApproveSubmissionResult } from "@/components/chat-approve-card";
@@ -307,11 +249,7 @@ import {
   NO_PROJECT_ID,
   resolveChatProjectSelection,
 } from "@/lib/chat-projects";
-import { projectNameForRoot } from "@/lib/chat-add-project";
-import { projectAccessLabel } from "@/lib/project-access-levels";
 import {
-  COMMAND_CONTROL_DEFAULTS,
-  DEFAULT_PERMISSION_MODE,
   normalizeCommandControls,
   type CommandPermissionMode,
   type InitialCommandControls,
@@ -330,7 +268,6 @@ import { focusTextareaAfterEdit, handlePlaceholderTab } from "@/lib/prompt-place
 import { recordPromptRecent } from "@/lib/prompt-prefs";
 import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { useAddProjectFlow } from "@/components/project-picker";
-import { ProjectRootWorkspaceNotice } from "@/components/project-root-workspace-notice";
 import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
@@ -338,7 +275,6 @@ import { findTranscriptHits } from "@/lib/transcript-find";
 import type { ChatModelState } from "@/lib/chat-model-state";
 import { useComposerHistory } from "@/lib/use-composer-history";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
-import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
 import { resolveActivePath, buildSiblingIndex } from "@/lib/conversation-tree";
 import {
@@ -357,8 +293,6 @@ import {
 } from "@/lib/thread-self-report";
 import { streamFamiliarText } from "@/lib/familiar-stream";
 import { usePromptEnhance } from "@/lib/use-prompt-enhance";
-import { EnhanceControl, EnhanceStrip } from "@/components/composer-enhance";
-import { AttachmentThumb, formatAttachmentBytes } from "./chat-attachment-cards";
 import { preloadMarkdownPreview } from "@/lib/markdown-preview";
 import { type CreationRefreshState } from "@/lib/chat-creation-refresh";
 import { startSpan } from "@/lib/perf/marks";
@@ -398,16 +332,10 @@ export { DEFAULT_CHAT_COMPOSER_DRAFT_KEY, type ChatViewHandle };
 import {
   ChatHistoryNotice,
   ChatHistorySkeleton,
-  ChatPickerOption,
-  ComposerContextMeter,
   FlowSessionTranscriptFallback,
-  MetaLine,
-  MetaLineStartDaemon,
-  renderSkillOptionContent,
 } from "./chat-view/chat-view-meta-line";
 import {
   ProgressFamiliarContext,
-  RunActivityStrip,
 } from "./chat-view/chat-view-activity";
 import {
   TranscriptRows,
@@ -417,6 +345,9 @@ import { runChatSlashCommand } from "./chat-view/chat-slash-commands";
 import { createChatStreamEventController } from "./chat-view/chat-stream-events";
 import { createChatSendController, type ChatSendSubmissionCallbacks } from "./chat-view/chat-send-controller";
 import { createChatRecoveryActions } from "./chat-view/chat-recovery-actions";
+import { ChatHeader } from "./chat-view/chat-header";
+import { ChatComposerDock } from "./chat-view/chat-composer-dock";
+import { ChatErrorAndOverlays } from "./chat-view/chat-overlays";
 
 // Chat history commonly arrives before syntax highlighting is needed. Warm the
 // lightweight browser-only serializer while that request is in flight so
@@ -4789,40 +4720,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // rides the composer footer band — beside the project, runtime, and git
   // context — so the chat's metadata reads where the message is written; the
   // composer menu's linked-work group offers the same flows as menu rows.
-  const linkedContextRow = (
-    <LinkedContextRow
-      linkedContext={linkedContext}
-      onOpenTask={onOpenTask}
-      sessionId={sessionId}
-      onLinkedContextChange={setLinkedContext}
-      // Handoff carries the ACTIVE branch only: `turns` holds every branch of
-      // an edited/retried conversation, so deriving a task from it would pull
-      // titles, subtasks, links, and deadlines from turns the user abandoned.
-      handoff={{ turns: activePath, familiarId: familiar.id ?? null, projectId: projectIdDraft }}
-      sessionSettled={!activePendingTurn && Boolean(lastSettledAssistantTurn) && !lastSettledAssistantTurn?.error}
-    />
-  );
-
   // The pending response must not inherit the preceding turn's identity while
   // waiting for its own native report. Header and context meter share it.
   const displayResponseMetadata = activePendingTurn
     ? activePendingTurn.responseMetadata : lastSettledAssistantTurn?.responseMetadata;
   const contextRowModel = responseMetadataModel(displayResponseMetadata);
 
-  // ── Composer placement (Chat.dc.html 2b) ────────────────────────────────
-  // One composer, two positions. On a brand-new chat the design puts the brief
-  // directly under the hero — its mock has no dock at all — so the SAME element
-  // renders inline there and docked everywhere else. Extracted to a variable
-  // rather than duplicated: a second composer would mean two textareas sharing
-  // nothing, with draft, project, model, branch and enhance state forked.
-  // Context controls follow the same pattern: constructed once as
-  // chatContextControls and rendered in exactly ONE place — the composer's
-  // footer cluster, for new and active chats alike (cave-zfmqm). They were
-  // placed adaptively before, which is how the session header ended up
-  // carrying a picker toolbar.
-  // Tool-only commands such as /image and /auto can produce transcript turns
-  // before the daemon assigns a session id. The new-chat dashboard disappears
-  // as soon as that happens, so move the same composer into the reply dock.
   const inlineComposer = sessionId === null && turns.length === 0;
   const showEmptyBackground = !flowTranscriptFallback && (inlineComposer || (historyState === "loaded" && turns.length === 0));
   const guidanceLabel = firstUse.payload?.state.step !== "complete" ? "Continue introduction" : firstUse.payload.resolution.kind === "repair" ? "Review default context" : "Working with familiars";
@@ -4846,8 +4749,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }),
     [sessionId, familiar.id, familiar.display_name, familiars, activeProjectRoot, offlineReadOnly],
   );
-  const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
-  const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
   const hasStagedComposerInput =
     input.length > 0 ||
     attachments.length > 0 ||
@@ -4858,158 +4759,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     dictation.listening ||
     dropActive;
   const showDockedComposer = shouldShowDockedComposer({ readOnly: flowBackedSession });
-  const chatContextControls = (
-    <ComposerContextChips
-      projects={projects}
-      allowNoProject={false}
-      projectValue={resolvedProjectId}
-      onProjectChange={setProjectIdDraft}
-      familiarId={familiar.id ?? null}
-      createProject={createProject}
-      createProjectOrThrow={createProjectOrThrow}
-      runtime={modelHarness}
-      modelValue={composerModelValue}
-      modelOptions={composerModelOptions}
-      modelInventory={composerModelInventory}
-      onPickRuntime={handleSelectRuntime}
-      onPickModel={handleSelectModel}
-      modelMenuRequest={modelMenuRequest}
-      promotableModel={promotableModel}
-      onPromoteModelToDefault={handlePromoteModelToDefault}
-      modelCapabilities={modelCapabilities}
-      modelControls={modelControls}
-      onModelControlChange={handleModelControlChange}
-      modelDisabled={busy}
-      projectRoot={activeProjectRoot}
-      onOpenUrl={onOpenUrl}
-      speed={chatSpeed.speed}
-      speedValue={chatSpeed.value}
-      onSpeedChange={chatSpeed.choose}
-      registerCurrentRoot={setupCandidateRoot ?? undefined}
-      onRegisterCurrentRoot={
-        setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
-      }
-      popoverPlacement={composerPopoverPlacement}
-      ariaLabel={inlineComposer ? "New chat context" : "Session context"}
-      executionRuntime={runtimeHost && runtimeHost !== LOCAL_HOST_ID
-        ? `ssh:${runtimeHost}`
-        : modelState?.runtime ?? session?.runtime ?? (modelState ? "local" : null)}
-    />
-  );
-  const composerModeTabs = (
-    <ComposerModeTabs
-      value={composerMode}
-      idPrefix={modeTabsId}
-      panelId={modePanelId}
-      disabled={busy || historyState === "offline" || flowBackedSession}
-      disableTask={!activeProjectRoot || Boolean(linkedContext?.task || linkedContext?.tasks?.length) || isOmnigentHostOptionId(runtimeHost)}
-      disablePlan={isOmnigentHostOptionId(runtimeHost)}
-      onChange={next => {
-        taskArmedRef.current = next === "board";
-        setTaskArmed(next === "board");
-        setPlanSelected(next === "plan");
-      }}
-    />
-  );
-
-  // One Tools menu, placed by width (#5954): from tablet width up it sits in
-  // the action cluster beside Send, where the context meter sat; phones keep
-  // the floating tab and their rest-state geometry unchanged.
-  const composerActionsMenu = (
-    <ComposerActionsMenu
-      attach={{
-        onSelect: () => fileInputRef.current?.click(),
-        disabled: attachments.length >= MAX_CHAT_ATTACHMENTS,
-        hint: keys.mod === "⌘" ? "⌘⇧A" : "Ctrl+Shift+A",
-      }}
-      skills={{
-        onPickSkill: (skill) => {
-          // Keep whatever is already typed — it becomes the skill's
-          // arguments on send instead of being overwritten.
-          const ins = skillComposerInsertion(input, skill);
-          setInput(ins.text);
-          inputRef.current?.focus();
-          requestAnimationFrame(() =>
-            inputRef.current?.setSelectionRange(ins.caret, ins.caret),
-          );
-        },
-      }}
-      context={{
-        projects,
-        allowNoProject: false,
-        projectValue: resolvedProjectId,
-        onProjectChange: setProjectIdDraft,
-        familiarId: familiar.id ?? null,
-        createProject,
-        createProjectOrThrow,
-        runtime: modelHarness,
-        modelValue: composerModelValue,
-        modelOptions: composerModelOptions,
-        modelInventory: composerModelInventory,
-        onPickRuntime: handleSelectRuntime,
-        onPickModel: handleSelectModel,
-        modelDisabled: busy,
-        projectRoot: activeProjectRoot,
-        onOpenUrl,
-        popoverPlacement: composerPopoverPlacement,
-      }}
-      linkedWork={{
-        linkedContext,
-        onOpenTask,
-        sessionId,
-        onLinkedContextChange: setLinkedContext,
-        handoff: { turns: activePath, familiarId: familiar.id ?? null, projectId: projectIdDraft },
-        sessionSettled: !activePendingTurn && Boolean(lastSettledAssistantTurn) && !lastSettledAssistantTurn?.error,
-      }}
-      improve={{
-        dictation: dictation.available
-          ? {
-              listening: dictation.listening,
-              toggle: dictation.toggle,
-              disabled: busy && !dictation.listening,
-            }
-          : undefined,
-        promptSnippets: {
-          onSelect: () => setPromptSnippetsOpen(true),
-        },
-        enhance: {
-          onEnhance: promptEnhance.enhance,
-          disabled: busy || !input.trim(),
-          loading: promptEnhance.state.phase === "loading",
-          unavailableReason: promptEnhance.unavailableReason,
-        },
-      }}
-      response={{
-        hostValue: composerHostValue,
-        onHostPick: setRuntimeHost,
-        sections: composerResponseSections,
-        onSaveAsTemplate: () => setSaveTemplateSeed(input),
-        saveAsTemplateDisabled: !input.trim(),
-        indicator:
-          composerHostValue !== LOCAL_HOST_ID ||
-          effectivePermissionMode !== DEFAULT_PERMISSION_MODE ||
-          thinkingEffort !== COMMAND_CONTROL_DEFAULTS.thinkingEffort ||
-          responseSpeed !== COMMAND_CONTROL_DEFAULTS.responseSpeed,
-      }}
-      triggerVariant="tools"
-      phoneActions={isMobile ? {
-        auto: {
-          selected: autoModeSelected,
-          running: autoMissionActive,
-          disabled: busy && !autoMissionActive,
-          onSelect: toggleMobileAutoMode,
-        },
-        retry: { disabled: !lastFailedSend || busy, onSelect: retryLastSend },
-        summarize: { disabled: busy, onSelect: summarizeSession },
-        call: { disabled: !sessionId, onSelect: () => void openVoiceCall() },
-        guidance: { label: guidanceLabel, onSelect: firstUse.openGuide },
-      } : undefined}
-    />
-  );
-
-  // A settled Claude plan in Explore is the cue for "Build this plan" (#6445).
-  // Other runtimes can show the same tool names, and the continuation is
-  // Claude's, so only a Claude chat gets the cue.
   const latestPathTurn = activePath.at(-1);
   const latestPlanReady = Boolean(
     modelHarness === "claude" &&
@@ -5021,635 +4770,184 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   );
 
   const composerNode = (
-    <footer
-      className="cave-composer-dock"
-    >
-      {historyState === "revalidating" && sessionId ? (
-        <div role="status" className="px-1 pb-1 text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          Showing the saved copy · updating…
-        </div>
-      ) : null}
-      {historyState === "offline" && sessionId ? (
-        <div
-          role="status"
-          className="flex items-center justify-between gap-3 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]"
-        >
-          <span>Offline copy · Read only. Reconnect before sending or changing this chat.</span>
-          <Button variant="ghost" onClick={retryHistory}>
-            Try live connection
-          </Button>
-        </div>
-      ) : historyDenied ? null : (
-        <>
-          {!offlineReadOnly ? (
-            <ChatAccessBar
-              mode={effectivePermissionMode}
-              familiarName={familiar.display_name}
-              projectName={accessProject?.name ?? null}
-              projectAccess={accessProject?.access ?? null}
-              projectPrivateState={accessProject?.privateState === true}
-              buildReachNote={buildReach}
-              buildAccess={buildAccess}
-              planReady={latestPlanReady}
-              busy={busy || accessActionBusy}
-              accessBusy={accessActionBusy}
-              grantUndo={grantUndo}
-              onSwitchToBuild={switchChatToBuild}
-              onBuildPlan={buildThisPlan}
-              onGrantWrite={grantableProject ? () => void grantChatProjectWrite(false) : undefined}
-              onUndoGrant={() => void undoChatGrant()}
-              onDismissUndo={() => {
-                setGrantUndo(null);
-                priorChatAccessRef.current = null;
-              }}
-              onUpdateCoven={openCovenUpdate}
-            />
-          ) : null}
-          {pendingModelOverrideState === undefined && modelState ? (
-            <ChatModelReplacedNotice
-              key={`${sessionId ?? "new"}:${modelState.replacedModel?.model ?? ""}`}
-              state={modelState}
-              models={composerModelOptions}
-              busy={busy}
-              onChangeModel={(from) => setModelMenuRequest({ from })}
-              // A chat remembers the model it moved to. A new chat has nothing
-              // of its own to save yet, so there this only hides the message.
-              onKeep={sessionId ? () => handleSelectModel(modelState.effectiveModel || null) : undefined}
-              // The pressed button goes away; a phone would raise its keyboard.
-              onClosed={() => { if (!isMobile) inputRef.current?.focus(); }}
-            />
-          ) : null}
-          <ChatSpeedResetNotice
-            text={chatSpeed.notice}
-            busy={busy}
-            onChangeModel={(from) => setModelMenuRequest({ from })}
-            onClose={() => {
-              chatSpeed.dismissNotice();
-              if (!isMobile) inputRef.current?.focus();
-            }}
-          />
-          {setupCandidateRoot && !setupBannerDismissed ? (
-            <div
-              role="status"
-              className="mb-2 flex items-center gap-2 rounded-[var(--radius-control)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-2 text-[length:var(--text-sm)] text-[var(--text-secondary)]"
-            >
-              <Icon
-                name="ph:folder-plus"
-                width={14}
-                aria-hidden
-                className="shrink-0 text-[var(--text-muted)]"
-              />
-              <span className="min-w-0 flex-1 truncate" title={setupCandidateRoot}>
-                This chat runs in{" "}
-                <span className="font-medium text-[var(--text-primary)]">
-                  {projectNameForRoot(setupCandidateRoot)}
-                </span>
-                , which isn’t a registered project.
-              </span>
-              <Button variant="ghost" onClick={() => setProjectSetupRoot(setupCandidateRoot)}>
-                Set up as project…
-              </Button>
-              <button
-                type="button"
-                className="focus-ring grid h-5 w-5 shrink-0 place-items-center rounded text-[var(--text-muted)] transition-colors hover:bg-[var(--bg-hover)] hover:text-[var(--text-primary)]"
-                aria-label="Dismiss project setup suggestion"
-                onClick={dismissSetupBanner}
-              >
-                <Icon name="ph:x" width={11} aria-hidden />
-              </button>
-            </div>
-          ) : null}
-          <div className="cave-composer-shell">
-            {mentionOpen ? (
-              <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
-                <ul className="max-h-72 overflow-y-auto p-1.5" id={mentionListboxId} role="listbox" aria-label="Workspace files">
-                  {mentionMatches.map((file, i) => (
-                    <ChatPickerOption
-                      key={file}
-                      listboxId={mentionListboxId}
-                      index={i}
-                      active={i === mentionActiveIdx}
-                      optionRef={activeMentionOptionRef}
-                      onHighlight={setMentionIdx}
-                      onSelect={() => selectMention(file)}
-                    >
-                      <Icon name="ph:file-code" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                      <span className="font-mono font-medium text-[var(--text-primary)]">{file.split("/").pop() ?? file}</span>
-                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">{file}</span>
-                    </ChatPickerOption>
-                  ))}
-                </ul>
-                <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  {keys.up}{keys.down} navigate · {keys.enter} insert · Tab insert · esc cancel
-                </div>
-              </div>
-            ) : null}
-            {modelMenuActive && modelOptions ? (
-              <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
-                <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Models">
-                  {modelOptions.map((m, i) => (
-                    <ChatPickerOption
-                      key={m.id}
-                      listboxId={slashListboxId}
-                      index={i}
-                      active={i === slashIdx}
-                      optionRef={activeSlashOptionRef}
-                      onHighlight={setSlashIdx}
-                      onSelect={() => {
-                        handleSelectModel(m.id);
-                        appendSystem(`Model set to ${m.id}.`);
-                        setInput("");
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      <span className="font-medium text-[var(--text-primary)]">{m.label}</span>
-                      <span className="flex-1 truncate font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">{m.id}</span>
-                    </ChatPickerOption>
-                  ))}
-                </ul>
-                <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  <ModelInventoryFeedback runtime={modelHarness} modelInventory={composerModelInventory} modelCount={composerModelOptions.length} />
-                  {keys.up}{keys.down} navigate · {keys.enter} switch · esc cancel
-                </div>
-              </div>
-            ) : skillMenuActive && skillOptions ? (
-              <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
-                <div className="flex">
-                <ul className="max-h-72 flex-1 min-w-0 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Skills">
-                  {skillOptions.map((s, i) => (
-                    <ChatPickerOption
-                      key={s.id}
-                      listboxId={slashListboxId}
-                      index={i}
-                      active={i === slashIdx}
-                      optionRef={activeSlashOptionRef}
-                      onHighlight={setSlashIdx}
-                      onSelect={() => invokeSkillOption(s)}
-                    >
-                      {renderSkillOptionContent(s)}
-                    </ChatPickerOption>
-                  ))}
-                </ul>
-                <SkillDetailPreview skill={skillOptions[slashIdx] ?? skillOptions[0] ?? null} />
-                </div>
-                <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  {keys.up}{keys.down} navigate · {keys.enter} run · Tab complete · esc cancel
-                </div>
-              </div>
-            ) : promptMenuActive && promptOptions ? (
-              <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
-                <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Prompts">
-                  {promptOptions.map((p, i) => (
-                    <ChatPickerOption
-                      key={p.id}
-                      listboxId={slashListboxId}
-                      index={i}
-                      active={i === slashIdx}
-                      optionRef={activeSlashOptionRef}
-                      onHighlight={setSlashIdx}
-                      onSelect={() => insertPrompt(p)}
-                    >
-                      <Icon name={promptIconName(p.icon)} width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                      <span className="font-medium text-[var(--text-primary)]">{p.name}</span>
-                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                        {p.description || p.id}
-                      </span>
-                    </ChatPickerOption>
-                  ))}
-                </ul>
-                <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  {keys.up}{keys.down} navigate · {keys.enter} insert · Tab complete · esc cancel
-                </div>
-              </div>
-            ) : slashSuggestions.length > 0 || skillCommandRows.length > 0 ? (
-              <div className={`cave-composer-popover absolute left-0 right-0 ${composerAutocompletePosition} overflow-hidden rounded-2xl border border-[var(--border-hairline)] bg-[var(--bg-elevated)] shadow-2xl`}>
-                <ul className="max-h-72 overflow-y-auto p-1.5" id={slashListboxId} role="listbox" aria-label="Slash commands">
-                  {slashSuggestions.length > 0 ? (
-                    <li role="presentation" className="px-3 pb-1 pt-1.5 text-[length:var(--text-sm)] font-medium text-[var(--text-muted)]">
-                      Commands
-                    </li>
-                  ) : null}
-                  {slashSuggestions.map((cmd, i) => (
-                    <ChatPickerOption
-                      key={cmd.name}
-                      listboxId={slashListboxId}
-                      index={i}
-                      active={i === slashIdx}
-                      optionRef={activeSlashOptionRef}
-                      onHighlight={setSlashIdx}
-                      onSelect={() => {
-                        completeCommand(cmd.name, Boolean(cmd.argPlaceholder));
-                        inputRef.current?.focus();
-                      }}
-                    >
-                      <Icon name="ph:terminal-window" width={15} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                      <span className="font-mono font-medium text-[var(--text-primary)]">{cmd.name}</span>
-                      <span className="flex-1 truncate text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                        {cmd.description}
-                      </span>
-                      {cmd.argPlaceholder ? (
-                        <span className="font-mono text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                          {cmd.argPlaceholder}
-                        </span>
-                      ) : null}
-                    </ChatPickerOption>
-                  ))}
-                  {skillCommandRows.length > 0 ? (
-                    <li role="presentation" className="px-3 pb-1 pt-2.5 text-[length:var(--text-sm)] font-medium text-[var(--text-muted)]">
-                      Skills
-                    </li>
-                  ) : null}
-                  {skillCommandRows.map((s, i) => (
-                    <ChatPickerOption
-                      key={`skill-${s.id}`}
-                      listboxId={slashListboxId}
-                      index={slashSuggestions.length + i}
-                      active={slashSuggestions.length + i === slashIdx}
-                      optionRef={activeSlashOptionRef}
-                      onHighlight={setSlashIdx}
-                      onSelect={() => invokeSkillOption(s)}
-                    >
-                      {renderSkillOptionContent(s)}
-                    </ChatPickerOption>
-                  ))}
-                </ul>
-                <div className="border-t border-[var(--border-hairline)] px-3 py-1.5 text-[length:var(--text-2xs)] text-[var(--text-muted)]">
-                  {keys.up}{keys.down} navigate · {keys.enter} run · Tab complete · esc cancel
-                </div>
-              </div>
-            ) : null}
-
-            <MobileChatActionStrip
-              autoSelected={autoModeSelected}
-              autoRunning={autoMissionActive}
-              busy={busy}
-              canStop={canStop}
-              canRetry={Boolean(lastFailedSend)}
-              canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
-              hasSession={Boolean(sessionId)}
-              onAuto={toggleMobileAutoMode}
-              onRetry={retryLastSend}
-              onStop={cancelSend}
-              onSummarize={summarizeSession}
-              onAttach={() => fileInputRef.current?.click()}
-              onVoice={() => void openVoiceCall()}
-            />
-
-            <div
-              className="cave-composer-panel"
-              data-access-mode={planSelected ? "read" : effectivePermissionMode}
-              onBlur={(event) => {
-                const dock = event.currentTarget.closest(".cave-composer-dock") ?? event.currentTarget;
-                const next = event.relatedTarget as Node | null;
-                // A chip's menu portals to <body> (#5958): keyboard focus
-                // moving into its rows is still the composer being used, so
-                // the phone's rest state must not hide the chip it hangs from.
-                if (next instanceof Element && next.closest(".ui-popover-portal")) return;
-                if (!dock.contains(next)) restComposerAfterPress(dock);
-              }}
-            >
-              <div className="cave-composer-edge-actions">
-                {composerOnEdge ? composerActionsMenu : null}
-                {composerOnEdge && composerModeTabs}
-                {linkedContext?.task && onOpenTask ? (
-                  <button
-                    type="button"
-                    className="cave-composer-task-tab focus-ring"
-                    onClick={() => onOpenTask(linkedContext.task!.id)}
-                    title={`Open task: ${linkedContext.task.title}`}
-                    aria-label={`Open linked task: ${linkedContext.task.title}`}
-                  >
-                    <Icon name="ph:kanban" width={12} aria-hidden />
-                    <span>Task</span>
-                  </button>
-                ) : null}
-              </div>
-              <ComposerAttachmentFeedback
-                notice={[restoreNotice, mentionNotice, attachmentNotice].filter(Boolean).join(" ") || null}
-                label={restoreNotice || mentionNotice ? "Message notice" : undefined}
-                reading={attachmentsReading}
-                checking={mentionsPending}
-                onDismiss={() => {
-                  dismissAttachmentNotice();
-                  clearDraftNotices();
-                  // Return focus after the notice is removed. The mounted composer
-                  // remains the primary destination while reading earlier output.
-                  requestAnimationFrame(() => {
-                    (inputRef.current ?? latestResponseControlRef.current)?.focus();
-                  });
-                }}
-              />
-              {attachments.length > 0 ? (
-                <div className="flex flex-wrap gap-1.5 border-b border-[var(--border-hairline)]/70 px-3 py-2">
-                  {attachments.map((attachment) => (
-                    <span
-                      key={attachment.id}
-                      className="inline-flex max-w-56 items-center gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)]/50 px-2 py-1 text-[length:var(--text-xs)] text-[var(--text-secondary)]"
-                    >
-                      {/* Staged images preview as themselves — a filename chip
-                          gave no way to tell which screenshot you picked. */}
-                      <AttachmentThumb attachment={attachment} />
-                      <span className="truncate">{attachment.name}</span>
-                      <span className="shrink-0 text-[var(--text-muted)]">{formatAttachmentBytes(attachment.size)}</span>
-                      <button
-                        type="button"
-                        onClick={() => {
-                          removeAttachment(attachment.id);
-                          announce(`Removed ${attachment.name}.`);
-                          inputRef.current?.focus();
-                        }}
-                        className="composer-attachment-remove focus-ring grid h-4 w-4 shrink-0 place-items-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)]"
-                        title={`Remove ${attachment.name}`}
-                        aria-label={`Remove ${attachment.name}`}
-                      >
-                        <Icon name="ph:x-bold" width={9} />
-                      </button>
-                    </span>
-                  ))}
-                </div>
-              ) : null}
-              {replyTarget ? (
-                <div className="cave-composer-reply flex items-center gap-2 border-b border-[var(--border-hairline)]/70 bg-[var(--bg-raised)] px-3 py-1.5">
-                  <Icon name="ph:arrow-bend-up-left" width={12} className="shrink-0 text-[var(--text-muted)]" aria-hidden />
-                  <span className="flex min-w-0 flex-1 items-baseline gap-1.5 text-[length:var(--text-xs)]">
-                    <span className="shrink-0 font-medium text-[var(--text-secondary)]">Replying to {replyTarget.author}</span>
-                    <span className="truncate text-[var(--text-muted)]">{replyTarget.snippet}</span>
-                  </span>
-                  <button
-                    type="button"
-                    onClick={() => setReplyTarget(null)}
-                    className="focus-ring grid h-4 w-4 shrink-0 place-items-center rounded text-[var(--text-muted)] hover:bg-[var(--bg-base)] hover:text-[var(--text-primary)]"
-                    title="Cancel reply"
-                    aria-label="Cancel reply"
-                  >
-                    <Icon name="ph:x-bold" width={9} aria-hidden />
-                  </button>
-                </div>
-              ) : null}
-              {legacyDraft && !input ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    setInput(legacyDraft);
-                    writeComposerDraft(composerDraftKey, "");
-                    setLegacyDraft("");
-                    announce("Previous draft restored to this chat.");
-                    inputRef.current?.focus();
-                  }}
-                >
-                  Restore previous draft
-                </Button>
-              ) : null}
-              {retiredRailDraftKey && !input && readComposerDraft(retiredRailDraftKey) ? (
-                <Button
-                  variant="ghost"
-                  size="sm"
-                  onClick={() => {
-                    const draft = readComposerDraft(retiredRailDraftKey);
-                    if (!draft || input || readComposerDraft(scopedDraftKey)) return;
-                    writeComposerDraft(scopedDraftKey, draft);
-                    setInput(draft);
-                    if (readComposerDraft(scopedDraftKey) === draft) {
-                      writeComposerDraft(retiredRailDraftKey, "");
-                    }
-                    announce("Chat panel draft restored.");
-                    inputRef.current?.focus();
-                  }}
-                >
-                  Restore Chat panel draft
-                </Button>
-              ) : null}
-              {canRestoreHomeDraft && !input && !legacyDraft ? (
-                <Button variant="ghost" size="sm" onClick={restoreHomeDraft}>
-                  Restore previous workspace draft
-                </Button>
-              ) : null}
-              <div className="cave-composer-input-wrap" role="tabpanel" id={modePanelId} aria-labelledby={`${modeTabsId}-tab-${composerMode}`}>
-              <ComposerMarkdownLayer
-                value={input}
-                textareaRef={inputRef}
-                onDecoratedChange={setComposerDecorated}
-              />
-              <textarea
-                ref={inputRef}
-                onFocus={engageComposer}
-                value={input}
-                onChange={(e) => {
-                  setInput(e.target.value);
-                  syncComposerCaret(e);
-                }}
-                onKeyDown={onComposerKey}
-                onKeyUp={syncComposerCaret}
-                onClick={syncComposerCaret}
-                onSelect={syncComposerCaret}
-                onPaste={handlePaste}
-                placeholder={
-                  replySettling
-                    ? "Saving the failed reply…"
-                    : busy
-                    ? "Streaming… (send to queue · esc to cancel)"
-                    : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
-                    : recommendedNextPath
-                      ? recommendedNextPath.prompt
-                      : `Message ${familiar.display_name}…`
-                }
-                rows={1}
-                inputMode="text"
-                enterKeyHint="send"
-                className={`cave-composer-input w-full resize-none bg-transparent px-4 pt-3 pb-2 leading-6 text-[var(--text-primary)] outline-none placeholder:text-[color-mix(in_oklch,var(--foreground)_45%,transparent)] md:text-sm${composerDecorated ? " cave-composer-input--md" : ""}`}
-                aria-label="Message"
-                aria-autocomplete="list"
-                aria-haspopup="listbox"
-                aria-expanded={menuOpen}
-                aria-controls={menuOpen ? slashListboxId : undefined}
-                aria-activedescendant={
-                  menuOpen ? `${slashListboxId}-opt-${slashIdx}` : undefined
-                }
-                {...mentionAriaOverrides}
-              />
-              </div>
-              {/* Enhance status strip (shared): streaming preview, apply/dismiss
-                  for late arrivals, one-tap revert after an in-place apply. */}
-              <EnhanceStrip
-                state={promptEnhance.state}
-                onApply={promptEnhance.apply}
-                onDismiss={promptEnhance.dismiss}
-                onRevert={promptEnhance.revert}
-                onCancel={promptEnhance.cancel}
-                onRetry={promptEnhance.retry}
-                onFocusComposer={() => inputRef.current?.focus()}
-              />
-              {queuedMessages.length > 0 ? (
-                <div className="cave-composer-queue" role="group" aria-label="Queued messages">
-                  {queuedMessages.map((message) => (
-                    <div key={message.id} className="cave-composer-queue__chip" title={message.text}>
-                      <button
-                        type="button"
-                        className="cave-composer-queue__steer focus-ring"
-                        onClick={() => steerQueuedMessage(message.id)}
-                        aria-label={busy ? "Send queued message next" : "Send queued message"}
-                        title={busy ? "Send this queued message next" : "Send queued message"}
-                      >
-                        <Icon name="ph:clock" width={12} aria-hidden />
-                        <span className="cave-composer-queue__text">
-                          {message.text.trim() || `${message.attachments.length} file${message.attachments.length === 1 ? "" : "s"}`}
-                        </span>
-                        {message.attachments.length > 0 && message.text.trim() ? (
-                          <span className="cave-composer-queue__count">📎{message.attachments.length}</span>
-                        ) : null}
-                      </button>
-                      <button
-                        type="button"
-                        className="cave-composer-queue__remove focus-ring"
-                        onClick={() => removeQueuedMessage(message.id)}
-                        aria-label="Remove queued message"
-                        title="Remove from queue"
-                      >
-                        <Icon name="ph:x" width={12} aria-hidden />
-                      </button>
-                    </div>
-                  ))}
-                </div>
-              ) : null}
-              {dictation.listening ? (
-                <div className="hc-dictation-caption">
-                  {dictation.partial || "Listening…"}
-                </div>
-              ) : null}
-              <div className="cave-composer-controls">
-                <input
-                  ref={fileInputRef}
-                  type="file"
-                  accept={CHAT_ATTACHMENT_ACCEPT}
-                  multiple
-                  hidden
-                  onChange={(e) => {
-                    // Snapshot the files and clear the input synchronously so picking the
-                    // SAME file again still fires onChange (e.g. re-attach after the CSV
-                    // or 10-attachment-cap early returns in addFiles).
-                    const files = e.currentTarget.files ? Array.from(e.currentTarget.files) : null;
-                    e.currentTarget.value = "";
-                    void addFiles(files);
-                  }}
-                />
-                <div className="cave-composer-control-row">
-                  <div className="cave-composer-utility-row">
-                    {composerOnEdge ? (
-                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                    ) : composerActionsMenu}
-                    {!composerOnEdge && composerModeTabs}
-                  </div>
-                  <div className="cave-composer-submit-row">
-                    {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? <ChatSendLater key={sessionId} sessionId={sessionId}
-                      captureMessage={() => {
-                        if (historyState !== "loaded" || !projectLaunchReady || attachmentsReading || mentionsPending) throw new Error("Load this chat and finish preparing attachments before scheduling.");
-                        if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
-                        if (!input.trim() && !attachments.length) return null;
-                        if (input.trim().startsWith("/")) throw new Error("Send commands directly. Only replies can be scheduled.");
-                        const parent = pendingBranchParent !== undefined ? pendingBranchParent : activeLeafId || null;
-                        return {
-                          familiarId: familiar.id, sessionId,
-                          prompt: buildQuotedPrompt(replyTarget, input.trim()),
-                          projectRoot: requestProjectRoot ?? undefined,
-                          attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment)),
-                          modelControls: sendSpeedControls(modelControls, chatSpeed.value, modelHarness), permissionMode: effectivePermissionMode,
-                          ...(runtimeHost ? { runtimeHost } : {}),
-                          ...(modelState?.source === "runtime-default" && !modelState.effectiveModel
-                            ? { modelOverride: "", modelOverrideScope: "next-message" as const }
-                            : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-                              ? { modelOverride: modelState.effectiveModel, modelOverrideScope: "next-message" as const } : {}),
-                          mentionedFiles: mentionedFiles.filter(p => input.includes(`@${p}`)).slice(0, MAX_FILE_MENTIONS),
-                          mentionedFilesRoot: mentionRoot ?? undefined,
-                          parentTurnId: parent === null ? null : turnsRef.current.find(turn => turn.id === parent)?.persistedTurnId ?? parent,
-                        };
-                      }}
-                      onScheduled={(scheduled) => {
-                        if (buildQuotedPrompt(replyTarget, input.trim()) !== scheduled.prompt ||
-                            JSON.stringify(stripPreviewOnlyAttachmentFieldsKeepingImages(attachments.map(({ id: _id, ...attachment }) => attachment))) !== JSON.stringify(scheduled.attachments)) return;
-                        setInput(""); clearDraft(); clearAttachments(); setMentionedFiles([]);
-                        setReplyTarget(null); setPendingBranchParent(undefined); promptEnhance.reset();
-                      }} /> : null}
-
-                    {busy && (input.trim() || attachments.length > 0) ? (
-                      <ComposerSubmitButton
-                        onClick={() => void send()}
-                        disabled={attachmentsReading || mentionsPending}
-                        title="Queue message"
-                        aria-label="Queue message"
-                      />
-                    ) : null}
-                    {busy && !replySettling ? (
-                      <CovenButton
-                        type="button"
-                        variant="destructive"
-                        className="cave-composer-stop"
-                        onClick={cancelSend}
-                        disabled={!canStop}
-                        title="Stop response (esc)"
-                        aria-label="Cancel response"
-                        aria-keyshortcuts="Escape"
-                      >
-                        esc · stop
-                      </CovenButton>
-                    ) : null}
-                    <EnhanceControl
-                      state={promptEnhance.state}
-                      onEnhance={promptEnhance.enhance}
-                      onCancel={promptEnhance.cancel}
-                      disabled={busy || !input.trim()}
-                      unavailableReason={promptEnhance.unavailableReason}
-                    />
-                    <button
-                      type="button"
-                      className="cave-composer-footer-action focus-ring"
-                      onClick={() => void openVoiceCall()}
-                      disabled={!projectLaunchReady || voiceCallPending || (busy && !sessionId)}
-                      title="Voice call"
-                      aria-label="Voice call"
-                    >
-                      <Icon name="ph:microphone" width="var(--icon-md)" aria-hidden />
-                    </button>
-                    {!busy ? (
-                      <ComposerSubmitButton
-                        onClick={() => void send()}
-                        disabled={attachmentsReading || mentionsPending || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
-                        title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
-                        aria-label={planSelected ? "Draft plan" : "Send message"}
-                        showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
-                      />
-                    ) : null}
-                  </div>
-                </div>
-              </div>
-              {/* Footer band — carries linked work and the context controls.
-                  They used to ride here for new chats ONLY, with active chats
-                  showing them in the session header; the header is a title and
-                  the verbs that act on the conversation now (cave-zfmqm), so
-                  this is their one home. That is also where they belong: you
-                  pick a project or a model at the moment you are composing, not
-                  while reading back a transcript.
-
-                  Gating this on `inlineComposer` again would silently strand an
-                  active chat with no way to change either. */}
-              <div className="cave-composer-footer-band">
-                {!offlineReadOnly ? (
-                  <div className="cave-composer-footer-band__cluster">
-                    {chatContextControls}
-                    {!composerOnEdge ? (
-                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                    ) : null}
-                  </div>
-                ) : null}
-                {linkedContextRow}
-              </div>
-            </div>
-          </div>
-        </>
-      )}
-    </footer>
+    <ChatComposerDock
+      familiar={familiar}
+      sessionId={sessionId}
+      session={session}
+      turns={turns}
+      turnsRef={turnsRef}
+      activePath={activePath}
+      activeLeafId={activeLeafId}
+      activePendingTurn={activePendingTurn}
+      lastSettledAssistantTurn={lastSettledAssistantTurn}
+      historyState={historyState}
+      historyDenied={historyDenied}
+      offlineReadOnly={offlineReadOnly}
+      flowBackedSession={flowBackedSession}
+      inlineComposer={inlineComposer}
+      busy={busy}
+      canStop={canStop}
+      replySettling={replySettling}
+      isMobile={isMobile}
+      composerOnEdge={composerOnEdge}
+      keys={keys}
+      firstUse={firstUse}
+      guidanceLabel={guidanceLabel}
+      projects={projects}
+      resolvedProjectId={resolvedProjectId ?? ""}
+      projectIdDraft={projectIdDraft}
+      setProjectIdDraft={setProjectIdDraft}
+      createProject={createProject}
+      createProjectOrThrow={createProjectOrThrow}
+      activeProjectRoot={activeProjectRoot}
+      requestProjectRoot={requestProjectRoot}
+      projectLaunchReady={projectLaunchReady}
+      setupCandidateRoot={setupCandidateRoot}
+      setupBannerDismissed={setupBannerDismissed}
+      onOpenProjectSetup={setProjectSetupRoot}
+      onDismissSetupBanner={dismissSetupBanner}
+      linkedContext={linkedContext}
+      setLinkedContext={setLinkedContext}
+      onOpenTask={onOpenTask}
+      onOpenUrl={onOpenUrl}
+      modelHarness={modelHarness}
+      modelState={modelState}
+      pendingModelOverrideState={pendingModelOverrideState}
+      composerModelValue={composerModelValue}
+      composerModelOptions={composerModelOptions}
+      composerModelInventory={composerModelInventory}
+      contextRowModel={contextRowModel}
+      modelMenuRequest={modelMenuRequest}
+      onModelMenuRequest={setModelMenuRequest}
+      promotableModel={promotableModel}
+      onPromoteModelToDefault={handlePromoteModelToDefault}
+      modelCapabilities={modelCapabilities}
+      modelControls={modelControls}
+      handleModelControlChange={handleModelControlChange}
+      handleSelectRuntime={handleSelectRuntime}
+      handleSelectModel={handleSelectModel}
+      chatSpeed={chatSpeed}
+      runtimeHost={runtimeHost}
+      composerHostValue={composerHostValue}
+      onRuntimeHostChange={setRuntimeHost}
+      composerResponseSections={composerResponseSections}
+      thinkingEffort={thinkingEffort}
+      responseSpeed={responseSpeed}
+      effectivePermissionMode={effectivePermissionMode}
+      accessProject={accessProject}
+      grantableProject={grantableProject}
+      buildReach={buildReach}
+      buildAccess={buildAccess}
+      latestPlanReady={latestPlanReady}
+      accessActionBusy={accessActionBusy}
+      grantUndo={grantUndo}
+      onSwitchToBuild={switchChatToBuild}
+      onBuildPlan={buildThisPlan}
+      grantChatProjectWrite={grantChatProjectWrite}
+      onUndoGrant={() => void undoChatGrant()}
+      onDismissGrantUndo={() => {
+        setGrantUndo(null);
+        priorChatAccessRef.current = null;
+      }}
+      onUpdateCoven={openCovenUpdate}
+      composerMode={composerMode}
+      planSelected={planSelected}
+      modeTabsId={modeTabsId}
+      modePanelId={modePanelId}
+      onComposerModeChange={(next) => {
+        taskArmedRef.current = next === "board";
+        setTaskArmed(next === "board");
+        setPlanSelected(next === "plan");
+      }}
+      input={input}
+      onInputChange={setInput}
+      inputRef={inputRef}
+      latestResponseControlRef={latestResponseControlRef}
+      composerDecorated={composerDecorated}
+      onComposerDecoratedChange={setComposerDecorated}
+      engageComposer={engageComposer}
+      restComposerAfterPress={restComposerAfterPress}
+      onComposerKey={onComposerKey}
+      onSyncComposerCaret={syncComposerCaret}
+      onPaste={handlePaste}
+      recommendedNextPath={recommendedNextPath}
+      replyTarget={replyTarget}
+      onCancelReply={() => setReplyTarget(null)}
+      pendingBranchParent={pendingBranchParent}
+      onClearScheduledSendState={() => {
+        setInput("");
+        clearDraft();
+        clearAttachments();
+        setMentionedFiles([]);
+        setReplyTarget(null);
+        setPendingBranchParent(undefined);
+        promptEnhance.reset();
+      }}
+      legacyDraft={legacyDraft}
+      composerDraftKey={composerDraftKey}
+      scopedDraftKey={scopedDraftKey}
+      retiredRailDraftKey={retiredRailDraftKey}
+      onClearLegacyDraft={() => setLegacyDraft("")}
+      canRestoreHomeDraft={canRestoreHomeDraft}
+      onRestoreHomeDraft={restoreHomeDraft}
+      attachments={attachments}
+      attachmentsReading={attachmentsReading}
+      attachmentNotice={attachmentNotice}
+      restoreNotice={restoreNotice}
+      mentionNotice={mentionNotice}
+      mentionsPending={mentionsPending}
+      mentionedFiles={mentionedFiles}
+      mentionRoot={mentionRoot}
+      onDismissAttachmentNotice={dismissAttachmentNotice}
+      onClearDraftNotices={clearDraftNotices}
+      onRemoveAttachment={removeAttachment}
+      fileInputRef={fileInputRef}
+      queuedMessages={queuedMessages}
+      steerQueuedMessage={steerQueuedMessage}
+      removeQueuedMessage={removeQueuedMessage}
+      mentionOpen={mentionOpen}
+      mentionListboxId={mentionListboxId}
+      mentionMatches={mentionMatches}
+      mentionActiveIdx={mentionActiveIdx}
+      activeMentionOptionRef={activeMentionOptionRef}
+      onHighlightMention={setMentionIdx}
+      selectMention={selectMention}
+      mentionAriaOverrides={mentionAriaOverrides}
+      menuOpen={menuOpen}
+      slashListboxId={slashListboxId}
+      slashIdx={slashIdx}
+      activeSlashOptionRef={activeSlashOptionRef}
+      onHighlightSlash={setSlashIdx}
+      modelMenuActive={modelMenuActive}
+      modelOptions={modelOptions}
+      skillMenuActive={skillMenuActive}
+      skillOptions={skillOptions}
+      promptMenuActive={promptMenuActive}
+      promptOptions={promptOptions}
+      slashSuggestions={slashSuggestions}
+      skillCommandRows={skillCommandRows}
+      onAppendSystem={appendSystem}
+      onInvokeSkillOption={invokeSkillOption}
+      onInsertPrompt={insertPrompt}
+      onCompleteCommand={completeCommand}
+      promptEnhance={promptEnhance}
+      dictation={dictation}
+      autoModeSelected={autoModeSelected}
+      autoMissionActive={autoMissionActive}
+      lastFailedSend={lastFailedSend}
+      voiceCallPending={voiceCallPending}
+      onToggleMobileAutoMode={toggleMobileAutoMode}
+      onRetryLastSend={retryLastSend}
+      onRetryHistory={retryHistory}
+      cancelSend={cancelSend}
+      onSummarizeSession={summarizeSession}
+      openVoiceCall={openVoiceCall}
+      setPromptSnippetsOpen={setPromptSnippetsOpen}
+      setSaveTemplateSeed={setSaveTemplateSeed}
+      send={send}
+      announce={announce}
+    />
   );
-
 
   return (
     <ChatLinkContext.Provider value={onOpenUrl}>
@@ -5688,156 +4986,71 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           </div>
         </div>
       ) : null}
+      <input
+        ref={fileInputRef}
+        type="file"
+        accept={CHAT_ATTACHMENT_ACCEPT}
+        multiple
+        hidden
+        onChange={(e) => {
+          const files = e.currentTarget.files ? Array.from(e.currentTarget.files) : null;
+          e.currentTarget.value = "";
+          void addFiles(files);
+        }}
+      />
       {(!inlineComposer || busy) && (
-        <header className="cave-chat-linear-header reveal-scope">
-          <div className="cave-mobile-header-identity">
-            <ChatPhoneThreadsToggle />
-            {!taskTitle && <div className="cave-mobile-header-familiar">
-                    <FamiliarIcon familiar={familiar} size="sm" />
-              <div className="min-w-0">
-                <div className="truncate text-[length:var(--text-base)] font-semibold leading-tight text-[var(--text-primary)]">{familiar.display_name}</div>
-                {/* The composer's resolved runtime and selected model, so the
-                    phone states the same facts as the composer below it rather
-                    than the familiar's config (#5954). */}
-                <div className="truncate font-mono text-[length:var(--text-2xs)] leading-tight text-[var(--text-muted)]">
-                  {runtimeDisplayName(modelHarness)}
-                  {composerModelValue ? ` · ${composerModelValue}` : ""}
-                </div>
-              </div>
-            </div>}
-            {!taskTitle && <span className={[
-              "cave-mobile-daemon-pill",
-              daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
-            ].join(" ")}>
-              <span aria-hidden />
-              {daemonRunning === false ? "offline" : "ready"}
-            </span>}
-            {!taskTitle && daemonRunning === false ? <MetaLineStartDaemon /> : null}
-            <ChatPhoneCodeRailToggle />
-            <MobileChatContextMenu
-              familiar={familiar}
-              session={session ?? null}
-              daemonRunning={daemonRunning}
-              linkedContext={linkedContext}
-              historyState={historyState}
-              projectRoot={projectRoot}
-              onOpenDebug={sessionId ? () => setDebugModalOpen(true) : undefined}
-            />
-          </div>
-          {!taskTitle && linkedContext?.task ? (
-            <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
-          ) : null}
-          <div className="cave-chat-header-row">
-            <MetaLine
-              taskTitle={taskTitle}
-              session={session ?? launchStubSession}
-              hasResponse={Boolean(activePendingTurn || lastSettledAssistantTurn)}
-              linkedContext={linkedContext}
-              checkingHistory={Boolean(sessionId && (historyState === "idle" || historyState === "loading" || historyState === "revalidating"))}
-              historyDenied={historyDenied}
-              busy={busy}
-              lifecycle={activeLifecycle}
-              pendingSince={activePendingTurn?.createdAt ?? null}
-              error={!!error}
-              daemonRunning={daemonRunning}
-              durationMs={lastSettledAssistantTurn?.durationMs}
-              usage={lastSettledAssistantTurn?.usage}
-              costUsd={lastSettledAssistantTurn?.costUsd}
-              usagePlan={usagePlan}
-              responseMetadata={displayResponseMetadata}
-              familiar={familiar}
-              projectRoot={projectRoot}
-              onSessionsChanged={onSessionsChanged}
-              generateTitle={generateTitleFromTranscript}
-              readOnly={offlineReadOnly}
-            >
-              <div className="cave-chat-header-status">
-                {sessionId !== null || turns.length > 0 ? (
-                  <ChatSessionContextRow
-                    usage={lastSettledAssistantTurn?.usage}
-                    costUsd={lastSettledAssistantTurn?.costUsd}
-                  />
-                ) : null}
-                <ProgressFamiliarContext.Provider value={familiar.id}>
-                  <RunActivityStrip
-                    activeTurn={activePendingTurn}
-                    lastTurn={lastSettledAssistantTurn}
-                    turns={turns}
-                    identityGaps={lastSettledAssistantTurn ? runtimeIdentityGaps(responseMetadataIdentity(displayResponseMetadata)) : []}
-                  />
-                </ProgressFamiliarContext.Provider>
-              </div>
-            </MetaLine>
-            <div className="cave-chat-session-actions">
-              {/* cave-zolo: lifecycle + call verbs are direct icons (the kebab
-                  no longer hides them). Voice joins the hover-reveal quick set;
-                  Archive stays always-visible (the design's "Mark done" slot,
-                  chat-revamp 1b) and flips to Unarchive on archived sessions so
-                  restore is one click too. Delete lives in the kebab with its
-                  confirm step (#5953). */}
-              {sessionId && session && !offlineReadOnly ? (
-                <VoiceCallButton
-                  familiar={familiar}
-                  voiceActive={voiceCallOpen}
-                  onOpenVoice={() => void openVoiceCall()}
-                />
-              ) : null}
-              {sessionId && session && !offlineReadOnly ? (
-                <ArchiveChatButton
-                  archived={Boolean(session.archived_at)}
-                  archiving={archiving}
-                  onSetArchived={(next) => void setChatArchived(next)}
-                />
-              ) : null}
-              {/* cave-7gr08: the header keeps only the trigger — the search
-                  itself lives in the band under the title row. */}
-              {turns.length > 0 && !findOpen ? (
-                <button
-                  type="button"
-                  className="focus-ring"
-                  title={platformizeHint("Find in conversation (⌘F)", keys)}
-                  aria-label="Find in conversation"
-                  onClick={openFind}
-                >
-                  <Icon name="ph:magnifying-glass" width={12} aria-hidden />
-                </button>
-              ) : null}
-              {sessionId && !offlineReadOnly && (
-                <SessionOverflowMenu
-                  key={sessionId}
-                  familiarId={familiar.id}
-                  projects={projects}
-                  projectId={resolvedProjectId}
-                  onProjectChange={setProjectIdDraft}
-                  onAddProject={overflowAddProject.beginAddProject}
-                  sessionId={sessionId}
-                  hasTurns={turns.length > 0}
-                  onOpenDebug={openDebug}
-                  onOpenInNewWindow={canOpenChatWindow ? () => void openSessionInNewWindow() : undefined}
-                  onOpenGuidance={firstUse.openGuide}
-                  guidanceLabel={guidanceLabel}
-                  promotableFamiliars={promotableFamiliars}
-                  onPromoteToCoven={promoteToCoven}
-                  reflecting={reflecting}
-                  onReflect={familiar.id && reflectTranscript ? () => void reflectOnThread() : undefined}
-                  deleting={deleting}
-                  onDelete={() => void deleteChat()}
-                  registerCurrentRoot={setupCandidateRoot ?? undefined}
-                  onRegisterCurrentRoot={
-                    setupCandidateRoot ? () => setProjectSetupRoot(setupCandidateRoot) : undefined
-                  }
-                />
-              )}
-              {overflowAddProject.addError ? (
-                <ProjectRootWorkspaceNotice
-                  className="cave-project-picker__error"
-                  code={overflowAddProject.addErrorCode}
-                  error={overflowAddProject.addError}
-                />
-              ) : null}
-            </div>
-          </div>
-        </header>
+        <ChatHeader
+          familiar={familiar}
+          taskTitle={taskTitle}
+          sessionId={sessionId}
+          session={session}
+          launchStubSession={launchStubSession}
+          turns={turns}
+          activePendingTurn={activePendingTurn}
+          lastSettledAssistantTurn={lastSettledAssistantTurn}
+          activeLifecycle={activeLifecycle}
+          displayResponseMetadata={displayResponseMetadata}
+          linkedContext={linkedContext}
+          historyState={historyState}
+          historyDenied={historyDenied}
+          offlineReadOnly={offlineReadOnly}
+          busy={busy}
+          error={error}
+          daemonRunning={daemonRunning}
+          usagePlan={usagePlan}
+          projectRoot={projectRoot}
+          projects={projects}
+          resolvedProjectId={resolvedProjectId}
+          setProjectIdDraft={setProjectIdDraft}
+          modelHarness={modelHarness}
+          composerModelValue={composerModelValue}
+          voiceCallOpen={voiceCallOpen}
+          onOpenVoiceCall={() => void openVoiceCall()}
+          archiving={archiving}
+          setChatArchived={setChatArchived}
+          findOpen={findOpen}
+          onOpenFind={openFind}
+          keys={keys}
+          onOpenTask={onOpenTask}
+          onSessionsChanged={onSessionsChanged}
+          generateTitleFromTranscript={generateTitleFromTranscript}
+          onOpenDebugModal={() => setDebugModalOpen(true)}
+          onOpenDebug={openDebug}
+          canOpenChatWindow={canOpenChatWindow}
+          onOpenSessionInNewWindow={() => void openSessionInNewWindow()}
+          onOpenGuidance={firstUse.openGuide}
+          guidanceLabel={guidanceLabel}
+          promotableFamiliars={promotableFamiliars}
+          promoteToCoven={promoteToCoven}
+          reflecting={reflecting}
+          reflectTranscript={reflectTranscript}
+          onReflect={() => void reflectOnThread()}
+          deleting={deleting}
+          deleteChat={deleteChat}
+          setupCandidateRoot={setupCandidateRoot}
+          onSetupCandidateRoot={setProjectSetupRoot}
+          overflowAddProject={overflowAddProject}
+        />
       )}
       {overflowAddProject.addProjectModal}
       {projectSetupRoot ? (
@@ -6186,287 +5399,141 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       </ProgressFamiliarContext.Provider>
       </ToolProjectRootContext.Provider>
 
-      {reflectError ? (
-        <div
-          role="alert"
-          className="mx-4 mb-2 flex items-center justify-between gap-2 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_40%,transparent)] bg-[color-mix(in_oklch,var(--color-warning)_18%,transparent)] px-3 py-2 text-xs text-[var(--color-warning)]"
-        >
-          <span className="flex min-w-0 items-center gap-1.5">
-            <Icon name="ph:warning-circle" width={13} className="shrink-0" aria-hidden />
-            <span className="min-w-0 truncate">{reflectError}</span>
-          </span>
-          <IconButton
-            icon="ph:x-bold"
-            size="xs"
-            onClick={() => setReflectError(null)}
-            aria-label="Dismiss reflection error"
-          />
-        </div>
-      ) : null}
-
-      {signInFailure ? (
-        <HarnessAuthTerminal failure={signInFailure} onClose={() => setSignInFailure(null)} />
-      ) : null}
-
-      {error ? (
-        <ChatErrorStrip
-          message={error}
-          accessFix={accessRefusal ? (() => {
-            // A refusal the runtime described picks its own buttons and words (#7104).
-            const refusal = accessRefusal.refusal ?? null;
-            const fromRefusal = refusal ? refusalAccessFix(refusal, { buildRunnable: buildAccess?.available !== false }) : null;
-            return {
-            actions: (fromRefusal?.actions ?? accessRefusalActions({
-              code: accessRefusal.code,
-              requested: accessRefusal.requested,
-              buildAccess: accessRefusal.ruledOut.includes("full") && buildAccess?.available !== false
-                ? { available: false, code: accessRefusal.code, message: "" }
-                : buildAccess,
-              exploreUnavailable: accessRefusal.ruledOut.includes("read"),
-              projectAccess: accessProject?.access ?? null,
-              projectPrivateState: accessProject?.privateState === true,
-              canGrant: Boolean(grantableProject && lastFailedSend),
-              fix: accessRefusal.fix,
-            })).filter((action) => action === "open-project-access" || action === "continue-without"
-              || action === "sandbox-guide" || action === "update-coven"
-              || action === "choose-runtime" || action === "open-setup" || Boolean(lastFailedSend)),
-            familiarName: familiar.display_name,
-            projectName: fromRefusal ? fromRefusal.grant?.projectName ?? null : accessProject?.name ?? null,
-            grantAccess: fromRefusal?.grant?.access ?? "write",
-            copy: refusal ? refusalCopy(refusal, familiar.display_name) : null,
-            // Retry resends the refused turn unchanged, so it can only be
-            // refused again. Runtime blockers keep Retry: it follows a runtime
-            // switch in the composer (#6419).
-            replacesRetry: Boolean(fromRefusal) || accessRefusal.code === "project_write_access_required",
-            busy: busy || accessActionBusy,
-            onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
-            onContinueWithout: refusal ? () => continueWithoutRefusal(refusal) : undefined,
-            onOpenSandboxGuide: () => openExternalGuide(CODEX_SANDBOX_GUIDE_URL),
-            onUpdateCoven: openCovenUpdate,
-            exploring: effectivePermissionMode === "read",
-            buildProjectName: accessProject?.name ?? null,
-            buildReachNote: buildReach,
-            onChooseRuntime: (from: HTMLElement) => setModelMenuRequest({ from, menu: "runtime" }),
-            onOpenSetup: openSetup,
-            onRetryExplore: () => retryWithAccess("read"),
-            onRetryBuild: () => retryWithAccess("full"),
-            // Familiar → Projects, for this chat's familiar: a split or side
-            // chat can belong to a different one from the sidebar's.
-            onOpenProjectAccess: () => openFamiliarProjects({ familiarId: familiar.id }),
-            };
-          })() : undefined}
-          code={debugError?.code}
-          localRefusal={debugError?.localRefusal}
-          errorSeq={debugError?.seq ?? 0}
-          failingTurn={
-            debugError?.turnId ? turns.find((t) => t.id === debugError.turnId) ?? null : null
-          }
-          canRetry={!!lastFailedSend && !projectRootRequired}
-          busy={busy}
-          retryPending={retryPending}
-          failedHarness={debugError?.harness}
-          currentHarness={modelHarness}
-          modelFix={modelFix ? {
-            ...modelFix,
-            state: modelFixState,
-            // Moving also changes what this familiar's new chats use.
-            changesFamiliar: modelFix.move && canonicalHarnessId(familiar.harness ?? "") !== canonicalHarnessId(modelFix.move.runtime)
-              ? familiar.display_name : null,
-            onMove: () => { if (modelFix.move) void sendWithFittingRuntime(modelFix.move); },
-            onStay: () => { if (modelFix.stay) sendWithFittingModel(modelFix.stay.model); },
-          } : undefined}
-          draftWaiting={Boolean(input.trim())}
-          onRetry={retryFromErrorCard}
-          onOpenDebug={openDebug}
-          onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
-          onOpenSetup={openSetup}
-          onChooseRuntime={(from) => setModelMenuRequest({ from, menu: "runtime" })}
-          // Settings holds a runtime's update (#7104).
-          onUpdateRuntime={leaveChatForSettings}
-          authFamiliarId={familiar.id}
-          harnessId={authRecoveryHarness(debugError?.harness, session?.harness, familiar.harness)}
-          usageLimitModel={debugError?.model ?? null}
-          modelOptions={composerModelOptions}
-          modelInventory={composerModelInventory}
-          onRetryWithModel={
-            lastFailedSend
-              ? (modelId) => retryFailedSend({ modelOverride: modelId, modelOverrideScope: "next-message" })
-              : undefined
-          }
-          onManageUsage={() => {
-            if (onOpenUrl) onOpenUrl(CLAUDE_USAGE_SETTINGS_URL);
-            else window.open(CLAUDE_USAGE_SETTINGS_URL, "_blank", "noopener,noreferrer");
-          }}
-          addProjectLabel={
-            projectAccessRoot ? `Add "${projectNameForRoot(projectAccessRoot)}" as project` : undefined
-          }
-          addingProject={addingProject}
-          onAddProject={projectAccessRoot ? handleAddProject : undefined}
-          onConfirmFolder={
-            folderConfirm && error === folderConfirm.message
-              ? () => void confirmFolderAndRetry()
-              : undefined
-          }
-          confirmingFolder={confirmingFolder}
-          onOpenProjects={
-            projectsFixNeeded
-              ? () => openFamiliarProjects({ familiarId: familiar.id })
-              : privateStateProjectRoot
-                ? () => {
-                    const root = privateStateProjectRoot;
-                    // Carry Retry’s original attachments and controls across Projects.
-                    // Preserve the existing text draft unless something newer
-                    // is typed there; attachments belong only to Retry.
-                    const failed = lastFailedSend;
-                    if (failed) {
-                      projectsRetryOwnedRef.current = true;
-                      projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
-                        failed, message: error, root,
-                        draft: { key: scopedDraftKey, text: input },
-                        route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
-                      });
-                    }
-                    const words = failed && ownWords(failed);
-                    if (words && !input.trim()) {
-                      setInput(words);
-                      writeComposerDraft(scopedDraftKey, words);
-                    }
-                    // Familiar → Projects, on this project's row. The helper
-                    // latches first, so a page that hasn't mounted still
-                    // lands there. This chat's familiar goes along: a split
-                    // or side chat can belong to a different one from the
-                    // sidebar's. The carry above is in memory, so it outlives
-                    // this chat unmounting for the visit.
-                    openFamiliarProjects({ root, familiarId: familiar.id });
-                  }
-                : undefined
-          }
-          pickProjectOptions={
-            projectRootRequired
-              ? pickableProjects
-                  .map((project) => ({
-                    id: project.id,
-                    name: `${project.name} · ${projectAccessLabel(project.access!)}`,
-                  }))
-              : undefined
-          }
-          pickProjectEmptyLabel={
-            privateStateChatFolder ? "No other project yet. Add a folder to run this chat there." : undefined
-          }
-          onPickProject={projectRootRequired ? handlePickProjectFix : undefined}
-          onRegisterProject={
-            projectRootRequired && pickableProjects.length === 0
-              ? overflowAddProject.beginAddProject
-              : undefined
-          }
-          onStopEarlierRun={
-            earlierRunSessionId && earlierRunSessionId === sessionId && earlierRunId
-              ? () => void stopEarlierRun()
-              : undefined
-          }
-          onDismiss={() => {
-            keepFocusInChat();
-            projectsRetryCarry.drop();
-            setLastFailedSend(null);
-            setError(null);
-            setDebugError(null);
-            setAccessRefusal(null);
-            setProjectAccessRoot(null);
-            setProjectsFixNeeded(false);
-            setFolderConfirm(null);
-            setPrivateStateProjectRoot(null);
-            setPrivateStateChatFolder(null);
-            setProjectRootRequired(false);
-            setEarlierRunSessionId(null);
-            setEarlierRunId(null);
-            earlierRunErrorVersionRef.current += 1;
-          }}
-        />
-      ) : null}
-
-      {!offlineReadOnly && shouldShowChatArchiveNudge({
-        taskLifecycle: linkedContext?.task?.lifecycle ?? null,
-        sessionArchived: Boolean(session?.archived_at),
-        dismissed: archiveNudgeDismissed,
-        sessionBusy: busy || autoMissionActive || voiceCallOpen || session?.status === "running",
-      }) ? (
-        <ChatArchiveNudge
-          taskTitle={linkedContext?.task?.title ?? ""}
-          onArchive={() => void setChatArchived(true)}
-          onDismiss={dismissArchiveNudge}
-          archiving={archiving}
-        />
-      ) : null}
-      {inlineComposer ? null : showDockedComposer ? composerNode : null}
-      {voiceCallOpen && sessionId && !offlineReadOnly && (
-        <VoiceCallOverlay
-          familiar={familiar}
-          sessionId={sessionId}
-          onClose={() => {
-            setVoiceCallOpen(false);
-            // Voice new-chat: a call that ended with nothing said leaves an
-            // empty pre-created conversation — discard it so the thread rail
-            // stays clean. Safe: chat/send recreates the file on demand.
-            // Target the session the overlay was auto-created FOR, captured
-            // before the async discard — not the live `sessionId` prop,
-            // which may have moved on if the user ⌘K-switched sessions while
-            // the call was still up.
-            const target = voiceAutoCreatedRef.current;
-            voiceAutoCreatedRef.current = null;
-            if (target) {
-              void discardVoiceSessionIfEmpty(target).then((deleted) => {
-                if (deleted) {
-                  onSessionsChanged?.();
-                  // Only yank the view back to compose when it's still
-                  // parked on the session we just discarded — if the user
-                  // has already switched away, leave them where they are.
-                  if (target === sessionId) {
-                    onSessionRemoved?.(target, "discarded");
-                    onVoiceSessionDiscarded?.(target);
-                  }
-                }
-              });
-            }
-          }}
-        />
-      )}
-      {promptSnippetsOpen ? (
-        <PromptSnippetsModal
-          open={promptSnippetsOpen}
-          onClose={() => setPromptSnippetsOpen(false)}
-          prompts={prompts}
-          onPick={(p) => {
-            setPromptSnippetsOpen(false);
-            insertPrompt(p);
-          }}
-        />
-      ) : null}
-      {saveTemplateSeed !== null ? (
-        <SaveTemplateModal
-          open={saveTemplateSeed !== null}
-          onClose={() => setSaveTemplateSeed(null)}
-          initialBody={saveTemplateSeed ?? ""}
-        />
-      ) : null}
-      {autoFeedbackOpen ? (
-        <AutoModeFeedbackModal
-          open={autoFeedbackOpen}
-          onClose={() => {
-            setAutoFeedbackOpen(false);
-            // The rating is the only thing still owed once a mission ends —
-            // closing settles it either way so the prompt can't resurface.
-            setAutoMission((prev) => {
-              if (!prev) return prev;
-              const settled = { ...prev, feedbackPending: false };
-              writeAutoMission(sessionId, settled, typeof window === "undefined" ? null : window.localStorage);
-              return settled;
+      <ChatErrorAndOverlays
+        familiar={familiar}
+        sessionId={sessionId}
+        session={session}
+        turns={turns}
+        offlineReadOnly={offlineReadOnly}
+        busy={busy}
+        input={input}
+        reflectError={reflectError}
+        onDismissReflectError={() => setReflectError(null)}
+        signInFailure={signInFailure}
+        onCloseSignInFailure={() => setSignInFailure(null)}
+        error={error}
+        accessRefusal={accessRefusal}
+        debugError={debugError}
+        buildAccess={buildAccess}
+        accessProject={accessProject}
+        grantableProject={grantableProject}
+        lastFailedSend={lastFailedSend}
+        accessActionBusy={accessActionBusy}
+        effectivePermissionMode={effectivePermissionMode}
+        buildReach={buildReach}
+        retryPending={retryPending}
+        projectRootRequired={projectRootRequired}
+        modelHarness={modelHarness}
+        modelFix={modelFix}
+        modelFixState={modelFixState}
+        composerModelOptions={composerModelOptions}
+        composerModelInventory={composerModelInventory}
+        projectAccessRoot={projectAccessRoot}
+        addingProject={addingProject}
+        folderConfirm={folderConfirm}
+        confirmingFolder={confirmingFolder}
+        projectsFixNeeded={projectsFixNeeded}
+        privateStateProjectRoot={privateStateProjectRoot}
+        privateStateChatFolder={privateStateChatFolder}
+        pickableProjects={pickableProjects}
+        earlierRunSessionId={earlierRunSessionId}
+        earlierRunId={earlierRunId}
+        grantChatProjectWrite={grantChatProjectWrite}
+        onContinueWithoutRefusal={continueWithoutRefusal}
+        onOpenExternalGuide={openExternalGuide}
+        onUpdateCoven={openCovenUpdate}
+        onChooseRuntime={(from) => setModelMenuRequest({ from, menu: "runtime" })}
+        onOpenSetup={openSetup}
+        onRetryWithAccess={retryWithAccess}
+        onOpenPrivateStateProjects={(root) => {
+          const failed = lastFailedSend;
+          if (failed) {
+            projectsRetryOwnedRef.current = true;
+            projectsRetryCarry.save({ familiarId: familiar.id, chatId: retryChatId }, {
+              failed, message: error ?? "", root,
+              draft: { key: scopedDraftKey, text: input },
+              route: { sessionId, familiarId: familiar.id, projectRoot: activeProjectRoot, composerDraftKey, composeId: retryChatId, runtimeHost },
             });
-          }}
-          familiarId={familiar.id}
-          mission={autoMission?.mission ?? ""}
-          outcome={autoMission?.outcome ?? null}
-        />
-      ) : null}
+          }
+          const words = failed && ownWords(failed);
+          if (words && !input.trim()) {
+            setInput(words);
+            writeComposerDraft(scopedDraftKey, words);
+          }
+          openFamiliarProjects({ root, familiarId: familiar.id });
+        }}
+        onSendWithFittingRuntime={(target) => void sendWithFittingRuntime(target)}
+        onSendWithFittingModel={sendWithFittingModel}
+        onRetryFromErrorCard={retryFromErrorCard}
+        onOpenDebug={openDebug}
+        handleUseHarnessFix={handleUseHarnessFix}
+        onLeaveChatForSettings={leaveChatForSettings}
+        retryFailedSend={retryFailedSend}
+        onOpenUrl={onOpenUrl}
+        handleAddProject={handleAddProject}
+        confirmFolderAndRetry={confirmFolderAndRetry}
+        handlePickProjectFix={handlePickProjectFix}
+        overflowAddProject={overflowAddProject}
+        onStopEarlierRun={() => void stopEarlierRun()}
+        onDismiss={() => {
+          keepFocusInChat();
+          projectsRetryCarry.drop();
+          setLastFailedSend(null);
+          setError(null);
+          setDebugError(null);
+          setAccessRefusal(null);
+          setProjectAccessRoot(null);
+          setProjectsFixNeeded(false);
+          setFolderConfirm(null);
+          setPrivateStateProjectRoot(null);
+          setPrivateStateChatFolder(null);
+          setProjectRootRequired(false);
+          setEarlierRunSessionId(null);
+          setEarlierRunId(null);
+          earlierRunErrorVersionRef.current += 1;
+        }}
+        linkedContext={linkedContext}
+        archiveNudgeDismissed={archiveNudgeDismissed}
+        autoMissionActive={autoMissionActive}
+        voiceCallOpen={voiceCallOpen}
+        archiving={archiving}
+        setChatArchived={setChatArchived}
+        dismissArchiveNudge={dismissArchiveNudge}
+        dockedComposer={inlineComposer ? null : showDockedComposer ? composerNode : null}
+        onCloseVoiceCall={() => {
+          setVoiceCallOpen(false);
+          const target = voiceAutoCreatedRef.current;
+          voiceAutoCreatedRef.current = null;
+          if (target) {
+            void discardVoiceSessionIfEmpty(target).then((deleted) => {
+              if (deleted) {
+                onSessionsChanged?.();
+                if (target === sessionId) {
+                  onSessionRemoved?.(target, "discarded");
+                  onVoiceSessionDiscarded?.(target);
+                }
+              }
+            });
+          }
+        }}
+        promptSnippetsOpen={promptSnippetsOpen}
+        prompts={prompts}
+        setPromptSnippetsOpen={setPromptSnippetsOpen}
+        insertPrompt={insertPrompt}
+        saveTemplateSeed={saveTemplateSeed}
+        setSaveTemplateSeed={setSaveTemplateSeed}
+        autoFeedbackOpen={autoFeedbackOpen}
+        autoMission={autoMission}
+        onCloseAutoFeedback={() => {
+          setAutoFeedbackOpen(false);
+          setAutoMission((prev) => {
+            if (!prev) return prev;
+            const settled = { ...prev, feedbackPending: false };
+            writeAutoMission(sessionId, settled, typeof window === "undefined" ? null : window.localStorage);
+            return settled;
+          });
+        }}
+      />
       <Modal
         open={debugModalOpen}
         onClose={() => setDebugModalOpen(false)}

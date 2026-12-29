@@ -39,6 +39,8 @@ const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[
 const chatModels = await readFile(new URL("../app/api/chat/send/chat-send-models.ts", import.meta.url), "utf8");
 const chatView = [
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),

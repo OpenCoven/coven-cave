@@ -11,6 +11,7 @@ const chatView = [
   await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const chatAttentionEvents = await readFile(new URL("../lib/chat-attention-events.ts", import.meta.url), "utf8");

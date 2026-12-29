@@ -9,7 +9,10 @@ import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
 const header = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+].join("\n");
 const css = readFileSync(
   new URL("../styles/cave-chat/session-chrome.css", import.meta.url),
   "utf8",

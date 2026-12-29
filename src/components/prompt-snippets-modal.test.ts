@@ -12,7 +12,11 @@ const modal = await readFile(new URL("./prompt-snippets-modal.tsx", import.meta.
 const saveModal = await readFile(new URL("./save-template-modal.tsx", import.meta.url), "utf8");
 const actionsMenu = await readFile(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
 const optionsMenu = await readFile(new URL("./composer-options-menu.tsx", import.meta.url), "utf8");
-const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 // ── Ordering + tag chips ─────────────────────────────────────────────────────
 assert.match(

@@ -9,7 +9,10 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./composer-enhance.tsx", import.meta.url), "utf8");
 const actionsMenu = await readFile(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
-const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const quick = await readFile(new URL("./quick-chat-controls.tsx", import.meta.url), "utf8");
 
 // ── EnhanceControl: split-button a11y ────────────────────────────────────────

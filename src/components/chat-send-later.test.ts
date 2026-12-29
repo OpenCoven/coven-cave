@@ -10,7 +10,7 @@ test('desktop send later uses a trapped modal, labelled date, and server acknowl
   assert.match(component, /\/api\/chat\/scheduled/);
   assert.match(component, /if \(!response.ok/);
   assert.match(component, /onScheduled\(attempt.current!.message\)/);
-  const chat = source('./chat-view.tsx');
+  const chat = `${source('./chat-view.tsx')}\n${source('./chat-view/chat-composer-dock.tsx')}`;
   assert.match(chat, /<ChatSendLater/);
   assert.match(chat, /buildQuotedPrompt\(replyTarget, input.trim\(\)\)/);
 });

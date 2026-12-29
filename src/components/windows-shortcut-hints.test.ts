@@ -31,7 +31,7 @@ const needsYou = await read("./needs-you-popover.tsx");
 assert.doesNotMatch(needsYou, /title=\{count > 0 \? `Needs you, \$\{count\} · ⇧⌘A` : "Needs you · ⇧⌘A"\}/, "NeedsYouPopover no longer renders ⇧⌘A verbatim");
 assert.match(needsYou, /title=\{platformizeHint\(count > 0 \? `Needs you, \$\{count\} · ⇧⌘A` : "Needs you · ⇧⌘A", keys\)\}/, "NeedsYouPopover platformizes the inbox shortcut");
 
-const chatView = await read("./chat-view.tsx");
+const chatView = `${await read("./chat-view.tsx")}\n${await read("./chat-view/chat-header.tsx")}`;
 assert.doesNotMatch(chatView, /title="Find in conversation \(⌘F\)"/, "ChatView no longer hard-codes the find hint");
 assert.match(chatView, /platformizeHint\("Find in conversation \(⌘F\)", keys\)/, "ChatView platformizes the find hint");
 
