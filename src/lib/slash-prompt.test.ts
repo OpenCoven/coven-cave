@@ -81,6 +81,7 @@ assert.match(slashCmds, /name: "\/prompts"/, "/prompts is registered");
 // by BOTH composers; the insert-not-send contract stays pinned per composer.
 const chatView = [
   await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
   await readFile(new URL("../components/chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
 ].join("\n");
 const menusHook = await readFile(new URL("./use-inline-slash-menus.ts", import.meta.url), "utf8");

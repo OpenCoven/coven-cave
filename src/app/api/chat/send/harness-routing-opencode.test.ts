@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+const route = [
+  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
+].join("\n");
 const capabilities = await readFile(new URL("./chat-send-capabilities.ts", import.meta.url), "utf8");
 
 assert.match(
@@ -57,8 +60,13 @@ assert.match(
 );
 assert.match(
   route,
-  /let openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = true;[\s\S]*?let openCodeSessionId: string \| null = null;[\s\S]*?onSession: \(nativeSessionId\) => \{[\s\S]*?openCodeSessionId = nativeSessionId;[\s\S]*?if \(!sessionId\) announceSession\(nativeSessionId\);[\s\S]*?openCodeSessionId \?\? \(openCodeNativeResumeUsed/,
-  "OpenCode preserves a native token only when this attempt actually resumed it, while event tokens remain separate from Cave's stable session id",
+  /let openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = true;[\s\S]*?let openCodeSessionId: string \| null = null;[\s\S]*?openCodeSessionId \?\? \(openCodeNativeResumeUsed/,
+  "OpenCode preserves a native token only when this attempt actually resumed it",
+);
+assert.match(
+  route,
+  /onSession: \(nativeSessionId\) => \{[\s\S]*?(?:state\.)?openCodeSessionId = nativeSessionId;[\s\S]*?if \(!(?:state\.)?sessionId\) announceSession\(nativeSessionId\);/,
+  "OpenCode event tokens remain separate from Cave's stable session id",
 );
 assert.match(
   route,
@@ -144,7 +152,7 @@ assert.match(
 );
 assert.match(
   route,
-  /onError: \(ev\) => \{[\s\S]*?openCodeModelRejected \|\|= modelRejectionInError\(ev\.message\);[\s\S]*?resumeFailed \|\|= RESUME_ERR_RE\.test\(ev\.message\);[\s\S]*?recordStdoutErrorTail\("OpenCode reported an error event", true\)/,
+  /onError: \(ev\) => \{[\s\S]*?(?:state\.)?openCodeModelRejected \|\|= modelRejectionInError\(ev\.message\);[\s\S]*?(?:state\.)?resumeFailed \|\|= (?:RESUME_ERR_RE|resumeErrRe)\.test\(ev\.message\);[\s\S]*?recordStdoutErrorTail\("OpenCode reported an error event", true\)/,
   "structured OpenCode errors retain only safe classifications while a missing native session triggers the fresh-session recovery",
 );
 assert.match(
@@ -264,7 +272,7 @@ assert.match(
 );
 assert.match(
   route,
-  /if \(openCodeStructuredProtocolQuarantined\) \{[\s\S]*?never allow later frames to create tools, results, or sessions[\s\S]*?handleOpenCodeJsonLine\(line, openCodeCompatibility\?\.schema, \{[\s\S]*?onText: \(ev\)/,
+  /if \((?:state\.)?openCodeStructuredProtocolQuarantined\) \{[\s\S]*?never allow later frames to create tools, results, or sessions[\s\S]*?handleOpenCodeJsonLine\(line, openCodeCompatibility\?\.schema, \{[\s\S]*?onText: \(ev\)/,
   "the current stream disables structured tool/session callbacks after quarantine while retaining only schema-validated text",
 );
 assert.match(

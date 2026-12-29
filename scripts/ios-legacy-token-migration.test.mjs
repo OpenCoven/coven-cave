@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Legacy raw-secret pairings never expire, so the rolling renewal never fired
 // for them and a paired device stayed on the never-expiring credential
@@ -9,7 +10,7 @@ import { readFile } from "node:fs/promises";
 // stored token has an expiry, so the branch self-disarms.
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 
 // The no-expiry branch must migrate (refresh + persist), not bail out early.
 const migration = model.match(

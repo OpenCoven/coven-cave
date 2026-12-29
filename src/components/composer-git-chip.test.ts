@@ -4,7 +4,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const chip = readFileSync(new URL("./composer-git-chip.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const summary = readFileSync(new URL("../lib/use-changes-summary.ts", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/cave-composer.css", import.meta.url), "utf8");
 const pill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");

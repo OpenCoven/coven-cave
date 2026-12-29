@@ -223,7 +223,9 @@ pub fn run() {
     }
 
     #[cfg(all(desktop, target_os = "windows"))]
-    if let Some(code) = windows_process_job::run_gated_child_if_requested() {
+    if let Some(code) = windows_process_job::run_gated_child_if_requested()
+        .or_else(windows_process_job::run_outside_job_if_requested)
+    {
         std::process::exit(code);
     }
 

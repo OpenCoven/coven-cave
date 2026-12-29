@@ -14,9 +14,14 @@ export function daemonDesktopAutoStartDecision(input: {
   firstStatus: DaemonStatusPollResult | null;
 }): DaemonDesktopAutoStartDecision {
   if (input.platform === "unknown" || input.firstStatus === null) return "wait";
-  return input.platform === "desktop" &&
+  if (input.platform !== "desktop") return "skip";
+  // No answer is not a decision: a slow launch can miss the first check while
+  // the daemon is stopped, so the start stays owed until one arrives (#7281).
+  if (input.firstStatus.kind === "unavailable") return "wait";
+  return (
     input.firstStatus.kind === "offline" &&
     input.firstStatus.targetMode === "local"
+  )
     ? "start"
     : "skip";
 }
@@ -59,14 +64,22 @@ export type DaemonAutoRestartOptions = {
  * first decision, keep watching, and relaunch a local daemon that goes offline
  * mid-session. Without `options` the coordinator is exactly the one-shot it
  * has always been.
+ *
+ * "Once" counts starts that ran. An unanswered first check, a start the server
+ * deferred and one that timed out all leave the boot start owed (#7281).
  */
 export function createDaemonDesktopAutoStartCoordinator(
-  start: () => void,
+  start: () => void | Promise<WorkspaceDaemonStartOutcome>,
   options?: DaemonAutoRestartOptions,
 ): DaemonDesktopAutoStartCoordinator {
   let platform: TauriPlatform = "unknown";
   let firstStatus: DaemonStatusPollResult | null = null;
   let consumed = false;
+  let hasRun = false;
+  // A deferred boot start left no Coven running, so it is still owed (#7281).
+  // Later polls retry it on the liveness schedule until Coven runs or a start
+  // settles.
+  let bootStartOwed = false;
   // One policy owns the schedule, the burst budget and its refill. See
   // src/lib/familiar-liveness.ts for why "N attempts then never" was wrong.
   const liveness = options
@@ -75,6 +88,12 @@ export function createDaemonDesktopAutoStartCoordinator(
         burstAttempts: DAEMON_RESTART_BACKOFF_MS.length,
       })
     : null;
+
+  const issueStart = (boot: boolean) => {
+    void Promise.resolve(start()).then((outcome) => {
+      if (boot) bootStartOwed = outcome === "deferred" && !hasRun;
+    });
+  };
 
   const reconcile = () => {
     if (consumed) return;
@@ -86,7 +105,7 @@ export function createDaemonDesktopAutoStartCoordinator(
       // so a daemon that is still absent a moment later waits out the backoff
       // rather than being started twice in a row.
       liveness?.observe("absent");
-      start();
+      issueStart(true);
     }
   };
 
@@ -109,14 +128,14 @@ export function createDaemonDesktopAutoStartCoordinator(
     // Re-read, never captured: the user can turn the preference off mid-session
     // and the very next poll must respect that. Note this is checked BEFORE the
     // policy is told anything, so a disabled preference never consumes budget.
-    if (!options.autoRestartEnabled()) return;
+    if (!bootStartOwed && !options.autoRestartEnabled()) return;
 
     // Scope note (cave-9pqt9): only `offline` + `local` reaches here, which is
     // the status service's own confirmation that nothing is running. Widening
     // this to hangs would mean issuing a stop, and stopping a daemon an external
     // supervisor owns is precisely the contention that gate exists to avoid.
     const decision = liveness.observe("absent");
-    if (decision.action === "revive") start();
+    if (decision.action === "revive") issueStart(bootStartOwed);
   };
 
   return {
@@ -125,7 +144,12 @@ export function createDaemonDesktopAutoStartCoordinator(
       reconcile();
     },
     observeStatus(status) {
-      if (firstStatus === null) firstStatus = status;
+      if (status.kind === "running") {
+        hasRun = true;
+        bootStartOwed = false;
+      }
+      // An unanswered check holds the place only until a definite answer.
+      if (firstStatus === null || firstStatus.kind === "unavailable") firstStatus = status;
       reconcile();
       considerRestart(status);
     },
@@ -163,6 +187,9 @@ const AUTOMATIC_DEFERRAL_CODES: ReadonlySet<unknown> = new Set([
   "owner_unreachable",
   "address_in_use",
   "mutation_in_flight",
+  // A start that ran out of time was cleaned up, not refused for good: a slow
+  // computer can need longer than one deadline (#7281).
+  "readiness_timeout",
   "duplicate_after_timeout",
 ]);
 
@@ -194,8 +221,8 @@ export async function runWorkspaceDaemonStart(input: {
       // These codes mean someone else holds the daemon or its mutation: an
       // unconfirmed lifecycle owner, a process already bound to its address,
       // or the mutation owner running (or settling) another start (#6298).
-      // None is ours to displace, and retrying spends revive budget on a
-      // refusal that cannot change until that owner finishes or goes away.
+      // None is ours to displace. A start that timed out joins them. Each is
+      // left to a later poll instead of being shown as a failure.
       if (input.automatic && AUTOMATIC_DEFERRAL_CODES.has(payload.code)) {
         await input.refreshStatus();
         return "deferred";

@@ -3,6 +3,7 @@ import { Icon, type IconName } from "@/lib/icon";
 import type { Familiar } from "@/lib/types";
 import { AuthedImage } from "@/components/ui/authed-image";
 import { StandardSelect, type StandardSelectOption } from "@/components/ui/select";
+import { familiarAvatarSrc } from "@/lib/familiar-orders";
 
 export type QuickChatSelectOption<T extends string> = StandardSelectOption<T>;
 
@@ -26,7 +27,7 @@ export function FamiliarMark({ familiar, size = "sm" }: { familiar: Familiar; si
   const sizeClass = size === "md" ? "h-6 w-6 text-[length:var(--text-2xs)]" : "h-5 w-5 text-[length:var(--text-2xs)]";
   return (
     <AuthedImage
-      src={familiar.avatarUrl}
+      src={familiarAvatarSrc(familiar)}
       alt=""
       className={`${sizeClass} rounded-[var(--radius-control)] object-cover`}
       fallback={

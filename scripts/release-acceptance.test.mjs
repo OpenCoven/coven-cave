@@ -552,8 +552,8 @@ test("the report names the state of every operating system", () => {
   }
 });
 
-test("the v0.5.23 train requires the shipped local Chat journey on every OS", () => {
-  for (const version of ["0.5.22", "0.5.23-rc.1", "0.5.23"]) {
+test("the approved releases require the shipped local Chat journey on every OS", () => {
+  for (const version of ["0.5.22", "0.5.23-rc.1", "0.5.23", "0.5.28"]) {
     const record = passingRecord({ candidate: { version, tag: `v${version}`, commit: COMMIT } });
     const template = blankAcceptanceRecord(version);
     assert.equal(validateAcceptanceRecord(record).ok, false);

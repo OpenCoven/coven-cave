@@ -11,7 +11,10 @@ const boardTypes = await source("lib/cave-board-types.ts");
 const boardStore = await source("lib/cave-board.ts");
 const boardCreateApi = await source("app/api/board/route.ts");
 const boardPatchApi = await source("app/api/board/[id]/route.ts");
-const boardInspector = await source("components/board-inspector.tsx");
+const boardInspector = [
+  await source("components/board-inspector.tsx"),
+  await source("components/board-inspector/board-inspector-integrations.tsx"),
+].join("\n");
 const githubTasks = await source("lib/github-tasks.ts");
 const taskGithub = await source("lib/task-github.ts");
 

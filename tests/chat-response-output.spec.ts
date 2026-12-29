@@ -587,6 +587,29 @@ test(`${surface}: reading older output preserves position until unseen content i
   await expect(live.locator(".streaming-turn-current__spinner")).toHaveCount(0);
 });
 
+// #7253: moving focus scrolls the page without a wheel or touch. Following the
+// newest text must stop then too, or it moves the control the reader reached.
+test(`${surface}: reaching an earlier link by keyboard stays there while the reply keeps arriving`, async ({ page }) => {
+  const { main, emit } = await openControlledStream(page, surface);
+  const transcript = main.locator(surface === "main" ? ".cave-chat-transcript" : ".quick-chat-thread");
+  const live = main.locator(".streaming-turn-response").last();
+  const bottomGap = () => transcript.evaluate(element => element.scrollHeight - element.clientHeight - element.scrollTop);
+  await emit({ kind: "assistant_chunk", text: "Start with the [first guide](https://example.com/guide).\n\n" + Array.from({ length: 120 }, (_, i) => `Later detail ${i + 1} fills the reply.`).join("\n\n") + "\n\n" });
+  await expect(live.getByText("Later detail 120 fills the reply.", { exact: true })).toBeVisible();
+  await expect.poll(bottomGap).toBeLessThanOrEqual(4);
+  const link = live.getByRole("link", { name: "first guide" });
+  await link.focus();
+  await expect(link).toBeInViewport();
+  await expect(main.getByRole("button", { name: "Latest", exact: true })).toBeVisible();
+  const readingPosition = await transcript.evaluate(element => element.scrollTop);
+  await emit({ kind: "assistant_chunk", text: "More text arrives below the reader.\n\n" });
+  await expect(live).toContainText("More text arrives below the reader.");
+  await transcript.evaluate(() => new Promise<void>(resolve => requestAnimationFrame(() => requestAnimationFrame(() => resolve()))));
+  expect(await transcript.evaluate(element => element.scrollTop)).toBeCloseTo(readingPosition, 0);
+  await expect(link).toBeInViewport();
+  await emit({ kind: "done", sessionId: "s-response-complete" });
+});
+
 test(`${surface}: reduced-motion streaming preserves selected settled prose as new tokens arrive`, async ({ page }) => {
   const { main, emit } = await openControlledStream(page, surface);
   await emit({ kind: "assistant_chunk", text: "This settled paragraph must keep its selection.\n\nLive text" });

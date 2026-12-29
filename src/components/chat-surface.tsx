@@ -99,6 +99,7 @@ type Props = {
   /** Roster-load failure + retry, forwarded to ChatRouter's empty state (cave-atzv). */
   familiarsError?: string | null;
   onRetryFamiliars?: () => void;
+  onStartCoven?: () => Promise<unknown>;
   onRequestNewChat?: (request?: AgentsNewChatRequest) => void;
   pendingProjectRoot: string | null;
   pendingChatAction?: PendingChatAction;
@@ -150,6 +151,7 @@ export function ChatSurface({
   familiarsLoaded,
   familiarsError,
   onRetryFamiliars,
+  onStartCoven,
   onRequestNewChat,
   pendingProjectRoot,
   pendingChatAction,
@@ -719,6 +721,7 @@ export function ChatSurface({
                   familiarsLoaded={familiarsLoaded}
                   familiarsError={familiarsError}
                   onRetryFamiliars={onRetryFamiliars}
+                  onStartCoven={onStartCoven}
                   onRequestNewChat={onRequestNewChat}
                   initialProjectsRetryRoute={readProjectsRetryRoute() === projectsRetryRoute ? projectsRetryRoute : null}
                   onSetActiveFamiliar={onSetActiveFamiliar}

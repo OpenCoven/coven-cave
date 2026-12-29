@@ -26,6 +26,7 @@ import { useUserProfile } from "@/lib/user-profile";
 import { userDisplayName } from "@/lib/user-profile-shared";
 import type { Familiar } from "@/lib/types";
 import "@/styles/profile-card.css";
+import { familiarAvatarSrc } from "@/lib/familiar-orders";
 
 // The card's data ink: the sparkline draws in the heatmap's brightest mint,
 // so the card's two charts read as one palette and text stays the only white.
@@ -210,7 +211,7 @@ export function ProfileCard({
               )
             ) : (
               <AuthedImage
-                src={vm.familiar?.avatarUrl}
+                src={familiarAvatarSrc(vm.familiar)}
                 alt={name}
                 fallback={<span className="pfc-avatar-initial" aria-hidden>{initialOf(name)}</span>}
               />
@@ -439,7 +440,7 @@ function CollaboratorsRail({ vm }: { vm: ProfileCardViewModel }) {
               >
                 <span className="pfc-collab-avatar">
                   <AuthedImage
-                    src={familiar.avatarUrl}
+                    src={familiarAvatarSrc(familiar)}
                     alt=""
                     fallback={<span className="pfc-avatar-initial" aria-hidden>{initialOf(familiar.display_name)}</span>}
                   />

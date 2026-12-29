@@ -54,6 +54,7 @@ import {
   topCollaborators,
   type BoardEntry,
 } from "@/lib/bento-dashboard";
+import { familiarAvatarSrc } from "@/lib/familiar-orders";
 
 // ─── Client-fetched data (same source APIs as the rest of the cave) ───────────
 
@@ -436,7 +437,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
       <a key={entry.id} className={`bd-board-card focus-ring-inset${dim ? " bd-board-card--dim" : ""}`} href={entry.href}>
         <span className="bd-board-card-title">{entry.title}</span>
         <span className="bd-board-card-sub">
-          {fam ? <AuthedImage className="bd-avatar-14" src={fam.avatarUrl} alt="" fallback={null} /> : null}
+          {fam ? <AuthedImage className="bd-avatar-14" src={familiarAvatarSrc(fam)} alt="" fallback={null} /> : null}
           {entry.sub}
         </span>
       </a>
@@ -616,7 +617,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                         onClick={() => selectFamiliar(f.id)}
                       >
                         <AuthedImage
-                          src={f.avatarUrl}
+                          src={familiarAvatarSrc(f)}
                           alt=""
                           fallback={<span className="bd-fam-letter" aria-hidden>{name.slice(0, 1).toLowerCase()}</span>}
                         />
@@ -793,7 +794,7 @@ export function BentoDashboard({ model: initialModel }: { model?: DashboardModel
                   aria-label={`Open profile for ${name}`}
                 >
                   <AuthedImage
-                    src={f.avatarUrl}
+                    src={familiarAvatarSrc(f)}
                     alt=""
                     fallback={<span className="bd-footer-letter" aria-hidden>{name.slice(0, 1).toLowerCase()}</span>}
                   />

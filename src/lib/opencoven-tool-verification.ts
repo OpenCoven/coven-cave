@@ -14,7 +14,7 @@ export type OpenCovenToolProbe = {
   version: string | null;
   packageName: string | null;
   packagePath: string | null;
-  error?: "lookup-failed" | "version-probe-failed" | "launcher-unreadable";
+  error?: "lookup-failed" | "version-probe-failed" | "version-probe-timeout" | "launcher-unreadable";
 };
 
 export type OpenCovenToolVerification<TId extends string = string> = {
@@ -52,6 +52,9 @@ function verificationError<TId extends string>(
   }
   if (!probe.executableVerified) {
     return `Cave found ${tool.binary}${pathDetail}, but it does not point to the ${tool.binary} entry point from ${tool.packageName}. Repair the launcher or move the intended npm bin directory ahead of it.`;
+  }
+  if (probe.error === "version-probe-timeout") {
+    return `Cave found ${tool.binary}${pathDetail}, but it took too long to report its version. Wait a moment, then choose Check tools.`;
   }
   if (!probe.version) {
     return `Cave found ${tool.binary}${pathDetail}, but its version probe could not verify the expected executable. Repair the launcher or retry after restarting Cave.`;

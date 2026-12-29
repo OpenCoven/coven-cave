@@ -57,7 +57,7 @@ assert.match(
 // The archived store is host-scoped exactly like the active one. Clearing only
 // serverSessions on a new connection leaves the previous Cave's archived rows
 // in the list, and a failed first load leaves them there (#5430).
-const hostReset = blockAfter(model, "private func resetHostScopedStateForNewConnection(");
+const hostReset = blockAfter(model, "func resetHostScopedStateForNewConnection(");
 assert.ok(hostReset, "resetHostScopedStateForNewConnection must exist");
 assert.match(
   hostReset,

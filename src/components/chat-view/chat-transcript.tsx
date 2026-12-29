@@ -859,7 +859,6 @@ export function TurnRowImpl({
     : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
-      <ResponseRunDetails metadata={turn.responseMetadata} />
       {hasCheckableAuthor({ ...turn, pending }) && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
         <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
       )}
@@ -1064,6 +1063,7 @@ export function TurnRowImpl({
                     <>
                       {transcriptContent ?? reasoningContent}
                       {supplementaryContent}
+                      <ResponseRunDetails metadata={turn.responseMetadata} />
                       {activityDetails}
                     </>
                   ) : (
@@ -1091,6 +1091,7 @@ export function TurnRowImpl({
                       reasoningContent={reasoningContent}
                       transcriptContent={transcriptContent}
                       activityDetails={activityDetails}
+                      runDetails={turn.responseMetadata}
                       supplementaryContent={supplementaryContent}
                     />
                   )

@@ -18,23 +18,33 @@ use std::process::{Child, Command};
 
 use rand::{rngs::OsRng, RngCore};
 use windows_sys::Win32::Foundation::{
-    CloseHandle, HANDLE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
+    CloseHandle, SetHandleInformation, ERROR_ACCESS_DENIED, HANDLE, HANDLE_FLAG_INHERIT,
+    INVALID_HANDLE_VALUE, WAIT_FAILED, WAIT_OBJECT_0, WAIT_TIMEOUT,
+};
+use windows_sys::Win32::System::Console::{
+    GetStdHandle, STD_ERROR_HANDLE, STD_INPUT_HANDLE, STD_OUTPUT_HANDLE,
 };
 use windows_sys::Win32::System::JobObjects::{
     AssignProcessToJobObject, CreateJobObjectW, JobObjectExtendedLimitInformation,
     SetInformationJobObject, TerminateJobObject, JOBOBJECT_EXTENDED_LIMIT_INFORMATION,
-    JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
+    JOB_OBJECT_LIMIT_BREAKAWAY_OK, JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE,
 };
 use windows_sys::Win32::System::Threading::{
     CreateEventW, OpenEventW, OpenProcess, SetEvent, WaitForMultipleObjects, WaitForSingleObject,
-    EVENT_MODIFY_STATE, INFINITE, PROCESS_SET_QUOTA, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
-    SYNCHRONIZATION_SYNCHRONIZE,
+    CREATE_BREAKAWAY_FROM_JOB, EVENT_MODIFY_STATE, INFINITE, PROCESS_SET_QUOTA,
+    PROCESS_SYNCHRONIZE, PROCESS_TERMINATE, SYNCHRONIZATION_SYNCHRONIZE,
 };
 
 /// Private argv marker for the tiny process that waits until its parent has
 /// assigned it to a Job Object before it launches the real program.
 const GATED_CHILD_SENTINEL: &str = "--coven-cave-internal-gated-child-v1";
 const GATED_CHILD_ERROR_EXIT_CODE: i32 = 125;
+
+/// Private argv marker for the launcher that starts one program outside the
+/// sidecar's job. Mirrored by `src/lib/daemon-start.ts`.
+const OUTSIDE_JOB_SENTINEL: &str = "--coven-cave-internal-outside-job-v1";
+/// Tells the sidecar which executable understands [`OUTSIDE_JOB_SENTINEL`].
+pub const OUTSIDE_JOB_LAUNCHER_ENV: &str = "COVEN_CAVE_OUTSIDE_JOB_LAUNCHER";
 const GATED_CHILD_NO_WINDOW_ENV: &str = "COVENCAVE_INTERNAL_GATED_CHILD_NO_WINDOW";
 const CREATE_NO_WINDOW: u32 = 0x08000000;
 const GATE_READY_TIMEOUT_MS: u32 = 5_000;
@@ -375,6 +385,73 @@ pub fn run_gated_child_if_requested() -> Option<i32> {
     }
 }
 
+fn parse_outside_job_request<I>(args: I) -> io::Result<Option<(OsString, Vec<OsString>)>>
+where
+    I: IntoIterator<Item = OsString>,
+{
+    let mut args = args.into_iter();
+    if args.next().as_deref() != Some(OsStr::new(OUTSIDE_JOB_SENTINEL)) {
+        return Ok(None);
+    }
+    let program = args
+        .next()
+        .filter(|value| !value.is_empty())
+        .ok_or_else(|| {
+            io::Error::new(io::ErrorKind::InvalidInput, "missing outside-job program")
+        })?;
+    Ok(Some((program, args.collect())))
+}
+
+/// Rust hands the child its own copies of the standard handles. The originals
+/// must not be inherited as well: a background service would keep Cave's
+/// output pipes open for as long as it runs.
+fn stop_inheriting_standard_handles() {
+    for stream in [STD_INPUT_HANDLE, STD_OUTPUT_HANDLE, STD_ERROR_HANDLE] {
+        let handle = unsafe { GetStdHandle(stream) };
+        if !handle.is_null() && handle != INVALID_HANDLE_VALUE {
+            unsafe { SetHandleInformation(handle, HANDLE_FLAG_INHERIT, 0) };
+        }
+    }
+}
+
+fn run_outside_job(program: OsString, arguments: Vec<OsString>) -> io::Result<i32> {
+    stop_inheriting_standard_handles();
+    let mut command = Command::new(program);
+    command
+        .args(arguments)
+        .env_remove(OUTSIDE_JOB_LAUNCHER_ENV)
+        .creation_flags(CREATE_NO_WINDOW | CREATE_BREAKAWAY_FROM_JOB);
+    let status = match command.status() {
+        // A job Cave doesn't control can forbid leaving it. Start anyway: the
+        // program then stops with that job, as it did before.
+        Err(error) if error.raw_os_error() == Some(ERROR_ACCESS_DENIED as i32) => {
+            command.creation_flags(CREATE_NO_WINDOW).status()?
+        }
+        result => result?,
+    };
+    Ok(status.code().unwrap_or(GATED_CHILD_ERROR_EXIT_CODE))
+}
+
+/// Handle the private outside-job launcher mode, if requested. The local Coven
+/// service is shared with Chat and the terminal, so closing Cave must not stop
+/// it (#7281). Call this before Tauri initializes, like
+/// [`run_gated_child_if_requested`].
+pub fn run_outside_job_if_requested() -> Option<i32> {
+    match parse_outside_job_request(std::env::args_os().skip(1)) {
+        Ok(None) => None,
+        Ok(Some((program, arguments))) => {
+            Some(run_outside_job(program, arguments).unwrap_or_else(|error| {
+                eprintln!("[cave] outside-job launcher failed: {error}");
+                GATED_CHILD_ERROR_EXIT_CODE
+            }))
+        }
+        Err(error) => {
+            eprintln!("[cave] invalid outside-job launcher request: {error}");
+            Some(GATED_CHILD_ERROR_EXIT_CODE)
+        }
+    }
+}
+
 #[derive(Debug)]
 pub struct ProcessJob {
     handle: HANDLE,
@@ -387,13 +464,23 @@ unsafe impl Sync for ProcessJob {}
 
 impl ProcessJob {
     pub fn new() -> io::Result<Self> {
+        Self::with_limits(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE)
+    }
+
+    /// The sidecar's job. A process leaves it only by asking to with
+    /// `CREATE_BREAKAWAY_FROM_JOB`; everything else still ends with the job.
+    pub fn new_for_sidecar() -> io::Result<Self> {
+        Self::with_limits(JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE | JOB_OBJECT_LIMIT_BREAKAWAY_OK)
+    }
+
+    fn with_limits(limit_flags: u32) -> io::Result<Self> {
         let handle = unsafe { CreateJobObjectW(std::ptr::null(), std::ptr::null()) };
         if handle.is_null() {
             return Err(io::Error::last_os_error());
         }
 
         let mut limits: JOBOBJECT_EXTENDED_LIMIT_INFORMATION = unsafe { zeroed() };
-        limits.BasicLimitInformation.LimitFlags = JOB_OBJECT_LIMIT_KILL_ON_JOB_CLOSE;
+        limits.BasicLimitInformation.LimitFlags = limit_flags;
         let configured = unsafe {
             SetInformationJobObject(
                 handle,
@@ -610,5 +697,170 @@ mod tests {
             wait_for_pid_exit(descendant_pid, Duration::from_secs(3)),
             "descendant process exits when the job handle closes",
         );
+    }
+}
+
+/// Uses the real app executable and Node, so it needs
+/// `COVEN_STARTUP_DIALOG_TEST_EXE`, like the startup-dialog test.
+#[cfg(test)]
+mod outside_job_tests {
+    use super::{parse_outside_job_request, ProcessJob, OUTSIDE_JOB_SENTINEL};
+    use std::ffi::OsString;
+    use std::io::{BufRead, BufReader, Write};
+    use std::os::windows::process::CommandExt;
+    use std::process::{Command, Stdio};
+    use std::sync::mpsc;
+    use std::thread;
+    use std::time::Duration;
+    use windows_sys::Win32::Foundation::{CloseHandle, WAIT_OBJECT_0};
+    use windows_sys::Win32::System::Threading::{
+        OpenProcess, TerminateProcess, WaitForSingleObject, PROCESS_SYNCHRONIZE, PROCESS_TERMINATE,
+    };
+
+    /// Stands in for the sidecar. It starts an ordinary tool, whose own child
+    /// Node's private job would let go, and a background service through
+    /// Cave's launcher, the way `coven daemon start` leaves one behind.
+    const SIDECAR: &str = r#"
+        const { spawn } = require("node:child_process");
+        const ping = process.env.SystemRoot + "\\System32\\ping.exe";
+        const first = (child, name) => {
+          let text = "";
+          child.stdout.on("data", (chunk) => {
+            text += chunk;
+            if (text.includes("\n")) { console.log(name + " " + text.trim()); text = ""; }
+          });
+        };
+        process.stdin.once("data", () => {
+          first(spawn("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command",
+            `$p=Start-Process '${ping}' -ArgumentList '-n','60','127.0.0.1' -WindowStyle Hidden -PassThru; [Console]::Out.WriteLine($p.Id); Wait-Process -Id $p.Id`,
+          ], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true }), "tool");
+          const service = spawn(process.env.TEST_LAUNCHER, [process.env.TEST_SENTINEL, process.execPath, "-e",
+            `const c = require("node:child_process").spawn(${JSON.stringify(ping)}, ["-n", "60", "127.0.0.1"], { detached: true, stdio: "ignore", windowsHide: true });
+             console.log(c.pid); c.unref(); process.exitCode = 7;`,
+          ], { stdio: ["ignore", "pipe", "inherit"], windowsHide: true });
+          first(service, "service");
+          service.on("close", (code) => console.log("closed " + code));
+        });
+    "#;
+
+    struct Started {
+        tool: u32,
+        service: u32,
+        launcher_exit: u32,
+    }
+
+    fn start_under(job: &ProcessJob) -> Started {
+        let launcher = std::env::var_os("COVEN_STARTUP_DIALOG_TEST_EXE")
+            .expect("build the native app and set COVEN_STARTUP_DIALOG_TEST_EXE");
+        let mut sidecar = Command::new("node.exe")
+            .args(["-e", SIDECAR])
+            .env("TEST_LAUNCHER", launcher)
+            .env("TEST_SENTINEL", OUTSIDE_JOB_SENTINEL)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .creation_flags(0x08000000)
+            .spawn()
+            .expect("spawn sidecar fixture");
+        job.assign_child(&sidecar).expect("own the sidecar fixture");
+        writeln!(sidecar.stdin.as_mut().expect("fixture stdin")).expect("release fixture");
+
+        let stdout = sidecar.stdout.take().expect("fixture stdout");
+        let (send, receive) = mpsc::channel();
+        thread::spawn(move || {
+            for line in BufReader::new(stdout).lines().map_while(Result::ok) {
+                if send.send(line).is_err() {
+                    break;
+                }
+            }
+            // Keep the pipe and process handles until the fixture is gone.
+            drop(sidecar);
+        });
+        let (mut tool, mut service, mut launcher_exit) = (None, None, None);
+        while tool.is_none() || service.is_none() || launcher_exit.is_none() {
+            // "closed" arrives only once nothing holds the launcher's output,
+            // so an inherited handle shows up here as a timeout.
+            let line = receive
+                .recv_timeout(Duration::from_secs(30))
+                .expect("fixture reports both processes and the launcher's end");
+            let (name, value) = line.split_once(' ').expect("named fixture line");
+            let value = Some(value.trim().parse::<u32>().expect("numeric fixture value"));
+            match name {
+                "tool" => tool = value,
+                "service" => service = value,
+                "closed" => launcher_exit = value,
+                _ => panic!("unexpected fixture line: {line}"),
+            }
+        }
+        Started {
+            tool: tool.unwrap(),
+            service: service.unwrap(),
+            launcher_exit: launcher_exit.unwrap(),
+        }
+    }
+
+    fn exits_within(pid: u32, timeout: Duration) -> bool {
+        let process = unsafe { OpenProcess(PROCESS_SYNCHRONIZE, 0, pid) };
+        if process.is_null() {
+            return true;
+        }
+        let result = unsafe { WaitForSingleObject(process, timeout.as_millis() as u32) };
+        unsafe { CloseHandle(process) };
+        result == WAIT_OBJECT_0
+    }
+
+    fn stop(pid: u32) {
+        let process = unsafe { OpenProcess(PROCESS_TERMINATE, 0, pid) };
+        if !process.is_null() {
+            unsafe {
+                TerminateProcess(process, 1);
+                CloseHandle(process);
+            }
+        }
+    }
+
+    #[test]
+    fn only_the_service_outlives_the_sidecar_job() {
+        let job = ProcessJob::new_for_sidecar().expect("create sidecar job");
+        let started = start_under(&job);
+        assert_eq!(
+            started.launcher_exit, 7,
+            "the launcher passes on the exit code"
+        );
+        assert!(!exits_within(started.tool, Duration::ZERO));
+        assert!(!exits_within(started.service, Duration::ZERO));
+
+        drop(job);
+        let tool_ended = exits_within(started.tool, Duration::from_secs(3));
+        let service_ended = exits_within(started.service, Duration::from_secs(2));
+        stop(started.service);
+        assert!(tool_ended, "an ordinary descendant still ends with the job");
+        assert!(
+            !service_ended,
+            "the service keeps running after the job closes"
+        );
+    }
+
+    #[test]
+    fn a_job_that_forbids_leaving_still_starts_the_service() {
+        let job = ProcessJob::new().expect("create a job nothing may leave");
+        let started = start_under(&job);
+        assert_eq!(started.launcher_exit, 7);
+        assert!(!exits_within(started.service, Duration::ZERO));
+        drop(job);
+        assert!(exits_within(started.service, Duration::from_secs(3)));
+    }
+
+    #[test]
+    fn launcher_parser_needs_a_program_and_ignores_ordinary_arguments() {
+        let parse = |args: &[&str]| parse_outside_job_request(args.iter().map(OsString::from));
+        assert!(parse(&["ordinary"])
+            .expect("ordinary invocation parses")
+            .is_none());
+        assert!(parse(&[OUTSIDE_JOB_SENTINEL]).is_err());
+        let (program, arguments) = parse(&[OUTSIDE_JOB_SENTINEL, r"C:\a b\coven.exe", "daemon"])
+            .expect("request parses")
+            .expect("request is recognised");
+        assert_eq!(program, r"C:\a b\coven.exe");
+        assert_eq!(arguments, ["daemon"]);
     }
 }

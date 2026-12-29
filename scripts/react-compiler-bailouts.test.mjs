@@ -18,13 +18,23 @@ const ZERO_BAILOUT_FILES = [
   "src/components/chat-list.tsx",
   "src/components/first-use-provider.tsx",
   "src/components/board-inspector.tsx",
+  "src/components/board-inspector/board-inspector-integrations.tsx",
+  "src/components/board-inspector/board-inspector-sections.tsx",
+  "src/components/board-inspector/board-inspector-enhance.tsx",
   "src/components/github-view.tsx",
+  "src/components/github-view/github-profile-popover.tsx",
+  "src/components/github-view/github-item-actions.tsx",
+  "src/components/github-view/github-comments-checks.tsx",
+  "src/components/github-view/github-item-detail.tsx",
   "src/components/group-chat-view.tsx",
   "src/components/workspace.tsx",
   "src/components/chat-view.tsx",
   "src/components/chat-view/chat-view-meta-line.tsx",
   "src/components/chat-view/chat-view-activity.tsx",
   "src/components/chat-view/chat-transcript.tsx",
+  "src/components/chat-view/chat-header.tsx",
+  "src/components/chat-view/chat-composer-dock.tsx",
+  "src/components/chat-view/chat-overlays.tsx",
 ];
 
 const NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES = [

@@ -12,6 +12,7 @@ import { deriveAnalyticsInsight } from "@/lib/familiar-analytics-insight";
 import type { ContractReport, FamiliarProperty } from "@/lib/familiar-contract";
 import type { SelfHealRequest } from "@/lib/familiar-heal-requests";
 import type { ThreadConfidence } from "@/lib/thread-confidence";
+import { familiarAvatarSrc } from "@/lib/familiar-orders";
 
 /**
  * A dock action row — the prioritized "do this next" list. Derived upstream
@@ -272,7 +273,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
         </CovenButton>
         <AuthedImage
           className="fa-rail-avatar"
-          src={model.familiar?.avatarUrl}
+          src={familiarAvatarSrc(model.familiar)}
           alt={familiarName}
           fallback={<span className="fa-rail-avatar" aria-hidden>{avatarFallback}</span>}
         />
@@ -367,7 +368,7 @@ export const FamiliarAnalyticsDock = memo(function FamiliarAnalyticsDock({
           <span className="fa-identity__portrait">
             <AuthedImage
               className="fa-identity__avatar"
-              src={model.familiar?.avatarUrl}
+              src={familiarAvatarSrc(model.familiar)}
               alt={familiarName}
               fallback={<span className="fa-identity__avatar" aria-hidden>{avatarFallback}</span>}
             />

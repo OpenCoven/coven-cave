@@ -32,6 +32,7 @@ import {
   type RetroApiResponse,
   type SessionsResponse,
 } from "./familiar-report-data.ts";
+import { familiarAvatarSrc } from "@/lib/familiar-orders";
 
 export type FamiliarGrowthInitialData = {
   familiars: Familiar[];
@@ -244,7 +245,7 @@ export function FamiliarGrowthView({
             leading: (
               <AuthedImage
                 className="retro-avatar growth-picker__option-avatar"
-                src={familiar.avatarUrl}
+                src={familiarAvatarSrc(familiar)}
                 alt=""
                 fallback={
                   <span className="retro-avatar growth-picker__option-avatar">
@@ -338,7 +339,7 @@ export function FamiliarGrowthView({
                     <span className="growth-picker__value">
                       <AuthedImage
                         className="retro-avatar growth-picker__avatar"
-                        src={selected.familiar.avatarUrl}
+                        src={familiarAvatarSrc(selected.familiar)}
                         alt=""
                         fallback={
                           <span className="retro-avatar growth-picker__avatar">

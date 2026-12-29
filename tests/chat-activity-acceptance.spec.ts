@@ -678,3 +678,134 @@ for (const [capability, capabilityLabel] of [["unknown", "not verified on this p
     await verify();
   });
 }
+
+// golden-16 (#6069), desktop navigation row: leave a chat while a tool runs,
+// read another chat, return, finish, reload. Guards the four named failures:
+// blank transcript, stuck generation, repeated tool dispatch, lost position.
+test("leaving a running chat and returning keeps its transcript, one send, its reading place and a settled turn", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { main, metadata, complete } = await setup(page, true);
+  const session = (id: string, title: string) => ({ id, title, status: "completed", origin: "chat", project_root: project.root, harness: "hermes", familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO });
+  const history = Array.from({ length: 40 }, (_, i) => `Earlier paragraph ${i + 1} of the saved answer.`).join("\n\n");
+  let done = false;
+  const live = Array.from({ length: 60 }, (_, i) => `Live comparison line ${i + 1}.`).join("\n\n");
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [session("activity-5765", "Activity acceptance"), session("other-chat", "Another saved chat")] } }));
+  await page.route("**/api/chat/conversation/**", (route) => {
+    const other = new URL(route.request().url()).pathname.includes("other-chat");
+    const turns = other
+      ? [{ id: "other-q", parentId: null, role: "user", text: "Other question", createdAt: ISO }, { id: "other-a", parentId: "other-q", role: "assistant", text: "The other chat's saved answer.", createdAt: ISO, lifecycle: "complete" }]
+      : [{ id: "request", parentId: null, role: "user", text: "Compare the files", createdAt: ISO }, { id: "answer", parentId: "request", role: "assistant", text: history, createdAt: ISO, lifecycle: "complete" },
+        ...(done ? [{ id: "live-q", parentId: "answer", role: "user", text: "Compare again", createdAt: ISO }, { id: "live-a", parentId: "live-q", role: "assistant", text: `${live}\n\n${ANSWER}`, createdAt: ISO, lifecycle: "complete", responseMetadata: metadata,
+          tools: [{ id: "nav-read", name: "Read", status: "ok", input: '{"file_path":"/tmp/nav"}', output: "Nav result", textOffset: 0, activity: activity("nav-read", "ok", 1) }] }] : [])];
+    return route.fulfill({ json: { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: turns.at(-1)!.id, turns } } });
+  });
+  await page.reload();
+  await expect(main.getByText("Earlier paragraph 40 of the saved answer.", { exact: true })).toBeVisible({ timeout: 45_000 });
+  const row = (title: string) => page.locator(".workspace-sidebar .cnav__thread:visible").filter({ hasText: title }).first().locator(".cnav__thread-main");
+  const sends = () => page.evaluate(() => (window as unknown as { activitySendCount: number }).activitySendCount);
+
+  await main.getByRole("textbox", { name: "Message", exact: true }).fill("Compare again");
+  await main.getByRole("button", { name: "Send message", exact: true }).click();
+  await emit(page, { kind: "response_metadata", responseMetadata: metadata });
+  await emit(page, { kind: "tool_use", id: "nav-read", name: "Read", input: '{"file_path":"/tmp/nav"}', textOffset: 0, status: "running", activity: activity("nav-read", "running", 1) });
+  await emit(page, { kind: "assistant_chunk", text: `${live}\n\n` });
+  await expect(main.getByText("Live comparison line 60.", { exact: true })).toBeVisible();
+  await expect(main.locator('.cave-tool-block')).toHaveCount(1);
+
+  // Read back from the tail, then record the place.
+  const transcript = main.locator(".cave-chat-transcript");
+  await transcript.hover();
+  await page.mouse.wheel(0, -900);
+  const anchor = async () => transcript.evaluate((node) => {
+    const top = node.getBoundingClientRect().top;
+    const p = [...node.querySelectorAll("p")].find((el) => el.getBoundingClientRect().top >= top);
+    return { text: p?.textContent ?? null, offset: p ? Math.round(p.getBoundingClientRect().top - top) : null, scrollTop: Math.round(node.scrollTop), gap: Math.round(node.scrollHeight - node.clientHeight - node.scrollTop) };
+  });
+  await expect.poll(async () => (await anchor()).gap).toBeGreaterThan(300);
+  await page.waitForTimeout(400);
+  const before = await anchor();
+
+  await row("Another saved chat").click();
+  await expect(main.getByText("The other chat's saved answer.", { exact: true })).toBeVisible();
+  await expect(main.getByText("Live comparison line 60.", { exact: true })).toHaveCount(0);
+
+  await row("Activity acceptance").click();
+  await expect(main.getByText("Live comparison line 1.", { exact: true })).toHaveCount(1);
+  await expect(main.getByText("Earlier paragraph 1 of the saved answer.", { exact: true })).toHaveCount(1);
+  await expect(main.locator('.cave-tool-block')).toHaveCount(1);
+  await page.waitForTimeout(600);
+  const after = await anchor();
+  await info.attach("reading-place", { body: JSON.stringify({ before, after }, null, 2), contentType: "application/json" });
+  expect(await sends()).toBe(1);
+  // Nothing arrived while away, so the way back down doesn't claim it did.
+  await expect(main.getByRole("button", { name: "Latest", exact: true })).toBeVisible();
+
+  await emit(page, { kind: "tool_use", id: "nav-read", name: "Read", input: '{"file_path":"/tmp/nav"}', output: "Nav result", textOffset: 0, status: "ok", activity: activity("nav-read", "ok", 1) });
+  await emit(page, { kind: "assistant_chunk", text: ANSWER });
+  done = true; complete();
+  await emit(page, { kind: "done", sessionId: "activity-5765", responseMetadata: metadata });
+  await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(1);
+  await expect(main.getByRole("button", { name: /^Stop/ })).toHaveCount(0);
+  await expect(main.locator('.cave-tool-block')).toHaveCount(1);
+  expect(await sends()).toBe(1);
+  await page.reload();
+  await expect(main.getByText(ANSWER, { exact: true })).toHaveCount(1, { timeout: 45_000 });
+  await expect(main.locator('.cave-tool-block')).toHaveCount(1);
+  await expect(main.getByRole("button", { name: /^Stop/ })).toHaveCount(0);
+  // Checked last so a lost place never hides the other three results.
+  expect({ text: after.text, near: Math.abs((after.offset ?? 9999) - (before.offset ?? 0)) <= 4 }).toEqual({ text: before.text, near: true });
+});
+
+// #6069: the place belongs to each chat. The bottom is a place too: a chat left
+// there opens at its newest message, and pressing Latest gives the place up.
+test("a chat left at the bottom opens at the bottom, and Latest forgets the reading place", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const { main } = await setup(page, true);
+  const session = (id: string, title: string) => ({ id, title, status: "completed", origin: "chat", project_root: project.root, harness: "hermes", familiarId: "nova", exit_code: 0, archived_at: null, created_at: ISO, updated_at: ISO });
+  const lines = (name: string) => Array.from({ length: 60 }, (_, i) => `${name} line ${i + 1}.`).join("\n\n");
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [session("activity-5765", "Activity acceptance"), session("other-chat", "Another saved chat")] } }));
+  await page.route("**/api/chat/conversation/**", (route) => {
+    const name = new URL(route.request().url()).pathname.includes("other-chat") ? "Other" : "First";
+    const turns = [{ id: `${name}-q`, parentId: null, role: "user", text: "Question", createdAt: ISO }, { id: `${name}-a`, parentId: `${name}-q`, role: "assistant", text: lines(name), createdAt: ISO, lifecycle: "complete" }];
+    return route.fulfill({ json: { ok: true, context: { task: null, github: [] }, conversation: { familiarId: "nova", activeLeafId: turns[1].id, turns } } });
+  });
+  await page.reload();
+  const row = (title: string) => page.locator(".workspace-sidebar .cnav__thread:visible").filter({ hasText: title }).first().locator(".cnav__thread-main");
+  const transcript = main.locator(".cave-chat-transcript");
+  const gap = () => transcript.evaluate((node) => Math.round(node.scrollHeight - node.clientHeight - node.scrollTop));
+  const latest = main.getByRole("button", { name: "Latest", exact: true });
+  await expect(main.getByText("First line 60.", { exact: true })).toBeVisible({ timeout: 45_000 });
+  await expect.poll(gap).toBeLessThanOrEqual(4);
+
+  // Scrolled up in the first chat; the other chat still opens at its bottom.
+  await transcript.hover();
+  await page.mouse.wheel(0, -700);
+  await expect.poll(gap).toBeGreaterThan(300);
+  const left = await gap();
+  await row("Another saved chat").click();
+  await expect(main.getByText("Other line 60.", { exact: true })).toBeVisible();
+  await expect.poll(gap).toBeLessThanOrEqual(4);
+  await expect(latest).toHaveCount(0);
+
+  await row("Activity acceptance").click();
+  await expect(main.getByText("First line 1.", { exact: true })).toHaveCount(1);
+  await expect.poll(async () => Math.abs((await gap()) - left)).toBeLessThanOrEqual(4);
+  // The restored page scrolls freely, and a second visit keeps the newer place.
+  await transcript.hover();
+  await page.mouse.wheel(0, -300);
+  await expect.poll(async () => Math.abs((await gap()) - left - 300)).toBeLessThanOrEqual(4);
+  await row("Another saved chat").click();
+  await expect(main.getByText("Other line 60.", { exact: true })).toBeVisible();
+  await row("Activity acceptance").click();
+  await expect(main.getByText("First line 1.", { exact: true })).toHaveCount(1);
+  await expect.poll(async () => Math.abs((await gap()) - left - 300)).toBeLessThanOrEqual(4);
+
+  await latest.click();
+  await expect.poll(gap).toBeLessThanOrEqual(4);
+  await row("Another saved chat").click();
+  await expect(main.getByText("Other line 60.", { exact: true })).toBeVisible();
+  await row("Activity acceptance").click();
+  await expect(main.getByText("First line 60.", { exact: true })).toBeVisible();
+  await expect.poll(gap).toBeLessThanOrEqual(4);
+  await expect(latest).toHaveCount(0);
+});

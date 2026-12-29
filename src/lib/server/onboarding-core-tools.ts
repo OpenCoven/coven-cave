@@ -64,7 +64,7 @@ function managedNodeReadiness(
 export async function inspectOnboardingCoreTools(): Promise<OnboardingCoreToolsInspection> {
   const [runtime, tools] = await Promise.all([
     probeManagedNodeToolchain(),
-    openCovenToolReadinessStatuses(),
+    openCovenToolReadinessStatuses({ patient: true }),
   ]);
   const core = tools.find((tool) => tool.id === "coven-cli");
   const coreToolsReady =
@@ -76,7 +76,7 @@ export async function inspectOnboardingCoreTools(): Promise<OnboardingCoreToolsI
     ? "ready"
     : !core?.installed
       ? "missing"
-      : !core.compatible
+      : !core.compatible && core.discoveryError !== "version-probe-timeout"
         ? "incompatible"
         : "unusable";
   return {

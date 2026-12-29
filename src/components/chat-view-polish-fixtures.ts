@@ -13,6 +13,11 @@ export const source = [
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
 ].join("\n");
 export const toolRunDisclosureSource = readFileSync(
   new URL("./chat-tool-run-disclosure.ts", import.meta.url),

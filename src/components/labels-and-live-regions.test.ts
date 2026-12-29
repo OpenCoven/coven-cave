@@ -8,7 +8,7 @@ function read(file: string) {
 
 // 1. chat-view.tsx textarea has an accessible name.
 {
-  const src = read("chat-view.tsx");
+  const src = `${read("chat-view.tsx")}\n${read("chat-view/chat-composer-dock.tsx")}`;
   assert.match(
     src,
     /<textarea[\s\S]*?aria-label="[^"]+"/,

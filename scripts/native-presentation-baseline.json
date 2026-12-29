@@ -11,8 +11,10 @@
       "button  focus-ring-inset rituals-overview__need-main": 3
     },
     "src/components/board-inspector.tsx": {
-      "button  [align-items:center]! [background:transparent]! [border:0]! [color:var(--text-primary)]! [cursor:pointer]! [display:inline-flex]! [flex:1]! [gap:6px]! [min-width:0]! [padding:0]! [text-align:left]! board-github-attachment-open": 2,
       "button  board-drawer-chat-cta": 2
+    },
+    "src/components/board-inspector/board-inspector-integrations.tsx": {
+      "button  [align-items:center]! [background:transparent]! [border:0]! [color:var(--text-primary)]! [cursor:pointer]! [display:inline-flex]! [flex:1]! [gap:6px]! [min-width:0]! [padding:0]! [text-align:left]! board-github-attachment-open": 2
     },
     "src/components/bottom-terminal.tsx": {
       "button  focus-ring grid h-5 hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] place-items-center rounded text-[var(--text-muted)] w-5": 3
@@ -95,9 +97,13 @@
     "src/components/github-pr-reader.tsx": {
       "button  focus-ring pr-reader__external": 2
     },
-    "src/components/github-view.tsx": {
-      "button  gh-action-popover-item": 2,
-      "button  gh-check-logs": 2,
+    "src/components/github-view/github-comments-checks.tsx": {
+      "button  gh-check-logs": 2
+    },
+    "src/components/github-view/github-item-actions.tsx": {
+      "button  gh-action-popover-item": 2
+    },
+    "src/components/github-view/github-profile-popover.tsx": {
       "button  gh-profile-link": 2
     },
     "src/components/grimoire-launcher.tsx": {

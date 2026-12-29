@@ -46,6 +46,8 @@ import { readFile } from "node:fs/promises";
 {
   const source = [
     await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
     await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
     await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   ].join("\n");
@@ -98,6 +100,8 @@ import { readFile } from "node:fs/promises";
 {
   const source = [
     await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+    await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
     await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
     await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   ].join("\n");

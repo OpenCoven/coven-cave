@@ -6,6 +6,8 @@ import { toolInputAsDiff } from "../lib/tool-input-diff.ts";
 
 const source = [
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
