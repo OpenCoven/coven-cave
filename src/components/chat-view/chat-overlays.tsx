@@ -111,7 +111,7 @@ export interface ChatErrorAndOverlaysProps {
   pickableProjects: CaveProject[];
   earlierRunSessionId: string | null;
   earlierRunId: string | null;
-  onGrantWriteAndRetry: (target: AccessGrantTarget | null) => void;
+  grantChatProjectWrite: (retry: boolean, target?: AccessGrantTarget | null) => Promise<void>;
   onContinueWithoutRefusal: (refusal: TurnRefusal) => void;
   onOpenExternalGuide: (url: string) => void;
   onUpdateCoven: () => void;
@@ -123,11 +123,11 @@ export interface ChatErrorAndOverlaysProps {
   onSendWithFittingModel: (model: string) => void;
   onRetryFromErrorCard: () => void;
   onOpenDebug: () => void;
-  onUseHarnessFix: (runtime: string) => void;
+  handleUseHarnessFix: (runtime: string) => void;
   onLeaveChatForSettings: (href: string) => void;
-  onRetryWithModel: (options: Partial<ChatSendOptions>) => void;
+  retryFailedSend: (options: Partial<ChatSendOptions>) => void;
   onOpenUrl?: (url: string) => void;
-  onAddProject: () => void;
+  handleAddProject: () => void;
   confirmFolderAndRetry: () => Promise<void>;
   handlePickProjectFix: (projectId: string) => void;
   overflowAddProject: { beginAddProject: () => void };
@@ -146,10 +146,10 @@ export interface ChatErrorAndOverlaysProps {
   onCloseVoiceCall: () => void;
   promptSnippetsOpen: boolean;
   prompts: PromptOption[];
-  onClosePromptSnippets: () => void;
-  onPickPromptSnippet: (prompt: PromptOption) => void;
+  setPromptSnippetsOpen: (open: boolean) => void;
+  insertPrompt: (prompt: PromptOption) => void;
   saveTemplateSeed: string | null;
-  onCloseSaveTemplate: () => void;
+  setSaveTemplateSeed: (seed: string | null) => void;
   autoFeedbackOpen: boolean;
   autoMission: AutoMissionRecord | null;
   onCloseAutoFeedback: () => void;
@@ -194,7 +194,7 @@ export function ChatErrorAndOverlays({
   pickableProjects,
   earlierRunSessionId,
   earlierRunId,
-  onGrantWriteAndRetry,
+  grantChatProjectWrite,
   onContinueWithoutRefusal,
   onOpenExternalGuide,
   onUpdateCoven,
@@ -206,11 +206,11 @@ export function ChatErrorAndOverlays({
   onSendWithFittingModel,
   onRetryFromErrorCard,
   onOpenDebug,
-  onUseHarnessFix,
+  handleUseHarnessFix,
   onLeaveChatForSettings,
-  onRetryWithModel,
+  retryFailedSend,
   onOpenUrl,
-  onAddProject,
+  handleAddProject,
   confirmFolderAndRetry,
   handlePickProjectFix,
   overflowAddProject,
@@ -227,10 +227,10 @@ export function ChatErrorAndOverlays({
   onCloseVoiceCall,
   promptSnippetsOpen,
   prompts,
-  onClosePromptSnippets,
-  onPickPromptSnippet,
+  setPromptSnippetsOpen,
+  insertPrompt,
   saveTemplateSeed,
-  onCloseSaveTemplate,
+  setSaveTemplateSeed,
   autoFeedbackOpen,
   autoMission,
   onCloseAutoFeedback,
@@ -264,7 +264,7 @@ export function ChatErrorAndOverlays({
       // switch in the composer (#6419).
       replacesRetry: Boolean(fromRefusal) || accessRefusal.code === "project_write_access_required",
       busy: busy || accessActionBusy,
-      onGrantWriteAndRetry: () => onGrantWriteAndRetry(fromRefusal?.grant ?? null),
+      onGrantWriteAndRetry: () => void grantChatProjectWrite(true, fromRefusal?.grant ?? null),
       onContinueWithout: refusal ? () => onContinueWithoutRefusal(refusal) : undefined,
       onOpenSandboxGuide: () => onOpenExternalGuide(CODEX_SANDBOX_GUIDE_URL),
       onUpdateCoven,
@@ -332,7 +332,7 @@ export function ChatErrorAndOverlays({
           draftWaiting={Boolean(input.trim())}
           onRetry={onRetryFromErrorCard}
           onOpenDebug={onOpenDebug}
-          onUseHarness={lastFailedSend ? onUseHarnessFix : undefined}
+          onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={onOpenSetup}
           onChooseRuntime={onChooseRuntime}
           // Settings holds a runtime's update (#7104).
@@ -344,7 +344,7 @@ export function ChatErrorAndOverlays({
           modelInventory={composerModelInventory}
           onRetryWithModel={
             lastFailedSend
-              ? (modelId) => onRetryWithModel({ modelOverride: modelId, modelOverrideScope: "next-message" })
+              ? (modelId) => retryFailedSend({ modelOverride: modelId, modelOverrideScope: "next-message" })
               : undefined
           }
           onManageUsage={() => {
@@ -355,7 +355,7 @@ export function ChatErrorAndOverlays({
             projectAccessRoot ? `Add "${projectNameForRoot(projectAccessRoot)}" as project` : undefined
           }
           addingProject={addingProject}
-          onAddProject={projectAccessRoot ? onAddProject : undefined}
+          onAddProject={projectAccessRoot ? handleAddProject : undefined}
           onConfirmFolder={
             folderConfirm && error === folderConfirm.message
               ? () => void confirmFolderAndRetry()
@@ -420,15 +420,18 @@ export function ChatErrorAndOverlays({
       {promptSnippetsOpen ? (
         <PromptSnippetsModal
           open={promptSnippetsOpen}
-          onClose={onClosePromptSnippets}
+          onClose={() => setPromptSnippetsOpen(false)}
           prompts={prompts}
-          onPick={onPickPromptSnippet}
+          onPick={(p) => {
+            setPromptSnippetsOpen(false);
+            insertPrompt(p);
+          }}
         />
       ) : null}
       {saveTemplateSeed !== null ? (
         <SaveTemplateModal
           open={saveTemplateSeed !== null}
-          onClose={onCloseSaveTemplate}
+          onClose={() => setSaveTemplateSeed(null)}
           initialBody={saveTemplateSeed ?? ""}
         />
       ) : null}

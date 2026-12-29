@@ -62,7 +62,7 @@ export interface ChatHeaderProps {
   onOpenGuidance: () => void;
   guidanceLabel: string;
   promotableFamiliars: Familiar[];
-  onPromoteToCoven: (familiarId: string) => void;
+  promoteToCoven: (familiarId: string) => void;
   reflecting: boolean;
   reflectTranscript: string | null;
   onReflect: () => void;
@@ -119,7 +119,7 @@ export function ChatHeader({
   onOpenGuidance,
   guidanceLabel,
   promotableFamiliars,
-  onPromoteToCoven,
+  promoteToCoven,
   reflecting,
   reflectTranscript,
   onReflect,
@@ -262,7 +262,7 @@ export function ChatHeader({
               onOpenGuidance={onOpenGuidance}
               guidanceLabel={guidanceLabel}
               promotableFamiliars={promotableFamiliars}
-              onPromoteToCoven={onPromoteToCoven}
+              onPromoteToCoven={promoteToCoven}
               reflecting={reflecting}
               onReflect={familiar.id && reflectTranscript ? onReflect : undefined}
               deleting={deleting}

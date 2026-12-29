@@ -47,7 +47,10 @@ for (const tone of ["done", "failed", "idle"]) {
 assert.match(boardCss, /board-drawer-chat-status-dot--running/, "inspector dot tones exist");
 
 // ── Phase 3 pins: settled chat offers one-click Mark done ─────────────────────
-const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const linkedWork = await readFile(new URL("../components/composer-linked-work-actions.tsx", import.meta.url), "utf8");
 
 assert.match(

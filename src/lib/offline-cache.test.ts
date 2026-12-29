@@ -362,6 +362,8 @@ test("status reports occupancy and the classified faults", async () => {
 test("conversation loading persists live history and falls back to a labelled read-only copy", () => {
   const chatView = [
     readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../components/chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+    readFileSync(new URL("../components/chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
     readFileSync(new URL("../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
   ].join("\n");
   const sources = readFileSync(new URL("./chat/history-sources.ts", import.meta.url), "utf8");

@@ -4791,11 +4791,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       isMobile={isMobile}
       composerOnEdge={composerOnEdge}
       keys={keys}
-      firstUseVersion={firstUse.payload?.state.version}
+      firstUse={firstUse}
       guidanceLabel={guidanceLabel}
-      onOpenGuidance={firstUse.openGuide}
       projects={projects}
-      resolvedProjectId={resolvedProjectId}
+      resolvedProjectId={resolvedProjectId ?? ""}
       projectIdDraft={projectIdDraft}
       setProjectIdDraft={setProjectIdDraft}
       createProject={createProject}
@@ -4844,7 +4843,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       grantUndo={grantUndo}
       onSwitchToBuild={switchChatToBuild}
       onBuildPlan={buildThisPlan}
-      onGrantWrite={() => void grantChatProjectWrite(false)}
+      grantChatProjectWrite={grantChatProjectWrite}
       onUndoGrant={() => void undoChatGrant()}
       onDismissGrantUndo={() => {
         setGrantUndo(null);
@@ -4902,10 +4901,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       onDismissAttachmentNotice={dismissAttachmentNotice}
       onClearDraftNotices={clearDraftNotices}
       onRemoveAttachment={removeAttachment}
-      onAttachFiles={() => fileInputRef.current?.click()}
+      fileInputRef={fileInputRef}
       queuedMessages={queuedMessages}
-      onSteerQueuedMessage={steerQueuedMessage}
-      onRemoveQueuedMessage={removeQueuedMessage}
+      steerQueuedMessage={steerQueuedMessage}
+      removeQueuedMessage={removeQueuedMessage}
       mentionOpen={mentionOpen}
       mentionListboxId={mentionListboxId}
       mentionMatches={mentionMatches}
@@ -4940,12 +4939,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       onToggleMobileAutoMode={toggleMobileAutoMode}
       onRetryLastSend={retryLastSend}
       onRetryHistory={retryHistory}
-      onCancelSend={cancelSend}
+      cancelSend={cancelSend}
       onSummarizeSession={summarizeSession}
-      onOpenVoiceCall={() => void openVoiceCall()}
-      onOpenPromptSnippets={() => setPromptSnippetsOpen(true)}
-      onSaveAsTemplate={setSaveTemplateSeed}
-      onSend={() => void send()}
+      openVoiceCall={openVoiceCall}
+      setPromptSnippetsOpen={setPromptSnippetsOpen}
+      setSaveTemplateSeed={setSaveTemplateSeed}
+      send={send}
       announce={announce}
     />
   );
@@ -5042,7 +5041,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
           onOpenGuidance={firstUse.openGuide}
           guidanceLabel={guidanceLabel}
           promotableFamiliars={promotableFamiliars}
-          onPromoteToCoven={promoteToCoven}
+          promoteToCoven={promoteToCoven}
           reflecting={reflecting}
           reflectTranscript={reflectTranscript}
           onReflect={() => void reflectOnThread()}
@@ -5439,7 +5438,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         pickableProjects={pickableProjects}
         earlierRunSessionId={earlierRunSessionId}
         earlierRunId={earlierRunId}
-        onGrantWriteAndRetry={(grant) => void grantChatProjectWrite(true, grant)}
+        grantChatProjectWrite={grantChatProjectWrite}
         onContinueWithoutRefusal={continueWithoutRefusal}
         onOpenExternalGuide={openExternalGuide}
         onUpdateCoven={openCovenUpdate}
@@ -5467,11 +5466,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onSendWithFittingModel={sendWithFittingModel}
         onRetryFromErrorCard={retryFromErrorCard}
         onOpenDebug={openDebug}
-        onUseHarnessFix={handleUseHarnessFix}
+        handleUseHarnessFix={handleUseHarnessFix}
         onLeaveChatForSettings={leaveChatForSettings}
-        onRetryWithModel={(opts) => retryFailedSend(opts)}
+        retryFailedSend={retryFailedSend}
         onOpenUrl={onOpenUrl}
-        onAddProject={handleAddProject}
+        handleAddProject={handleAddProject}
         confirmFolderAndRetry={confirmFolderAndRetry}
         handlePickProjectFix={handlePickProjectFix}
         overflowAddProject={overflowAddProject}
@@ -5519,13 +5518,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         }}
         promptSnippetsOpen={promptSnippetsOpen}
         prompts={prompts}
-        onClosePromptSnippets={() => setPromptSnippetsOpen(false)}
-        onPickPromptSnippet={(p) => {
-          setPromptSnippetsOpen(false);
-          insertPrompt(p);
-        }}
+        setPromptSnippetsOpen={setPromptSnippetsOpen}
+        insertPrompt={insertPrompt}
         saveTemplateSeed={saveTemplateSeed}
-        onCloseSaveTemplate={() => setSaveTemplateSeed(null)}
+        setSaveTemplateSeed={setSaveTemplateSeed}
         autoFeedbackOpen={autoFeedbackOpen}
         autoMission={autoMission}
         onCloseAutoFeedback={() => {

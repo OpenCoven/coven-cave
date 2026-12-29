@@ -2,7 +2,7 @@
 
 import type { AriaAttributes, Dispatch, KeyboardEvent, MutableRefObject, RefObject, SetStateAction, SyntheticEvent } from "react";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
-import type { ChatBuildAccess, ChatGrantUndo } from "@/lib/chat-access-escape";
+import type { AccessGrantTarget, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat-access-escape";
 import { projectNameForRoot } from "@/lib/chat-add-project";
 import {
   MAX_CHAT_ATTACHMENTS,
@@ -89,12 +89,11 @@ export interface ChatComposerDockProps {
   isMobile: boolean;
   composerOnEdge: boolean;
   keys: KeySymbols;
-  firstUseVersion: number | undefined;
+  firstUse: ReturnType<typeof import("@/components/first-use-provider").useFirstUse>;
   guidanceLabel: string;
-  onOpenGuidance: () => void;
   // Project & linked context
   projects: CaveProject[];
-  resolvedProjectId: string | null;
+  resolvedProjectId: string;
   projectIdDraft: string | null;
   setProjectIdDraft: (projectId: string) => void;
   createProject: (name: string, root: string) => Promise<CaveProject | null>;
@@ -144,7 +143,7 @@ export interface ChatComposerDockProps {
   grantUndo: ChatGrantUndo | null;
   onSwitchToBuild: () => void;
   onBuildPlan: () => void;
-  onGrantWrite: () => void;
+  grantChatProjectWrite: (retry: boolean, target?: AccessGrantTarget | null) => Promise<void>;
   onUndoGrant: () => void;
   onDismissGrantUndo: () => void;
   onUpdateCoven: () => void;
@@ -189,10 +188,10 @@ export interface ChatComposerDockProps {
   onDismissAttachmentNotice: () => void;
   onClearDraftNotices: () => void;
   onRemoveAttachment: (id: string) => void;
-  onAttachFiles: () => void;
+  fileInputRef: RefObject<HTMLInputElement | null>;
   queuedMessages: QueuedChatMessage[];
-  onSteerQueuedMessage: (id: string) => void;
-  onRemoveQueuedMessage: (id: string) => void;
+  steerQueuedMessage: (id: string) => void;
+  removeQueuedMessage: (id: string) => void;
   // Autocomplete menus
   mentionOpen: boolean;
   mentionListboxId: string;
@@ -229,12 +228,12 @@ export interface ChatComposerDockProps {
   onToggleMobileAutoMode: () => void;
   onRetryLastSend: () => void;
   onRetryHistory: () => void;
-  onCancelSend: () => void;
+  cancelSend: () => void;
   onSummarizeSession: () => void;
-  onOpenVoiceCall: () => void;
-  onOpenPromptSnippets: () => void;
-  onSaveAsTemplate: (seed: string) => void;
-  onSend: () => void;
+  openVoiceCall: () => Promise<void>;
+  setPromptSnippetsOpen: (open: boolean) => void;
+  setSaveTemplateSeed: (seed: string | null) => void;
+  send: () => Promise<void>;
   announce: (message: string) => void;
 }
 
@@ -259,9 +258,8 @@ export function ChatComposerDock({
   isMobile,
   composerOnEdge,
   keys,
-  firstUseVersion,
+  firstUse,
   guidanceLabel,
-  onOpenGuidance,
   projects,
   resolvedProjectId,
   projectIdDraft,
@@ -312,7 +310,7 @@ export function ChatComposerDock({
   grantUndo,
   onSwitchToBuild,
   onBuildPlan,
-  onGrantWrite,
+  grantChatProjectWrite,
   onUndoGrant,
   onDismissGrantUndo,
   onUpdateCoven,
@@ -355,10 +353,10 @@ export function ChatComposerDock({
   onDismissAttachmentNotice,
   onClearDraftNotices,
   onRemoveAttachment,
-  onAttachFiles,
+  fileInputRef,
   queuedMessages,
-  onSteerQueuedMessage,
-  onRemoveQueuedMessage,
+  steerQueuedMessage,
+  removeQueuedMessage,
   mentionOpen,
   mentionListboxId,
   mentionMatches,
@@ -393,12 +391,12 @@ export function ChatComposerDock({
   onToggleMobileAutoMode,
   onRetryLastSend,
   onRetryHistory,
-  onCancelSend,
+  cancelSend,
   onSummarizeSession,
-  onOpenVoiceCall,
-  onOpenPromptSnippets,
-  onSaveAsTemplate,
-  onSend,
+  openVoiceCall,
+  setPromptSnippetsOpen,
+  setSaveTemplateSeed,
+  send,
   announce,
 }: ChatComposerDockProps) {
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
@@ -422,7 +420,7 @@ export function ChatComposerDock({
     <ComposerContextChips
       projects={projects}
       allowNoProject={false}
-      projectValue={resolvedProjectId ?? ""}
+      projectValue={resolvedProjectId}
       onProjectChange={setProjectIdDraft}
       familiarId={familiar.id ?? null}
       createProject={createProject}
@@ -475,7 +473,7 @@ export function ChatComposerDock({
   const composerActionsMenu = (
     <ComposerActionsMenu
       attach={{
-        onSelect: onAttachFiles,
+        onSelect: () => fileInputRef.current?.click(),
         disabled: attachments.length >= MAX_CHAT_ATTACHMENTS,
         hint: keys.mod === "⌘" ? "⌘⇧A" : "Ctrl+Shift+A",
       }}
@@ -494,7 +492,7 @@ export function ChatComposerDock({
       context={{
         projects,
         allowNoProject: false,
-        projectValue: resolvedProjectId ?? "",
+        projectValue: resolvedProjectId,
         onProjectChange: setProjectIdDraft,
         familiarId: familiar.id ?? null,
         createProject,
@@ -527,7 +525,7 @@ export function ChatComposerDock({
             }
           : undefined,
         promptSnippets: {
-          onSelect: onOpenPromptSnippets,
+          onSelect: () => setPromptSnippetsOpen(true),
         },
         enhance: {
           onEnhance: promptEnhance.enhance,
@@ -540,7 +538,7 @@ export function ChatComposerDock({
         hostValue: composerHostValue,
         onHostPick: onRuntimeHostChange,
         sections: composerResponseSections,
-        onSaveAsTemplate: () => onSaveAsTemplate(input),
+        onSaveAsTemplate: () => setSaveTemplateSeed(input),
         saveAsTemplateDisabled: !input.trim(),
         indicator:
           composerHostValue !== LOCAL_HOST_ID ||
@@ -558,8 +556,8 @@ export function ChatComposerDock({
         },
         retry: { disabled: !lastFailedSend || busy, onSelect: onRetryLastSend },
         summarize: { disabled: busy, onSelect: onSummarizeSession },
-        call: { disabled: !sessionId, onSelect: onOpenVoiceCall },
-        guidance: { label: guidanceLabel, onSelect: onOpenGuidance },
+        call: { disabled: !sessionId, onSelect: () => void openVoiceCall() },
+        guidance: { label: guidanceLabel, onSelect: firstUse.openGuide },
       } : undefined}
     />
   );
@@ -598,7 +596,7 @@ export function ChatComposerDock({
               grantUndo={grantUndo}
               onSwitchToBuild={onSwitchToBuild}
               onBuildPlan={onBuildPlan}
-              onGrantWrite={grantableProject ? onGrantWrite : undefined}
+              onGrantWrite={grantableProject ? () => void grantChatProjectWrite(false) : undefined}
               onUndoGrant={onUndoGrant}
               onDismissUndo={onDismissGrantUndo}
               onUpdateCoven={onUpdateCoven}
@@ -828,10 +826,10 @@ export function ChatComposerDock({
               hasSession={Boolean(sessionId)}
               onAuto={onToggleMobileAutoMode}
               onRetry={onRetryLastSend}
-              onStop={onCancelSend}
+              onStop={cancelSend}
               onSummarize={onSummarizeSession}
-              onAttach={onAttachFiles}
-              onVoice={onOpenVoiceCall}
+              onAttach={() => fileInputRef.current?.click()}
+              onVoice={() => void openVoiceCall()}
             />
 
             <div
@@ -1026,7 +1024,7 @@ export function ChatComposerDock({
                       <button
                         type="button"
                         className="cave-composer-queue__steer focus-ring"
-                        onClick={() => onSteerQueuedMessage(message.id)}
+                        onClick={() => steerQueuedMessage(message.id)}
                         aria-label={busy ? "Send queued message next" : "Send queued message"}
                         title={busy ? "Send this queued message next" : "Send queued message"}
                       >
@@ -1041,7 +1039,7 @@ export function ChatComposerDock({
                       <button
                         type="button"
                         className="cave-composer-queue__remove focus-ring"
-                        onClick={() => onRemoveQueuedMessage(message.id)}
+                        onClick={() => removeQueuedMessage(message.id)}
                         aria-label="Remove queued message"
                         title="Remove from queue"
                       >
@@ -1101,7 +1099,7 @@ export function ChatComposerDock({
 
                     {busy && (input.trim() || attachments.length > 0) ? (
                       <ComposerSubmitButton
-                        onClick={onSend}
+                        onClick={() => void send()}
                         disabled={attachmentsReading || mentionsPending}
                         title="Queue message"
                         aria-label="Queue message"
@@ -1112,7 +1110,7 @@ export function ChatComposerDock({
                         type="button"
                         variant="destructive"
                         className="cave-composer-stop"
-                        onClick={onCancelSend}
+                        onClick={cancelSend}
                         disabled={!canStop}
                         title="Stop response (esc)"
                         aria-label="Cancel response"
@@ -1131,7 +1129,7 @@ export function ChatComposerDock({
                     <button
                       type="button"
                       className="cave-composer-footer-action focus-ring"
-                      onClick={onOpenVoiceCall}
+                      onClick={() => void openVoiceCall()}
                       disabled={!projectLaunchReady || voiceCallPending || (busy && !sessionId)}
                       title="Voice call"
                       aria-label="Voice call"
@@ -1140,11 +1138,11 @@ export function ChatComposerDock({
                     </button>
                     {!busy ? (
                       <ComposerSubmitButton
-                        onClick={onSend}
+                        onClick={() => void send()}
                         disabled={attachmentsReading || mentionsPending || !projectLaunchReady || (!input.trim() && attachments.length === 0)}
                         title={`${planSelected ? "Draft plan" : "Send message"} (${keys.enter})`}
                         aria-label={planSelected ? "Draft plan" : "Send message"}
-                        showLabel={firstUseVersion === 2 && !sessionId && turns.length === 0}
+                        showLabel={firstUse.payload?.state.version === 2 && !sessionId && turns.length === 0}
                       />
                     ) : null}
                   </div>

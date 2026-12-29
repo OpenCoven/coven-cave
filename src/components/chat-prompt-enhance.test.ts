@@ -7,7 +7,10 @@ import { readFileSync } from "node:fs";
 // use-prompt-enhance.test.ts and the shared UI in composer-enhance.test.ts —
 // this file holds chat-view's surface-specific wiring.
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
 
 assert.match(chatView, /const promptEnhance = usePromptEnhance\(\{/, "ChatView mounts the shared enhance hook");

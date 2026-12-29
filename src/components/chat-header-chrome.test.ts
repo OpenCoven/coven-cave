@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+].join("\n");
 const groupChatView = readFileSync(new URL("./group-chat-view.tsx", import.meta.url), "utf8");
 const rosterPopover = readFileSync(
   new URL("./coven-roster-popover.tsx", import.meta.url),

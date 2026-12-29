@@ -11,7 +11,11 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+].join("\n");
 const dashboard = readFileSync(new URL("./chat-new-dashboard.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/home-dashboard.css", import.meta.url), "utf8");
 
