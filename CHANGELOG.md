@@ -32,6 +32,10 @@ it is stopped, and closing Cave on Windows leaves Coven running (#7269, #7290,
 - **Closing Cave on Windows** (#7293). Coven keeps running, so Chat and
   terminals stay connected. This matches macOS.
 - **New setups install Coven 0.5.3** (#7268). An existing Coven is not changed.
+- **Your place in a chat** (#7286). If you scrolled up, switched chats and came
+  back, the same message is still in view. **Latest** takes you to the end.
+- **Run details** (#7298). A finished reply has one line for its activity and run
+  facts, not two.
 - **Access questions** (#7288). Confirming write access or Build takes the place
   of the bar that asked, so you see one question at a time.
 - **Claude Build** (#7279). On a Mac, Chat offers the Coven update that Build
@@ -64,9 +68,10 @@ it is stopped, and closing Cave on Windows leaves Coven running (#7269, #7290,
 
 ### Internal
 - **Smaller modules** (#7265, #7270, #7273, #7277, #7280, #7284, #7287, #7289,
-  #7292, #7295, #7297). Splits large chat, GitHub, board, research, conversation and
-  desktop files without changing behaviour.
+  #7292, #7294, #7295, #7297). Splits large chat, GitHub, board, research,
+  conversation, desktop and iPhone files without changing behaviour.
 - **Claude Fast speed** (#7238). Stays hidden until a Coven release supports it.
+- **Attachment test** (#7303). Looks for the file input where it now sits.
 - **Release and docs** (#7247, #7249, #7283). Fixes the notes for a release with
   a missing installer, refreshes the README and records the v0.5.28 check.
 
