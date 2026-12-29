@@ -48,13 +48,35 @@ export function observeScrollRelease(
   // move down, so moving up at an unchanged size means the reader went elsewhere.
   const position = () => ({ top: el.scrollTop, height: el.scrollHeight, viewport: el.clientHeight });
   let last = position();
+  // True from start() until the frame after the next one has begun.
+  const forTwoFrames = () => {
+    let frame = 0;
+    const wait = (left: number) => {
+      frame = requestAnimationFrame(() => {
+        frame = 0;
+        if (left > 1) wait(left - 1);
+      });
+    };
+    const stop = () => { cancelAnimationFrame(frame); frame = 0; };
+    return { active: () => frame !== 0, start: () => { stop(); wait(2); }, stop };
+  };
+  // When content folds away the end moves up, and WebKit can move the page up
+  // once more a frame later, before the pin lands. Wait for that pin, unless
+  // focus just moved: that is always the reader.
+  const settling = forTwoFrames();
+  const focusMoved = forTwoFrames();
+  const onFocusIn = () => focusMoved.start();
   const onScroll = () => {
     const previous = last;
     last = position();
     const sameSize = last.height === previous.height && last.viewport === previous.viewport;
+    if (last.height - last.viewport < previous.height - previous.viewport) settling.start();
     if (followingRef.current) {
       if (scrollbarGrab && el.scrollHeight - el.scrollTop - el.clientHeight > 4) release();
-      else if (sameSize && last.top < previous.top && last.height - last.top - last.viewport > 4) release();
+      else if (
+        (focusMoved.active() || (sameSize && !settling.active())) &&
+        last.top < previous.top && last.height - last.top - last.viewport > 4
+      ) release();
     } else {
       onReleasedScroll?.();
     }
@@ -63,10 +85,14 @@ export function observeScrollRelease(
   el.addEventListener("touchstart", onTouchStart, { passive: true });
   el.addEventListener("touchmove", onTouchMove, { passive: true });
   el.addEventListener("keydown", onKeyDown);
+  el.addEventListener("focusin", onFocusIn);
   el.addEventListener("mousedown", onMouseDown);
   window.addEventListener("mouseup", onMouseUp);
   el.addEventListener("scroll", onScroll, { passive: true });
   return () => {
+    settling.stop();
+    focusMoved.stop();
+    el.removeEventListener("focusin", onFocusIn);
     el.removeEventListener("wheel", onWheel);
     el.removeEventListener("touchstart", onTouchStart);
     el.removeEventListener("touchmove", onTouchMove);
