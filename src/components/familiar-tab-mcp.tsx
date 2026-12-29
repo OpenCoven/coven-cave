@@ -306,7 +306,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
       method: "POST",
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ id: plugin }),
-    }).then(loadCatalog, () => { /* the notice stays, and Update can be pressed again */ });
+    }).then(loadCatalog).catch(() => { /* the notice stays, and Update can be pressed again */ });
   }, [choice, connected, loadCatalog, setRow]);
 
   const [refreshing, setRefreshing] = useState(false);
