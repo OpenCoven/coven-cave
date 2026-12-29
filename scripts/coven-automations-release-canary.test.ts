@@ -66,6 +66,10 @@ interface Flaws {
   inFlightMisses?: boolean;
   inFlightCollapses?: boolean;
   cancelNotOffered?: boolean;
+  retryNotOffered?: boolean;
+  retryIgnoresOutcome?: boolean;
+  retryOpensNothing?: boolean;
+  retryOpensTwice?: boolean;
   cancelLeavesRunOpen?: boolean;
   cancelAcceptsTwice?: boolean;
   cancelCrossesRoutines?: boolean;
@@ -99,7 +103,10 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
   let ran = false;
   // The fourth routine is active, so Coven holds its refused run for a retry.
   const heldId = "cave-release-canary-held";
-  let held: { revision: number; ran: boolean; cancelledBy?: string } = { revision: 1, ran: false };
+  let held: { revision: number; ran: boolean; cancelledBy?: string; attempts?: number; retriedBy?: string } = { revision: 1, ran: false };
+  const heldAttempts = () => Array.from({ length: flaws.retryOpensNothing === true ? 1 : held.attempts ?? 1 }, (_, index) => ({
+    attemptNumber: index + 1, state: index === 0 ? "failed" : "adopted",
+  }));
   // The run routine's definition, as Cave's edit and definition routes report it.
   let runDefinition = { name: "Cave release canary (run now)", prompt: "Report that the Cave canary ran.", revision: 1 };
   const occurrenceId = "occ-3ef12c9439ef478aacc4e863682088a7";
@@ -227,9 +234,16 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
         }] : [],
       } });
     },
-    cancelOccurrence: (id, _occurrenceId, body): Promise<CanaryResponse> => {
+    occurrenceCommand: (id, _occurrenceId, body): Promise<CanaryResponse> => {
       if (id !== heldId && flaws.cancelCrossesRoutines !== true) return Promise.resolve({ status: 404, body: { kind: "absent" } });
       const key = String(body.adoptionKey);
+      if (body.command === "retry") {
+        if (body.disposition !== "failed" && flaws.retryIgnoresOutcome !== true) {
+          return Promise.resolve({ status: 422, body: { kind: "refused", code: "RETRY_DISPOSITION_INVALID" } });
+        }
+        if (held.retriedBy !== key || flaws.retryOpensTwice === true) held = { ...held, retriedBy: key, attempts: (held.attempts ?? 1) + 1 };
+        return Promise.resolve({ status: 200, body: { kind: "retried", attemptNumber: held.attempts } });
+      }
       if (held.cancelledBy !== undefined && held.cancelledBy !== key && flaws.cancelAcceptsTwice !== true) {
         return Promise.resolve({ status: 422, body: { kind: "refused", code: "ILLEGAL_TRANSITION" } });
       }
@@ -237,10 +251,10 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
       return Promise.resolve({ status: 200, body: { kind: "cancelled" } });
     },
     occurrence: (owner, id): Promise<CanaryResponse> => Promise.resolve(owner === heldId ? { status: 200, body: {
-      kind: "available", readAt: "2026-10-18T08:32:01.000Z", canCancel: flaws.cancelNotOffered !== true,
+      kind: "available", readAt: "2026-10-18T08:32:01.000Z", canCancel: flaws.cancelNotOffered !== true, canRetry: flaws.retryNotOffered !== true,
       occurrence: held.cancelledBy === undefined || flaws.cancelLeavesRunOpen === true
-        ? { id, state: "claimed", runs: [{ status: "running", attempts: [{ state: "failed" }] }] }
-        : { id, state: "cancelled", runs: [{ status: "cancelled", attempts: [{ state: "failed" }] }] },
+        ? { id, state: "claimed", runs: [{ id: "run-held", status: "running", attempts: heldAttempts() }] }
+        : { id, state: "cancelled", runs: [{ id: "run-held", status: "cancelled", attempts: heldAttempts() }] },
     } } : { status: 200, body: {
       kind: "available", readAt: "2026-10-18T08:32:01.000Z",
       occurrence: {
@@ -416,6 +430,10 @@ for (const [label, flaws, message] of [
   ["an overview that keeps a settled run", { inFlightKeepsSettled: true }, /in-flight overview: expected 200/u],
   ["an overview that misses the claimed occurrence", { inFlightMisses: true }, /in-flight overview of a held run: expected 200/u],
   ["a claimed occurrence reported as running", { inFlightCollapses: true }, /in-flight overview of a held run: expected 200/u],
+  ["a held run Cave won't retry", { retryNotOffered: true }, /held occurrence: expected Cave to offer Retry/u],
+  ["a retry that names the wrong outcome", { retryIgnoresOutcome: true }, /retry naming the wrong outcome: expected 422/u],
+  ["a retry that opens no attempt", { retryOpensNothing: true }, /retried occurrence: expected a second attempt/u],
+  ["a resent retry that opens a third attempt", { retryOpensTwice: true }, /retry resent under the same key: expected 200/u],
   ["a held run Cave won't cancel", { cancelNotOffered: true }, /held occurrence: expected Cave to offer Cancel/u],
   ["a cancel sent through another routine", { cancelCrossesRoutines: true }, /cancel through another routine: expected 404/u],
   ["a cancel that leaves the run open", { cancelLeavesRunOpen: true }, /cancelled occurrence: expected a cancelled run/u],

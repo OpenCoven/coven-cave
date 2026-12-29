@@ -22,7 +22,7 @@ test("a cancelled occurrence read is unavailable, never an absent occurrence", a
   assert.deepEqual(await response.json(), { kind: "unavailable" });
 });
 
-test("a cancel is local-origin only, and a malformed one never reaches the daemon", async () => {
+test("a cancel or retry is local-origin only, and a malformed one never reaches the daemon", async () => {
   const params = { params: Promise.resolve({ id: "nightly", occurrenceId: "occ-1" }) };
   const post = (body: string, host = "127.0.0.1:3000") => POST(new Request("http://127.0.0.1:3000/api/coven-automations/nightly/occurrences/occ-1", {
     method: "POST", headers: { host, "content-type": "application/json" }, body,

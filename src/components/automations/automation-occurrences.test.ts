@@ -359,6 +359,7 @@ async function openForCancel(detail, answers, run) {
       posts.push([String(url), JSON.parse(init.body)]);
       const answer = answers.shift();
       if (answer instanceof Error) throw answer;
+      if (answer.after) current = answer.after;
       if (answer.kind === "cancelled") current = { ...detail, occurrence: { ...detail.occurrence, state: "cancelled" } };
       return { ok: true, status: 200, json: async () => answer };
     }
@@ -369,7 +370,7 @@ async function openForCancel(detail, answers, run) {
   let renderer;
   try {
     await act(async () => {
-      renderer = create(mount({ confirmCancel: async () => { asked.push(true); return answersTo.confirm; }, cancelResendMs: 0 }).element());
+      renderer = create(mount({ confirmCommand: async (options) => { asked.push(options.title); return answersTo.confirm; }, resendMs: 0 }).element());
     });
     await act(async () => { button(renderer, /Run now: Claimed/).props.onClick(); });
     await run({ renderer, posts, asked, answersTo, press: (pattern) => act(async () => { await button(renderer, pattern).props.onClick(); await new Promise((resolve) => setTimeout(resolve, 20)); }) });
@@ -431,5 +432,59 @@ test("a lost answer says it isn't confirmed, and trying again repeats the same r
     await press(/^Cancel run$/);
     assert.equal(new Set(posts.map((post) => post[1].adoptionKey)).size, 1);
     assert.match(text2(renderer), /Run cancelled\./);
+  });
+});
+
+const failedAttempt = { ...detailAnswer.occurrence.runs[0].attempts[0], attemptNumber: 1, state: "failed", settledAt: "2026-10-18T08:31:00.000Z" };
+const withAttempts = (attempts, state = "claimed", timeoutAt = "2999-01-01T00:00:00.000Z") => ({
+  ...detailAnswer, canCancel: true, canRetry: true,
+  occurrence: { ...detailAnswer.occurrence, state, runs: [{ ...detailAnswer.occurrence.runs[0], status: "running", finishedAt: null, timeoutAt, attempts }] },
+});
+const heldRun = withAttempts([failedAttempt]);
+const retriedRun = withAttempts([failedAttempt, { ...failedAttempt, id: "attempt-second", attemptNumber: 2, state: "adopted", settledAt: null }], "planned");
+
+test("Retry run asks first, names the failed attempt, and says when the next one starts", async () => {
+  await openForCancel(heldRun, [{ kind: "retried", attemptNumber: 2, after: retriedRun }], async ({ renderer, posts, asked, answersTo, press }) => {
+    answersTo.confirm = false;
+    await press(/^Retry run$/);
+    assert.deepEqual(asked, ["Retry this run?"]);
+    assert.equal(posts.length, 0, "backing out sends nothing");
+    answersTo.confirm = true;
+    await press(/^Retry run$/);
+    assert.deepEqual(posts.map((post) => post[1]), [{
+      command: "retry", adoptionKey: "cave-00000000-0000-4000-8000-000000000001", runId: heldRun.occurrence.runs[0].id, attemptNumber: 1, disposition: "failed",
+    }]);
+    assert.match(text2(renderer), /Attempt 2 starts within about a minute\./);
+    assert.equal(button(renderer, /^Retry run$/), undefined, "a run that is planned again has nothing to retry");
+  });
+});
+
+test("Retry run is absent when Coven doesn't accept it, the deadline has passed or an attempt is working", async () => {
+  for (const detail of [
+    { ...heldRun, canRetry: false }, withAttempts([failedAttempt], "claimed", "2020-01-01T00:00:00.000Z"),
+    withAttempts([{ ...failedAttempt, state: "started", settledAt: null }]),
+  ]) {
+    await openForCancel(detail, [], async ({ renderer }) => {
+      assert.equal(button(renderer, /Retry run/), undefined);
+      assert.ok(button(renderer, /^Cancel run$/), "Cancel is still there");
+    });
+  }
+});
+
+test("a lost retry answer is repeated under the same key and the same attempt", async () => {
+  await openForCancel(heldRun, [new Error("dropped"), new Error("dropped"), { kind: "retried", attemptNumber: 2, after: retriedRun }], async ({ renderer, posts, press }) => {
+    await press(/^Retry run$/);
+    assert.equal(posts.length, 2, "resent once on its own");
+    assert.match(text2(renderer), /couldn't confirm whether Coven got the retry/);
+    await press(/^Retry run$/);
+    assert.equal(new Set(posts.map((post) => JSON.stringify(post[1]))).size, 1);
+  });
+});
+
+test("the start note goes away once the new attempt is running", async () => {
+  const running = withAttempts([failedAttempt, { ...failedAttempt, id: "attempt-second", attemptNumber: 2, state: "started", settledAt: null }], "running");
+  await openForCancel(heldRun, [{ kind: "retried", attemptNumber: 2, after: running }], async ({ renderer, press }) => {
+    await press(/^Retry run$/);
+    assert.doesNotMatch(text2(renderer), /starts within about a minute/);
   });
 });

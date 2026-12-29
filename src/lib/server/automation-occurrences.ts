@@ -9,11 +9,13 @@ import {
   type AutomationOccurrenceView,
 } from "../automations/occurrences.ts";
 import type { CancelRunResult } from "../automations/cancel-run.ts";
+import { isRetryDisposition, type RetryRunResult, type RetryTarget } from "../automations/retry-run.ts";
 import { AUTOMATION_ID_PATTERN, LIFECYCLE_ADOPTION_KEY_PATTERN, isLifecycleCommandErrorCode } from "../automations/lifecycle.ts";
 import { automationErrorCode, createAutomationCommandClient, createAutomationReadClient } from "./coven-automations-sdk.ts";
 
 type ReadClient = Pick<ReturnType<typeof createAutomationReadClient>, "occurrenceHistory" | "getOccurrence" | "capabilities">;
 type CancelClient = Pick<ReturnType<typeof createAutomationCommandClient>, "getOccurrence" | "cancelOccurrence">;
+type RetryClient = Pick<ReturnType<typeof createAutomationCommandClient>, "getOccurrence" | "retryAttempt">;
 
 /** A refused option (a cursor Coven does not recognise) is the request's fault, not the daemon's. */
 function classify(error: unknown): "invalid" | "unsupported" | "unavailable" {
@@ -71,25 +73,25 @@ export async function readAutomationOccurrence(
   try {
     const { occurrence } = await client.getOccurrence(occurrenceId, { signal });
     if (occurrence === null || occurrence.automationId !== id) {
-      return { kind: "available", readAt: new Date().toISOString(), occurrence: null, canCancel: false };
+      return { kind: "available", readAt: new Date().toISOString(), occurrence: null, canCancel: false, canRetry: false };
     }
     if (occurrence.runs.some((run) => run.automationId !== id || run.occurrenceId !== occurrence.id)) return { kind: "unavailable" };
     const projected = projectOccurrenceDetail(occurrence);
     if (!projected) return { kind: "unavailable" };
-    return { kind: "available", readAt: new Date().toISOString(), occurrence: projected, canCancel: await acceptsCancel(client, signal) };
+    return { kind: "available", readAt: new Date().toISOString(), occurrence: projected, ...await acceptedCommands(client, signal) };
   } catch (error) {
     return { kind: classify(error) };
   }
 }
 
-/** Whether this Coven advertises `occurrence.cancel.v1`. Not knowing is a no. */
-async function acceptsCancel(client: ReadClient, signal: AbortSignal): Promise<boolean> {
+/** Whether this Coven advertises `occurrence.cancel.v1` and `attempt.retry.v1`. Not knowing is a no. */
+async function acceptedCommands(client: ReadClient, signal: AbortSignal): Promise<{ canCancel: boolean; canRetry: boolean }> {
   try {
     const reported = await client.capabilities({ signal });
-    return reported.status === "available" && reported.actions.includes("coven.automations.command.v1") &&
-      reported.actions.includes("coven.automations.occurrence.cancel.v1");
+    const actions: readonly string[] = reported.status === "available" && reported.actions.includes("coven.automations.command.v1") ? reported.actions : [];
+    return { canCancel: actions.includes("coven.automations.occurrence.cancel.v1"), canRetry: actions.includes("coven.automations.attempt.retry.v1") };
   } catch {
-    return false;
+    return { canCancel: false, canRetry: false };
   }
 }
 
@@ -123,6 +125,46 @@ export async function cancelAutomationRun(
     if (answer.outcome !== "rejected") return { kind: answer.result.status === "cancelled" ? "cancelled" : "recovery" };
     const { code, retryable } = answer.error;
     if (code === "CANCEL_PENDING") return { kind: "pending", resend: retryable };
+    if (code === "NOT_FOUND") return { kind: "absent" };
+    return isLifecycleCommandErrorCode(code) ? { kind: "refused", code } : { kind: "unavailable" };
+  } catch (error) {
+    return automationErrorCode(error) === "outcome_unknown" ? { kind: "unknown" } : { kind: classify(error) };
+  }
+}
+
+function retryRequest(value: unknown): { adoptionKey: string; target: RetryTarget } | null {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return null;
+  const { command, adoptionKey, runId, attemptNumber, disposition, ...rest } = value as Record<string, unknown>;
+  if (Object.keys(rest).length > 0 || command !== "retry" || typeof adoptionKey !== "string" || !LIFECYCLE_ADOPTION_KEY_PATTERN.test(adoptionKey) ||
+    typeof runId !== "string" || !OCCURRENCE_ENTITY_ID_PATTERN.test(runId) || typeof attemptNumber !== "number" ||
+    !Number.isSafeInteger(attemptNumber) || attemptNumber < 1 || !isRetryDisposition(disposition)) return null;
+  return { adoptionKey, target: { runId, attemptNumber, disposition } };
+}
+
+/**
+ * Ask Coven for one more attempt at a run it holds after a failure. The attempt
+ * the person saw goes with it, so Coven refuses if the run has moved on. This
+ * sends once; a lost answer may be resent under the same adoption key.
+ */
+export async function retryAutomationRun(
+  id: string,
+  occurrenceId: string,
+  body: unknown,
+  signal: AbortSignal,
+  client: RetryClient = createAutomationCommandClient(),
+): Promise<RetryRunResult> {
+  const request = retryRequest(body);
+  if (!AUTOMATION_ID_PATTERN.test(id) || !OCCURRENCE_ENTITY_ID_PATTERN.test(occurrenceId) || request === null) return { kind: "invalid" };
+  const { adoptionKey, target } = request;
+  try {
+    const { occurrence } = await client.getOccurrence(occurrenceId, { signal });
+    if (occurrence === null || occurrence.automationId !== id || !occurrence.runs.some((run) => run.id === target.runId)) return { kind: "absent" };
+    const answer = await client.retryAttempt(
+      { runId: target.runId, priorAttemptNumber: target.attemptNumber, priorDisposition: target.disposition },
+      { adoptionKey, intent: "Retry from Cave", principalId: "cave" }, { signal },
+    );
+    if (answer.outcome !== "rejected") return { kind: "retried", attemptNumber: answer.result.attemptNumber };
+    const { code } = answer.error;
     if (code === "NOT_FOUND") return { kind: "absent" };
     return isLifecycleCommandErrorCode(code) ? { kind: "refused", code } : { kind: "unavailable" };
   } catch (error) {

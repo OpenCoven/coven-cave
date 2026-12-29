@@ -221,4 +221,70 @@ test.describe("Occurrence reader", () => {
     expect(overflow).toBeLessThanOrEqual(1);
     await picture("cancel-done");
   });
+
+  test("Retry run warns about repeated work, then says when the next attempt starts", async ({ page }, testInfo) => {
+    let stage: "held" | "waiting" | "started" = "held";
+    const { section, rows } = await openReader(page, { newestState: () => stage === "waiting" ? "planned" : "running" });
+    const planned = occurrence(0, 0);
+    const failed = {
+      id: "attempt-reader-1", attemptNumber: 1, state: "failed", failureClass: "runtime_error", retryClassification: "initial", priorDisposition: null,
+      dispatchGeneration: 1, notBefore: planned.createdAt, openedAt: planned.createdAt, settledAt: planned.createdAt, reasonRecorded: false,
+    };
+    const next = { ...failed, id: "attempt-reader-2", attemptNumber: 2, failureClass: null, retryClassification: "operator_retry", priorDisposition: "failed", settledAt: null };
+    const bodies: unknown[] = [];
+    await page.route(`**/api/coven-automations/${routine.id}/occurrences/${planned.id}`, (route) => {
+      if (route.request().method() === "POST") {
+        const { adoptionKey, ...body } = route.request().postDataJSON() as { adoptionKey: string };
+        expect(adoptionKey).toMatch(/^cave-/);
+        bodies.push(body);
+        stage = "waiting";
+        return route.fulfill({ json: { kind: "retried", attemptNumber: 2 } });
+      }
+      return route.fulfill({ json: { kind: "available", readAt: new Date().toISOString(), canCancel: true, canRetry: true, occurrence: {
+        ...planned, state: stage === "waiting" ? "planned" : "running", runsTruncated: false,
+        runs: [{
+          id: "run-reader-1", status: "running", automationRevision: 1, startedAt: planned.createdAt, finishedAt: null,
+          timeoutAt: "2999-01-01T00:00:00.000Z", exitCode: null, runtime: "claude", familiarId: null, sessionId: null, receiptRecorded: false,
+          attempts: stage === "held" ? [failed] : [failed, { ...next, state: stage === "waiting" ? "adopted" : "started" }],
+        }],
+      } } });
+    });
+    await rows.first().getByRole("button").click();
+    const retry = section.getByRole("button", { name: "Retry run", exact: true });
+    await expect(retry).toBeVisible();
+    const picture = async (name: string) => {
+      const image = testInfo.outputPath(`${name}.png`);
+      await page.screenshot({ path: image, animations: "disabled" });
+      await testInfo.attach(name, { path: image, contentType: "image/png" });
+    };
+    await retry.scrollIntoViewIfNeeded();
+    await picture("retry-offered");
+
+    await retry.focus();
+    await page.keyboard.press("Enter");
+    const dialog = page.getByRole("dialog", { name: "Retry this run?", exact: true });
+    await expect(dialog.getByText("may happen twice")).toBeVisible();
+    await picture("retry-asks");
+    await dialog.getByRole("button", { name: "Not now", exact: true }).click();
+    await expect(dialog).toHaveCount(0);
+    expect(bodies).toEqual([]);
+    await expect(retry).toBeFocused();
+
+    await page.keyboard.press("Enter");
+    await dialog.getByRole("button", { name: "Retry run", exact: true }).click();
+    const said = section.getByRole("status").filter({ hasText: "Attempt 2 starts within about a minute." });
+    await expect(said).toBeVisible();
+    expect(bodies).toEqual([{ command: "retry", runId: "run-reader-1", attemptNumber: 1, disposition: "failed" }]);
+    await expect(retry).toHaveCount(0);
+    await expect(said).toBeFocused();
+    await expect(section.getByRole("button", { name: "Cancel run", exact: true })).toBeVisible();
+    const overflow = await section.evaluate((element) => element.scrollWidth - element.clientWidth);
+    expect(overflow).toBeLessThanOrEqual(1);
+    await picture("retry-done");
+
+    stage = "started";
+    await section.getByRole("button", { name: "Re-read now", exact: true }).click();
+    await expect(section.getByText("Attempt 2: Started", { exact: true })).toBeVisible();
+    await expect(said).toHaveCount(0);
+  });
 });

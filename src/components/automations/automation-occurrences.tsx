@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { CancelRun } from "@/components/automations/cancel-run";
+import { RetryRun } from "@/components/automations/retry-run";
+import type { RunCommandHooks } from "@/components/automations/use-run-command";
 import { CronDetailSection } from "@/components/automations/cron-detail-primitives";
 import { readDateTimePrefs } from "@/lib/datetime-format";
 import { Icon } from "@/lib/icon";
@@ -148,18 +150,15 @@ export function AutomationOccurrences({
   automationId,
   refreshNonce,
   onWatchStreams,
-  confirmCancel,
-  cancelResendMs,
+  confirmCommand,
+  resendMs,
 }: {
   automationId: string;
   /** Bumped when the changefeed says occurrences or runs moved. */
   refreshNonce: number;
   /** The open occurrences and runs on screen, whose streams the panel should follow. */
   onWatchStreams: (streams: AutomationFeedStream[]) => void;
-  /** Replaces the app's confirmation dialog where there is none, as in tests. */
-  confirmCancel?: () => Promise<boolean>;
-  cancelResendMs?: number;
-}) {
+} & Pick<RunCommandHooks, "confirmCommand" | "resendMs">) {
   const [page, setPage] = useState<Page | null>(null);
   const [older, setOlder] = useState<Page | null>(null);
   const [failure, setFailure] = useState<Failure | null>(null);
@@ -167,7 +166,7 @@ export function AutomationOccurrences({
   const [loading, setLoading] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{ id: string; readAt: string; occurrence: AutomationOccurrenceDetailView | null; canCancel: boolean } | null>(null);
+  const [detail, setDetail] = useState<{ id: string; readAt: string; occurrence: AutomationOccurrenceDetailView | null; canCancel: boolean; canRetry: boolean } | null>(null);
   const [detailFailure, setDetailFailure] = useState<Failure | null>(null);
   const listId = useId();
   const pageRequest = useRef(0);
@@ -193,7 +192,7 @@ export function AutomationOccurrences({
       const result = parseOccurrenceResult(await res.json().catch(() => null));
       if (request !== detailRequest.current || signal.aborted) return;
       if (result.kind === "available" && res.ok) {
-        setDetail({ id: occurrenceId, readAt: result.readAt, occurrence: result.occurrence, canCancel: result.canCancel });
+        setDetail({ id: occurrenceId, readAt: result.readAt, occurrence: result.occurrence, canCancel: result.canCancel, canRetry: result.canRetry });
         setDetailFailure(null);
       } else {
         setDetailFailure(result.kind === "available" ? "unavailable" : result.kind);
@@ -389,14 +388,24 @@ export function AutomationOccurrences({
                           <OccurrenceDetail
                             detail={detail.occurrence}
                             control={(
-                              <CancelRun
-                                url={`${base}/${encodeURIComponent(occurrence.id)}`}
-                                state={detail.occurrence.state}
-                                allowed={detail.canCancel && !detailFailure}
-                                onAnswer={refresh}
-                                confirmCancel={confirmCancel}
-                                resendMs={cancelResendMs}
-                              />
+                              <>
+                                <RetryRun
+                                  url={`${base}/${encodeURIComponent(occurrence.id)}`}
+                                  occurrence={detail.occurrence}
+                                  allowed={detail.canRetry && !detailFailure}
+                                  onAnswer={refresh}
+                                  confirmCommand={confirmCommand}
+                                  resendMs={resendMs}
+                                />
+                                <CancelRun
+                                  url={`${base}/${encodeURIComponent(occurrence.id)}`}
+                                  state={detail.occurrence.state}
+                                  allowed={detail.canCancel && !detailFailure}
+                                  onAnswer={refresh}
+                                  confirmCommand={confirmCommand}
+                                  resendMs={resendMs}
+                                />
+                              </>
                             )}
                           />
                         </>

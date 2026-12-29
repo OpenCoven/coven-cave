@@ -127,11 +127,12 @@ test("Cave's own answers are re-validated in the browser", () => {
   assert.deepEqual(parseOccurrencesResult("nope"), { kind: "unavailable" });
 
   const detail = projectOccurrenceDetail({ ...wireOccurrence, runs: [wireRun], runsTruncated: false })!;
-  const answer = { kind: "available", readAt: "2026-10-18T08:32:00.000Z", occurrence: detail, canCancel: true };
+  const answer = { kind: "available", readAt: "2026-10-18T08:32:00.000Z", occurrence: detail, canCancel: true, canRetry: true };
   assert.deepEqual(parseOccurrenceResult(answer), answer);
   for (const said of [undefined, "true", 1]) {
-    const parsed = parseOccurrenceResult({ ...answer, canCancel: said });
+    const parsed = parseOccurrenceResult({ ...answer, canCancel: said, canRetry: said });
     assert.equal(parsed.kind === "available" && parsed.canCancel, false, "only a plain yes allows a cancel");
+    assert.equal(parsed.kind === "available" && parsed.canRetry, false, "only a plain yes allows a retry");
   }
   assert.deepEqual(parseOccurrenceResult({ ...answer, occurrence: null }), { ...answer, occurrence: null });
   assert.equal(parseOccurrenceResult({ ...answer, occurrence: { ...detail, runs: "x" } }).kind, "unavailable");

@@ -24,9 +24,10 @@
 // (`GET /api/codex-automations/[id]/definition`), and re-applied at that
 // revision without undoing the other change. The overview's scheduler read
 // (`GET /api/coven-automation-occurrences`) must report that routine's claimed
-// Run now occurrence and nothing else in flight, and Cancel run
-// (`POST /api/coven-automations/[id]/occurrences/[occurrenceId]`) must release it
-// once, answer a resend the same way and refuse a second cancel. Finally it stops
+// Run now occurrence and nothing else in flight. Through
+// `POST /api/coven-automations/[id]/occurrences/[occurrenceId]`, Retry run must
+// open one more attempt and Cancel run must then release the run. Each answers a
+// resend the same way, and a second cancel is refused. Finally it stops
 // the daemon and requires Cave to report it unavailable rather than fall back.
 //
 //   pnpm canary:automations-release            # install the pinned release
@@ -75,6 +76,7 @@ export const REQUIRED_ACTIONS = [
   "coven.automations.occurrence.history.v1",
   "coven.automations.occurrence.get.v1",
   "coven.automations.occurrence.cancel.v1",
+  "coven.automations.attempt.retry.v1",
 ] as const;
 
 export interface CanaryArguments {
@@ -131,8 +133,8 @@ export interface CanaryDependencies {
   occurrences(id: string): Promise<CanaryResponse>;
   /** `GET /api/coven-automations/[id]/occurrences/[occurrenceId]` */
   occurrence(id: string, occurrenceId: string): Promise<CanaryResponse>;
-  /** `POST /api/coven-automations/[id]/occurrences/[occurrenceId]`, as Cancel run sends it. */
-  cancelOccurrence(id: string, occurrenceId: string, body: Record<string, unknown>): Promise<CanaryResponse>;
+  /** `POST /api/coven-automations/[id]/occurrences/[occurrenceId]`, as Cancel run and Retry run send it. */
+  occurrenceCommand(id: string, occurrenceId: string, body: Record<string, unknown>): Promise<CanaryResponse>;
   /** `GET /api/coven-automations/[id]/feed?…` */
   feed(id: string, query: Record<string, string>): Promise<CanaryResponse>;
   /** `PATCH /api/codex-automations/[id]`, as the detail panel saves. */
@@ -443,17 +445,30 @@ export async function runCaveAutomationsScenario(
   if (heldRead.status !== 200 || heldRead.body.canCancel !== true) {
     fail(`held occurrence: expected Cave to offer Cancel, received ${heldRead.status} ${describe(heldRead.body)}.`);
   }
+  // Retry opens the held run's second attempt, once, and only for the failure it names.
+  if (heldRead.body.canRetry !== true) fail(`held occurrence: expected Cave to offer Retry, received ${describe(heldRead.body)}.`);
+  const failedRun = (heldRead.body.occurrence as { runs?: { id?: unknown }[] } | null)?.runs?.[0];
+  const retry = { command: "retry", adoptionKey: `cave-${randomUUID()}`, runId: String(failedRun?.id), attemptNumber: 1, disposition: "failed" };
+  expectAnswer("retry naming the wrong outcome",
+    await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, { ...retry, adoptionKey: `cave-${randomUUID()}`, disposition: "timed_out" }),
+    422, { kind: "refused", code: "RETRY_DISPOSITION_INVALID" });
+  expectAnswer("retry the held run", await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, retry), 200, { kind: "retried", attemptNumber: 2 });
+  expectAnswer("retry resent under the same key", await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, retry), 200, { kind: "retried", attemptNumber: 2 });
+  const retried = (await cave.occurrence(HELD_ROUTINE_ID, heldId)).body.occurrence as { runs?: { attempts?: { attemptNumber?: unknown }[] }[] } | null | undefined;
+  if (retried?.runs?.length !== 1 || retried.runs[0].attempts?.map((attempt) => attempt.attemptNumber).join() !== "1,2") {
+    fail(`retried occurrence: expected a second attempt in the same run, received ${describe(retried)}.`);
+  }
   const cancel = { command: "cancel", adoptionKey: `cave-${randomUUID()}` };
-  expectAnswer("cancel through another routine", await cave.cancelOccurrence(RUN_ROUTINE_ID, heldId, cancel), 404, { kind: "absent" });
-  expectAnswer("cancel the held run", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
-  expectAnswer("cancel resent under the same key", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
+  expectAnswer("cancel through another routine", await cave.occurrenceCommand(RUN_ROUTINE_ID, heldId, cancel), 404, { kind: "absent" });
+  expectAnswer("cancel the held run", await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
+  expectAnswer("cancel resent under the same key", await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
   const released = await cave.occurrence(HELD_ROUTINE_ID, heldId);
   const releasedOccurrence = released.body.occurrence as { state?: unknown; runs?: { status?: unknown; attempts?: { state?: unknown }[] }[] } | null | undefined;
   if (released.status !== 200 || releasedOccurrence?.state !== "cancelled" || releasedOccurrence.runs?.length !== 1 ||
     releasedOccurrence.runs[0].status !== "cancelled" || releasedOccurrence.runs[0].attempts?.[0]?.state !== "failed") {
     fail(`cancelled occurrence: expected a cancelled run that keeps its failed attempt, received ${released.status} ${describe(released.body)}.`);
   }
-  expectAnswer("a second cancel", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, { ...cancel, adoptionKey: `cave-${randomUUID()}` }),
+  expectAnswer("a second cancel", await cave.occurrenceCommand(HELD_ROUTINE_ID, heldId, { ...cancel, adoptionKey: `cave-${randomUUID()}` }),
     422, { kind: "refused", code: "ILLEGAL_TRANSITION" });
   const releasedOverview = await cave.inFlight();
   expectAnswer("in-flight overview after the cancel", { status: releasedOverview.status, body: { byAutomation: releasedOverview.body.byAutomation } }, 200, { byAutomation: {} });
@@ -996,7 +1011,7 @@ export async function verifyCaveAutomationsRelease(options: CanaryArguments & { 
         // Cave offers Cancel to this computer only, which the Host header names.
         new Request(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(occurrenceId)}`, { headers: { host: "127.0.0.1:3000" } }),
         { params: Promise.resolve({ id, occurrenceId }) })),
-      cancelOccurrence: async (id, occurrenceId, body) => answer(await occurrenceRoute.POST(
+      occurrenceCommand: async (id, occurrenceId, body) => answer(await occurrenceRoute.POST(
         local(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(occurrenceId)}`, body),
         { params: Promise.resolve({ id, occurrenceId }) })),
       feed: async (id, query) => answer(await feedRoute.GET(

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { CovenClientError, normalizeCovenError } from "@opencoven/coven-client";
-import { cancelAutomationRun, readAutomationOccurrence, readAutomationOccurrences } from "./automation-occurrences.ts";
+import { cancelAutomationRun, readAutomationOccurrence, readAutomationOccurrences, retryAutomationRun } from "./automation-occurrences.ts";
 
 const signal = new AbortController().signal;
 const failure = (code: string) => new CovenClientError(normalizeCovenError({ code }, "automations.occurrenceHistory"));
@@ -171,7 +171,7 @@ test("each cancel answer keeps its own meaning", async () => {
 test("a malformed cancel never reaches the daemon", async () => {
   for (const [id, target, body] of [
     ["bad id", occurrence.id, cancelBody], ["nightly", "../occ", cancelBody], ["nightly", occurrence.id, null],
-    ["nightly", occurrence.id, { command: "retry", adoptionKey: cancelKey }], ["nightly", occurrence.id, { command: "cancel", adoptionKey: "mine" }],
+    ["nightly", occurrence.id, { command: "stop", adoptionKey: cancelKey }], ["nightly", occurrence.id, { command: "cancel", adoptionKey: "mine" }],
     ["nightly", occurrence.id, { ...cancelBody, force: true }],
   ] as const) {
     const { client: sender, sent } = canceller(async () => { throw new Error("must not send"); });
@@ -180,14 +180,73 @@ test("a malformed cancel never reaches the daemon", async () => {
   }
 });
 
-test("the read says whether this Coven accepts a cancel", async () => {
+test("the read says whether this Coven accepts a cancel or a retry", async () => {
   const get = { getOccurrence: async () => ({ occurrence: { ...occurrence, runs: [run], runsTruncated: false } }) };
-  for (const [capabilities, canCancel] of [
-    [async () => ({ status: "available", actions: ["coven.automations.command.v1", "coven.automations.occurrence.cancel.v1"] }), true],
-    [async () => ({ status: "available", actions: ["coven.automations.command.v1"] }), false],
-    [async () => { throw failure("unavailable"); }, false],
+  for (const [capabilities, canCancel, canRetry] of [
+    [async () => ({ status: "available", actions: ["coven.automations.command.v1", "coven.automations.occurrence.cancel.v1"] }), true, false],
+    [async () => ({ status: "available", actions: ["coven.automations.command.v1", "coven.automations.attempt.retry.v1"] }), false, true],
+    [async () => ({ status: "available", actions: ["coven.automations.attempt.retry.v1"] }), false, false],
+    [async () => ({ status: "available", actions: ["coven.automations.command.v1"] }), false, false],
+    [async () => { throw failure("unavailable"); }, false, false],
   ] as const) {
     const result = await readAutomationOccurrence("nightly", occurrence.id, signal, { ...get, capabilities } as never);
     assert.equal(result.kind === "available" && result.canCancel, canCancel);
+    assert.equal(result.kind === "available" && result.canRetry, canRetry);
+  }
+});
+
+const retryBody = { command: "retry", adoptionKey: cancelKey, runId: run.id, attemptNumber: 1, disposition: "failed" };
+
+function retrier(answer: () => Promise<unknown>, automationId = "nightly") {
+  const sent: unknown[] = [];
+  return {
+    sent,
+    client: {
+      getOccurrence: async () => ({ occurrence: { ...occurrence, automationId, runs: [run], runsTruncated: false } }),
+      retryAttempt: async (...args: unknown[]) => { sent.push(args.slice(0, 2)); return answer(); },
+    } as never,
+  };
+}
+
+test("a retry is sent once, naming the attempt the person saw", async () => {
+  const { client: sender, sent } = retrier(async () => ({ outcome: "committed", result: { runId: run.id, attemptNumber: 2, status: "planned" } }));
+  assert.deepEqual(await retryAutomationRun("nightly", occurrence.id, retryBody, signal, sender), { kind: "retried", attemptNumber: 2 });
+  assert.deepEqual(sent, [[
+    { runId: run.id, priorAttemptNumber: 1, priorDisposition: "failed" },
+    { adoptionKey: cancelKey, intent: "Retry from Cave", principalId: "cave" },
+  ]]);
+});
+
+test("a retry never reaches a run of another automation or occurrence", async () => {
+  for (const [automationId, body] of [["weekly", retryBody], ["nightly", { ...retryBody, runId: "run-other" }]] as const) {
+    const { client: sender, sent } = retrier(async () => { throw new Error("must not send"); }, automationId);
+    assert.deepEqual(await retryAutomationRun("nightly", occurrence.id, body, signal, sender), { kind: "absent" });
+    assert.equal(sent.length, 0);
+  }
+});
+
+test("each retry answer keeps its own meaning", async () => {
+  for (const [answer, expected] of [
+    [{ outcome: "replayed", result: { attemptNumber: 2 } }, { kind: "retried", attemptNumber: 2 }],
+    [{ outcome: "rejected", error: { code: "DEADLINE_EXCEEDED", retryable: false } }, { kind: "refused", code: "DEADLINE_EXCEEDED" }],
+    [{ outcome: "rejected", error: { code: "NOT_FOUND", retryable: false } }, { kind: "absent" }],
+  ]) {
+    const { client: sender } = retrier(async () => answer);
+    assert.deepEqual(await retryAutomationRun("nightly", occurrence.id, retryBody, signal, sender), expected);
+  }
+  for (const [code, kind] of [["outcome_unknown", "unknown"], ["capability_unsupported", "unsupported"], ["unavailable", "unavailable"]]) {
+    const { client: sender } = retrier(async () => { throw failure(code); });
+    assert.deepEqual(await retryAutomationRun("nightly", occurrence.id, retryBody, signal, sender), { kind });
+  }
+});
+
+test("a malformed retry never reaches the daemon", async () => {
+  for (const body of [
+    null, cancelBody, { ...retryBody, runId: "../run" }, { ...retryBody, attemptNumber: 0 }, { ...retryBody, attemptNumber: "1" },
+    { ...retryBody, disposition: "ambiguous" }, { ...retryBody, adoptionKey: "mine" }, { ...retryBody, force: true },
+  ]) {
+    const { client: sender, sent } = retrier(async () => { throw new Error("must not send"); });
+    assert.deepEqual(await retryAutomationRun("nightly", occurrence.id, body, signal, sender), { kind: "invalid" });
+    assert.equal(sent.length, 0);
   }
 });

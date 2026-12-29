@@ -104,6 +104,8 @@ export type AutomationOccurrenceResult =
     occurrence: AutomationOccurrenceDetailView | null;
     /** This Coven accepts a cancel, and this Cave may send one. */
     canCancel: boolean;
+    /** The same for a retry. */
+    canRetry: boolean;
   }
   | AutomationOccurrenceFailure;
 
@@ -356,11 +358,12 @@ export function parseOccurrenceResult(value: unknown): AutomationOccurrenceResul
   const failed = failure(value);
   if (failed) return failed;
   if (value.kind !== "available" || !instant(value.readAt)) return unavailable;
-  // An answer that doesn't say Cancel is allowed doesn't allow it.
+  // An answer that doesn't say a command is allowed doesn't allow it.
   const canCancel = value.canCancel === true;
-  if (value.occurrence === null) return { kind: "available", readAt: value.readAt as string, occurrence: null, canCancel };
+  const canRetry = value.canRetry === true;
+  if (value.occurrence === null) return { kind: "available", readAt: value.readAt as string, occurrence: null, canCancel, canRetry };
   const occurrence = projectOccurrenceDetail(value.occurrence);
-  return occurrence ? { kind: "available", readAt: value.readAt as string, occurrence, canCancel } : unavailable;
+  return occurrence ? { kind: "available", readAt: value.readAt as string, occurrence, canCancel, canRetry } : unavailable;
 }
 
 /**
