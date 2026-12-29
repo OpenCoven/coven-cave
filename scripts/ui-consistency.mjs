@@ -132,6 +132,7 @@ const nativeControls = new Set(["button", "input", "textarea", "select", "detail
 const nativeFileTriggers = new Map([
   ["src/components/chat-view.tsx", "fileInputRef"],
   ["src/components/board-inspector.tsx", "fileInputRef"],
+  ["src/components/board-inspector/board-inspector-sections.tsx", "fileInputRef"],
 ]);
 
 const backdropLabels = new Map([
@@ -165,7 +166,9 @@ const standardInputSurfaces = new Set([
 const standardInputTypes = new Set([...textInputTypes, "number"]);
 
 const boardFieldSurfaces = new Set([
-  "board-inspector", "board-inspector-debug", "board-view", "board-gantt",
+  "board-inspector", "board-inspector/board-inspector-integrations",
+  "board-inspector/board-inspector-sections", "board-inspector/board-inspector-enhance",
+  "board-inspector-debug", "board-view", "board-gantt",
   "new-card-modal", "project-settings-modal", "asana-connect-inline",
 ].map(name => `src/components/${name}.tsx`));
 const segmentedChoiceSurfaces = new Set([
