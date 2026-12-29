@@ -175,7 +175,10 @@ assert.match(
 );
 
 // Pins: composer mention picker (chat-view.tsx)
-const mentionSource = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const mentionSource = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(
   mentionSource,
   /const mentionRoot = activeProjectRoot\.trim\(\);/,

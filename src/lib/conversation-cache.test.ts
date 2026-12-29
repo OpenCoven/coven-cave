@@ -365,7 +365,11 @@ test("hovering another row re-arms the singleton timer onto the new session", as
 // intent prefetch, and chat-view paints/loads/invalidates through this module.
 
 const chatList = await readFile(new URL("../components/chat-list.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../components/chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+].join("\n");
 const workspace = await readFile(new URL("../components/workspace.tsx", import.meta.url), "utf8");
 
 test("chat-list rows prefetch on hover, pointer down, and keyboard focus", () => {

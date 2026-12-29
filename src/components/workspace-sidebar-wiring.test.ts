@@ -6,7 +6,11 @@ const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "u
 const workspaceSidebar = await readFile(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 const chatSurface = await readFile(new URL("./chat-surface.tsx", import.meta.url), "utf8");
 const sidebarMinimal = await readFile(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+].join("\n");
 const shellNavigation = await readFile(new URL("../styles/globals/shell-navigation.css", import.meta.url), "utf8");
 
 // workspace-sidebar.tsx feature assertions

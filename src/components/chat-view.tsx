@@ -112,10 +112,9 @@ import {
 } from "@/lib/familiar-drag";
 import { loadGroups, saveGroups } from "@/lib/group-chat";
 import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
-import { createChatStreamAccessGuard, invalidateChatAccess, subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
+import { subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
 import {
   CODEX_SANDBOX_GUIDE_URL,
-  continueWithoutPrompt,
   refusalCopy,
   type TurnRefusal,
 } from "@/lib/chat-refusal";
@@ -123,19 +122,13 @@ import {
   accessRefusalActions,
   buildReachNote,
   refusalAccessFix,
-  parseAccessBlockerFix,
   COVEN_UPDATE_SETTINGS_HREF,
   type AccessBlockerFix,
   type AccessGrantTarget,
-  BUILD_PLAN_PROMPT,
-  GrantChangeError,
-  grantProjectAccess,
-  isAccessRefusalCode,
   modeRuledOutBy,
   parseChatBuildAccess,
   planReadyFromTools,
   readChatAccessOverride,
-  undoProjectGrant,
   writeChatAccessOverride,
   type AccessRefusalCode,
   type ChatBuildAccess,
@@ -148,17 +141,13 @@ import { useChatSpeed } from "@/lib/use-chat-speed";
 import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { invalidateConversation } from "@/lib/conversation-cache";
 import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
-import { publishBoardChanged } from "@/lib/board-cache-events";
 import {
   advanceLiveChatGeneration,
   clearLiveChatGeneration,
-  clearLiveChatGenerationAliases,
-  publishLiveChatGenerationMetadata,
   readLiveChatGeneration,
   recordLiveChatGeneration,
   forgetFailedSendModel,
   retryTurnModelRequest,
-  stageLiveChatGenerationMetadata,
   subscribeLiveChatGeneration,
   type LiveChatGenerationMetadata,
   type LiveChatGenerationSnapshot,
@@ -195,9 +184,8 @@ import {
   claimInitialPromptHandoff,
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
-import { CONTINUE_STOPPED_REPLY } from "@/lib/chat-stopped-reply";
 import { authRecoveryHarness, type HarnessAuthFailure } from "@/lib/harness-failure";
-import { localCodexBackendInfo, isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
+import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ErrorState } from "@/components/ui/error-state";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useIsPhone, useVisualViewport } from "@/lib/use-viewport";
@@ -221,13 +209,7 @@ import {
   shouldShowChatArchiveNudge,
 } from "@/lib/chat-archive-nudge";
 import type { ChatLinkedContext } from "@/lib/chat-linked-context";
-import type { Card } from "@/lib/cave-board-types";
-import {
-  cancelSystemBrowserUrlWindow,
-  openExternalUrl,
-  openSystemBrowserUrl,
-  reserveSystemBrowserUrlWindow,
-} from "@/lib/open-external";
+import { openExternalUrl } from "@/lib/open-external";
 import { LinkedContextRow } from "@/components/composer-linked-work-actions";
 import { ComposerContextChips } from "@/components/composer-context-pill";
 import {
@@ -248,7 +230,6 @@ import { FloatingNotice } from "@/components/ui/floating-notice";
 import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
 import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
-import { startOmnigentRunFromBrowser } from "@/lib/omnigent/browser-run";
 import type { ComposerOptionSection } from "@/components/composer-options-menu";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { ComposerSubmitButton } from "@/components/composer-submit-button";
@@ -314,7 +295,6 @@ import {
 import {
   createAdoptedAttentionSettlementRegistry,
   createChatAttentionAdoptionTracker,
-  createChatAttentionSettlementTracker,
   createExternallySettledGenerationRegistry,
 } from "@/lib/chat-attention-lifecycle";
 import {
@@ -325,11 +305,9 @@ import { chatFileTarget, type ChatFileTarget } from "@/lib/chat-file-target";
 import { UiBlockHostContext, type UiBlockHost } from "@/components/chat-ui-block";
 import {
   NO_PROJECT_ID,
-  chatProjectById,
-  projectIdForRoot,
   resolveChatProjectSelection,
 } from "@/lib/chat-projects";
-import { addChatProject, projectNameForRoot } from "@/lib/chat-add-project";
+import { projectNameForRoot } from "@/lib/chat-add-project";
 import { projectAccessLabel } from "@/lib/project-access-levels";
 import {
   COMMAND_CONTROL_DEFAULTS,
@@ -346,7 +324,6 @@ import {
   type ModelControlValues,
 } from "@/lib/model-control-capabilities";
 import { useProjects } from "@/lib/use-projects";
-import { confirmFolderInPlaceMessage, refusedUnconfirmedProjectId } from "@/lib/project-folder-refusal";
 import { canAutofocusElement } from "@/lib/use-focus-trap";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
 import { focusTextareaAfterEdit, handlePlaceholderTab } from "@/lib/prompt-placeholders";
@@ -363,9 +340,7 @@ import { useComposerHistory } from "@/lib/use-composer-history";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
 import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
-import { resolveActivePath, buildSiblingIndex, childLeaf } from "@/lib/conversation-tree";
-import { createChunkCoalescer } from "@/lib/chunk-coalescer";
-import { createCanonicalResponseBuffer } from "@/lib/canonical-response-buffer";
+import { resolveActivePath, buildSiblingIndex } from "@/lib/conversation-tree";
 import {
   EMPTY_CHAT_STREAM_CLIENT_HEALTH,
   chatStreamHealthReducer,
@@ -385,11 +360,7 @@ import { usePromptEnhance } from "@/lib/use-prompt-enhance";
 import { EnhanceControl, EnhanceStrip } from "@/components/composer-enhance";
 import { AttachmentThumb, formatAttachmentBytes } from "./chat-attachment-cards";
 import { preloadMarkdownPreview } from "@/lib/markdown-preview";
-import {
-  type CreationRefreshState,
-  onSendStart,
-  onCreationRunTerminated,
-} from "@/lib/chat-creation-refresh";
+import { type CreationRefreshState } from "@/lib/chat-creation-refresh";
 import { startSpan } from "@/lib/perf/marks";
 import type { ChatSessionPromotionRequest } from "@/lib/chat-router-promotion";
 import { markStartupSettled } from "@/lib/startup-gate";
@@ -400,30 +371,19 @@ import {
   ACCESS_FOCUS_RETURN_MS,
   APPROVAL_RELOAD_REQUIRED,
   CHAT_ATTACHMENT_ACCEPT,
-  CHAT_BRIDGE_WAIT_NOTICE_MS,
-  CHUNK_FLUSH_MS,
   COMPOSER_DRAFT_WRITE_DELAY_MS,
   COMPOSER_HISTORY_KEY,
   COMPOSER_MAX_HEIGHT,
   DEFAULT_CHAT_COMPOSER_DRAFT_KEY,
   RETRY_SETTLE_LIMIT_MS,
-  SWITCH_RUNTIME_FAILED,
   THREAD_OPEN_SPAN,
   USAGE_PLAN_REUSE_MS,
-  chatBridgeFailureMessage,
-  cleanRefusedModel,
-  conciseStreamError,
-  consumeSseCatchingNonAbort,
-  fetchRecoverySseCatchingNonAbort,
   isLiveGenerationPending,
   isTurnReplyable,
   listNames,
-  liveStreamMetadata,
-  mergeDraft,
   ownWords,
   runWithCatch,
   runWithFinally,
-  settleStoppedTurn,
   shouldKeepLiveNewChatState,
   type ChatSendControls,
   type ChatSendOptions,
@@ -455,6 +415,8 @@ import {
 } from "./chat-view/chat-transcript";
 import { runChatSlashCommand } from "./chat-view/chat-slash-commands";
 import { createChatStreamEventController } from "./chat-view/chat-stream-events";
+import { createChatSendController, type ChatSendSubmissionCallbacks } from "./chat-view/chat-send-controller";
+import { createChatRecoveryActions } from "./chat-view/chat-recovery-actions";
 
 // Chat history commonly arrives before syntax highlighting is needed. Warm the
 // lightweight browser-only serializer while that request is in flight so
@@ -3589,946 +3551,122 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     sendRaw: (...args) => sendRaw(...args),
   });
 
-  const sendRaw = async (
+  const getSendController = () => createChatSendController({
+    familiar,
+    sessionId,
+    session,
+    projectRoot,
+    startNewConversation,
+    origin,
+    credentialMode,
+    scopedDraftKey,
+    requestProjectRoot,
+    activeProjectRoot,
+    resolvedProjectId,
+    mentionRoot,
+    explicitNoProject,
+    selectedProject,
+    projects,
+    projectsLoading,
+    projectsError,
+    projectsLoadedSuccessfully,
+    projectLaunchMessage,
+    busy,
+    followingRun,
+    observedRun,
+    earlierRunSessionId,
+    earlierRunId,
+    thinkingEffort,
+    responseSpeed,
+    modelControls,
+    modelHarness,
+    effectivePermissionMode,
+    runtimeHost,
+    activeLeafId,
+    ensureIntroduction: firstUse.ensureIntroduction,
+    dropProjectsRetryCarry: () => projectsRetryCarry.drop(),
+    freezeComposeContext,
+    chatSpeed,
+    flowBuilder,
+    externallySettledChatAttentionControllers,
+    adoptedPendingAttentionSettlementOwners,
+    runtimeMutationRef,
+    viewMountedRef,
+    currentDraftKeyRef,
+    modelStateRef,
+    pendingModelOverrideRef,
+    pendingModelScopeRef,
+    abortRef,
+    sendGenerationRef,
+    earlierRunErrorVersionRef,
+    currentSessionRef,
+    liveSessionIdRef,
+    creationRefreshStateRef,
+    displayedCreationRunIdRef,
+    currentStreamHealthRunIdRef,
+    onSessionsChangedRef,
+    stopKeysRef,
+    streamOwnerRef,
+    refetchOnSettleRef,
+    turnsRef,
+    inputRef,
+    announce,
+    setBusy,
+    setError,
+    setDebugError,
+    raiseDebugError,
+    setModelFixState,
+    setLastFailedSend,
+    setAccessRefusal,
+    setProjectAccessRoot,
+    setProjectsFixNeeded,
+    setFolderConfirm,
+    setPrivateStateProjectRoot,
+    setPrivateStateChatFolder,
+    setProjectRootRequired,
+    setEarlierRunSessionId,
+    setEarlierRunId,
+    setPendingModelOverride,
+    setHistoryState,
+    setHistoryRetryKey,
+    setTurns,
+    setActiveLeafId,
+    setInput,
+    setRestoreNotice,
+    setLinkedContext,
+    enqueueMessage,
+    drainNextQueuedMessage,
+    appendSystem,
+    applyStreamHealthAction,
+    emitAttentionClear,
+    applyAssistantChunk,
+    handleEvent,
+    markAssistantError,
+    setAssistantLifecycle,
+    upsertTurnProgress,
+    updateLiveTurns,
+    refreshModelState: () => refreshModelState(),
+    reloadProjects,
+    ruleOutMode,
+  });
+
+  const sendRaw = (
     text: string,
     outgoingAttachments: ChatAttachment[] = [],
     outgoingMentions: string[] = [],
     opts?: ChatSendOptions,
     controlsOverride?: ChatSendControls,
     allowBusy = false,
-    submission?: { canSend: () => boolean; onPersisted: () => void },
-  ) => {
-    if (!firstUse.ensureIntroduction()) return;
-    if (text.trim() || outgoingAttachments.length > 0) projectsRetryCarry.drop();
-    // A runtime picker writes the familiar binding through /api/config. Wait
-    // for that read-modify-write before resolving the send body; otherwise an
-    // immediate send can launch the old harness even though the chip already
-    // shows the new one.
-    if (text.trim() || outgoingAttachments.length > 0) freezeComposeContext();
-    const runtimeMutation = runtimeMutationRef.current;
-    if (runtimeMutation) {
-      const runtimeSaved = await runtimeMutation;
-      if (runtimeMutationRef.current === runtimeMutation && runtimeSaved) {
-        runtimeMutationRef.current = null;
-      }
-      // New Chat can remount the same draft scope. The old instance must not
-      // start a run after its cleanup has already revoked display ownership.
-      if (!viewMountedRef.current || currentDraftKeyRef.current !== scopedDraftKey) {
-        if (!readComposerDraft(scopedDraftKey)) writeComposerDraft(scopedDraftKey, text);
-        announce("Chat changed while saving runtime settings. Your message was kept as a draft.", "assertive");
-        return;
-      }
-      if (!runtimeSaved) {
-        setError("Your runtime choice wasn’t saved, so nothing was sent. Pick the runtime again, then send.");
-        raiseDebugError({ code: "runtime_switch_failed" });
-        return;
-      }
-    }
-    // A card may become stale while the runtime binding is being saved.
-    if (submission && !submission.canSend()) return;
-    const trimmed = text.trim();
-    const submitPrompt = opts?.promptOverride?.trim() || trimmed;
-    if (!trimmed && outgoingAttachments.length === 0) return;
-    const requestedProjectRoot = opts?.projectRoot ?? requestProjectRoot;
-    const mentionedFilesRootForRequest = opts?.mentionedFilesRoot ?? mentionRoot;
-    const currentModelState = modelStateRef.current;
-    const pendingFamiliarModel =
-      currentModelState?.source === "familiar-default" &&
-      currentModelState.applicationState === "pending";
-    const pendingRuntimeDefault =
-      currentModelState?.source === "runtime-default" &&
-      currentModelState.applicationState === "pending";
-    const pendingModelOverride = pendingModelOverrideRef.current;
-    const hasPendingModelOverride = pendingModelOverride !== undefined;
-    const modelOverrideForRequest =
-      opts?.modelOverride !== undefined
-        ? opts.modelOverride
-        : hasPendingModelOverride
-          ? pendingModelOverride
-        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
-          ? ""
-          : (currentModelState?.source === "session" || pendingFamiliarModel) &&
-              currentModelState.effectiveModel &&
-              currentModelState.effectiveModel !== "unknown"
-            ? currentModelState.effectiveModel
-          : null;
-    const modelOverrideScopeForRequest =
-      opts?.modelOverrideScope ??
-      (opts?.modelOverride !== undefined
-        ? modelOverrideForRequest ? "session" as const : undefined
-        : hasPendingModelOverride
-          ? pendingModelScopeRef.current
-        : currentModelState?.source === "runtime-default" && !currentModelState.replacedModel
-          ? pendingRuntimeDefault && sessionId
-            ? "runtime-default" as const
-            : "next-message" as const
-          : modelOverrideForRequest
-            ? pendingFamiliarModel
-              ? "next-message" as const
-              : "session" as const
-            : undefined);
-    // One place decides the speed, so a retry, an edit or a queued message
-    // uses what the chat shows now (#7104).
-    const outgoingModelControls = sendSpeedControls(
-      controlsOverride?.modelControls ?? modelControls, chatSpeed.current(), currentModelState?.harness ?? modelHarness);
-    const resolvedSendOptions: ChatSendOptions = {
-      ...opts,
-      projectRoot: requestedProjectRoot,
-      ...(outgoingMentions.length
-        ? { mentionedFilesRoot: mentionedFilesRootForRequest }
-        : {}),
-      modelOverride: modelOverrideForRequest,
-      ...(modelOverrideScopeForRequest
-        ? { modelOverrideScope: modelOverrideScopeForRequest }
-        : {}),
-    };
-    if (hasPendingModelOverride) {
-      setPendingModelOverride(undefined);
-      pendingModelScopeRef.current = undefined;
-    }
-    const requestProject =
-      requestedProjectRoot === activeProjectRoot
-        ? selectedProject
-        : chatProjectById(projectIdForRoot(requestedProjectRoot, projects), projects);
-    const projectLaunchReadyForRequest = (explicitNoProject && !requestedProjectRoot) || (
-      projectsLoadedSuccessfully &&
-      !projectsLoading &&
-      !projectsError &&
-      requestProject?.access !== undefined &&
-      Boolean(requestedProjectRoot));
-    if (!projectLaunchReadyForRequest) {
-      setError(projectLaunchMessage);
-      setProjectRootRequired(true);
-      raiseDebugError({ code: "project_root_required" });
-      setLastFailedSend({
-        text: trimmed,
-        attachments: outgoingAttachments,
-        ...(outgoingMentions.length ? { mentionedFiles: outgoingMentions } : {}),
-        ...(opts?.promptOverride ? { promptOverride: opts.promptOverride } : {}),
-        options: resolvedSendOptions,
-        controls: {
-          thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
-          responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-          modelControls: outgoingModelControls,
-          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
-          ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
-        },
-      });
-      announce(projectLaunchMessage, "assertive");
-      return;
-    }
-    // Slash commands and other programmatic sends also arrive here. Keep the
-    // queue at this boundary (rather than only in the composer click handler)
-    // so every harness follows the same sequential path, including runtimes
-    // whose busy state has not yet reached React but already own a controller.
-    if ((busy || abortRef.current) && !allowBusy) {
-      enqueueMessage({
-        text,
-        attachments: outgoingAttachments,
-        mentionedFiles: outgoingMentions,
-        options: {
-          ...resolvedSendOptions,
-          // Programmatic sends (for example /run and /skill) enter here
-          // directly rather than through send(), so snapshot their branch at
-          // queue time as well. An explicit parent (including null) still
-          // wins for regenerate/edit flows.
-          parentTurnId:
-            opts?.parentTurnId !== undefined ? opts.parentTurnId : (activeLeafId || null),
-        },
-        controls: {
-          thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
-          responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-          modelControls: outgoingModelControls,
-          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
-          queuedRuntimeHost:
-            controlsOverride && "queuedRuntimeHost" in controlsOverride
-              ? controlsOverride.queuedRuntimeHost
-              : (controlsOverride?.runtimeHost ?? runtimeHost),
-        },
-      });
-      return;
-    }
-
-    // Omnigent fleet host chip: create a session on the control plane and open
-    // it in Omnigent (does not stream into Cave chat transcript).
-    // A queued message must retain even an automatic (null) host choice. The
-    // regular controls override remains optional for existing direct sends.
-    const fleetHost =
-      controlsOverride && "queuedRuntimeHost" in controlsOverride
-        ? controlsOverride.queuedRuntimeHost
-        : (controlsOverride?.runtimeHost ?? runtimeHost);
-    if (isOmnigentHostOptionId(fleetHost) && submitPrompt) {
-      const systemBrowserReservation = reserveSystemBrowserUrlWindow();
-      let systemBrowserReservationConsumed = false;
-      setBusy(true);
-      setError(null);
-      let started = false;
-      await runWithFinally(
-        () => runWithCatch(async () => {
-          const result = await startOmnigentRunFromBrowser({
-            prompt: submitPrompt,
-            runtimeHost: fleetHost,
-            familiarId: familiar.id,
-            title: submitPrompt.slice(0, 80),
-            source: "cave-chat",
-          });
-          if (!result.ok) {
-            setError(result.error);
-            return;
-          }
-          setInput("");
-          appendSystem(
-            `Started Omnigent session ${result.sessionId}. Open: ${result.webUrl}`,
-          );
-          systemBrowserReservationConsumed = true;
-          void openSystemBrowserUrl(result.webUrl, { reservation: systemBrowserReservation });
-          announce("Omnigent session started");
-          started = true;
-        }, (err) => {
-          setError(err instanceof Error ? err.message : "Omnigent run failed");
-        }),
-        () => {
-          if (!systemBrowserReservationConsumed) {
-            cancelSystemBrowserUrlWindow(systemBrowserReservation);
-          }
-          setBusy(false);
-          if (started) drainNextQueuedMessage();
-        },
-      );
-      return;
-    }
-
-    const request: FailedSend = {
-      text: trimmed,
-      attachments: outgoingAttachments,
-      ...(outgoingMentions.length ? { mentionedFiles: outgoingMentions } : {}),
-      ...(opts?.promptOverride ? { promptOverride: opts.promptOverride } : {}),
-      options: resolvedSendOptions,
-      controls: {
-        thinkingEffort: controlsOverride?.thinkingEffort ?? thinkingEffort,
-        responseSpeed: controlsOverride?.responseSpeed ?? responseSpeed,
-        modelControls: outgoingModelControls,
-        permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
-        ...(controlsOverride?.runtimeHost ?? runtimeHost ? { runtimeHost: (controlsOverride?.runtimeHost ?? runtimeHost) ?? undefined } : {}),
-      },
-    };
-    const projectlessSend = explicitNoProject && !requestedProjectRoot;
-    const projectRootForRequest = requestedProjectRoot;
-    sendGenerationRef.current += 1;
-    setBusy(true);
-    setError(null);
-    setDebugError(null);
-    setModelFixState("idle");
-    setLastFailedSend(null);
-    setAccessRefusal(null);
-    setProjectAccessRoot(null);
-    setProjectsFixNeeded(false);
-    setFolderConfirm(null);
-    setPrivateStateProjectRoot(null);
-    setPrivateStateChatFolder(null);
-    setProjectRootRequired(false);
-    setEarlierRunSessionId(null);
-    setEarlierRunId(null);
-    earlierRunErrorVersionRef.current += 1;
-    const initialLiveSessionId = currentSessionRef.current;
-    liveSessionIdRef.current = initialLiveSessionId;
-    const runId = crypto.randomUUID();
-    creationRefreshStateRef.current = onSendStart(creationRefreshStateRef.current, runId, initialLiveSessionId);
-    // Register this run as the displayed owner for both new and resumed chats.
-    // Unmount/thread-switch cleanup clears the slot before a late replacement
-    // can promote into a different compose.
-    displayedCreationRunIdRef.current = runId;
-    setHistoryState("loaded");
-
-    // Explicit parentTurnId (including null = root) wins; only fall back to the
-    // current leaf when the caller did not specify a branch point at all.
-    const resolvedParentId =
-      opts?.parentTurnId !== undefined ? opts.parentTurnId : (activeLeafId || null);
-    const now = new Date().toISOString();
-    const userTurn: Turn = {
-      id: crypto.randomUUID(),
-      parentId: resolvedParentId,
-      role: "user",
-      text: trimmed,
-      ...(outgoingAttachments.length ? { attachments: outgoingAttachments } : {}),
-      ...(Object.keys(outgoingModelControls).length
-        ? { modelControls: outgoingModelControls }
-        : {}),
-      ...(modelOverrideScopeForRequest === "runtime-default" ||
-      (modelOverrideScopeForRequest === "next-message" && modelOverrideForRequest === "")
-        ? { modelOverrideScope: "runtime-default" as const }
-        : {}),
-      createdAt: now,
-    };
-    const assistantId = crypto.randomUUID();
-    const assistantTurn: Turn = {
-      id: assistantId,
-      persistedTurnId: null,
-      parentId: userTurn.id,
-      role: "assistant",
-      text: "",
-      pending: true,
-      lifecycle: "queued",
-      createdAt: now,
-      tools: [],
-      progress: [
-        { id: "queued", label: "Queued request", status: "done", createdAt: now },
-        { id: "connect", label: "Connecting to chat bridge", status: "running", createdAt: now },
-      ],
-    };
-    const controller = new AbortController();
-    currentStreamHealthRunIdRef.current = runId;
-    let generationStreamHealth = applyStreamHealthAction({
-      type: "connect",
-      runId,
-      at: new Date().toISOString(),
-    });
-    const attentionSettlement = createChatAttentionSettlementTracker({
-      operationId: runId,
-      operationController: controller,
-      externalSettlements: externallySettledChatAttentionControllers,
-      settleProjection: (sessionId, operationId, outcome) => {
-        emitChatAttentionSettlement(sessionId, operationId, outcome);
-      },
-      reconcileCanonicalSessions: () => onSessionsChangedRef.current?.(),
-    });
-    adoptedPendingAttentionSettlementOwners.register(controller, attentionSettlement);
-    // `sessionId` mutates to the server-assigned id as events arrive;
-    // `originSessionId` stays the thread this generation started on, so a
-    // background generation (user switched threads mid-stream) can tell it no
-    // longer owns the displayed view and must not adopt its late session id.
-    const liveGeneration: LiveStreamGeneration = {
-      sessionId: initialLiveSessionId,
-      originSessionId: initialLiveSessionId,
-      sessionAliases: new Set(initialLiveSessionId ? [initialLiveSessionId] : []),
-      controller,
-      runId,
-      responseText: createCanonicalResponseBuffer(),
-      clearWatermark: now,
-      streamHealth: () => generationStreamHealth,
-      markAttentionCleared: (sessionId) => {
-        attentionSettlement.markAttentionCleared(sessionId);
-      },
-      markPersistenceConfirmed: () => {
-        attentionSettlement.markPersistenceConfirmed();
-        submission?.onPersisted();
-      },
-      reconcileCanonicalSessions: () => {
-        attentionSettlement.reconcileNow();
-      },
-    };
-    const accessGuard = createChatStreamAccessGuard(controller, () => liveGeneration.sessionAliases);
-    const publishStreamHealth = (
-      action: Exclude<
-        ChatStreamHealthAction,
-        { type: "hydrate" } | { type: "connect" } | { type: "reset" }
-      >,
-    ) => {
-      if (accessGuard.revoked()) return;
-      generationStreamHealth = chatStreamHealthReducer(generationStreamHealth, action);
-      if (liveGeneration.sessionId) {
-        const metadata = {
-          runId,
-          streamHealth: generationStreamHealth,
-        };
-        if (action.type === "event") {
-          stageLiveChatGenerationMetadata(liveGeneration.sessionId, metadata);
-        } else {
-          publishLiveChatGenerationMetadata(liveGeneration.sessionId, metadata);
-        }
-      }
-      if (currentStreamHealthRunIdRef.current !== runId) return;
-      const displayedSessionId = currentSessionRef.current;
-      const generationOwnsDisplayedThread =
-        displayedSessionId === liveGeneration.sessionId ||
-        (liveGeneration.sessionId == null &&
-          displayedSessionId === liveGeneration.originSessionId);
-      if (!generationOwnsDisplayedThread) return;
-      applyStreamHealthAction({
-        type: "hydrate",
-        health: generationStreamHealth,
-      });
-    };
-    let pendingStreamHealthEvent: { cursor: number; at: string } | null = null;
-    const flushPendingStreamHealthEvent = () => {
-      const latest = pendingStreamHealthEvent;
-      pendingStreamHealthEvent = null;
-      if (!latest) return;
-      publishStreamHealth({
-        type: "event",
-        cursor: latest.cursor,
-        at: latest.at,
-      });
-    };
-    // Coalesce assistant_chunk frames (~one per token → one React commit per
-    // token) into one applyAssistantChunk per CHUNK_FLUSH_MS window. Declared
-    // outside the try so the catch (abort/error) can flush buffered text
-    // before it derives labels from t.text (cave-w50e).
-    const chunkCoalescer = createChunkCoalescer({
-      flushMs: CHUNK_FLUSH_MS,
-      apply: (text) => {
-        if (accessGuard.revoked()) return;
-        flushPendingStreamHealthEvent();
-        applyAssistantChunk(text, assistantId, liveGeneration);
-      },
-    });
-    const flushStreamUpdates = () => {
-      chunkCoalescer.flush();
-      flushPendingStreamHealthEvent();
-    };
-    let sawDone = false;
-    let streamFailed = false;
-    let needsTranscriptResync = false;
-    abortRef.current = controller;
-    stopKeysRef.current = { runId, sessionId: initialLiveSessionId ?? null };
-    streamOwnerRef.current = true;
-    refetchOnSettleRef.current = null;
-    const nextTurns = [...turnsRef.current, userTurn, assistantTurn];
-    turnsRef.current = nextTurns;
-    setTurns(nextTurns);
-    setActiveLeafId(assistantTurn.id);
-    if (liveGeneration.sessionId) {
-      recordLiveChatGeneration({
-        sessionId: liveGeneration.sessionId,
-        controller,
-        turns: nextTurns,
-        activeLeafId: assistantTurn.id,
-        updatedAt: Date.now(),
-        runId,
-        streamHealth: generationStreamHealth,
-        clearWatermark: now,
-      });
-    }
-    const bridgeWaitNotice = setTimeout(() => {
-      if (abortRef.current !== controller || controller.signal.aborted || accessGuard.revoked()) return;
-      upsertTurnProgress(assistantId, {
-        id: "connect",
-        label: "Still waiting for the chat bridge",
-        status: "running",
-      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
-    }, CHAT_BRIDGE_WAIT_NOTICE_MS);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-      setAssistantLifecycle(
-        assistantId,
-        "connecting",
-        liveGeneration.sessionId,
-        { runId, streamHealth: generationStreamHealth },
-      );
-      // The on-disk conversation is about to change; a cached pre-send payload
-      // must not be painted on a later revisit of this thread.
-      if (liveGeneration.sessionId) invalidateConversation(liveGeneration.sessionId);
-      if (liveGeneration.sessionId) {
-        emitAttentionClear(liveGeneration.sessionId, runId, liveGeneration.clearWatermark);
-        attentionSettlement.markAttentionCleared(liveGeneration.sessionId);
-      }
-      const res = await fetch("/api/chat/send", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          familiarId: familiar.id,
-          prompt: submitPrompt,
-          ...(credentialMode ? { credentialMode } : {}),
-          runId,
-          ...(outgoingAttachments.length ? { attachments: stripPreviewOnlyAttachmentFieldsKeepingImages(outgoingAttachments) } : {}),
-          ...(origin ? { origin } : {}),
-          // The attached workflow builder's draft rides as prompt context only.
-          ...(flowBuilder ? { workflowBuilder: flowBuilder.contextForSend() } : {}),
-          sessionId: liveGeneration.sessionId,
-          ...(startNewConversation ? { startNewConversation: true } : {}),
-          ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
-          modelControls: outgoingModelControls,
-          // Send the selected access level; the server refuses unsupported modes.
-          permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
-          // Composer Host chip: only an explicit pick rides; the server
-          // resolves it against the registered-host registry fail-closed.
-          ...(fleetHost ? { runtimeHost: fleetHost } : {}),
-          // Forward the picked model explicitly so it reaches `coven run
-          // --model` for THIS turn — don't rely on the PATCH to model-state
-          // having persisted to the conversation file before this send (a
-          // race). A no-session familiar pick uses next-message scope so the
-          // first turn is deterministic without pinning the new chat; the
-          // familiar PATCH supplies inheritance for later turns.
-          ...(modelOverrideScopeForRequest === "runtime-default"
-            ? { modelOverrideScope: "runtime-default" as const }
-            : modelOverrideScopeForRequest === "next-message" && modelOverrideForRequest === ""
-              ? {
-                  modelOverride: "",
-                  modelOverrideScope: "next-message" as const,
-                }
-              : modelOverrideForRequest && modelOverrideScopeForRequest
-            ? {
-                modelOverride: modelOverrideForRequest,
-                modelOverrideScope: modelOverrideScopeForRequest,
-              }
-            : {}),
-          // CHAT-D1-04: @-mentioned repo files ride with the root they are
-          // relative to — resumed sessions don't resend projectRoot above.
-          ...(outgoingMentions.length && mentionedFilesRootForRequest
-            ? {
-                mentionedFiles: outgoingMentions.slice(0, MAX_FILE_MENTIONS),
-                mentionedFilesRoot: mentionedFilesRootForRequest,
-              }
-            : {}),
-          // Branching: when regenerating or re-editing from a non-leaf
-          // position, send the explicit parent so the server builds the new
-          // turn off the right node rather than defaulting to the current
-          // active leaf.
-          ...(opts?.parentTurnId !== undefined ? {
-            parentTurnId: turnsRef.current.find((turn) => turn.id === opts.parentTurnId)?.persistedTurnId
-              ?? opts.parentTurnId,
-          } : {}),
-        }),
-        signal: controller.signal,
-      });
-      clearTimeout(bridgeWaitNotice);
-      // Read the refusal body once, before any branch below consumes it.
-      const refusalBody = res.ok
-        ? null
-        : await res.clone().json().catch(() => null) as { code?: unknown; error?: unknown; fix?: unknown } | null;
-      const refusalCode = refusalBody?.code;
-      // A read-only project refuses a Build turn with 403, but the familiar can
-      // still read this chat's project: nothing was revoked, so the transcript
-      // and the retry stay (#6445).
-      const accessLevelRefusal = refusalCode === "project_write_access_required";
-      // A workspace grant can change after opening a draft. Let the author
-      // keep that draft and retry with another authorized project.
-      const firstSendRefusal = res.status === 403 && selectedProject?.workspaceFamiliarIds?.includes(familiar.id) && liveGeneration.sessionId === null
-        ? refusalBody
-        : null;
-      const workspaceProjectRequired = firstSendRefusal?.code === "project_access_denied";
-      if (accessGuard.revoked()) return;
-      controller.signal.throwIfAborted();
-      if ((res.status === 401 || (res.status === 403 && !workspaceProjectRequired)) && !accessLevelRefusal) {
-        invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
-        // A new chat says what was refused; a saved one shows its own notice.
-        if (liveGeneration.sessionId === null && currentSessionRef.current === null
-          && refusalCode === "project_access_denied" && typeof refusalBody?.error === "string" && refusalBody.error.trim()) {
-          setError(refusalBody.error.trim());
-        }
-        // Give the person's own words back to this chat's message box, as a
-        // draft they choose to send again. Retry and attachments stay dropped
-        // with the refused request (#7104).
-        const words = ownWords(request);
-        const showing = currentDraftKeyRef.current === scopedDraftKey;
-        if (words) {
-          const draft = mergeDraft(words, (showing && inputRef.current?.value) || readComposerDraft(scopedDraftKey));
-          if (showing) setInput(draft);
-          writeComposerDraft(scopedDraftKey, draft);
-        }
-        if (showing && (outgoingAttachments.length || outgoingMentions.length)) {
-          setRestoreNotice(words
-            ? "Your message is back in the message box, but its files weren’t kept. Add them again before you send."
-            : "The files with your message weren’t kept. Add them again before you send.");
-        }
-        // Keep the existing project repair action, without retaining the
-        // rejected prompt as a retryable send or repainting its transcript.
-        if (res.status === 403) {
-          const message = await chatBridgeFailureMessage(res);
-          if (/project_access_denied|project access denied|not registered/i.test(message)
-            && currentSessionRef.current === liveGeneration.sessionId) {
-            const failingRoot = (activeProjectRoot || session?.project_root || projectRoot || "").trim();
-            setProjectAccessRoot(failingRoot || null);
-          }
-        }
-      }
-      if (accessGuard.revoked()) return;
-      if (!res.ok) {
-        // Read once, before the message below consumes the body.
-        const refusalBody = res.status === 409 || res.status === 400
-          ? await res.clone().json().catch(() => null) as Record<string, unknown> | null
-          : null;
-        const refusal = res.status === 409
-          ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown; harness?: unknown } | null
-          : null;
-        const message = await chatBridgeFailureMessage(res);
-        let surfacedMessage = message;
-        // A runtime's own preflight refusal (#6857) is already user copy that
-        // names the fix; show it without the bridge prefix and code.
-        if ((refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated")
-          && typeof refusal.error === "string" && refusal.error.trim()) {
-          surfacedMessage = refusal.error.trim();
-        }
-        if (workspaceProjectRequired && typeof firstSendRefusal?.error === "string") {
-          surfacedMessage = firstSendRefusal.error;
-        }
-        // Resending a model the server refused can only be refused again, so
-        // Retry follows the composer and the composer catches up (#6419).
-        const modelRefused = /model_runtime_mismatch|unsupported_model_override|unsupported_saved_model|invalid_saved_model|unroutable_opus5_selection/.test(message);
-        const refusedModel = modelRefused
-          ? refusalBody as { harness?: unknown; requestedModel?: unknown; desiredModel?: unknown } | null
-          : null;
-        setLastFailedSend(modelRefused ? forgetFailedSendModel(request) : request);
-        if (modelRefused) void refreshModelState();
-        // A 403 here is the project-access gate: the chat's cwd belongs to no
-        // registered project the familiar can reach. Capture that cwd so the
-        // error strip can offer a one-click "register + grant, then retry".
-        if (
-          res.status === 403 &&
-          /project_access_denied|project access denied|not registered/i.test(message)
-        ) {
-          const failingRoot = (activeProjectRoot || session?.project_root || projectRoot || "").trim();
-          setProjectAccessRoot(failingRoot || null);
-        }
-        // A 400 with project_root_unavailable means the folder itself is gone
-        // (moved/deleted). The server's internal phrasing ("refusing to start a
-        // homedir-scoped fallback session") is jargon, and Retry can never
-        // succeed — swap in actionable copy + an Open-projects fix (cave-ivcc).
-        if (res.status === 400 && /project_root_unavailable|projectRoot does not exist/i.test(message)) {
-          const missingRoot = (activeProjectRoot || session?.project_root || projectRoot || "").trim();
-          setProjectsFixNeeded(true);
-          surfacedMessage =
-            missingRoot
-              ? `This chat's project folder is missing (${missingRoot}) — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.`
-              : "This chat's project folder is missing — it may have been moved or deleted. Open Projects to fix its path, or pick a different project for this chat.";
-        }
-        // The project's folder needs a person to confirm it (#6215): never
-        // confirmed since folder pinning, or it now resolves somewhere else.
-        // The server's copy names the project and the fix.
-        if (
-          res.status === 409 &&
-          (refusal?.code === "project_root_unconfirmed" || refusal?.code === "project_root_moved")
-        ) {
-          const folderProjectId = refusedUnconfirmedProjectId(refusal);
-          setProjectsFixNeeded(!folderProjectId);
-          surfacedMessage = refusal.code === "project_root_moved"
-            ? "This project’s folder now resolves somewhere else. Confirm its folder in project settings before starting chat."
-            : folderProjectId
-              ? confirmFolderInPlaceMessage()
-              : "Confirm this project’s folder in project settings before starting chat. Projects added before folder pinning need this once.";
-          setFolderConfirm(folderProjectId ? { projectId: folderProjectId, message: surfacedMessage } : null);
-        }
-        // Missing, unregistered, and newly revoked project contexts all need a
-        // fresh choice. Retry alone cannot repair them, so route every stable
-        // launch code through the same familiar-scoped picker, which gives the
-        // message back for review (cave-yjnr, #7104).
-        if (
-          (res.status === 400 || res.status === 403) &&
-          /project_root_required|project_not_registered|project_access_denied|projectRoot is required/i.test(
-            message,
-          )
-        ) {
-          setProjectRootRequired(true);
-          if (!workspaceProjectRequired) {
-            surfacedMessage =
-              "This chat can’t run in its current project. Choose a project below that this familiar can access. Your message comes back to the message box, so you can check it and send it.";
-          }
-          reloadProjects();
-        }
-        // Access refusals get an in-place action that can clear them (#6445).
-        if (isAccessRefusalCode(refusalCode)) {
-          setAccessRefusal({
-            code: refusalCode,
-            requested: request.controls?.permissionMode ?? effectivePermissionMode,
-            ruledOut: ruleOutMode(refusalCode, projectRootForRequest),
-            fix: parseAccessBlockerFix(refusalBody?.fix),
-          });
-          if (refusalCode === "project_write_access_required") {
-            const projectName = requestProject?.name;
-            surfacedMessage = requestProject?.privateState
-              // Write can't be given there, so it isn't offered (#7104).
-              ? `${requestProject.name} holds Cave’s private state, so it stays read only for ${familiar.display_name} and this Build turn didn't run. Retry in Explore, or pick another project.`
-              : projectName
-              ? `${projectName} is read only for ${familiar.display_name}, so this Build turn didn't run. Give write access, or retry in Explore.`
-              : `This project is read only for ${familiar.display_name}, so this Build turn didn't run. Retry in Explore, or give write access in Projects.`;
-          }
-        }
-        // The server refused a second live turn for this chat. Nothing was
-        // launched; the message is kept for Retry once the earlier run ends.
-        if (res.status === 409 && /chat_run_active/.test(message) && liveGeneration.sessionId) {
-          setEarlierRunSessionId(liveGeneration.sessionId);
-          const blockingRunId = typeof refusal?.blockingRunId === "string" && refusal.blockingRunId.trim()
-            ? refusal.blockingRunId : null;
-          setEarlierRunId(blockingRunId);
-          surfacedMessage = blockingRunId
-            ? "This chat is still running an earlier turn, so your message was not sent. Stop the earlier turn, or wait for it to finish, then retry."
-            : "This chat is still running an earlier turn, so your message was not sent. Wait for it to finish, then retry.";
-        }
-        // The message names the folder and the grant behind it; Projects is
-        // where a project's grant changes.
-        const overlapRefusal = refusal as {
-          error?: unknown;
-          reason?: unknown;
-          overlap?: { source?: unknown; root?: unknown } | null;
-        } | null;
-        if (res.status === 409 && overlapRefusal?.reason === "cave_private_state_overlap") {
-          if (typeof overlapRefusal.error === "string" && overlapRefusal.error.trim()) surfacedMessage = overlapRefusal.error;
-          if (overlapRefusal.overlap?.source === "project" && typeof overlapRefusal.overlap.root === "string") {
-            setPrivateStateProjectRoot(overlapRefusal.overlap.root);
-          }
-          // No grant to narrow: running the chat in another project is the way on.
-          if (overlapRefusal.overlap?.source === "chat-folder" && typeof overlapRefusal.overlap.root === "string") {
-            setPrivateStateChatFolder(overlapRefusal.overlap.root);
-            setProjectRootRequired(true);
-          }
-        }
-        setError(surfacedMessage);
-        upsertTurnProgress(assistantId, {
-          id: "connect",
-          label: `Chat bridge rejected the request: ${message}`,
-          status: "error",
-        }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
-        markAssistantError(
-          assistantId,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        // A local session refused before anything ran (#6095): the message
-        // above is Cave's own copy and the whole reason.
-        raiseDebugError({
-          turnId: assistantId,
-          // A signed-out runtime refused before any turn (#6857): keep its
-          // code, so the strip offers the sign-in terminal, not only Retry.
-          code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code
-            // The title says which folder rule stopped it (#7104).
-            : overlapRefusal?.reason === "cave_private_state_overlap" ? "cave_private_state_overlap"
-            : `HTTP ${res.status}`,
-          ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
-          // The runtime and model the server named, so the card can offer a
-          // pair that fits instead of a Retry that is refused again (#7062).
-          ...(typeof refusedModel?.harness === "string" ? { harness: refusedModel.harness } : {}),
-          // A runtime's preflight refusal names it, so the card offers that
-          // runtime's own update or sign-in (#7104).
-          ...((refusal?.code === "runtime_outdated" || refusal?.code === "runtime_signed_out") && typeof refusal.harness === "string" ? { harness: refusal.harness } : {}),
-          ...(refusedModel ? { model: cleanRefusedModel(refusedModel.requestedModel) ?? cleanRefusedModel(refusedModel.desiredModel) } : {}),
-        });
-        publishStreamHealth({
-          type: "degrade",
-          at: new Date().toISOString(),
-          error: conciseStreamError(surfacedMessage, "Chat bridge request failed"),
-        });
-        return;
-      }
-      if (!res.body) {
-        const message = "Chat bridge response did not include a stream";
-        setError(message);
-        setLastFailedSend(request);
-        upsertTurnProgress(assistantId, {
-          id: "connect",
-          label: message,
-          status: "error",
-        }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
-        markAssistantError(
-          assistantId,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        raiseDebugError({ turnId: assistantId, code: "NO_STREAM" });
-        publishStreamHealth({
-          type: "degrade",
-          at: new Date().toISOString(),
-          error: message,
-        });
-        return;
-      }
-
-      upsertTurnProgress(assistantId, {
-        id: "connect",
-        label: "Connected to chat bridge",
-        status: "done",
-      }, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
-      let cursor = 0;
-      const applyStreamEvent = (ev: StreamEvent, eventCursor: number | null) => {
-        if (accessGuard.revoked()) return;
-        if (eventCursor != null) {
-          cursor = Math.max(cursor, eventCursor);
-          pendingStreamHealthEvent = { cursor, at: new Date().toISOString() };
-        }
-        if (ev.kind === "done") {
-          sawDone = true;
-          streamFailed = Boolean(ev.isError);
-        } else if (ev.kind === "error") {
-          streamFailed = true;
-        }
-        if (ev.kind === "assistant_chunk") {
-          // Hot path: buffer instead of committing per token.
-          chunkCoalescer.push(ev.text);
-        } else {
-          // Ordering: buffered text must land before any progress /
-          // attachment / done record derived from later frames.
-          chunkCoalescer.flush();
-          flushPendingStreamHealthEvent();
-          // The resume route emits this marker when the bounded event ring
-          // dropped output before our cursor. We can render the remaining tail,
-          // but must still rehydrate after settle to restore the missing middle.
-          if (ev.kind === "progress" && ev.id === "resume-gap") {
-            needsTranscriptResync = true;
-            publishStreamHealth({ type: "gap", at: new Date().toISOString() });
-          }
-          handleEvent(ev, assistantId, request, liveGeneration);
-        }
-      };
-      const handleStreamFailure = (err: unknown) => {
-        if (accessGuard.revoked()) return;
-        // Apply any buffered streamed text FIRST — the handlers below read
-        // t.text (e.g. the cancelled fallback label) and must see all of it.
-        flushStreamUpdates();
-        if ((err as Error)?.name === "AbortError" && sawDone) {
-          publishStreamHealth({ type: "settle", at: new Date().toISOString() });
-        } else if ((err as Error)?.name === "AbortError") {
-          publishStreamHealth({ type: "stop", at: new Date().toISOString() });
-          updateLiveTurns((prev) =>
-            prev.map((t) =>
-              t.id === assistantId
-                ? settleStoppedTurn(t)
-                : t,
-            ),
-            assistantId,
-            undefined,
-            liveGeneration.sessionId,
-            { runId, streamHealth: generationStreamHealth },
-          );
-        } else {
-          const message = conciseStreamError(err, "send failed");
-          setError(message);
-          setLastFailedSend(request);
-          markAssistantError(
-            assistantId,
-            liveGeneration.sessionId,
-            liveStreamMetadata(liveGeneration),
-          );
-          raiseDebugError({ turnId: assistantId });
-          publishStreamHealth({
-            type: "degrade",
-            at: new Date().toISOString(),
-            error: message,
-          });
-        }
-      };
-      let initialStreamError = "Initial stream ended before completion";
-      const initialOutcome = await consumeSseCatchingNonAbort(
-        res.body,
-        applyStreamEvent,
-        controller.signal,
-        "Initial stream failed",
-      );
-      if (initialOutcome.ok) {
-        cursor = Math.max(cursor, initialOutcome.cursor);
-        sawDone = sawDone || initialOutcome.sawDone;
-      } else if (initialOutcome.aborted) {
-        handleStreamFailure(initialOutcome.error);
-        return;
-      } else {
-        initialStreamError = initialOutcome.message;
-      }
-
-      let recoveryError: string | null = null;
-      if (!sawDone && !controller.signal.aborted) {
-        flushStreamUpdates();
-        publishStreamHealth({
-          type: "resume",
-          at: new Date().toISOString(),
-          error: initialStreamError,
-        });
-        const recoveryOutcome = await fetchRecoverySseCatchingNonAbort(
-          runId,
-          cursor,
-          controller.signal,
-          (status) => {
-            if (status === 401 || status === 403) {
-              invalidateChatAccess({ sessionId: liveGeneration.sessionId ?? undefined, reason: "denied" });
-            }
-            return accessGuard.revoked();
-          },
-          applyStreamEvent,
-        );
-        if (recoveryOutcome.ok) {
-          if (recoveryOutcome.revoked) return;
-          cursor = Math.max(cursor, recoveryOutcome.cursor);
-          sawDone = sawDone || recoveryOutcome.sawDone;
-          recoveryError = recoveryOutcome.recoveryError;
-        } else if (recoveryOutcome.aborted) {
-          handleStreamFailure(recoveryOutcome.error);
-          return;
-        } else {
-          recoveryError = recoveryOutcome.message;
-        }
-      }
-      flushStreamUpdates();
-      if (sawDone) {
-        publishStreamHealth({ type: "settle", at: new Date().toISOString() });
-      } else if (!controller.signal.aborted) {
-        // The buffer can have been reaped after the server persisted its reply
-        // (or the server may have restarted). Re-run history loading once this
-        // owner releases its live snapshot so the screen still catches up.
-        needsTranscriptResync = true;
-        publishStreamHealth({
-          type: "degrade",
-          at: new Date().toISOString(),
-          error: recoveryError ?? initialStreamError,
-        });
-      }
-    }, (err) => {
-      if (accessGuard.revoked()) return;
-      // Apply any buffered streamed text FIRST — the handlers below read
-      // t.text (e.g. the cancelled fallback label) and must see all of it.
-      flushStreamUpdates();
-      if ((err as Error)?.name === "AbortError" && sawDone) {
-        publishStreamHealth({ type: "settle", at: new Date().toISOString() });
-      } else if ((err as Error)?.name === "AbortError") {
-        publishStreamHealth({ type: "stop", at: new Date().toISOString() });
-        updateLiveTurns((prev) =>
-          prev.map((t) =>
-            t.id === assistantId
-              ? settleStoppedTurn(t)
-              : t,
-          ),
-          assistantId,
-          undefined,
-          liveGeneration.sessionId,
-          { runId, streamHealth: generationStreamHealth },
-        );
-      } else {
-        const message = conciseStreamError(err, "send failed");
-        setError(message);
-        setLastFailedSend(request);
-        markAssistantError(
-          assistantId,
-          liveGeneration.sessionId,
-          liveStreamMetadata(liveGeneration),
-        );
-        raiseDebugError({ turnId: assistantId });
-        publishStreamHealth({
-          type: "degrade",
-          at: new Date().toISOString(),
-          error: message,
-        });
-      }
-    }),
-    () => {
-      clearTimeout(bridgeWaitNotice);
-      accessGuard.dispose();
-      attentionSettlement.reconcileIfNeeded();
-      // All terminal exits — HTTP rejection, missing body, exhausted recovery,
-      // abort, and stream exceptions — reach here. Calling
-      // onCreationRunTerminated unconditionally is safe: it removes only
-      // unbound pending entries and preserves bound session retry ones.
-      creationRefreshStateRef.current = onCreationRunTerminated(creationRefreshStateRef.current, liveGeneration.runId);
-      // Always retire THIS generation's registry entry (keyed by session).
-      clearLiveChatGenerationAliases(liveGeneration.sessionAliases, runId);
-      if (!accessGuard.revoked() && needsTranscriptResync && liveGeneration.sessionId === currentSessionRef.current) {
-        setHistoryRetryKey((k) => k + 1);
-      }
-      // But only tear down the SHARED stream wiring if we still own it. After a
-      // thread switch + a second send, a settling *background* stream must not
-      // null the newer stream's abort controller / stop keys or re-enable the
-      // composer — otherwise the newer response's Stop button goes dead and the
-      // composer falsely unlocks mid-stream. `controller` is this send's own
-      // AbortController (assigned to abortRef.current when the stream started).
-      if (abortRef.current === controller) {
-        streamOwnerRef.current = false;
-        abortRef.current = null;
-        stopKeysRef.current = { runId: null, sessionId: null };
-        setBusy(false);
-        // Deliver exactly one follow-up only after a natural, successful
-        // completion. Failed and deliberately stopped turns leave the queue
-        // intact, so a correction never runs unexpectedly after a bad turn.
-        if (sawDone && !streamFailed && !controller.signal.aborted) {
-          drainNextQueuedMessage();
-        }
-      }
-    });
-  };
+    submission?: ChatSendSubmissionCallbacks,
+  ) => getSendController().sendRaw(
+    text,
+    outgoingAttachments,
+    outgoingMentions,
+    opts,
+    controlsOverride,
+    allowBusy,
+    submission,
+  );
 
   useLayoutEffect(() => {
     sendQueuedMessageRef.current = (message) =>
@@ -4579,48 +3717,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     abortRef.current?.abort();
     announce("Response stopped.", "polite");
   };
-
-  // Stop an earlier run of this chat that the server still holds but this
-  // view does not track (409 chat_run_active). A stopping run no longer
-  // blocks a new turn, so Retry can send the preserved message.
-  const stopEarlierRun = async () => {
-    const sessionId = earlierRunSessionId;
-    const runId = earlierRunId;
-    if (!sessionId || !runId) return;
-    const errorVersion = ++earlierRunErrorVersionRef.current;
-    setEarlierRunSessionId(null);
-    setEarlierRunId(null);
-    const reportStopUnconfirmed = () => {
-      if (currentSessionRef.current !== sessionId || earlierRunErrorVersionRef.current !== errorVersion) return;
-      setEarlierRunSessionId(sessionId);
-      setEarlierRunId(runId);
-      const outcome = "Couldn’t confirm that the earlier turn stopped. Try again in a moment.";
-      setError(outcome);
-      announce(outcome, "polite");
-    };
-    await runWithCatch(async () => {
-      const res = await fetch("/api/chat/stop", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ runId }),
-      });
-      const json = (await res.json().catch(() => null)) as { stopped?: unknown; queued?: unknown } | null;
-      if (!res.ok || typeof json?.stopped !== "boolean") {
-        reportStopUnconfirmed();
-        return;
-      }
-      if (currentSessionRef.current !== sessionId || earlierRunErrorVersionRef.current !== errorVersion) return;
-      const outcome = json?.stopped === true
-        ? "Stopped the earlier turn. Retry to send your message."
-        : json.queued === true
-          ? "Stop requested for the earlier turn. Retry to send your message."
-          : "The earlier turn has already ended. Retry to send your message.";
-      setError(outcome);
-      announce(outcome, "polite");
-    }, () => {
-      reportStopUnconfirmed();
-    });
-  };
+  const stopEarlierRun = () => getSendController().stopEarlierRun();
 
   function currentSendControls(): ChatSendControls {
     return {
@@ -4656,63 +3753,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         currentModel: modelState?.effectiveModel,
       })
     : null;
-  function refusedModelOptions(model: string): Partial<ChatSendOptions> {
-    return {
-      modelOverride: model,
-      modelOverrideScope: !sessionId ? "next-message" : model ? "session" : "runtime-default",
-    };
-  }
-  async function sendWithFittingRuntime(target: { runtime: string; model: string }) {
-    if (!lastFailedSend || busy || switchingHarnessRef.current) return;
-    const pressed = focusedAccessControl();
-    const generation = sendGenerationRef.current;
-    const chatSession = currentSessionRef.current;
-    switchingHarnessRef.current = true;
-    setModelFixState("saving");
-    await runWithFinally(async () => {
-      handleSelectRuntime(target.runtime, {
-        keepFamiliar: canonicalHarnessId(familiar.harness ?? "") === canonicalHarnessId(target.runtime),
-      });
-      const saved = await runtimeMutationRef.current;
-      if (!viewMountedRef.current || currentSessionRef.current !== chatSession) return;
-      if (!saved) {
-        // Keep the card and both choices: the message is still unsent.
-        runtimeMutationRef.current = null;
-        setModelFixState("failed");
-        return;
-      }
-      setModelFixState("idle");
-      if (sendGenerationRef.current !== generation || !lastFailedSendRef.current) return;
-      keepFocusInChat(pressed);
-      retryFailedSend(refusedModelOptions(target.model));
-    }, () => {
-      switchingHarnessRef.current = false;
-    });
-  }
-  function sendWithFittingModel(model: string) {
-    keepFocusInChat();
-    setModelFixState("idle");
-    retryFailedSend(refusedModelOptions(model));
-  }
-
-  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
-    if (!lastFailedSend || busy) return;
-    setError(null);
-    setLastFailedSend(null);
-    const savedOptions = lastFailedSend.options ??
-      (lastFailedSend.promptOverride
-        ? { promptOverride: lastFailedSend.promptOverride }
-        : undefined);
-    void sendRaw(
-      lastFailedSend.text,
-      lastFailedSend.attachments,
-      lastFailedSend.mentionedFiles ?? [],
-      optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
-      controlOverrides
-        ? { ...(lastFailedSend.controls ?? currentSendControls()), ...controlOverrides }
-        : lastFailedSend.controls,
-    );
-  }
 
   // In-place access actions (#6445). Each is an explicit press; none runs
   // from model output, and a grant is confirmed in the UI first.
@@ -4742,21 +3782,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     focusReturnRef.current = { from: pressed, until: Date.now() + ACCESS_FOCUS_RETURN_MS };
   }
 
-  useEffect(() => { retryWhenSettledRef.current = { retry: () => { keepFocusInChat(); retryFailedSend(); }, stop: cancelSend }; });
-  useEffect(() => {
-    if (!retryWaiting) return;
-    if (!retryPending) { setRetryWaiting(false); return; }
-    if (!busy) {
-      setRetryWaiting(false);
-      retryWhenSettledRef.current.retry();
-      return;
-    }
-    if (!replySettling) return;
-    // A server that never finishes must not strand the Retry.
-    const timer = setTimeout(() => retryWhenSettledRef.current.stop(), RETRY_SETTLE_LIMIT_MS);
-    return () => clearTimeout(timer);
-  }, [busy, replySettling, retryPending, retryWaiting]);
-
   /** Remember a mode this runtime refused here, so the card can tell when none is left (#7104). */
   function ruleOutMode(code: AccessRefusalCode, root: string): CommandPermissionMode[] {
     const scope = `${modelHarness ?? ""}\n${root}`;
@@ -4771,331 +3796,159 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     ruledOutModesRef.current = { scope: "", modes: [] };
   }
 
-  function retryWithAccess(mode: CommandPermissionMode) {
-    if (!lastFailedSend || busy) return;
-    setChatAccess(mode);
-    setAccessRefusal(null);
-    setDebugError(null);
-    announce(mode === "full" ? "This chat now uses Build. Retrying your message." : "This chat now uses Explore. Retrying your message.", "polite");
-    retryFailedSend(undefined, { permissionMode: mode });
-    keepFocusInChat();
-  }
-
-  function switchChatToBuild() {
-    setChatAccess("full");
-    // Say only what Cave controls: a harness's own sandbox can still limit
-    // writes (Codex keeps its sandbox_mode, #6096).
-    announce("This chat now uses Build.", "polite");
-    keepFocusInChat();
-  }
-
-  // Carry on without the refused action: one new message, never the refused
-  // one again (#7104).
-  function continueWithoutRefusal(refusal: TurnRefusal) {
-    if (busy) return;
-    setAccessRefusal(null);
-    setError(null);
-    setLastFailedSend(null);
-    void sendRaw(continueWithoutPrompt(refusal), [], [], undefined, currentSendControls());
-    keepFocusInChat();
-  }
-
-  // Go on from a reply the person stopped: one new message per press. The
-  // draft and its files stay in the message box (#7104).
   const continuingRef = useRef(false);
-  function continueStoppedReply(turnId: string) {
-    if (busy || abortRef.current || continuingRef.current || turnsRef.current.at(-1)?.id !== turnId) return;
-    continuingRef.current = true;
-    updateFollowing(true);
-    void sendRaw(CONTINUE_STOPPED_REPLY, [], [], undefined, currentSendControls())
-      .finally(() => { continuingRef.current = false; });
-    keepFocusInChat();
+  const switchingHarnessRef = useRef(false);
+
+  function getRecoveryActions() {
+    return createChatRecoveryActions({
+      familiar,
+      sessionId,
+      busy,
+      input,
+      composerDraftKey,
+      scopedDraftKey,
+      composerHostValue,
+      lastFailedSend,
+      grantableProject,
+      grantUndo,
+      accessActionBusy,
+      chatAccessOverride,
+      folderConfirm,
+      error,
+      confirmingFolder,
+      projectAccessRoot,
+      addingProject,
+      projects,
+      turns,
+      switchingHarnessRef,
+      sendGenerationRef,
+      currentSessionRef,
+      runtimeMutationRef,
+      viewMountedRef,
+      lastFailedSendRef,
+      abortRef,
+      continuingRef,
+      turnsRef,
+      priorChatAccessRef,
+      modelSelectionRevisionRef,
+      modelMutationQueueRef,
+      inputRef,
+      focusedAccessControl,
+      keepFocusInChat,
+      currentSendControls,
+      forgetRuledOutModes,
+      setChatAccess,
+      setModelFixState,
+      setError,
+      setDebugError,
+      raiseDebugError,
+      setLastFailedSend,
+      setAccessRefusal,
+      setGrantUndo,
+      setAccessActionBusy,
+      setConfirmingFolder,
+      setFolderConfirm,
+      setAddingProject,
+      setProjectAccessRoot,
+      setProjectsFixNeeded,
+      setPrivateStateProjectRoot,
+      setPrivateStateChatFolder,
+      setProjectRootRequired,
+      setProjectIdDraft,
+      setInput,
+      setMentionedFiles,
+      setMentionsRoot,
+      setPendingBranchParent,
+      setRestoreNotice,
+      setActiveLeafId,
+      clearDraft,
+      restoreAttachments,
+      updateFollowing,
+      handleSelectRuntime,
+      refreshModelState,
+      reloadProjects,
+      confirmRoot,
+      createProject,
+      createProjectOrThrow,
+      siblingsFor,
+      announce,
+      sendRaw,
+    });
   }
 
-  // Cave's own Browser surface, like every other external link in Chat.
+  function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
+    getRecoveryActions().retryFailedSend(optionOverrides, controlOverrides);
+  }
+  function retryLastSend() {
+    getRecoveryActions().retryLastSend();
+  }
+  function sendWithFittingRuntime(target: { runtime: string; model: string }) {
+    return getRecoveryActions().sendWithFittingRuntime(target);
+  }
+  function sendWithFittingModel(model: string) {
+    getRecoveryActions().sendWithFittingModel(model);
+  }
+  function retryWithAccess(mode: CommandPermissionMode) {
+    getRecoveryActions().retryWithAccess(mode);
+  }
+  function switchChatToBuild() {
+    getRecoveryActions().switchChatToBuild();
+  }
+  function continueWithoutRefusal(refusal: TurnRefusal) {
+    getRecoveryActions().continueWithoutRefusal(refusal);
+  }
+  function continueStoppedReply(turnId: string) {
+    getRecoveryActions().continueStoppedReply(turnId);
+  }
   function openExternalGuide(url: string) {
     (onOpenUrl ?? openExternalUrl)(url);
   }
-
-  // Settings is a page load away, which drops the in-memory Retry: the failed
-  // message waits as this chat's draft unless something newer is typed (#7104).
   function leaveChatForSettings(href: string) {
-    const words = lastFailedSend && ownWords(lastFailedSend);
-    if (words && !input.trim()) {
-      // Through the composer, so its own flush on page hide writes this text.
-      setInput(words);
-      writeComposerDraft(scopedDraftKey, words);
-    }
-    window.location.assign(href);
+    getRecoveryActions().leaveChatForSettings(href);
   }
-
   function openSetup() {
     forgetRuledOutModes();
     window.dispatchEvent(new CustomEvent("cave:onboarding-open"));
   }
-
-  // Settings → About holds Cave's Coven update (#7104).
   function openCovenUpdate() {
     leaveChatForSettings(COVEN_UPDATE_SETTINGS_HREF);
   }
-
   function buildThisPlan() {
-    if (busy) return;
-    setChatAccess("full");
-    announce("This chat now uses Build. Sending the plan to build.", "polite");
-    void sendRaw(BUILD_PLAN_PROMPT, [], [], undefined, { ...currentSendControls(), permissionMode: "full" });
-    keepFocusInChat();
+    getRecoveryActions().buildThisPlan();
+  }
+  function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
+    return getRecoveryActions().grantChatProjectWrite(retry, target);
+  }
+  function undoChatGrant() {
+    return getRecoveryActions().undoChatGrant();
+  }
+  function confirmFolderAndRetry() {
+    return getRecoveryActions().confirmFolderAndRetry();
+  }
+  function handleUseHarnessFix(runtime: string) {
+    return getRecoveryActions().handleUseHarnessFix(runtime);
+  }
+  function handleAddProject() {
+    return getRecoveryActions().handleAddProject();
+  }
+  function handlePickProjectFix(projectId: string) {
+    getRecoveryActions().handlePickProjectFix(projectId);
   }
 
-  // `target` is the refused project and level from a refusal record (#7104);
-  // without one, the chat's own project gets write access.
-  async function grantChatProjectWrite(retry: boolean, target?: AccessGrantTarget | null) {
-    const project = target ? { id: target.projectId, name: target.projectName } : grantableProject;
-    const level = target?.access ?? "write";
-    if (!project || accessActionBusy) return;
-    setAccessActionBusy(true);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        const undo = await grantProjectAccess(fetch, {
-          familiarId: familiar.id,
-          familiarName: familiar.display_name,
-          projectId: project.id,
-          projectName: project.name,
-        }, level);
-        priorChatAccessRef.current = chatAccessOverride;
-        setGrantUndo(undo);
-        reloadProjects();
-        if (level === "write") setChatAccess("full");
-        setAccessRefusal(null);
-        announce(`${familiar.display_name} can now ${level === "write" ? "change" : "read"} files in ${project.name}.`, "polite");
-        if (retry) retryFailedSend(undefined, level === "write" ? { permissionMode: "full" } : undefined);
-      }, (failure) => {
-        const message = `Couldn't change ${familiar.display_name}'s access: ${failure instanceof Error ? failure.message : "the request failed"}`;
-        setError(message);
-        announce(message, "assertive");
-      }),
-      () => {
-        setAccessActionBusy(false);
-      },
-    );
-  }
-
-  async function undoChatGrant() {
-    const undo = grantUndo;
-    if (!undo || accessActionBusy) return;
-    const pressed = focusedAccessControl();
-    setAccessActionBusy(true);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        await undoProjectGrant(fetch, undo);
-        setGrantUndo(null);
-        setChatAccess(priorChatAccessRef.current);
-        priorChatAccessRef.current = null;
-        reloadProjects();
-        announce(`Undid ${undo.familiarName}'s write access to ${undo.projectName}.`, "polite");
-        keepFocusInChat(pressed);
-      }, (failure) => {
-        // Someone changed the grant after this one: Undo no longer applies.
-        if (failure instanceof GrantChangeError && failure.code === "grant_changed") {
-          setGrantUndo(null);
-          priorChatAccessRef.current = null;
-          keepFocusInChat(pressed);
-        }
-        const message = `Couldn't undo the access change: ${failure instanceof Error ? failure.message : "the request failed"}`;
-        setError(message);
-        announce(message, "assertive");
-      }),
-      () => {
-        setAccessActionBusy(false);
-      },
-    );
-  }
-
-  function retryLastSend() {
-    forgetRuledOutModes();
-    retryFailedSend();
-  }
-
-  // Confirm the refused project's folder in place (#6560). This is the same
-  // PUT /api/projects/[id] { confirmRoot } route and native Touch ID prompt as
-  // project settings, so the server still decides. Only a confirmed folder
-  // retries; a declined or unavailable prompt keeps the server's message.
-  //
-  // The Touch ID prompt can stay open while the person keeps working, so the
-  // retry is bound to what was failing when they clicked: the same send
-  // generation, the same chat, and the same preserved message. If any of
-  // those moved on, the folder is still confirmed but nothing is resent.
-  const confirmFolderAndRetry = async () => {
-    const target = folderConfirm;
-    if (!target || target.message !== error || confirmingFolder || busy) return;
-    const generation = sendGenerationRef.current;
-    const chatSession = currentSessionRef.current;
-    const pending = lastFailedSend;
-    setConfirmingFolder(true);
-    await runWithFinally(async () => {
-      const result = await confirmRoot(target.projectId);
-      if (!result.ok) {
-        // The strip is an alert region, so setting the error announces it.
-        // The same project stays confirmable beside the new message.
-        setFolderConfirm({ projectId: target.projectId, message: result.error });
-        setError(result.error);
-        return;
-      }
-      setFolderConfirm(null);
-      const stillPending =
-        pending !== null &&
-        sendGenerationRef.current === generation &&
-        currentSessionRef.current === chatSession &&
-        lastFailedSendRef.current === pending;
-      if (!stillPending) {
-        setError(null);
-        announce("Folder confirmed.", "polite");
-        return;
-      }
-      announce("Folder confirmed. Retrying your message.", "polite");
-      retryFailedSend();
-    }, () => {
-      setConfirmingFolder(false);
-    });
-  };
-
-  // Recovery for a harness/runtime failure: before a session exists, rebind
-  // the familiar to the chosen adapter via /api/config, then retry the send.
-  // Existing conversations are pinned to their persisted harness.
-  const switchingHarnessRef = useRef(false);
-  async function handleUseHarnessFix(runtime: string) {
-    if (busy || switchingHarnessRef.current) return;
-    if (sessionId) {
-      const message = "This conversation is pinned to its original runtime. Start a new chat to use another runtime.";
-      setError(message);
-      announce(message, "assertive");
+  useEffect(() => { retryWhenSettledRef.current = { retry: () => { keepFocusInChat(); retryFailedSend(); }, stop: cancelSend }; });
+  useEffect(() => {
+    if (!retryWaiting) return;
+    if (!retryPending) { setRetryWaiting(false); return; }
+    if (!busy) {
+      setRetryWaiting(false);
+      retryWhenSettledRef.current.retry();
       return;
     }
-    switchingHarnessRef.current = true;
-    const selectionRevision = ++modelSelectionRevisionRef.current;
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        const nextModel = modelForRuntimeSwitch(runtime);
-        const runtimeMutation = modelMutationQueueRef.current.enqueue(() => fetch("/api/config", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            familiars: {
-              [familiar.id]: {
-                harness: runtime,
-                model: nextModel,
-              },
-            },
-          }),
-        }));
-        runtimeMutationRef.current = runtimeMutation.then((response) => response.ok, () => false);
-        const res = await runtimeMutation;
-        if (!res.ok) {
-          setError(SWITCH_RUNTIME_FAILED);
-          raiseDebugError({ code: "runtime_switch_failed" });
-          return;
-        }
-        if (selectionRevision !== modelSelectionRevisionRef.current) return;
-        window.dispatchEvent(new Event("cave:familiars-refresh"));
-        void refreshModelState(
-          () => selectionRevision === modelSelectionRevisionRef.current,
-          selectionRevision,
-        );
-        // The saved failure belongs to the old harness. Let the retry resolve
-        // the newly selected runtime instead of forwarding a stale model id.
-        retryFailedSend({ modelOverride: null, modelOverrideScope: undefined });
-      }, () => {
-        setError(SWITCH_RUNTIME_FAILED);
-        raiseDebugError({ code: "runtime_switch_failed" });
-      }),
-      () => {
-        switchingHarnessRef.current = false;
-      },
-    );
-  }
-
-  // Recovery for a 403 project-access failure: register the chat's cwd as a
-  // Cave project and grant it to this familiar (both user-initiated writes the
-  // server accepts), then retry the send. The daemon re-reads projects/grants
-  // from disk, so the same request now clears the gate.
-  async function handleAddProject() {
-    const root = projectAccessRoot;
-    if (!root || addingProject) return;
-    setAddingProject(true);
-    await runWithFinally(async () => {
-      const result = await addChatProject({
-        root,
-        familiarId: familiar?.id ?? null,
-        createProject,
-        createProjectOrThrow,
-        existingProjectId: projectIdForRoot(root, projects),
-      });
-      if (result.ok) {
-        reloadProjects();
-        setProjectAccessRoot(null);
-        setError(null);
-        retryLastSend();
-      } else {
-        setError(result.error);
-        raiseDebugError({ code: "project_add_failed" });
-      }
-    }, () => {
-      setAddingProject(false);
-    });
-  }
-
-  // Recovery for a chat that can't run where it is. Adopt the picked project
-  // as this chat's selection and give the message back to be checked. A new
-  // folder can mean something else for the same words, so this never sends:
-  // only the person's own Send does (#7104).
-  function handlePickProjectFix(projectId: string) {
-    if (busy) return;
-    const project = chatProjectById(projectId, projects);
-    if (!project?.access || !project.root) return;
-    const failed = lastFailedSend;
-    setProjectIdDraft(projectId);
-    setProjectRootRequired(false);
-    setPrivateStateChatFolder(null);
-    setError(null);
-    setDebugError(null);
-    setLastFailedSend(null);
-    setAccessRefusal(null);
-    setProjectAccessRoot(null);
-    setProjectsFixNeeded(false);
-    setFolderConfirm(null);
-    setPrivateStateProjectRoot(null);
-    // A phone keyboard must not open unasked; elsewhere, typing goes on.
-    if (!window.matchMedia("(pointer: coarse)").matches) inputRef.current?.focus({ preventScroll: true });
-    // A client-blocked composer send kept its draft in place: nothing to restore.
-    if (!failed) return;
-    const words = ownWords(failed) ?? failed.text;
-    // An unsent chat keeps one draft per project, so this one moves along.
-    const draftKey = chatComposerDraftKey(composerDraftKey, {
-      familiarId: familiar.id, sessionId, project: project.root, host: composerHostValue,
-    });
-    const typed = input;
-    let draft = mergeDraft(words, typed);
-    if (draftKey === scopedDraftKey) {
-      setInput(draft);
-    } else {
-      draft = mergeDraft(draft, readComposerDraft(draftKey));
-      setInput("");
-      clearDraft();
-      writeComposerDraft(draftKey, draft);
-    }
-    const lost = restoreAttachments(failed.attachments);
-    if (failed.mentionedFiles?.length) {
-      setMentionedFiles((current) => [...new Set([...failed.mentionedFiles!, ...current])].slice(0, MAX_FILE_MENTIONS));
-      setMentionsRoot(failed.options?.mentionedFilesRoot ?? "");
-    }
-    if (failed.options?.parentTurnId !== undefined) setPendingBranchParent(failed.options.parentTurnId);
-    setRestoreNotice([
-      "Your message is back in the message box.",
-      draft === words ? null : "It’s above what you were typing.",
-      `Check it, then send it to run in ${project.name}.`,
-      lost.length ? `Couldn’t bring back ${listNames(lost)}. Add ${lost.length === 1 ? "it" : "them"} again.` : null,
-    ].filter(Boolean).join(" "));
-  }
+    if (!replySettling) return;
+    // A server that never finishes must not strand the Retry.
+    const timer = setTimeout(() => retryWhenSettledRef.current.stop(), RETRY_SETTLE_LIMIT_MS);
+    return () => clearTimeout(timer);
+  }, [busy, replySettling, retryPending, retryWaiting]);
 
   // CHAT-D6-01: edit-and-resend. Loads a user turn's text into the composer so
   // the user can revise and send it as a NEW message — append semantics, no
@@ -5236,27 +4089,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }
 
   // Branch navigator: switch to a sibling turn and make its deepest descendant
-  // the new active leaf. Persists the new leaf to the conversation so a reload
-  // restores the same branch. Optimistic — the in-memory switch is immediate;
-  // the PATCH is best-effort (network errors are silently swallowed).
-  async function switchBranch(turnId: string, dir: -1 | 1) {
-    const { siblings, index } = siblingsFor(turnId);
-    const next = siblings[index + dir];
-    if (!next) return;
-    const leaf = childLeaf(turns, next.id);
-    setActiveLeafId(leaf);
-    if (!sessionId) return;
-    invalidateConversation(sessionId);
-    try {
-      await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({ activeLeafId: leaf }),
-      });
-    } catch {
-      // optimistic; the in-memory switch already happened
-    }
-  }
+  // the new active leaf.
+  const switchBranch = (turnId: string, dir: -1 | 1) => getRecoveryActions().switchBranch(turnId, dir);
 
   const send = async (override?: string) => {
     if (historyState === "denied") {
@@ -5559,52 +4393,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     return () => window.clearTimeout(timer);
   }, [autoSendInitialPrompt, initialPrompt, initialPromptHandoffId, projectLaunchReady, sessionId, firstUse.payload?.state.step]);
 
-  // "Start a task" tail end: the first send's "session" event hands over the
-  // session id, and the card follows the chat. Fire-and-forget — a failed card
-  // create must never disturb the running stream.
-  const createLinkedTaskCard = async (forSessionId: string, promptText: string) => {
-    const firstLine = promptText.split("\n")[0]?.trim() ?? "";
-    const title = (firstLine.length > 80 ? `${firstLine.slice(0, 79)}…` : firstLine) || "New task";
-    await runWithCatch(async () => {
-      const res = await fetch("/api/board", {
-        method: "POST",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          title,
-          familiarId: familiar.id,
-          projectId: resolvedProjectId !== NO_PROJECT_ID ? resolvedProjectId : null,
-          cwd: activeProjectRoot || null,
-          sessionId: forSessionId,
-          status: "running",
-        }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.ok || !json.card) {
-        announce("Could not create the task card — the chat continues unlinked.", "assertive");
-        return;
-      }
-      publishBoardChanged();
-      const card = json.card as Card;
-      const task = {
-        id: card.id,
-        title: card.title,
-        status: card.status,
-        priority: card.priority,
-        lifecycle: card.lifecycle,
-        labels: card.labels,
-        cwd: card.cwd,
-        projectId: card.projectId ?? null,
-        notes: card.notes?.trim() || null,
-      };
-      // Optimistic: the Task chip appears now; the conversation reload keeps it.
-      setLinkedContext((prev) =>
-        prev?.task ? prev : { task, tasks: [task, ...(prev?.tasks ?? [])], github: prev?.github ?? [] },
-      );
-      announce("Task card created and linked to this chat.");
-    }, () => {
-      announce("Could not create the task card — the chat continues unlinked.", "assertive");
-    });
-  };
+  const createLinkedTaskCard = (forSessionId: string, promptText: string) =>
+    getSendController().createLinkedTaskCard(forSessionId, promptText);
 
   const getStreamEventController = () => createChatStreamEventController({
     composeInstance,
