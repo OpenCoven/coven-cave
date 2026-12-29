@@ -1,7 +1,7 @@
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import "@/styles/response-run-details.css";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
-import { responseRunDetails, type RunDetailGroup, type RunDetailLine } from "@/lib/chat-run-details";
+import { responseRunDetails, type RunDetailGroup, type RunDetailLine, type RunDetails } from "@/lib/chat-run-details";
 
 /** Identifiers read as code: the runtime with its version, and a model id.
  *  Only the first " · " segment of a runtime or model row is one; the clause
@@ -22,6 +22,26 @@ function RunDetailValue({ group, line }: { group: RunDetailGroup["id"]; line: Ru
   );
 }
 
+/** Every line the closed disclosure stands for, as label/value rows. */
+export function RunDetailsLedger({ details }: { details: RunDetails }) {
+  return (
+    <dl className="cave-run-details__list">
+      {details.groups.map((group) => (
+        <div key={group.id} className="cave-run-details__group" data-run-details-group={group.id} aria-label={group.label}>
+          {group.lines.map((line) => (
+            <div key={`${line.label ?? ""}:${line.value}`} className="cave-run-details__row" data-gap={line.gap ? "true" : undefined}>
+              {line.label ? <dt>{line.label}</dt> : null}
+              <dd className={line.label ? undefined : "cave-run-details__note"}>
+                <RunDetailValue group={group.id} line={line} />
+              </dd>
+            </div>
+          ))}
+        </div>
+      ))}
+    </dl>
+  );
+}
+
 /** Run details (#6026, a slice of #5765): the model application trail, the
  *  per-turn control outcome and the activity support that used to render as
  *  up to nine hairline pills under every reply. Static provenance is muted
@@ -36,20 +56,7 @@ export function ResponseRunDetails({ metadata }: { metadata?: ChatResponseMetada
   return (
     <DisclosurePanel className="cave-run-details" data-turn-run-details={true}
       summary="Run details" preview={details.facts.join(" · ")}>
-      <dl className="cave-run-details__list">
-        {details.groups.map((group) => (
-          <div key={group.id} className="cave-run-details__group" data-run-details-group={group.id} aria-label={group.label}>
-            {group.lines.map((line) => (
-              <div key={`${line.label ?? ""}:${line.value}`} className="cave-run-details__row" data-gap={line.gap ? "true" : undefined}>
-                {line.label ? <dt>{line.label}</dt> : null}
-                <dd className={line.label ? undefined : "cave-run-details__note"}>
-                  <RunDetailValue group={group.id} line={line} />
-                </dd>
-              </div>
-            ))}
-          </div>
-        ))}
-      </dl>
+      <RunDetailsLedger details={details} />
     </DisclosurePanel>
   );
 }

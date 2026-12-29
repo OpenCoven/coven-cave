@@ -2,11 +2,14 @@
 
 import "@/styles/cave-chat.css";
 
-import { DisclosurePanel } from "@/components/ui/disclosure";
+import { RunDetailsLedger } from "@/components/response-run-details";
+import { disclosureCount, DisclosurePanel } from "@/components/ui/disclosure";
 import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
+import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import type { TurnResultState } from "@/lib/chat-result-markers";
+import { responseRunDetails, type RunDetails } from "@/lib/chat-run-details";
 import { Icon, type IconName } from "@/lib/icon";
 import type { StreamingTurnViewModel } from "@/lib/streaming-turn-view-model";
 import { StreamingMarkdownBlocks } from "./streaming-markdown-blocks";
@@ -28,6 +31,8 @@ export type StreamingTurnResponseProps = {
   reasoningContent?: ReactNode;
   transcriptContent?: ReactNode;
   activityDetails?: ReactNode;
+  /** The run's own record; shown with the activity in one disclosure. */
+  runDetails?: ChatResponseMetadata;
   supplementaryContent?: ReactNode;
   announceLifecycle?: boolean;
   startedAt?: string;
@@ -80,16 +85,21 @@ function TurnResults({ model }: { model: StreamingTurnViewModel }) {
   );
 }
 
-function TurnActivityDisclosure({
+/** The one disclosure under a reply (#6588): what the run did, then the facts
+ *  about the run itself. Its closed line counts the activity and names the same
+ *  facts and gaps the details spell out. */
+function TurnRunDisclosure({
   activityDetails,
-  activityOpen,
   activityCount,
+  runDetails,
+  open,
   onOpenChange,
   onUserToggle,
 }: {
   activityDetails: ReactNode;
-  activityOpen: boolean;
   activityCount: number;
+  runDetails: RunDetails | null;
+  open: boolean;
   onOpenChange: (open: boolean) => void;
   onUserToggle: () => void;
 }) {
@@ -99,15 +109,23 @@ function TurnActivityDisclosure({
   // build all of it up front. A cancelled turn with tool activity opens its
   // retained calls so an interrupted outcome is inspectable without another
   // interaction. Once opened it stays mounted, so closing is free.
-  const [detailsMounted, setDetailsMounted] = useState(activityOpen);
-  if (activityOpen && !detailsMounted) setDetailsMounted(true);
+  const [detailsMounted, setDetailsMounted] = useState(open);
+  if (open && !detailsMounted) setDetailsMounted(true);
+  const hasActivity = activityDetails !== undefined;
+  const preview = [
+    ...(hasActivity ? [disclosureCount(activityCount, "activity update")] : []),
+    ...(runDetails?.facts ?? []),
+  ].join(" · ");
   return (
-    <DisclosurePanel className="streaming-turn-activity" data-turn-activity={true}
-      open={activityOpen} onOpenChange={onOpenChange}
+    <DisclosurePanel className={`streaming-turn-activity${runDetails ? " cave-run-details" : ""}`}
+      data-turn-activity={hasActivity || undefined}
+      data-turn-run-details={runDetails ? true : undefined}
+      open={open} onOpenChange={onOpenChange}
       triggerProps={{ onClick: onUserToggle }}
-      summary={`${activityCount} activity ${activityCount === 1 ? "update" : "updates"}`}
+      summary="Run details" preview={preview}
     >
-      {detailsMounted ? activityDetails : null}
+      {hasActivity && detailsMounted ? activityDetails : null}
+      {runDetails ? <RunDetailsLedger details={runDetails} /> : null}
     </DisclosurePanel>
   );
 }
@@ -142,6 +160,7 @@ export function StreamingTurnResponse({
   reasoningContent,
   transcriptContent,
   activityDetails,
+  runDetails,
   supplementaryContent,
   announceLifecycle = true,
   startedAt,
@@ -181,6 +200,7 @@ export function StreamingTurnResponse({
     };
   }, [live, turnId]);
 
+  const details = responseRunDetails(runDetails);
   const hasToolActivity = model.activity.some((event) => event.source === "tool");
   const [activityOpen, setActivityOpen] = useState(
     () => model.status === "interrupted" && hasToolActivity,
@@ -386,11 +406,12 @@ export function StreamingTurnResponse({
 
       {supplementaryContent}
 
-      {activityDetails !== undefined ? (
-        <TurnActivityDisclosure
+      {activityDetails !== undefined || details ? (
+        <TurnRunDisclosure
           activityDetails={activityDetails}
-          activityOpen={activityOpen}
           activityCount={model.activity.length}
+          runDetails={details}
+          open={activityOpen}
           onOpenChange={setActivityOpen}
           onUserToggle={() => {
             userToggledActivityRef.current = true;
