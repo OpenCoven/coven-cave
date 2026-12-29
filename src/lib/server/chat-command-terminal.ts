@@ -120,7 +120,7 @@ export function launchSshCommand(review: Readonly<CommandReview>, sshConfig?: st
   ];
   const child = spawnProcess("/usr/bin/ssh", args, {
     cwd: tmpdir(),
-    env: { PATH: "/usr/bin:/bin", SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK },
+    env: { PATH: "/usr/bin:/bin", SSH_AUTH_SOCK: process.env.SSH_AUTH_SOCK } as unknown as NodeJS.ProcessEnv,
     stdio: ["pipe", "pipe", "pipe"],
   });
   let output = "";

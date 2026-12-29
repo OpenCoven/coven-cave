@@ -28,17 +28,25 @@ type ReviewedRun = {
 };
 
 export class CommandReviewError extends Error {
-  constructor(readonly status: number, message: string) { super(message); }
+  readonly status: number;
+  constructor(status: number, message: string) {
+    super(message);
+    this.status = status;
+  }
 }
 
 export class ChatCommandRuns {
   private readonly runs = new Map<string, ReviewedRun>();
 
-  constructor(
-    private readonly authorize: (review: Readonly<CommandReview>) => Promise<CommandReview>,
-    private readonly launch: (review: Readonly<CommandReview>, id: string) => TerminalAttachment,
-    private readonly now: () => number = Date.now,
-  ) {}
+  private readonly authorize: (review: Readonly<CommandReview>) => Promise<CommandReview>;
+  private readonly launch: (review: Readonly<CommandReview>, id: string) => TerminalAttachment;
+  private readonly now: () => number;
+
+  constructor(authorize: ChatCommandRuns["authorize"], launch: ChatCommandRuns["launch"], now: () => number = Date.now) {
+    this.authorize = authorize;
+    this.launch = launch;
+    this.now = now;
+  }
 
   /** Preparation is passive. Only the returned opaque id can be approved. */
   prepare(owner: string, review: CommandReview) {

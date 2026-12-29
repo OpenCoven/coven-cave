@@ -22,7 +22,7 @@ test("host confirms escalated exit and leaves a sibling terminal interactive", {
     assert.equal(await terminal.frame(), "READY");
     terminal.send("START");
   }
-  const data = await target.frame();
+  const data = (await target.frame()) ?? "";
   assert.match(data, /^DATA /);
   const pid = Number(Buffer.from(data.slice(5), "base64").toString().trim());
   assert.ok(Number.isInteger(pid) && pid > 1);
