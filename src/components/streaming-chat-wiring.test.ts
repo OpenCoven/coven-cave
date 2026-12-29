@@ -108,9 +108,22 @@ assert.doesNotMatch(
 );
 assert.match(
   supplementary,
-  /<ResponseRunDetails[\s\S]*?<InlineImageAttachments[\s\S]*?<SkillRunSummary[\s\S]*?<AutoStatusCard[\s\S]*?editCards\.map[\s\S]*?<ArtifactComments/,
-  "supplementaryContent preserves metadata, attachments, skill status, edits, and comments",
+  /<InlineImageAttachments[\s\S]*?<SkillRunSummary[\s\S]*?<AutoStatusCard[\s\S]*?editCards\.map[\s\S]*?<ArtifactComments/,
+  "supplementaryContent preserves attachments, skill status, edits, and comments",
 );
+// #6588: the run's record shares one disclosure with the activity. A reply with
+// no response row still shows it.
+assert.match(
+  main,
+  /<StreamingTurnResponse[\s\S]*?activityDetails=\{activityDetails\}\s*runDetails=\{turn\.responseMetadata\}/,
+  "the response receives the run's metadata beside its activity",
+);
+assert.match(
+  main,
+  /showEmptySuccessfulFallback \? \([\s\S]*?\{supplementaryContent\}\s*<ResponseRunDetails metadata=\{turn\.responseMetadata\} \/>\s*\{activityDetails\}/,
+  "an empty reply still shows the run's metadata",
+);
+assert.equal(main.match(/<ResponseRunDetails/g)?.length, 1, "the main chat never shows the metadata twice");
 assert.match(
   main,
   /const durableAttentionRequest = attentionRequest \?\? turn\.responseMetadata\?\.attentionRequest \?\? null;[\s\S]*const showEmptySuccessfulFallback = shouldUseEmptySuccessfulFallback\(\{[\s\S]*visibleProse: visible,[\s\S]*hasRichBlocks: renderSegments\?\.some\(\(segment\) => segment\.kind === "block"\) \?\? false,[\s\S]*resultCount: streamingModel\.results\.length,[\s\S]*attachmentCount: turn\.attachments\?\.length \?\? 0,[\s\S]*skillUpdateCount: skillUpdates\.length,[\s\S]*hasAutoStatusUpdate: autoStatusUpdate != null,[\s\S]*editCardCount: editCards\.length,[\s\S]*followUpCount: nextPaths\.length,[\s\S]*hasAttentionRequest: durableAttentionRequest != null,[\s\S]*\}\);/,

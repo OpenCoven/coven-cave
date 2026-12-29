@@ -194,6 +194,29 @@
     background: var(--bg-hover);
   }
 }
+/* The closed line counts the activity and names the run's facts (#6588). In a
+   phone-width reply those stack under the title, as the shared row does at
+   18rem, instead of wrapping in half the row. */
+.streaming-turn-activity > .ui-disclosure__header {
+  container: disclosure-heading / inline-size;
+}
+@container disclosure-heading (max-width: 28rem) {
+  .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: var(--space-1) var(--space-2);
+  }
+  .streaming-turn-activity > .ui-disclosure__header .ui-disclosure__label,
+  .streaming-turn-activity > .ui-disclosure__header .ui-disclosure__preview {
+    grid-column: 1;
+    max-width: 100%;
+    text-align: start;
+  }
+  .streaming-turn-activity > .ui-disclosure__header .ui-disclosure__action {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+  }
+}
 .streaming-turn-activity > .ui-disclosure__body {
   margin: 0;
   border: 0;
