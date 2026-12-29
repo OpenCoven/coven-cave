@@ -118,6 +118,18 @@ test.describe("choosing a familiar", () => {
     await expectInstant(page, "Sage");
   });
 
+  test("lands on the last familiar chosen when several are clicked in a row", async ({ page }) => {
+    const server = await openChat(page);
+    await expect(box(page, "Nova")).toBeVisible();
+    server.delay = 1_500;
+    for (const name of ["Sage", "Echo", "Nova", "Sage", "Echo"]) await columnFamiliar(page, name).click({ noWaitAfter: true });
+    await expect(box(page, "Echo")).toBeVisible();
+    // Every slow answer has landed by now, and none of them moves the page.
+    await page.waitForTimeout(2_500);
+    await expect(box(page, "Echo")).toBeVisible();
+    await expect(page.locator(".chat-list-scroll").filter({ visible: true })).toHaveCount(0);
+  });
+
   test("shows a familiar's tasks at once the second time, without moving the page", async ({ page }) => {
     const server = await openChat(page);
     await columnFamiliar(page, "Sage").click();
