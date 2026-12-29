@@ -48,6 +48,7 @@ A document in `docs/` proper should be one somebody keeps current.
 - [`model-catalog-pipeline.md`](model-catalog-pipeline.md) — the declarative source, generator, and validation workflow for harness model catalogs and context metadata
 - [`first-run-setup-diagnostics.md`](first-run-setup-diagnostics.md) — server-classified failure codes for the first-run bootstrap
 - [`navigation-history.md`](navigation-history.md): what Back and Forward do, and how to add a page, tab or overlay to them
+- [`process-inventory.md`](process-inventory.md): every place Cave starts a program or opens a connection, and what to do when that check fails
 - [`settings-persistence.md`](settings-persistence.md) — why the desktop shell cannot use origin-keyed browser storage as its authoritative store
 - [`windows-startup-diagnostics.md`](windows-startup-diagnostics.md) — per-port relaunch, native failure reporting and retained private startup evidence
 - [`windows-window-placement.md`](windows-window-placement.md) — fitted and persisted main-window geometry, Quick Chat placement, title-bar/tray appearance, recovery and outstanding Windows acceptance
@@ -57,7 +58,7 @@ A document in `docs/` proper should be one somebody keeps current.
 - [`windows-upgrade-benchmark.md`](windows-upgrade-benchmark.md) — what `scripts/windows-upgrade-diagnostics.ps1` captures
 - [`workflows/windows-msi-signing.md`](workflows/windows-msi-signing.md) — SSL.com eSigner setup, the five signing inputs, and the release gate that publishes only the Authenticode-verified MSI (#5739)
 - [`performance/daemon-lifecycle.md`](performance/daemon-lifecycle.md) — the opt-in real-daemon lifecycle probe and its 2026-10-20 diagnostic observation (#6120)
-- [`daemon-connectivity-reliability.md`](daemon-connectivity-reliability.md) — the daemon connectivity launch flow, readiness checks, fault coverage, and measurement contract; the `cave-58eoq` program's tracked work all merged (#4485–#4528); #6298 and #6119 are closed, #6303 owns the boundary proof, and the migrated-profile risk has no open owner
+- [`daemon-connectivity-reliability.md`](daemon-connectivity-reliability.md) — the daemon connectivity launch flow, readiness checks, fault coverage, and measurement contract; the `cave-58eoq` program's tracked work all merged (#4485–#4528); #6298 and #6119 are closed, #6303 owns the process and socket inventory, and the migrated-profile risk has no open owner
 
 ### Mobile and handoff
 

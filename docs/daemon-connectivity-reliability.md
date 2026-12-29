@@ -1,6 +1,6 @@
 # Daemon connectivity reliability
 
-Status: the `cave-58eoq` program's tracked work has merged (#4485, #4495, #4497, #4498, #4489/#4496/#4500/#4506, #4509, #4528); the residual risks below name their owner. #6298 and #6119 are closed; #6303 owns the boundary proof, and the migrated-profile risk has no open owner.
+Status: the `cave-58eoq` program's tracked work has merged (#4485, #4495, #4497, #4498, #4489/#4496/#4500/#4506, #4509, #4528); the residual risks below name their owner. #6298 and #6119 are closed; #6303 owns the process and socket inventory, and the migrated-profile risk has no open owner.
 
 Last updated: 2026-10-20 (status lines reconciled with `main`, #6111)
 
@@ -47,7 +47,7 @@ configured remote hub and perform daemon health and API requests.
 | Mobile/tailnet -> Node sidecar | Separate persisted access token and request classification | Continue validating forwarded-peer assumptions and token lifecycle |
 | Next routes -> local daemon | Socket/named-pipe request with bounded timeout; health document and compatibility checks in status/start paths | Endpoint ownership/permission evidence and one shared handshake contract |
 | Next routes -> remote hub | Normalized HTTP(S) URL and bearer token | Protocol negotiation, explicit certificate/trust diagnostics, replay-safe retry policy |
-| Node sidecar -> CLI children | Direct spawn helpers, platform-aware executable discovery, output capture, and secret-scrubbing helpers in several paths | Prove every spawn path uses the safe environment, cancellation, and output limits |
+| Node sidecar -> CLI children | Direct spawn helpers, platform-aware executable discovery, output capture, and secret-scrubbing helpers in several paths | List a new spawn path in [the process inventory](process-inventory.md), which fails when one is missing |
 | Runtime files/config -> processes | Bundled runtime closure and per-platform resource resolution | Diagnostic manifest, version provenance, corruption detection, and repair verification |
 
 Primary implementation seams:
@@ -113,7 +113,7 @@ evidence. Cross-layer correlation shipped in PR #4498 (`cave-58eoq.3`).
 | 8 | Medium | Shipped in PR #4498: `cave-58eoq.3` | Support cannot follow one startup/recovery across Rust, sidecar, daemon requests, and CLI children | Logs were component-local and no shared correlation/diagnostic-bundle contract was found | Correlation IDs, bounded structured lifecycle events, and a redacted bundle at `GET /api/daemon/diagnostics`; Settings → Daemon exports it (#6298, slice 4) |
 | 9 | Medium | Shipped in PR #4496: `cave-58eoq.4` | Green happy-path tests can miss races, stale endpoints, hangs, resets, and orphaned children | The bounded harness covers delayed readiness, crashes, hangs, stale ownership, permission ambiguity, version skew, duplicate starts, cancellation, sleep/wake, stale completions, unusual paths, and repeated lifecycle cleanup | Routine PR conformance runs these assertions on Ubuntu when path selection enables the conformance lane; full-validation and release platform validation run the same harness on Ubuntu, Windows, and macOS |
 | 10 | Medium | Shipped in PR #4509: `cave-58eoq.5` | Startup/recovery improvements could not be compared rigorously | No shared definitions or retained distributions for authenticated time-to-ready and recovery success | Local privacy-safe metrics and reproducible baseline/fault runs establish the measurement contract and budgets |
-| 11 | Medium | Shipped in PR #4528: `cave-58eoq.6`; exhaustiveness unproven, owned by #6303 | An unreviewed CLI/socket path could inherit secrets, hang, overrun output, or mis-handle unusual paths | The high-impact PTY, remote tokenless-development, and bearer-transport bypasses are closed, but the remaining spawn and endpoint touch-set has not been proven exhaustive | Audit every remaining spawn/socket boundary and pin environment, quoting, timeout, size, cancellation, permission, and compatibility contracts |
+| 11 | Medium | Shipped in PR #4528: `cave-58eoq.6`; every place is listed and checked under #6303 | An unreviewed CLI/socket path could inherit secrets, hang, overrun output, or mis-handle unusual paths | The high-impact PTY, remote tokenless-development, and bearer-transport bypasses are closed, and [the process inventory](process-inventory.md) lists every place in the app and its tools that starts a program or opens a socket. Places that take outside input name a test that runs them. Not every place has its own test for environment, time and size limits | Keep the inventory current; add a running test for a new place that takes input |
 
 ## Lifecycle and connection state machine
 
@@ -430,7 +430,7 @@ shipped measurement contract.
 | The in-app diagnostics export (#6298, slice 4) covers the sidecar's bounded event ring and owner state; the native recorder's `daemon-reliability-v1.json` is not in the bundle | Accepted boundary; the bundle names its scope in `manifest.retention.scope` |
 | Routine pull-request fault coverage is path-gated; documentation-only changes do not run the bounded harness | Accepted coverage boundary (#4896, closed; recorded in #5199) |
 | Migrated/large-profile readiness has no fixture and no automated detection; the maintainer's own profile produced a readiness timeout the empty-profile probe does not explain | Unowned since #6119 closed (2026-10-31); needs a new issue and a consented copy of a real profile |
-| Exhaustive CLI spawn and socket/pipe security proof is incomplete; #4528 pinned the harness, Terminal, SSH-probe and installer boundaries | #6303 (decided under #6298 slice 5: a cross-cutting boundary audit, not a lifecycle slice) |
+| The process inventory lists every place that starts a program or opens a socket, but it doesn't prove each one's time, output and cancellation limits; who owns a connected Windows pipe is unchecked | Accepted for #6303 (26 December 2026); the Windows pipe is #7256 |
 | Direct loopback is intentionally sufficient for prompt-free browser REST and PTY access; this does not distinguish OS users on shared machines | Accepted product tradeoff in `cave-99eon` |
 | One-click repairs are not yet implemented for every classified failure | Follow from the issue whose evidence identifies the repair boundary |
 | Hardware-only Windows installer/Defender and macOS signing/quarantine behavior still require release-host validation | Release validation checklist |

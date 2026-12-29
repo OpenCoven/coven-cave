@@ -226,6 +226,7 @@ export const SUITES = {
     "src/lib/server/bounded-lru-cache.test.ts",
     "scripts/react-compiler-bailouts.test.mjs",
     "scripts/navigation-inventory.test.mjs",
+    "scripts/process-inventory.test.mjs",
     "src/lib/server/store-read-cache.test.ts",
     "src/lib/server/familiar-avatar-mutation.test.ts",
     "src/lib/server/x-app-config.test.ts",
@@ -2153,6 +2154,7 @@ export const SUITES = {
     "src/app/api/voice/elevenlabs/catalog/route.test.ts",
     "src/app/api/voice/transcript/route.test.ts",
     "src/server-pty-ws.test.ts",
+    "src/server-connections.integration.test.ts",
     "src/lib/server/server-pty-detach.test.ts",
     "src/server-entry-preload.test.ts",
     "src/server-heap-monitor.test.ts",
@@ -2257,6 +2259,7 @@ export const SUITES = {
     "src/app/api/canvas/github-source/route.test.ts",
     "src/app/api/feedback/message/route.test.ts",
     "src/app/api/launch/route.test.ts",
+    "src/app/api/request-to-program.integration.test.ts",
     "scripts/sidecar-archive-manifest.test.mjs",
     "scripts/sidecar-lock.test.mjs",
     "scripts/bundle-extract-zip.test.mjs",
@@ -2557,6 +2560,8 @@ const ALIAS_LOADER = new Set([
   "src/app/api/changes/route-git-states.test.ts",
   "src/app/api/changes/route-boundaries.test.ts",
   "src/app/api/changes/route-staged.test.ts",
+  // Runs the real route handlers against stand-in programs (#6303).
+  "src/app/api/request-to-program.integration.test.ts",
   "src/app/api/project-file/route-behaviour.test.ts",
   "src/app/api/project-tree/route.test.ts",
   // imports the datetime helpers through the @/ alias (#5756)

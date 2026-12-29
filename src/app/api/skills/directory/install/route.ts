@@ -18,9 +18,10 @@ const MAX_BODY_BYTES = 16 * 1024;
 const INSTALL_TIMEOUT_MS = 120_000;
 const MAX_INSTALL_BUFFER = 1024 * 1024;
 const DEFAULT_INSTALL_AGENTS = ["claude-code", "codex"] as const;
-const SAFE_INSTALL_TARGET_RE = /^[A-Za-z0-9._@:/+-]+$/;
-const SAFE_SKILL_NAME_RE = /^[A-Za-z0-9._@:/+ -]+$/;
-const SAFE_AGENT_RE = /^[a-z0-9-]+$/;
+// The list comes from the internet. A name that starts with "-" would be an option.
+const SAFE_INSTALL_TARGET_RE = /^(?!-)[A-Za-z0-9._@:/+-]+$/;
+const SAFE_SKILL_NAME_RE = /^(?!-)[A-Za-z0-9._@:/+ -]+$/;
+const SAFE_AGENT_RE = /^[a-z0-9][a-z0-9-]*$/;
 
 type InstallBody = {
   id?: unknown;

@@ -18,8 +18,9 @@ const execFileAsync = promisify(execFile);
 const MAX_BODY_BYTES = 16 * 1024;
 const USE_TIMEOUT_MS = 60_000;
 const MAX_USE_BUFFER = 1024 * 1024;
-const SAFE_USE_TARGET_RE = /^[A-Za-z0-9._@:/+-]+$/;
-const SAFE_SKILL_NAME_RE = /^[A-Za-z0-9._@:/+ -]+$/;
+// The list comes from the internet. A name that starts with "-" would be an option.
+const SAFE_USE_TARGET_RE = /^(?!-)[A-Za-z0-9._@:/+-]+$/;
+const SAFE_SKILL_NAME_RE = /^(?!-)[A-Za-z0-9._@:/+ -]+$/;
 
 type UseBody = {
   id?: unknown;
