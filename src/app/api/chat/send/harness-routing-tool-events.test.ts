@@ -24,6 +24,8 @@ const chatRoute = [
   await readFile(new URL("./route.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const streamEvents = await readFile(
@@ -537,7 +539,7 @@ assert.doesNotMatch(
 
 assert.match(
   chatRoute,
-  /envelopeToolUse\(event\.id, event\.name, input, assistantText\.length\)[\s\S]*?envelopeToolInput\(event\.id, input\)/,
+  /envelopeToolUse\(event\.id, event\.name, input, (?:state\.)?assistantText\.length\)[\s\S]*?envelopeToolInput\(event\.id, input\)/,
   "a canonical duplicate Hermes tool start must refresh the existing bubble input",
 );
 
@@ -573,7 +575,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /case "done":\s*if \(event\.id\) \{\s*hermesResponseId = event\.id;\s*if \(!sessionId\) announceSession\(event\.id\);/,
+  /case "done":\s*if \(event\.id\) \{\s*(?:state\.)?hermesResponseId = event\.id;\s*if \(!(?:state\.)?sessionId\) announceSession\(event\.id\);/,
   "terminal Responses events must retain response ids even when no earlier session event arrived",
 );
 
