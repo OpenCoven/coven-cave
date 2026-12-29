@@ -1,0 +1,69 @@
+/* The chat access bar and its access questions (#6715). The bar answers "what
+   can this chat do", then the question takes its place: icon, title, text and
+   actions in one row, with the actions under the text in a narrow chat. */
+.cave-chat-access-bar,
+.chat-access-question {
+  container-type: inline-size;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+}
+.cave-chat-access-bar {
+  margin-block-end: var(--space-2);
+}
+
+.chat-access-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2) var(--space-3);
+  align-items: center;
+  padding: var(--space-3);
+}
+.chat-access-symbol {
+  display: grid;
+  place-items: center;
+  inline-size: var(--space-8);
+  block-size: var(--space-8);
+  border-radius: var(--radius-control);
+  background: color-mix(in oklch, var(--accent-presence) 12%, var(--bg-raised));
+  color: var(--accent-presence);
+}
+.chat-access-copy {
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
+}
+.chat-access-title {
+  color: var(--text-primary);
+  font-size: var(--text-base);
+  font-weight: 600;
+  line-height: var(--leading-normal);
+}
+.chat-access-text {
+  margin: 0;
+  color: var(--text-secondary);
+  font-size: var(--text-sm);
+  line-height: var(--leading-normal);
+}
+.chat-access-text b {
+  color: var(--text-primary);
+  font-weight: 500;
+}
+.chat-access-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+.chat-access-actions:empty {
+  display: none;
+}
+
+@container (max-width: 35rem) {
+  .chat-access-row {
+    grid-template-columns: auto minmax(0, 1fr);
+    align-items: start;
+  }
+  .chat-access-actions {
+    grid-column: 2;
+  }
+}
