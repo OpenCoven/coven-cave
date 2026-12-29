@@ -165,12 +165,14 @@ const THEME_VARS = {
   sepia: { "--txt": "#43382a", "--txt-muted": "#7a6a55", "--accent": "#9a5a2a", "--hairline": "rgba(0,0,0,0.16)", "--code-inline-bg": "color-mix(in srgb, var(--accent) 10%, transparent)", "--code-inline-fg": "color-mix(in srgb, var(--accent), #000000 20%)", "--th-bg": "rgba(0,0,0,0.05)", bg: "#f4ecd8" },
 };
 const THEME_KEYS = ["--txt", "--txt-muted", "--accent", "--hairline", "--code-inline-bg", "--code-inline-fg", "--th-bg"];
-function applyTheme(name) {
+function applyTheme(name, paintPage) {
   const de = document.documentElement;
   const t = THEME_VARS[name] || null;
   THEME_KEYS.forEach((k) => de.style.removeProperty(k));
   if (t) for (const k of THEME_KEYS) if (t[k]) de.style.setProperty(k, t[k]);
-  document.body.style.background = t && t.bg ? t.bg : "";
+  // A chat reply sits on its bubble's colour, so only the full-screen reader
+  // paints a page.
+  document.body.style.background = paintPage && t && t.bg ? t.bg : "";
 }
 
 // Override --accent with the desktop theme's published accent (a `#rrggbb[aa]`)
@@ -190,7 +192,7 @@ function applyAccent(accent) {
 // adds page padding so the full-screen scroll view isn't edge-to-edge.
 function applyStyle(opts = {}) {
   const { fontScale = 1, theme = "dark", reader = false, accent = null } = opts || {};
-  applyTheme(theme);
+  applyTheme(theme, reader);
   applyAccent(accent);
   document.body.style.zoom = fontScale && fontScale !== 1 ? String(fontScale) : "";
   document.body.style.padding = reader ? "18px 18px 80px" : "";
