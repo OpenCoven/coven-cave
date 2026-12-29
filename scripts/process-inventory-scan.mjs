@@ -123,7 +123,7 @@ function rustLiteralEnd(text, at) {
   };
   if (text.startsWith("//", at)) return after("\n", at) - 1;
   if (text.startsWith("/*", at)) return after("*/", at + 2);
-  if (text[at] === "r" && !/\w/.test(text[at - 1] ?? "")) {
+  if (text[at] === "r" && !/[^\Wb]/.test(text[at - 1] ?? "")) {
     let quote = at + 1;
     while (text[quote] === "#") quote += 1;
     if (text[quote] === '"') return after(`"${"#".repeat(quote - at - 1)}`, quote + 1);
@@ -152,7 +152,7 @@ function rustCode(text) {
   for (const { index } of [...code.matchAll(/#\[cfg\((?:all\()?test\b/g)]) {
     const open = code.indexOf("{", index);
     // The attribute can also mark a function or an import, which ends sooner.
-    if (open < 0 || !/\bmod \w+ $/.test(code.slice(index, open))) continue;
+    if (open < 0 || !/^[^;]*\bmod \w+ $/.test(code.slice(index, open))) continue;
     let depth = 1;
     let end = open + 1;
     for (; depth > 0 && end < code.length; end += 1) {

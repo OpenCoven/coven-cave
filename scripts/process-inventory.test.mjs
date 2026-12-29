@@ -51,6 +51,8 @@ test("the Rust scan reads past comments and test modules", () => {
     "fn c() { TcpListener::bind(at); pair.slave.spawn_command(cmd); }",
   ].join("\n"));
   assert.deepEqual(found.map(({ kind, line }) => `${line} ${kind}`).sort(), ["10 socket", "11 program", "11 socket", "2 program"]);
+  const real = rustProcessUses('#[cfg(test)]\nuse helper;\nmod real { fn a() { Command::new(br#"\\"#); Command::new("b"); } }');
+  assert.equal(real.length, 2, "only a module that is itself test code is left out");
 });
 
 const files = execFileSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "*.ts", "*.tsx", "*.mts", "*.cts", "*.js", "*.mjs", "*.cjs", "*.rs"], {
