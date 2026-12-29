@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./openclaw-conversation.ts", import.meta.url), "utf8");
-const caveConversations = await readFile(new URL("./cave-conversations.ts", import.meta.url), "utf8");
+const caveConversations = [
+  await readFile(new URL("./cave-conversations.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./cave-conversations-types.ts", import.meta.url), "utf8"),
+].join("\n");
 const chatTurnState = await readFile(new URL("./chat-turn-state.ts", import.meta.url), "utf8");
 
 assert.match(
