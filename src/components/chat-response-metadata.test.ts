@@ -45,7 +45,10 @@ const chatView = [
   await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const chatTurnState = await readFile(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");
-const conversations = await readFile(new URL("../lib/cave-conversations.ts", import.meta.url), "utf8");
+const conversations = [
+  await readFile(new URL("../lib/cave-conversations.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../lib/cave-conversations-types.ts", import.meta.url), "utf8"),
+].join("\n");
 const sessionMerge = await readFile(new URL("../lib/session-list-merge.ts", import.meta.url), "utf8");
 const types = await readFile(new URL("../lib/types.ts", import.meta.url), "utf8");
 const streamEvents = await readFile(new URL("../lib/stream-events.ts", import.meta.url), "utf8");
