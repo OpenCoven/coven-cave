@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import test from "node:test";
 
 const source = [
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
