@@ -42,6 +42,10 @@ export type Familiar = {
    * free-text `role` label. May be a single id or a comma-separated list of
    * ids for multi-type selection. "general" or absent/empty = General.
    */
+  /** The familiar's Order (`supreme`, `builder`, … `keeper`) from its
+   *  `familiars.toml` entry, as the daemon passes it through. Drives the
+   *  default avatar (lib/familiar-orders.ts). */
+  order?: string;
   familiarType?: string;
   defaultHarness?: string;
   harnessOverride?: string | null;
