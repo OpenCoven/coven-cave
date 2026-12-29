@@ -6,7 +6,7 @@
 // garbage input. A guard bug must never brick Bash.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync, chmodSync, symlinkSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFileSync, chmodSync, symlinkSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -142,6 +142,14 @@ function runStrict(args, cwd, extraEnv = {}) {
 function lsofStub(output = "p4242\ncidle\nfcwd\nn/\n", status = 0, errorOutput = "", name = "lsof-stub") {
   const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-lsof-"));
   const executable = path.join(bin, name);
+  if (!isWin) {
+    // A shell starts several times faster than Node, and every strict run needs one.
+    writeFileSync(path.join(bin, "stdout"), output);
+    writeFileSync(path.join(bin, "stderr"), errorOutput);
+    writeFileSync(executable, `#!/bin/sh\n/bin/cat '${bin}/stdout'\n/bin/cat '${bin}/stderr' >&2\nexit ${status}\n`);
+    chmodSync(executable, 0o755);
+    return executable;
+  }
   writeFileSync(
     executable,
     `#!/usr/bin/env node\nprocess.stdout.write(${JSON.stringify(output)});\nprocess.stderr.write(${JSON.stringify(errorOutput)});\nprocess.exit(${status});\n`,
@@ -192,8 +200,21 @@ function gitWrapper(options = {}) {
   const bin = mkdtempSync(path.join(tmpdir(), "wt-guard-git-"));
   const executable = path.join(bin, "git");
   const stateFile = path.join(bin, "state");
+  // Only these subcommands are ever changed or logged, unless every call is
+  // logged. The rest go straight to Git, without starting Node in between.
+  const passThrough = !isWin && !options.callLog;
+  const wrapper = passThrough ? path.join(bin, "wrapper.cjs") : executable;
+  if (passThrough) {
+    writeFileSync(executable, `#!/bin/sh
+for arg in "$@"; do
+  case "$arg" in ls-remote|fetch|get-url|merge-base) exec node '${wrapper}' "$@" ;; esac
+done
+exec '${realGit}' "$@"
+`);
+    chmodSync(executable, 0o755);
+  }
   writeFileSync(
-    executable,
+    wrapper,
     `#!/usr/bin/env node
 const { appendFileSync, existsSync, readFileSync, writeFileSync } = require("node:fs");
 const { spawnSync } = require("node:child_process");
@@ -245,7 +266,7 @@ process.stderr.write(result.stderr || "");
 process.exit(Number.isInteger(result.status) ? result.status : 127);
 `,
   );
-  chmodSync(executable, 0o755);
+  chmodSync(wrapper, 0o755);
   return `${bin}${path.delimiter}${process.env.PATH}`;
 }
 
@@ -317,8 +338,55 @@ function sh(cmd, args, cwd) {
   return execFileSync(cmd, args, { cwd, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 }
 
-/** A real repo with an initial commit, a bare "origin", and one worktree. */
+const repoTemplates = new Map();
+
+/** Git writes real paths, and Windows Git writes them with forward slashes. */
+function pathSpellings(dir) {
+  return [realpathSync(dir), dir].flatMap((spelling) => [
+    spelling.replaceAll("\\", "\\\\"),
+    spelling.replaceAll("\\", "/"),
+    spelling,
+  ]);
+}
+
+/** Copy `source` into a new temp directory, keeping file times so Git's index stays fresh. */
+function copyToTemp(source, prefix) {
+  const dir = mkdtempSync(path.join(tmpdir(), prefix));
+  cpSync(source, dir, { recursive: true, preserveTimestamps: true, verbatimSymlinks: true });
+  return dir;
+}
+
+/**
+ * A fresh copy of a repo that is built once. Building takes over a dozen Git
+ * processes; a copy takes none. The copy shares nothing with the original:
+ * the worktree links and the origin address are pointed at the copy.
+ */
 function repoWithWorktree({ push = false, dirty = false } = {}) {
+  let template = repoTemplates.get(push);
+  if (!template) repoTemplates.set(push, (template = buildRepoWithWorktree({ push })));
+  const dir = copyToTemp(template.dir, "wt-guard-");
+  const bare = copyToTemp(template.bare, "wt-guard-origin-");
+  const wt = path.join(dir, ".worktrees", "feature-x");
+  const moves = [[template.bare, bare], [template.dir, dir]].flatMap(([from, to]) => {
+    const targets = pathSpellings(to);
+    return pathSpellings(from).map((spelling, index) => [spelling, targets[index]]);
+  });
+  for (const file of [
+    path.join(dir, ".git", "config"),
+    path.join(dir, ".git", "worktrees", "feature-x", "gitdir"),
+    path.join(wt, ".git"),
+  ]) {
+    const before = readFileSync(file, "utf8");
+    const after = moves.reduce((text, [from, to]) => text.replaceAll(from, to), before);
+    assert.notEqual(after, before, `fixture sanity: ${file} named the template`);
+    writeFileSync(file, after);
+  }
+  if (dirty) writeFileSync(path.join(wt, "c.txt"), "uncommitted\n");
+  return { dir, wt, bare };
+}
+
+/** A real repo with an initial commit, a bare "origin", and one worktree. */
+function buildRepoWithWorktree({ push }) {
   const dir = mkdtempSync(path.join(tmpdir(), "wt-guard-"));
   sh("git", ["init", "-q", "-b", "main"], dir);
   sh("git", ["config", "user.email", "t@t"], dir);
@@ -339,8 +407,15 @@ function repoWithWorktree({ push = false, dirty = false } = {}) {
   sh("git", ["-C", wt, "add", "."], dir);
   sh("git", ["-C", wt, "commit", "-q", "-m", "wt work"], dir);
   if (push) sh("git", ["-C", wt, "push", "-q", "-u", "origin", "feature-x"], dir);
-  if (dirty) writeFileSync(path.join(wt, "c.txt"), "uncommitted\n");
   return { dir, wt, bare };
+}
+
+/** Create many refs in one bare repo with a single Git process. */
+function createRefs(bare, names, oid) {
+  execFileSync("git", ["--git-dir", bare, "update-ref", "--stdin"], {
+    input: names.map((name) => `create ${name} ${oid}\n`).join(""),
+    stdio: ["pipe", "pipe", "pipe"],
+  });
 }
 
 /** A clean feature worktree whose HEAD is retained by a later remote main tip. */
@@ -872,12 +947,14 @@ await test("strict ancestry fetches 17 advertised sources in two bounded batches
     batched.dir,
   ).trim();
   const advertisedLines = [];
+  const refspecs = [];
   for (let index = 0; index < 17; index += 1) {
     const name = `refs/heads/batch-${String(index).padStart(2, "0")}`;
     const oid = index === 16 ? batched.remoteMain : unrelatedHead;
-    sh("git", ["-C", batched.dir, "push", "-q", "origin", `${oid}:${name}`], batched.dir);
+    refspecs.push(`${oid}:${name}`);
     advertisedLines.push(`${oid}\t${name}`);
   }
+  sh("git", ["-C", batched.dir, "push", "-q", "origin", ...refspecs], batched.dir);
   const fetchLog = path.join(mkdtempSync(path.join(tmpdir(), "wt-guard-fetch-log-")), "fetch.jsonl");
   writeFileSync(fetchLog, "");
   const metadataBefore = gitMetadataSnapshot(batched.dir);
@@ -927,13 +1004,11 @@ await test("strict retention has a hard aggregate candidate bound", () => {
 await test("strict exact remote-branch proof avoids a large remote namespace", () => {
   const fixture = repoWithMergedWorktreeAndAdvancedMain();
   const remoteMain = sh("git", ["--git-dir", fixture.bare, "rev-parse", "refs/heads/main"], fixture.dir).trim();
-  for (let index = 0; index < 257; index += 1) {
-    sh(
-      "git",
-      ["--git-dir", fixture.bare, "update-ref", `refs/heads/generated-${String(index).padStart(3, "0")}`, remoteMain],
-      fixture.dir,
-    );
-  }
+  createRefs(
+    fixture.bare,
+    Array.from({ length: 257 }, (_, index) => `refs/heads/generated-${String(index).padStart(3, "0")}`),
+    remoteMain,
+  );
 
   const logs = mkdtempSync(path.join(tmpdir(), "wt-guard-branch-proof-"));
   const callLog = path.join(logs, "git.jsonl");
@@ -1002,9 +1077,7 @@ await test("strict exact remote-branch proof fails closed on OID and ancestry dr
 await test("strict exact remote-tag proof handles lightweight and annotated tags without scanning", () => {
   const fixture = repoWithMergedWorktreeAndAdvancedMain();
   const tip = sh("git", ["--git-dir", fixture.bare, "rev-parse", "refs/heads/main"], fixture.dir).trim();
-  for (let index = 0; index < 257; index += 1) {
-    sh("git", ["--git-dir", fixture.bare, "update-ref", `refs/tags/unrelated-${index}`, tip], fixture.dir);
-  }
+  createRefs(fixture.bare, Array.from({ length: 257 }, (_, index) => `refs/tags/unrelated-${index}`), tip);
   for (const annotated of [false, true]) {
     const tag = annotated ? "retention/annotated" : "retention/lightweight";
     const ref = `refs/tags/${tag}`;
@@ -1120,13 +1193,11 @@ await test("strict merged PR proof bypasses no limits and avoids a large remote 
   const fixture = repoWithWorktree({ push: false });
   const head = sh("git", ["-C", fixture.wt, "rev-parse", "HEAD"], fixture.dir).trim();
   const remoteMain = sh("git", ["-C", fixture.dir, "rev-parse", "main"], fixture.dir).trim();
-  for (let index = 0; index < 257; index += 1) {
-    sh(
-      "git",
-      ["--git-dir", fixture.bare, "update-ref", `refs/heads/generated-${String(index).padStart(3, "0")}`, remoteMain],
-      fixture.dir,
-    );
-  }
+  createRefs(
+    fixture.bare,
+    Array.from({ length: 257 }, (_, index) => `refs/heads/generated-${String(index).padStart(3, "0")}`),
+    remoteMain,
+  );
   sh("git", ["-C", fixture.wt, "push", "-q", "origin", "HEAD:refs/pull/4214/head"], fixture.dir);
 
   const logs = mkdtempSync(path.join(tmpdir(), "wt-guard-pr-proof-"));
