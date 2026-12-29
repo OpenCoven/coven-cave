@@ -9,7 +9,7 @@ import { installCompletedFirstUse } from "./fixtures/first-use";
 // both controls as `disabled={!canGo*}`, which is how the Forward regression
 // stayed invisible — and the truncation rule.
 //
-// They drive the Familiar page's strip (Identity / Skills / MCP / Projects /
+// They drive the Familiar page's strip (Identity / Skills / Connectors / Projects /
 // Settings). Chat has no strip since Projects moved to the Familiar page
 // (#6731); its one remaining level, leaving Group chat, is covered below.
 //
@@ -61,8 +61,8 @@ test.describe("section strip history", () => {
     await sectionTab(page, "Projects").click();
     await expectTab(page, "Projects");
     await expect(page.locator(".projects-access")).toBeVisible({ timeout: 180_000 });
-    await sectionTab(page, "MCP").click();
-    await expectTab(page, "MCP");
+    await sectionTab(page, "Connectors").click();
+    await expectTab(page, "Connectors");
 
     await expect(backButton(page)).toHaveAttribute("data-slot", "button");
     await expect(forwardButton(page)).toHaveAttribute("data-slot", "button");
@@ -80,7 +80,7 @@ test.describe("section strip history", () => {
     await forwardButton(page).click();
     await expectTab(page, "Projects");
     await forwardButton(page).click();
-    await expectTab(page, "MCP");
+    await expectTab(page, "Connectors");
   });
 
   test("Forward enables after a Back", async ({ page }) => {
@@ -100,7 +100,7 @@ test.describe("section strip history", () => {
   test("a new pick from a rewound position drops the forward trail", async ({ page }) => {
     await gotoFamiliar(page);
     await sectionTab(page, "Projects").click();
-    await sectionTab(page, "MCP").click();
+    await sectionTab(page, "Connectors").click();
     await backButton(page).click();
     await expectTab(page, "Projects");
 

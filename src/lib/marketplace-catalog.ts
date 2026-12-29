@@ -184,12 +184,12 @@ export type LaunchChange = {
 export function launchChangeCopy(change: LaunchChange): { title: string; detail: string } {
   return change.known
     ? {
-      title: `Command changed in ${change.to}`,
-      detail: `A command you copied for ${change.from} still runs the old one. Copy it again from Familiar › MCP.`,
+      title: `Changed in ${change.to}`,
+      detail: `If you connected ${change.from}, it still runs the old version. Update it in Familiar › Connectors.`,
     }
     : {
       title: `Updated to ${change.to}`,
-      detail: `Its command may have changed since ${change.from}. Copy it again from Familiar › MCP to be sure.`,
+      detail: `It may have changed since ${change.from}. Update it in Familiar › Connectors to be sure.`,
     };
 }
 
@@ -199,7 +199,7 @@ export function pluginKindPresentation(kind: PluginKind, surface: "card" | "deta
   switch (kind) {
     case "knowledge-pack": return { icon: "ph:books", label: "Knowledge pack" };
     case "craft": return { icon: "ph:package-bold", label: "Craft" };
-    case "mcp": return { icon: "ph:plug-bold", label: surface === "card" ? "MCP" : "MCP server" };
+    case "mcp": return { icon: "ph:plug-bold", label: "Connector" };
     case "api": return { icon: "ph:cloud-bold", label: "API" };
     case "prompt": return { icon: "ph:chat-centered-text", label: surface === "card" ? "Prompts" : "Prompt pack" };
     default: return { icon: "ph:sparkle-bold", label: "Skill" };

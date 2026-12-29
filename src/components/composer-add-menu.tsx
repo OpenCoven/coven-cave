@@ -9,18 +9,18 @@ import "@/styles/cave-composer.css";
 // enhance) grouped below. The host owns the trigger, Popover shell,
 // and chained picker anchors. This component renders the menu content.
 //
-// Skills/connectors data loads lazily on first open (useComposerSkills /
-// useComposerConnectors); picking a skill inserts `/skill <id> ` into the
+// Skills and connectors load lazily on first open (useComposerSkills /
+// useConnectedServers); picking a skill inserts `/skill <id> ` into the
 // composer for argument editing (the host wires onPickSkill → setText/focus).
 
 import { type ReactNode } from "react";
 import { Icon, type IconName } from "@/lib/icon";
 import { PopoverLabel, PopoverSeparator, PopoverSubmenu } from "@/components/ui/popover";
 import { ENHANCE_INTENTS, type EnhanceIntent } from "@/lib/prompt-enhancer";
-import {
-  useComposerConnectors,
-  useComposerSkills,
-} from "@/lib/composer-add-menu-data";
+import { useComposerSkills } from "@/lib/composer-add-menu-data";
+import { useConnectedServers } from "@/lib/connected-servers";
+import { openFamiliarConnectors } from "@/lib/familiar-connectors-events";
+import { resolveMarketplaceLogo } from "@/lib/marketplace-logo";
 import type { SkillOption } from "@/lib/slash-skill";
 import { CHAT_OPEN_SKILLS_EVENT, markSkillsTabPending } from "@/lib/chat-tab-events";
 import {
@@ -28,7 +28,7 @@ import {
   type ProjectAccessLevel,
 } from "@/lib/project-access-levels";
 
-/** Route "Browse skills" / "Manage connectors" to the Marketplace surface. */
+/** Route "Browse skills" to the Marketplace surface. */
 function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
@@ -197,14 +197,15 @@ export function ComposerAddMenu({
     /** Insert `/skill <id> ` into the composer for argument editing. */
     onPickSkill: (skill: SkillOption) => void;
   };
-  connectors?: boolean;
+  /** The connectors this chat's runtime has. */
+  connectors?: { harnessId: string };
   legacy?: AddMenuLegacySection;
   /** Surface-specific rows appended below the legacy group (chat: Model &
    *  tuning, Branch, Response options). */
   footer?: ReactNode;
 }) {
   const skillData = useComposerSkills(open && Boolean(skills));
-  const connectorData = useComposerConnectors(open && Boolean(connectors));
+  const connectorData = useConnectedServers(connectors?.harnessId, open);
   const enhanceUnavailable = legacy?.enhance?.loading ? null : legacy?.enhance?.unavailableReason ?? null;
   const enhanceDisabled = Boolean(legacy?.enhance && (legacy.enhance.loading || legacy.enhance.disabled || enhanceUnavailable));
 
@@ -380,30 +381,41 @@ export function ComposerAddMenu({
       ) : null}
       {connectors ? (
         <PopoverSubmenu icon="ph:plugs" label="Connectors" minWidth={230}>
-          {connectorData.loading ? <MenuNote>Loading connectors…</MenuNote> : null}
-          {connectorData.loaded && connectorData.connectors.length === 0 ? (
-            <MenuNote>No connectors configured yet.</MenuNote>
-          ) : null}
-          {connectorData.connectors.map((c) => (
+          {connectorData.data?.servers.map((server) => (
             <AddMenuRow
-              key={c.id}
+              key={server.name}
               icon="ph:plug"
-              label={c.id}
-              hint={c.transport}
-              title={c.target}
+              label={resolveMarketplaceLogo(server.name, server.name).title}
+              hint={!server.enabled ? "Off" : server.signIn === "needed" ? "Sign in" : undefined}
               onSelect={() => {
                 onClose();
-                openMarketplace();
+                openFamiliarConnectors();
               }}
             />
           ))}
+          {connectorData.data?.servers.length ? null : (
+            <MenuNote>
+              {connectorData.error
+                ?? (!connectorData.data
+                  ? "Loading connectors…"
+                  : connectorData.data.runtimeName ? "Nothing connected yet." : "Cave can’t list this runtime’s connectors.")}
+            </MenuNote>
+          )}
           <PopoverSeparator />
+          <AddMenuRow
+            icon="ph:plus"
+            label="Add a connector"
+            onSelect={() => {
+              onClose();
+              openFamiliarConnectors({ add: true });
+            }}
+          />
           <AddMenuRow
             icon="ph:wrench"
             label="Manage connectors"
             onSelect={() => {
               onClose();
-              openMarketplace();
+              openFamiliarConnectors();
             }}
           />
         </PopoverSubmenu>
