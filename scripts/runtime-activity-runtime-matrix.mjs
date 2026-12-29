@@ -74,6 +74,17 @@ if (grokBin) {
   report.runtimes.push({ runtime: 'grok', version: capabilities.version, path: 'direct-cli', schema: admission.schema?.id ?? null,
     admission: admission.mode, diagnostic: admission.diagnostic ?? null, model: null, qualification: 'unverified-provider', approvalAuthority: 'unavailable' });
 } else report.runtimes.push({ runtime: 'grok', qualification: 'unverified', reason: 'No executable on current PATH' });
+// Antigravity: only `--version`. The send route also asks `agy usage`, which needs a signed-in account.
+const { agyLaunchCommand, agyVersionAtLeast, parseAgyVersion } = await import('../src/lib/agy-bin.ts');
+const { AGY_MIN_VERSION } = await import('../src/lib/agy-chat.ts');
+let agyVersion = null;
+try {
+  const agy = agyLaunchCommand(env);
+  agyVersion = parseAgyVersion(execFileSync(agy.command, [...agy.fixedArgs, '--version'], { encoding: 'utf8', env, timeout: 10_000, stdio: ['ignore', 'pipe', 'ignore'] }));
+} catch { /* Not installed, or it gave no version. */ }
+report.runtimes.push({ runtime: 'agy', version: agyVersion, path: 'direct-cli', schema: 'agy stream-json',
+  admission: !agyVersion ? 'no-version' : agyVersionAtLeast(agyVersion) ? 'compatible' : 'outdated', minimumVersion: AGY_MIN_VERSION,
+  reasoning: 'unsupported on direct CLI', model: null, qualification: 'unverified-provider', approvalAuthority: 'unavailable' });
 report.runtimes.push({ runtime: 'hermes', path: 'api', schema: 'hermes-responses-v1', version: null, model: 'served-fixture-v3',
   qualification: 'fixture-only until exact-build harness receipts are attached', servedModel: 'Read from response.runtime.model; request alias does not prove the served model.', approvalAuthority: 'unavailable' });
 // Launch paths with no local probe. Their status is declarative and must be re-stated

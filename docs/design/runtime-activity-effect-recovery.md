@@ -74,7 +74,7 @@ Live/replayed terminal states and all three saved cards must match their expecte
 outputs and activity. Repeated recovery keeps the ledger at three; the independent
 negative control reaches two. Run parallel mode separately from eviction,
 split-secret and save-failure modes. It may include real finished-buffer expiry.
-See `docs/design/evidence/runtime-activity-hermes-reordered-2026-10-05.json` for the
+See [runtime-activity-hermes-reordered-2026-10-05.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-hermes-reordered-2026-10-05.json) for the
 production failure, source red-to-green regression and rebuilt HTTP receipts.
 
 Every mode probes missing and invalid credentials on reconnect, history and
@@ -97,7 +97,7 @@ The mode runs separately from save failure. It keeps the durable counter at one.
 A separate alternate-ID packaged Release app now has partial Activity/history
 renderer observations, including redacted raw JSON and automation keyboard focus
 and disclosure activation. Its durable ledger stayed one after history reopening.
-See `docs/design/evidence/runtime-activity-disclosure-desktop-2026-10-05.json` for
+See [runtime-activity-disclosure-desktop-2026-10-05.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-disclosure-desktop-2026-10-05.json) for
 source/build provenance, a retained terminal failure and the successful retry.
 That retained app predates the Hermes ordering fix; it is prior-candidate rendering
 evidence and does not qualify the newly rebuilt producer or a new desktop build.
@@ -119,7 +119,7 @@ app/server restart and native history reopening; the independent second-invocati
 control reached two. Each reopened same-name card retained its own ID and output,
 provider reasoning order, Unicode and runtime/model identity, with approval and
 change authority unavailable. See
-`docs/design/evidence/runtime-activity-desktop-parallel-2026-10-05.json` for build
+[runtime-activity-desktop-parallel-2026-10-05.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-desktop-parallel-2026-10-05.json) for build
 provenance, two retained helper failures, the corrected probe, CUA observations
 and verified cleanup. The producer fix was delivered by #5811.
 
@@ -140,4 +140,4 @@ visible with Cave-observation provenance and unavailable effect/approval
 authority. The fix is presentation-only: ordinary completed turns remain
 collapsed and local cancellation never restores producer activity or withheld
 unknown output. See
-`docs/design/evidence/runtime-activity-desktop-cancel-visibility-2026-10-05.json`.
+[runtime-activity-desktop-cancel-visibility-2026-10-05.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-desktop-cancel-visibility-2026-10-05.json).

@@ -4,7 +4,7 @@ Issue [#5767](https://github.com/OpenCoven/coven-cave/issues/5767) owns the rele
 packet. A passing fixture is evidence for its named adapter, launch path, client,
 and candidate. It does not admit a provider, protected action, or another client.
 The original 114 requirements and 17 golden scenarios remain the inventory in
-[evidence/runtime-activity-acceptance-2026-10-05.json](evidence/runtime-activity-acceptance-2026-10-05.json).
+[evidence/runtime-activity-acceptance-2026-10-05.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-acceptance-2026-10-05.json).
 
 ## Candidate and diagnostic contract
 
@@ -39,6 +39,7 @@ continuation state, real conversations or arbitrary error payloads in the packet
 | Codex · Ollama / Codex · LM Studio, Coven fallback | Existing local adapter manifest when the Codex version lacks direct admission; custom endpoints remain refused on this path | A successful launch or local inventory is not tool/reasoning evidence. Qualify this transport separately under #5763 / #6071; do not inherit direct-path receipts |
 | OpenCode run JSON | Verified launch-file/help/version contract and `opencode-compatibility.ts` | Read-only execution remains refused with 501; never switch to Full access to turn a failed canary green |
 | Grok direct CLI | Capability probe and reviewed schema in `grok-compatibility.ts` | No compatible schema means plain output; structured tools/reasoning remain unqualified |
+| Antigravity (AGY) direct CLI | Version 1.5.22 or later, signed in; `agy-bin.ts` checks both before a turn | Tool steps come from its own stream. Cave refuses shell commands on this path. A real turn needs an authorized canary |
 | Coven relay / SSH | Existing authenticated launch and environment boundary | A direct/API fixture does not qualify relay or remote transport |
 | Native iOS | Shared decoder corpus plus real native transport/rendering and device acceptance | Simulator/source checks cannot replace human VoiceOver or physical-device performance |
 
@@ -53,13 +54,37 @@ inventory (schema 2) also probes Claude and Copilot, derives the local Codex
 rows from the same CLI, and lists SSH, Coven relay and OpenClaw declaratively.
 
 Real-provider canary receipts for `51ea27f66` are in
-[evidence/runtime-activity-2026-11-04](evidence/runtime-activity-2026-11-04/README.md):
+[evidence/runtime-activity-2026-11-04](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-2026-11-04/README.md):
 Codex, Claude and Copilot, read-only, with one web client. They promote no row
 below, and that packet records an open answer-rendering defect.
 
-The current per-path matrix is
-[evidence/runtime-activity-2026-10-28/capability-matrix.json](evidence/runtime-activity-2026-10-28/capability-matrix.json)
-with its [README](evidence/runtime-activity-2026-10-28/README.md). It maps the
+### Versions checked on 29 December 2026
+
+From the script above, on one Mac at `5fab204a4`. No conversation was started, so
+**no runtime here is proven with its real provider**; that is
+[#6071](https://github.com/OpenCoven/coven-cave/issues/6071).
+
+| Runtime | Version | How Cave runs it | Tool steps | Thinking | Main test |
+| --- | --- | --- | --- | --- | --- |
+| Hermes, Responses API | Not installed | Its API | Shown | Shown | `route-hermes-disclosure` |
+| Claude | 2.1.358 | Through Coven | Shown | Not known yet | `route-launch-path-activity` |
+| Copilot | 1.0.107 | Directly | Shown | Not offered | `route-copilot-identity` |
+| Antigravity (AGY) | 1.5.32 | Directly | Shown | Not offered | `route-agy` |
+| Codex | 0.180.0 | Through Coven: this version isn't admitted for direct use | Not known | Not known | `route-codex-runtime-availability` |
+| Codex with Ollama or LM Studio | 0.180.0 | Through Coven, same reason | Not known | Not known | `route-local-codex` (Ollama only) |
+| Grok | 2.0.15 | Directly, text only | Not shown | Not offered | `route-grok-compatibility` |
+| OpenCode | Not installed | Directly | Shown with its JSON output | Not offered | `route-opencode-preflight` |
+| Any runtime over SSH | Not checked | Over SSH | Not known | Not known | `route-launch-path-activity` |
+| Hermes, direct CLI | Not installed | Directly, plain text | Not shown | Not offered | `route-hermes-availability` |
+
+The tests are in `src/app/api/chat/send/`. They use made-up runtime output and
+passed on that commit. "Not known" is what Cave tells the reader: it shows the
+chat and doesn't guess. OpenClaw is not planned
+([#4892](https://github.com/OpenCoven/coven-cave/issues/4892)).
+
+The last full per-path matrix, from October, is
+[evidence/runtime-activity-2026-10-28/capability-matrix.json](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-2026-10-28/capability-matrix.json)
+with its [README](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-2026-10-28/README.md). It maps the
 seven #5763 acceptance criteria to route-level fixtures for every claimed path.
 Each row carries one status: `passes`, `unverified`, `unsupported` or
 `deferred`. Hermes over the Responses API is the only path that passes all seven
@@ -160,7 +185,7 @@ removing scratch state; failed teardown preserves the root for investigation.
 
 ## 2026-10-18 packet
 
-The [packet](evidence/runtime-activity-2026-10-18/README.md) identifies main source
+The [packet](https://github.com/OpenCoven/coven-cave/blob/42be0d0eb1a1b354e3be6c67ee32a95183bc712e/docs/design/evidence/runtime-activity-2026-10-18/README.md) identifies main source
 `64c5658ebf4fcb381fc7270fc15fae379a1fec76` and build
 `ZhCtRUET5IWsZpj-I_ycz`. Goldens 05, 06, 11 and 12 pass within their stated
 controlled-provider boundaries. All 114 inventory entries have scoped decisions;
