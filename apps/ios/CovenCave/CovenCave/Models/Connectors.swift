@@ -50,6 +50,10 @@ extension ConnectorStatus {
 /// One row of a chat's Connectors sheet (#5845): the desktop's status for a
 /// connector merged with whether this chat has it on.
 struct ConnectorChoiceRow: Identifiable, Equatable {
+    /// What the toggles do, under the list. Off only stops the offer (Val,
+    /// 28 December 2026), so the sheet must not read as a block on the login.
+    static let explanation = "A connector you turn on reaches this chat’s new messages. Messages already sent keep what they had. Turning one off only stops Cave from offering it to new messages. It doesn’t sign your desktop out, so a familiar could still use that login. Your desktop holds the logins, and the phone never stores a token."
+
     let id: String
     let name: String
     /// "Connected as …", or the desktop's setup hint while not connected.

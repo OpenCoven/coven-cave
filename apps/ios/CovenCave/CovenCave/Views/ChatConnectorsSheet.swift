@@ -51,7 +51,7 @@ struct ChatConnectorsSheet: View {
                         .disabled(!row.isOn && !row.canTurnOn)
                     }
                 } footer: {
-                    Text("A connector you turn on reaches this chat’s new messages. Messages already sent keep what they had. Your desktop holds the logins, and the phone never stores a token.")
+                    Text(ConnectorChoiceRow.explanation)
                 }
             }
             .listStyle(.insetGrouped)

@@ -163,6 +163,12 @@ final class ConnectorsClientTests: XCTestCase {
         XCTAssertEqual(unknown.first?.isOn, true)
     }
 
+    func testTheSheetSaysOffOnlyStopsTheOffer() {
+        let text = ConnectorChoiceRow.explanation
+        XCTAssertTrue(text.contains("Turning one off only stops Cave from offering it to new messages."), text)
+        XCTAssertTrue(text.contains("It doesn’t sign your desktop out, so a familiar could still use that login."), text)
+    }
+
     func testChipNamesMatchTheDesktopsNames() {
         XCTAssertEqual(ConnectorStatus.displayName(for: "github"), "GitHub")
         XCTAssertEqual(ConnectorStatus.displayName(for: "asana"), "Asana")
