@@ -120,6 +120,7 @@ struct ChatView: View {
     @State private var showCamera = false
     @State private var showFileImporter = false
     @State private var responseReader: ResponseReaderItem?
+    @State private var commandTarget: ChatCommandTarget?
     @State private var toolOutputTarget: ToolOutputTarget?
 
     private var toolOutputScope: ToolOutputScope {
@@ -571,13 +572,19 @@ struct ChatView: View {
             ResponseReaderView(item: item)
                 .presentationDetents([.large])
         }
+        .caveSheet(item: $commandTarget) { target in
+            if target.reference.matches(app.connection), visibleThreadContext.projectId == target.projectId {
+                ChatCommandTerminalView(target: target, references: app.chatCommandReferences)
+            }
+        }
+        .onChange(of: visibleThreadContext.projectId) { _, _ in commandTarget = nil }
         .caveSheet(item: $toolOutputTarget) { target in
             if target.scope == toolOutputScope {
                 ToolOutputDetailView(target: target)
                     .id(target.id)
             }
         }
-        .onChange(of: toolOutputScope) { _, _ in toolOutputTarget = nil }
+        .onChange(of: toolOutputScope) { _, _ in toolOutputTarget = nil; commandTarget = nil }
         .onChange(of: thread.messages.map(\.id)) { _, ids in
             if let target = toolOutputTarget, !ids.contains(target.messageId) {
                 toolOutputTarget = nil
@@ -1367,6 +1374,7 @@ struct ChatView: View {
                               guard scrollState.isFollowingLatest else { return }
                               streamScroll.request { scrollToLatest(proxy) }
                           },
+                          onReviewBash: reviewBashAction(for: message),
                           toolOutputScope: outputScope,
                           attributionClient: outputClient,
                           onShowToolOutput: { step in
@@ -1387,6 +1395,20 @@ struct ChatView: View {
                         ? .opacity
                         : .opacity.combined(with: .scale(scale: 0.97, anchor: .bottom)),
                     removal: .opacity))
+        }
+    }
+
+    private func reviewBashAction(for message: DisplayMessage) -> ((String) -> Void)? {
+        guard message.role == .assistant, !message.streaming, !message.isError, !thread.isFlowRun,
+              let reference = message.toolOutputReference, reference.matches(app.connection),
+              let familiarId = message.familiarId ?? (thread.isGroup ? nil : thread.familiarIds.first)
+        else { return nil }
+        return { script in
+            guard reference.matches(app.connection), let client = app.client,
+                  let projectId = visibleThreadContext.projectId,
+                  thread.sessionIds[familiarId] == reference.sessionId else { return }
+            commandTarget = ChatCommandTarget(reference: reference, projectId: projectId, familiarId: familiarId,
+                                              messageId: message.id, script: script, client: client)
         }
     }
 

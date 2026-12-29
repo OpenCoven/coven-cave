@@ -1,0 +1,46 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { ChatCommandRuns, type CommandReview } from "./chat-command-runs.ts";
+
+test("approval and retry own one invocation, with authorization on all operations", async () => {
+  const review: CommandReview = {
+    sessionId: "chat", familiarId: "cody", projectId: "p", hostKind: "ssh", host: "fixture",
+    cwd: "/tmp/project", interpreter: "/bin/bash", access: "write", script: "printf 'marker\\n'\n",
+  };
+  let current = { ...review };
+  let launches = 0;
+  let stopped = false;
+  let input = "";
+  const runs = new ChatCommandRuns(async () => current, () => {
+    launches++;
+    return {
+      write(value) { input += value; },
+      stop() { stopped = true; },
+      snapshot: () => ({ output: input, exitCode: stopped ? 0 : null, exited: stopped }),
+    };
+  });
+  let { id } = runs.prepare("device", review);
+  assert.equal(launches, 0);
+  await assert.rejects(runs.approve("other device", id), /unavailable/);
+  current = { ...review, cwd: "/elsewhere" };
+  await assert.rejects(runs.approve("device", id), /changed/);
+  assert.equal(launches, 0);
+  current = review;
+  await assert.rejects(runs.approve("device", id), /unavailable/);
+  id = runs.prepare("device", review).id;
+  await Promise.all([runs.approve("device", id), runs.approve("device", id)]);
+  assert.equal(launches, 1);
+  current = { ...review, host: "another" };
+  for (const action of ["attach", "input", "stop"] as const) {
+    await assert.rejects(runs.operate("device", id, action, "private"), /changed/);
+  }
+  assert.equal(input, "");
+  assert.equal(stopped, false);
+  current = review;
+  await runs.operate("device", id, "input", "same bytes\r\n");
+  assert.equal((await runs.operate("device", id, "attach")).output, "same bytes\r\n");
+  assert.equal((await runs.operate("device", id, "stop")).exitCode, 0);
+  await assert.rejects(runs.operate("device", id, "input", "late"), /exited/);
+  assert.equal((await runs.approve("device", id)).exited, true);
+  assert.equal(launches, 1);
+});

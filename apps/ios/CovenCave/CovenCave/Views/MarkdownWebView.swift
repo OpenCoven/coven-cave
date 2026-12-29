@@ -52,6 +52,7 @@ struct MarkdownRenderSignature: Equatable {
     let markdown: String
     let streaming: Bool
     let reader: Bool
+    var reviewBash = false
 }
 
 struct MarkdownStyleSignature: Equatable {
@@ -115,6 +116,7 @@ struct MarkdownWebView: UIViewRepresentable {
     /// Reader TOC: the renderer's headings, in document order.
     var onHeadings: (([ReaderHeading]) -> Void)? = nil
     /// Only assistant bubbles participate in the first-rich-content baseline.
+    var onReviewBash: ((String) -> Void)? = nil
     var measureFirstRichRender = false
 
     func makeCoordinator() -> Coordinator {
@@ -130,6 +132,7 @@ struct MarkdownWebView: UIViewRepresentable {
         c.onHeight = { h in if abs(h - height) > 0.5 { height = h } }
         c.onFailure = onFailure
         c.onHeadings = onHeadings
+        c.onReviewBash = onReviewBash
         c.setScrollable(scrollable)
         c.apply(markdown: markdown, streaming: streaming,
                 fontScale: fontScale, theme: theme, accentHex: accentHex, reader: scrollable)
@@ -158,6 +161,7 @@ struct MarkdownWebView: UIViewRepresentable {
     @MainActor
     final class Coordinator: NSObject, WKScriptMessageHandler, WKNavigationDelegate {
         let webView: WKWebView
+        var onReviewBash: ((String) -> Void)?
         var onHeight: ((CGFloat) -> Void)?
         var onFailure: (() -> Void)?
         var onHeadings: (([ReaderHeading]) -> Void)?
@@ -254,6 +258,7 @@ struct MarkdownWebView: UIViewRepresentable {
             onHeight = nil
             onFailure = nil
             onHeadings = nil
+            onReviewBash = nil
             lastRenderSignature = nil
             lastStyleSignature = nil
             lastScrollToken = nil
@@ -309,7 +314,7 @@ struct MarkdownWebView: UIViewRepresentable {
             // Markdown / streaming / reader changes need a full re-render; a pure
             // font-size / theme / accent change is applied without rebuilding the
             // DOM so the reader's scroll position survives.
-            let renderSignature = MarkdownRenderSignature(markdown: md, streaming: streaming, reader: reader)
+            let renderSignature = MarkdownRenderSignature(markdown: md, streaming: streaming, reader: reader, reviewBash: onReviewBash != nil)
             let styleSignature = MarkdownStyleSignature(fontScale: fontScale, theme: theme, accentHex: accentHex)
             if renderSignature == lastRenderSignature {
                 if styleSignature != lastStyleSignature {
@@ -391,6 +396,7 @@ struct MarkdownWebView: UIViewRepresentable {
                         "theme": o.theme.rawValue,
                         "accent": o.accentHex ?? "",
                         "reader": o.reader,
+                        "reviewBash": onReviewBash != nil && !o.reader && !o.streaming,
                     ],
                 ],
                 in: nil,
@@ -519,6 +525,12 @@ struct MarkdownWebView: UIViewRepresentable {
                     if let href = body["href"] as? String, let url = URL(string: href) {
                         await UIApplication.shared.open(url)
                     }
+                case "reviewBash":
+                    guard !self.opts.streaming, !self.opts.reader,
+                          self.pending == nil, !self.rendering,
+                          let script = body["script"] as? String,
+                          !script.isEmpty else { return }
+                    self.onReviewBash?(script)
                 case "copy":
                     if let text = body["text"] as? String, !text.isEmpty {
                         UIPasteboard.general.string = text
