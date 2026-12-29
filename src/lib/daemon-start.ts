@@ -336,7 +336,9 @@ async function inspectDaemonLifecycle(
             ...(attempt != null ? { COVEN_CAVE_DIAGNOSTIC_ATTEMPT: String(attempt) } : {}),
           } : {}),
         }),
-        timeout: 2_500,
+        // A cold launch on a slow machine can take several seconds to run the
+        // CLI. Giving up early defers a start nobody else will make (#7281).
+        timeout: 10_000,
         windowsHide: true,
       },
     );
