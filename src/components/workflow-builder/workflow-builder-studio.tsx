@@ -60,6 +60,7 @@ export type WorkflowBuilderStudioProps = {
   onOpenRoutine: (id: string) => void;
   onExit: () => void;
   onRetryFamiliars: () => void;
+  onStartCoven?: () => Promise<unknown>;
   onSessionsChanged: () => void;
   onSessionsDeleted: (sessionIds: readonly string[]) => void;
   onSlashFromChat: (command: string, args: string) => boolean;
@@ -316,6 +317,7 @@ function WorkflowBuilderChat({
         if (sessionId) store.setMeta({ sessionId });
       }}
       onRetryFamiliars={props.onRetryFamiliars}
+      onStartCoven={props.onStartCoven}
       onSessionStarted={refresh}
       onSessionsChanged={refresh}
       onSessionsDeleted={(ids) => {

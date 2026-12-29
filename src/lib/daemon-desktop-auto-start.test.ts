@@ -19,7 +19,8 @@ for (const [name, platform, status, expected] of [
   ["status still resolving", "desktop", null, "wait"],
   ["healthy desktop", "desktop", running, "skip"],
   ["desktop auth failure", "desktop", authExpired, "skip"],
-  ["desktop unavailable", "desktop", unavailable, "skip"],
+  ["desktop unavailable", "desktop", unavailable, "wait"],
+  ["unavailable outside the desktop app", "browser", unavailable, "skip"],
   ["plain browser", "browser", localOffline, "skip"],
   ["native iOS", "ios", localOffline, "skip"],
   ["native Android", "android", localOffline, "skip"],
@@ -72,7 +73,6 @@ for (const [name, platform, status] of [
   ["iOS", "ios", localOffline],
   ["Android", "android", localOffline],
   ["auth", "desktop", authExpired],
-  ["unavailable", "desktop", unavailable],
 ]) {
   let starts = 0;
   const coordinator = createDaemonDesktopAutoStartCoordinator(() => { starts += 1; });
@@ -80,6 +80,30 @@ for (const [name, platform, status] of [
   coordinator.observeStatus(status);
   coordinator.observeStatus(localOffline);
   assert.equal(starts, 0, `${name} consumes the launch decision without starting later`);
+}
+
+{
+  // A check that got no answer says nothing about the daemon, so it must not
+  // spend the one boot decision (#7281).
+  let starts = 0;
+  const coordinator = createDaemonDesktopAutoStartCoordinator(() => { starts += 1; });
+  coordinator.observePlatform("desktop");
+  coordinator.observeStatus(unavailable);
+  coordinator.observeStatus(unavailable);
+  assert.equal(starts, 0, "an unanswered check never starts the daemon by itself");
+  coordinator.observeStatus(localOffline);
+  coordinator.observeStatus(localOffline);
+  assert.equal(starts, 1, "the first definite offline answer starts it, once");
+}
+
+{
+  let starts = 0;
+  const coordinator = createDaemonDesktopAutoStartCoordinator(() => { starts += 1; });
+  coordinator.observePlatform("desktop");
+  coordinator.observeStatus(unavailable);
+  coordinator.observeStatus(running);
+  coordinator.observeStatus(localOffline);
+  assert.equal(starts, 0, "a daemon that was running after a slow check is not restarted when it stops");
 }
 
 {
@@ -342,6 +366,69 @@ function restartHarness({ enabled = true, startClock = 0 } = {}) {
   boot.coordinator.observePlatform("desktop");
   boot.coordinator.observeStatus(OFFLINE);
   assert.equal(boot.starts.length, 1, "boot start fires exactly once, not twice");
+}
+// ── A deferred boot start is still owed (#7281) ─────────────────────────────
+// On a slow launch the ownership check can time out, and the server then defers
+// the start. That start never ran, so the boot promise is kept on later polls,
+// with the restart preference off.
+function bootHarness(outcomes) {
+  let clock = 0;
+  const starts = [];
+  const coordinator = createDaemonDesktopAutoStartCoordinator(
+    async () => {
+      starts.push(clock);
+      return outcomes[starts.length - 1] ?? "started";
+    },
+    { autoRestartEnabled: () => false, now: () => clock },
+  );
+  coordinator.observePlatform("desktop");
+  return {
+    starts,
+    async poll(status, ms = 5_000) {
+      clock += ms;
+      coordinator.observeStatus(status);
+      await new Promise((resolve) => setImmediate(resolve));
+    },
+  };
+}
+{
+  const h = bootHarness(["deferred", "started"]);
+  await h.poll(OFFLINE);
+  assert.equal(h.starts.length, 1);
+  for (let i = 0; i < 10; i += 1) await h.poll(OFFLINE);
+  assert.equal(h.starts.length, 2, "a deferred boot start is tried again, and a started one is not");
+  assert.ok(h.starts[1] - h.starts[0] >= DAEMON_RESTART_BACKOFF_MS[1] / 2, "after a wait");
+}
+{
+  const h = bootHarness(["failed"]);
+  for (let i = 0; i < 20; i += 1) await h.poll(OFFLINE);
+  assert.equal(h.starts.length, 1, "a failed boot start is reported, not repeated");
+}
+{
+  const h = bootHarness(["deferred"]);
+  await h.poll(OFFLINE);
+  await h.poll(RUNNING);
+  for (let i = 0; i < 20; i += 1) await h.poll(OFFLINE);
+  assert.equal(h.starts.length, 1, "once Coven has run, stopping it is left alone");
+}
+{
+  // The status refresh inside a start can see Coven running before the
+  // start's own outcome arrives.
+  let settle;
+  let starts = 0;
+  let clock = 0;
+  const coordinator = createDaemonDesktopAutoStartCoordinator(
+    () => { starts += 1; return new Promise((resolve) => { settle = resolve; }); },
+    { autoRestartEnabled: () => false, now: () => clock },
+  );
+  coordinator.observePlatform("desktop");
+  coordinator.observeStatus(OFFLINE);
+  coordinator.observeStatus(RUNNING);
+  settle("deferred");
+  await new Promise((resolve) => setImmediate(resolve));
+  clock += 600_000;
+  coordinator.observeStatus(OFFLINE);
+  assert.equal(starts, 1, "a late deferral cannot revive a daemon that already ran");
 }
 {
   // No options → the old one-shot coordinator, byte for byte in behaviour.

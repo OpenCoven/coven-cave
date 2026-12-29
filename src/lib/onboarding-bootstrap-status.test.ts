@@ -78,6 +78,17 @@ test("summary matrix: completion is green and only viewable", () => {
   assert.equal(summary.actionLabel, "View setup");
 });
 
+test("summary matrix: a finished setup with a stopped service says so (#7281)", () => {
+  const done = { ...createOnboardingBootstrapState(true), status: "complete" as const, complete: true, needsSetup: false };
+  const stopped = summarizeOnboardingBootstrap({ ...done, localService: "stopped" });
+  assert.equal(stopped.tone, "warning");
+  assert.equal(stopped.label, "Local service stopped");
+  assert.equal(stopped.actionLabel, "Open setup");
+  const unknown = summarizeOnboardingBootstrap({ ...done, localService: "unknown" });
+  assert.equal(unknown.tone, "success");
+  assert.match(unknown.detail, /didn’t answer/);
+});
+
 test("summary matrix: a confirmed but idle run is paused and resumable", () => {
   const summary = summarizeOnboardingBootstrap(createOnboardingBootstrapState(true));
   assert.equal(summary.tone, "info");

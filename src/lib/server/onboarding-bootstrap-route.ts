@@ -4,6 +4,7 @@ import {
   type OnboardingBootstrapState,
 } from "@/lib/onboarding-bootstrap";
 import {
+  onboardingBootstrapLiveStatus,
   onboardingBootstrapStatus,
   startOrResumeOnboardingBootstrap,
 } from "@/lib/server/onboarding-bootstrap";
@@ -28,9 +29,12 @@ function response(state: OnboardingBootstrapState) {
 export function createOnboardingBootstrapHandlers(
   dependencies: {
     status: typeof onboardingBootstrapStatus;
+    /** What GET shows. Defaults to `status` when a test supplies only that. */
+    liveStatus?: () => Promise<OnboardingBootstrapState>;
     startOrResume: typeof startOrResumeOnboardingBootstrap;
   } = {
     status: onboardingBootstrapStatus,
+    liveStatus: onboardingBootstrapLiveStatus,
     startOrResume: startOrResumeOnboardingBootstrap,
   },
 ) {
@@ -38,7 +42,7 @@ export function createOnboardingBootstrapHandlers(
     async GET(req: Request) {
       const forbidden = rejectNonLocalRequest(req);
       if (forbidden) return forbidden;
-      return response(await dependencies.status());
+      return response(await (dependencies.liveStatus ?? (() => dependencies.status()))());
     },
     async POST(req: Request) {
       const forbidden = rejectNonLocalRequest(req);
