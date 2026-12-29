@@ -958,11 +958,12 @@ export function openClawChatResponse(args: {
         close();
       };
       const attachChild = (launchedChild: ReturnType<typeof spawn>) => {
-        launchedChild.stdout?.on("data", (data: Buffer) => {
-          stdout += data.toString("utf8");
+        // A chunk can end inside a character; the stream's own decoder joins the halves.
+        launchedChild.stdout?.setEncoding("utf8").on("data", (text: string) => {
+          stdout += text;
         });
-        launchedChild.stderr?.on("data", (data: Buffer) => {
-          stderr += stripAnsi(data.toString("utf8"));
+        launchedChild.stderr?.setEncoding("utf8").on("data", (text: string) => {
+          stderr += stripAnsi(text);
         });
         launchedChild.on("error", failChild);
         launchedChild.on("close", (code) => {

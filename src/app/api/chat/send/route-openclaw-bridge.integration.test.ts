@@ -43,7 +43,10 @@ const shimScript = path.join(bin, "openclaw.js");
 const shim = [
   "const { appendFileSync } = require('node:fs');",
   "const args = process.argv.slice(2);",
+  // One byte per write, with a pause, so every multi-byte character is split between chunks.
+  "const drip = (text) => { const bytes = Buffer.from(text); let at = 0; const next = () => at < bytes.length && process.stdout.write(bytes.subarray(at, ++at), () => setTimeout(next, 2)); next(); };",
   "const record = (row) => appendFileSync(process.env.OPENCLAW_TEST_LOG, JSON.stringify(row) + '\\n');",
+  "if (args.join(' ') === 'agents list --json' && process.env.OPENCLAW_TEST_MODE === 'split-characters') { drip(JSON.stringify([{ id: 'main', name: 'Lune 🌙', isDefault: true }])); return; }",
   "if (args.join(' ') === 'agents list --json') { process.stdout.write(JSON.stringify([{ id: 'main', isDefault: true }])); process.exit(0); }",
   "if (args[0] !== 'agent') process.exit(1);",
   "const local = args.includes('--local');",
@@ -58,6 +61,7 @@ const shim = [
   "  if (!local) { process.stderr.write('GatewayCredentialsRequiredError: gateway agent requires credentials before opening a websocket'); process.exit(1); }",
   "  process.stdout.write(JSON.stringify({ payloads: [{ text: 'embedded recovery reply' }], meta: { agentMeta: { sessionId: 'embedded-session' } } })); process.exit(0);",
   "}",
+  "if (mode === 'split-characters') { drip(JSON.stringify({ payloads: [{ text: 'Très bien 🌙 夜' }] })); return; }",
   "if (mode === 'explicit-local') {",
   "  if (!local) { process.stderr.write('expected embedded run'); process.exit(1); }",
   "  process.stdout.write(JSON.stringify({ payloads: [{ text: 'explicit local reply' }] })); process.exit(0);",
@@ -144,6 +148,13 @@ try {
   const gatewayCalls = await readFixtureJsonLines(log);
   assert.equal(gatewayCalls.length, 1, "a working CLI Gateway turn must not fall through to embedded mode");
   assert.equal(gatewayCalls[0].local, false, "the default CLI invocation preserves paired Gateway routing");
+
+  process.env.OPENCLAW_TEST_MODE = "split-characters";
+  const { listOpenClawAgents } = await import("@/lib/openclaw-bridge");
+  assert.equal((await listOpenClawAgents())[0]?.name, "Lune 🌙", "an agent name split between chunks stays whole");
+  const splitEvents = await readSse(await send("answer with split characters"));
+  assert.deepEqual(splitEvents.filter((event) => event.kind === "assistant_chunk").map((event) => event.text), ["Très bien 🌙 夜"],
+    "a character split between two chunks of output stays whole");
 
   process.env.OPENCLAW_TEST_MODE = "gateway-credentials-then-local";
   await clearCalls();
