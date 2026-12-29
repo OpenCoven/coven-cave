@@ -9,6 +9,7 @@ import { localDaemonTarget } from "./coven-daemon.ts";
 import {
   daemonLaunchEnv,
   directDaemonLaunchCommand,
+  outsideWindowsJobLaunch,
   parseDaemonLifecycleInspection,
   startLocalDaemon,
   terminateDaemonLaunchTree,
@@ -414,6 +415,29 @@ test("Windows daemon launch is hidden, shell-free, and signals the native wrappe
     (seen?.options.env as NodeJS.ProcessEnv).COVEN_WINDOWS_HIDE_NATIVE_WINDOW,
     "1",
   );
+});
+
+test("the Windows app starts Coven outside the job that ends with Cave (#7281)", () => {
+  const launch = { command: "C:\\Coven\\coven.exe", args: ["daemon", "start"] };
+  const env = { COVEN_CAVE_OUTSIDE_JOB_LAUNCHER: "C:\\Cave\\app.exe" } as NodeJS.ProcessEnv;
+  const wrapped = outsideWindowsJobLaunch(launch, env, () => true);
+  assert.equal(wrapped.command, "C:\\Cave\\app.exe");
+  assert.deepEqual(wrapped.args, ["--coven-cave-internal-outside-job-v1", "C:\\Coven\\coven.exe", "daemon", "start"]);
+  assert.ok(wrapped.cwd, "the service must not hold Cave's own folder open");
+
+  assert.equal(outsideWindowsJobLaunch(launch, {} as NodeJS.ProcessEnv, () => true), launch, "a server run without the app launches directly");
+  assert.equal(outsideWindowsJobLaunch(launch, env, (file) => file !== launch.command), launch, "a missing Coven keeps its own error");
+  assert.equal(outsideWindowsJobLaunch(launch, env, (file) => file === launch.command), launch, "a missing launcher never blocks the start");
+  const bare = { command: "coven", args: ["daemon", "start"] };
+  assert.equal(outsideWindowsJobLaunch(bare, env, () => true), bare);
+  assert.equal("COVEN_CAVE_OUTSIDE_JOB_LAUNCHER" in daemonLaunchEnv(env), false);
+});
+
+test("the Windows launcher marker matches the native host", async () => {
+  const native = await readFile(new URL("../../src-tauri/src/windows_process_job.rs", import.meta.url), "utf8");
+  for (const value of ["--coven-cave-internal-outside-job-v1", "COVEN_CAVE_OUTSIDE_JOB_LAUNCHER"]) {
+    assert.ok(native.includes(`"${value}"`) && daemonStart.includes(`"${value}"`), value);
+  }
 });
 
 test("an injected shell fallback is refused before spawn", async () => {
