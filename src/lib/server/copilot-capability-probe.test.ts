@@ -336,4 +336,32 @@ for (const state of ["missing", "unlaunchable"] as const) {
   );
 }
 
+// Real processes: a reply longer than Cave reads is refused whole. Reading only
+// its start could turn 1.0.75 into 1.0.7, or accept a version followed by an error.
+const probeScript = (script: string) => probeCopilotCapability("copilot", {
+  binaryIdentity: async () => script,
+  spawnEnv: immediateSpawnEnv,
+  resolveLaunchCommand: async () => ({ command: process.execPath, fixedArgs: ["-e", script, "--"] }),
+});
+const updateNotice = "Run 'copilot update' to check for updates.";
+for (const [name, script, version] of [
+  ["a version cut at the limit", 'process.stdout.write(" ".repeat(4091) + "1.0.75\\n")', null],
+  ["an error after the limit", 'process.stdout.write("1.0.75\\n" + "\\n".repeat(4096) + "fatal: not Copilot\\n")', null],
+  ["a reply of exactly the limit", 'process.stdout.write("1.0.75".padEnd(4096, "\\n"))', "1.0.75"],
+  ["a reply in several pieces", `process.stdout.write("GitHub Copilot CLI 1.0"); setTimeout(() => process.stdout.write(${JSON.stringify(`.75.\n${updateNotice}\n`)}), 50)`, "1.0.75"],
+] as const) {
+  clearCopilotCapabilityProbeCache();
+  const probe = await probeScript(script);
+  assert.equal(probe.version, version, name);
+  assert.equal(probe.diagnostic, version ? undefined : "version-unparseable", name);
+}
+
+// A program that never stops writing is stopped at the limit, not after 30 seconds.
+clearCopilotCapabilityProbeCache();
+const floodStarted = Date.now();
+const flood = await probeScript('const more = () => { process.stdout.write("x".repeat(1024)); setTimeout(more, 5); }; more()');
+assert.equal(flood.version, null);
+assert.equal(flood.diagnostic, "version-unparseable");
+assert.ok(Date.now() - floodStarted < 15_000, "an endless reply is refused at the limit");
+
 console.log("copilot-capability-probe: ok");

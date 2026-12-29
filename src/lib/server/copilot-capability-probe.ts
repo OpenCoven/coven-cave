@@ -41,6 +41,8 @@ const CACHE_MS = 5 * 60_000;
 // install or update before `--version` emits. Keep launcher discovery short,
 // but give a successfully resolved version process its own bounded budget.
 const VERSION_PROCESS_TIMEOUT_MS = 30_000;
+/** A longer reply is refused, never shortened: its start alone can name the wrong version. */
+const VERSION_REPLY_MAX_CHARS = 4_096;
 
 const VERSION_UNAVAILABLE_MESSAGE =
   "Cave could not read the Copilot CLI version. Run `copilot --version`, then try again.";
@@ -270,7 +272,9 @@ export async function probeCopilotCapability(
       return;
     }
     let forceKill: ReturnType<typeof setTimeout> | null = null;
-    const timer = setTimeout(() => {
+    const refuse = (diagnostic: CopilotCapabilityDiagnostic) => {
+      if (settled) return;
+      clearTimeout(timer);
       try {
         child.kill("SIGTERM");
       } catch {
@@ -280,10 +284,13 @@ export async function probeCopilotCapability(
         try { child.kill("SIGKILL"); } catch { /* already gone */ }
       }, 250);
       forceKill.unref?.();
-      settle({ version: null, diagnostic: "probe-timeout" });
-    }, VERSION_PROCESS_TIMEOUT_MS);
+      settle({ version: null, diagnostic });
+    };
+    const timer = setTimeout(() => refuse("probe-timeout"), VERSION_PROCESS_TIMEOUT_MS);
     child.stdout?.on("data", (chunk: Buffer | string) => {
-      if (stdout.length < 4_096) stdout += String(chunk).slice(0, 4_096 - stdout.length);
+      if (settled) return;
+      stdout += String(chunk);
+      if (stdout.length > VERSION_REPLY_MAX_CHARS) refuse("version-unparseable");
     });
     // Drain stderr so a broken launcher cannot block on a full pipe; it is
     // deliberately never parsed as a version or surfaced to the user.
