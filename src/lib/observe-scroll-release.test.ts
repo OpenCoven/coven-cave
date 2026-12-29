@@ -11,11 +11,18 @@ function chat() {
     Object.assign(el, size, { scrollTop: top });
     el.dispatchEvent(new Event("scroll"));
   };
-  return { following, scrollTo, stop };
+  const focusInside = () => el.dispatchEvent(new Event("focusin"));
+  return { following, scrollTo, focusInside, stop };
 }
 
 // observeScrollRelease also listens on window for the end of a scrollbar drag.
-Object.assign(globalThis, { window: new EventTarget() });
+let frames: FrameRequestCallback[] = [];
+const nextFrame = () => { const due = frames; frames = []; for (const run of due) run?.(0); };
+Object.assign(globalThis, {
+  window: new EventTarget(),
+  requestAnimationFrame: (run: FrameRequestCallback) => frames.push(run), // never 0
+  cancelAnimationFrame: (id: number) => { delete frames[id - 1]; },
+});
 
 test("moving up without a wheel, touch or key stops following (#7253)", () => {
   // Moving focus scrolls the page by itself. The next layout change must not
@@ -39,5 +46,44 @@ test("following survives everything that isn't a move away from the bottom", () 
   scrollTo(330);
   scrollTo(300); // the elastic bounce past the end and back
   assert.equal(following.current, true, "a bounce at the end stays at the end");
+  stop();
+});
+
+test("the browser's second move after content folds away isn't a reader (#7253)", () => {
+  // WebKit, recorded: a finished step folds (3272 to 3225 px), the page lands
+  // on its new end, and one frame later it moves up 60 px more at that same
+  // size, just before the pin that brings it back.
+  const { following, scrollTo, stop } = chat();
+  scrollTo(2636, { scrollHeight: 3272, clientHeight: 636 });
+  scrollTo(2589, { scrollHeight: 3225 });
+  nextFrame();
+  scrollTo(2529);
+  assert.equal(following.current, true, "the pin still brings the end back");
+  nextFrame();
+  scrollTo(2589); // the pin
+  // Once that has settled, moving up is the reader again.
+  scrollTo(2000);
+  assert.equal(following.current, false);
+  stop();
+});
+
+test("moving focus stops following even while the page settles (#7253)", () => {
+  const { following, scrollTo, focusInside, stop } = chat();
+  scrollTo(500, { scrollHeight: 900 }); // a finished step folds away
+  focusInside(); // Tab reaches a link further up
+  scrollTo(100);
+  assert.equal(following.current, false, "focus is the reader, not the browser settling");
+  stop();
+});
+
+test("an earlier focus change doesn't turn a later settling move into a reader", () => {
+  const { following, scrollTo, focusInside, stop } = chat();
+  focusInside(); // a click on something already in view
+  nextFrame();
+  nextFrame();
+  scrollTo(500, { scrollHeight: 900 });
+  nextFrame();
+  scrollTo(440);
+  assert.equal(following.current, true);
   stop();
 });
