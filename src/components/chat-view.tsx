@@ -381,6 +381,8 @@ type Props = {
   /** Prompt handed off from the home composer. Auto-sent once on mount so the
    *  send runs through this view's streaming path instead of a detached fetch. */
   initialPrompt?: string;
+  /** Content key when `initialPrompt` delivers a handoff (#6630). */
+  handoffDigest?: string;
   /** A reviewed onboarding starter, preserved as editable text without dispatch. */
   initialDraft?: string;
   /** Explicit task-card model forwarded through a native Board handoff. */
@@ -504,7 +506,7 @@ export function discardProjectsRetry(): void {
 // ── ChatView ──────────────────────────────────────────────────────────────────
 
 export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
-  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
+  { familiar, taskTitle, sessionId, retryComposeId, initialRetryRuntimeHost, projectsRetryPassive = false, session, projectRoot, initialPrompt, handoffDigest, initialDraft, initialModelOverride, autoSendInitialPrompt = false, initialPromptHandoffId = null, startNewConversation = false, initialAttachments, initialControls, origin, openFindQuery, openFindNonce, openVoiceNonce, openVoiceSessionId, daemonRunning, activeFamiliarId, familiars = [], sessions, composerDraftKey = DEFAULT_CHAT_COMPOSER_DRAFT_KEY, composeInstance = 0, onComposeStarted, onSessionStarted, onVoiceSessionCreated, onVoiceSessionDiscarded, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack, onSlashCommand, onOpenOnboarding, onOpenTask, onOpenUrl, onOpenPreview, onProjectRootChange },
   ref,
 ) {
   const firstUse = useFirstUse();
@@ -4424,8 +4426,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             ...(stagedInitialModelScope
               ? { modelOverrideScope: stagedInitialModelScope }
               : {}),
+            ...(handoffDigest ? { handoffDigest } : {}),
           }
-        : undefined;
+        : handoffDigest ? { handoffDigest } : undefined;
       if (
         (initialAttachments?.length ?? 0) === 0 &&
         intentFromSlash(initialPrompt)

@@ -125,6 +125,9 @@ export type ChatSendOptions = {
   modelOverrideScope?: "next-message" | "session" | "runtime-default";
   projectRoot?: string;
   mentionedFilesRoot?: string;
+  /** Content key when this message delivers a handoff. It stays with the
+   *  message, so Retry after a refusal is checked too (#6630). */
+  handoffDigest?: string;
   /** What the person typed, when the sent text wraps it in instructions. It is
    *  what goes back to the message box if the send is refused (#7104). */
   draftText?: string;
@@ -230,13 +233,15 @@ export function readerPromptForTurn(
 }
 
 export function canRerunTurn(allTurns: readonly Turn[], busy: boolean, turn: Turn): boolean {
-  if (busy || turn.role !== "assistant" || turn.pending) return false;
+  // A delivered handoff can only be refused again, so it offers no retry (#6630).
+  if (busy || turn.role !== "assistant" || turn.pending || turn.handoffAlreadyDelivered) return false;
   if (allTurns[allTurns.length - 1]?.id !== turn.id) return false;
   return Boolean(precedingUserTurnInPath(allTurns, turn));
 }
 
 export function canRegenerateTurn(allTurns: readonly Turn[], busy: boolean, turn: Turn): boolean {
-  if (busy || turn.role !== "assistant" || turn.pending) return false;
+  // A delivered handoff can only be refused again, so it offers no retry (#6630).
+  if (busy || turn.role !== "assistant" || turn.pending || turn.handoffAlreadyDelivered) return false;
   if (allTurns[allTurns.length - 1]?.id !== turn.id) return false;
   const prevUser = precedingUserTurnInPath(allTurns, turn);
   if (!prevUser) return false;

@@ -37,7 +37,8 @@ assert.match(component, /const canOfferSend = Boolean\(isHandoff && delivery && 
 assert.match(component, /Send to familiar/);
 assert.match(component, /aria-label=\{`Send \$\{spec\.title\} to a familiar`\}/);
 assert.match(component, /Sent to \{lastDelivery\.familiarName\}/, "the source card shows where it went");
-assert.match(component, /useSyncExternalStore\(subscribeHandoffDeliveries/);
+assert.match(component, /useHandoffDeliveries\(handoff\?\.digest \?\? "", [^)]*view === "send"\)/,
+  "every device asks the server where it went, and asks again before sending");
 // The card is a container: its open control and Send are sibling buttons.
 assert.match(component, /<div className="chat-spec-card" data-kind=\{spec\.kind\}>\s*<button/);
 assert.doesNotMatch(component, /<button[^>]*className="chat-spec-card focus-ring"/);

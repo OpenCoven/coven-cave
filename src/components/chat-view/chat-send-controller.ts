@@ -571,6 +571,11 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
     // current leaf when the caller did not specify a branch point at all.
     const resolvedParentId =
       opts?.parentTurnId !== undefined ? opts.parentTurnId : (activeLeafId || null);
+    // Retry, an edited rerun and "Edit message" each make another version of a
+    // message beside the first. A version of a handoff is still that handoff,
+    // so it keeps the key the server checks before delivering it (#6630).
+    const handoffDigest = opts?.handoffDigest ?? turnsRef.current.find((turn) =>
+      turn.role === "user" && turn.handoffDigest && (turn.parentId ?? null) === resolvedParentId)?.handoffDigest;
     const now = new Date().toISOString();
     const userTurn: Turn = {
       id: crypto.randomUUID(),
@@ -585,6 +590,7 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
       (modelOverrideScopeForRequest === "next-message" && modelOverrideForRequest === "")
         ? { modelOverrideScope: "runtime-default" as const }
         : {}),
+      ...(handoffDigest ? { handoffDigest } : {}),
       createdAt: now,
     };
     const assistantId = crypto.randomUUID();
@@ -763,6 +769,8 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
           ...(flowBuilder ? { workflowBuilder: flowBuilder.contextForSend() } : {}),
           sessionId: liveGeneration.sessionId,
           ...(startNewConversation ? { startNewConversation: true } : {}),
+          // Only the message that starts the chat delivers the handoff.
+          ...(handoffDigest && !liveGeneration.sessionId ? { handoffDigest } : {}),
           ...(projectlessSend ? { noProject: true } : { projectRoot: projectRootForRequest }),
           modelControls: outgoingModelControls,
           // Send the selected access level; the server refuses unsupported modes.
@@ -868,8 +876,21 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
         const refusal = res.status === 409
           ? refusalBody as { blockingRunId?: unknown; code?: unknown; projectId?: unknown; error?: unknown; harness?: unknown } | null
           : null;
+        const deliveredHandoff = refusal?.code === "handoff_already_delivered"
+          ? refusal as { sessionId?: unknown; error?: unknown }
+          : null;
+        if (typeof deliveredHandoff?.sessionId === "string") {
+          // Another device, or an earlier try, already delivered this handoff.
+          // Nothing ran here, so show the original instead of an error (#6630).
+          announce("This handoff was already sent. Opening its chat.");
+          window.dispatchEvent(new CustomEvent("cave:agents-open-session", {
+            detail: { sessionId: deliveredHandoff.sessionId, familiarId: familiar.id },
+          }));
+          return;
+        }
         const message = await chatBridgeFailureMessage(res);
         let surfacedMessage = message;
+        if (deliveredHandoff && typeof deliveredHandoff.error === "string") surfacedMessage = deliveredHandoff.error;
         // A runtime's own preflight refusal (#6857) is already user copy that
         // names the fix; show it without the bridge prefix and code.
         if ((refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated")
@@ -885,7 +906,8 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
         const refusedModel = modelRefused
           ? refusalBody as { harness?: unknown; requestedModel?: unknown; desiredModel?: unknown } | null
           : null;
-        setLastFailedSend(modelRefused ? forgetFailedSendModel(request) : request);
+        // A delivered handoff can only be refused again, so it offers no Retry.
+        setLastFailedSend(deliveredHandoff ? null : modelRefused ? forgetFailedSendModel(request) : request);
         if (modelRefused) void refreshModelState();
         // A 403 here is the project-access gate: the chat's cwd belongs to no
         // registered project the familiar can reach. Capture that cwd so the
@@ -1000,6 +1022,11 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
           liveGeneration.sessionId,
           liveStreamMetadata(liveGeneration),
         );
+        if (deliveredHandoff) {
+          updateLiveTurns((prev) => prev.map((turn) =>
+            turn.id === assistantId ? { ...turn, handoffAlreadyDelivered: true } : turn),
+          assistantId, undefined, liveGeneration.sessionId, liveStreamMetadata(liveGeneration));
+        }
         // A local session refused before anything ran (#6095): the message
         // above is Cave's own copy and the whole reason.
         raiseDebugError({
@@ -1009,6 +1036,7 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
           code: refusal?.code === "runtime_signed_out" || refusal?.code === "runtime_outdated" ? refusal.code
             // The title says which folder rule stopped it (#7104).
             : overlapRefusal?.reason === "cave_private_state_overlap" ? "cave_private_state_overlap"
+            : deliveredHandoff ? "handoff_already_delivered"
             : `HTTP ${res.status}`,
           ...(isLocalCodexRefusalCode(refusal?.code) ? { localRefusal: refusal.code } : {}),
           // The runtime and model the server named, so the card can offer a

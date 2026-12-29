@@ -23,6 +23,8 @@ const TITLES: Record<string, string> = {
   chat_run_active: "Still working on an earlier message",
   familiar_unavailable: "This familiar isn’t available",
   flow_session_read_only: "This chat is read only",
+  handoff_already_delivered: "This handoff was already sent",
+  handoff_check_unavailable: "This handoff wasn’t sent",
   harness_auth_configuration_required: "Sign-in details are missing",
   harness_auth_remote_required: "Sign in on the remote computer",
   harness_auth_required: "Sign in to continue",

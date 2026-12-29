@@ -1,13 +1,11 @@
-// Device-local record of handoffs sent from a chat to another familiar.
+// Where a handoff was sent, keyed by the document's content digest so every
+// card showing the same handoff agrees.
 //
-// The receiving chat is the durable record of what was delivered; this list
-// only lets the source card say "Sent to Echo" and warn before the same
-// document goes to the same familiar twice. Keyed by the document's content
-// digest, so every card showing the same handoff agrees.
+// The server keeps the record and refuses a repeat (#6630). Before that, each
+// device kept its own list. Those older notes are still read, because the
+// server never heard about the sends they describe, but nothing adds to them.
 
 export const HANDOFF_DELIVERIES_KEY = "cave:handoff-deliveries:v1";
-export const HANDOFF_DELIVERIES_EVENT = "cave:handoff-deliveries-changed";
-const MAX_DOCUMENTS = 200;
 const MAX_PER_DOCUMENT = 12;
 
 export type HandoffDelivery = {
@@ -16,6 +14,17 @@ export type HandoffDelivery = {
   projectRoot: string;
   projectName: string;
   /** ISO timestamp of the send. */
+  sentAt: string;
+  /** The chat it was delivered to, or null once that chat was deleted. Absent
+   *  on a device's older note, which never knew the chat. */
+  sessionId?: string | null;
+};
+
+/** One delivery as GET /api/chat/handoffs reports it. */
+export type HandoffDeliveryRecord = {
+  familiarId: string;
+  projectRoot: string;
+  sessionId: string | null;
   sentAt: string;
 };
 
@@ -53,18 +62,6 @@ export function parseHandoffLedger(raw: string | null): Ledger {
   return ledger;
 }
 
-/** Add a delivery, newest last, keeping the ledger bounded. Pure. */
-export function withHandoffDelivery(ledger: Ledger, digest: string, delivery: HandoffDelivery): Ledger {
-  const next: Ledger = { ...ledger, [digest]: [...(ledger[digest] ?? []), delivery].slice(-MAX_PER_DOCUMENT) };
-  const digests = Object.keys(next);
-  if (digests.length <= MAX_DOCUMENTS) return next;
-  const newestFirst = digests
-    .map((key) => ({ key, at: Date.parse(next[key].at(-1)?.sentAt ?? "") || 0 }))
-    .sort((a, b) => b.at - a.at)
-    .slice(0, MAX_DOCUMENTS);
-  return Object.fromEntries(newestFirst.map(({ key }) => [key, next[key]]));
-}
-
 function storage(): Storage | null {
   try {
     return typeof window === "undefined" ? null : window.localStorage;
@@ -73,47 +70,48 @@ function storage(): Storage | null {
   }
 }
 
-let cachedRaw: string | null | undefined;
-let cachedLedger: Ledger = {};
-
-function readLedger(): Ledger {
-  const raw = storage()?.getItem(HANDOFF_DELIVERIES_KEY) ?? null;
-  if (raw !== cachedRaw) {
-    cachedRaw = raw;
-    cachedLedger = parseHandoffLedger(raw);
-  }
-  return cachedLedger;
-}
-
-const EMPTY: readonly HandoffDelivery[] = Object.freeze([]);
-
-export function handoffDeliveriesFor(digest: string): readonly HandoffDelivery[] {
-  return readLedger()[digest] ?? EMPTY;
-}
-
-/** Record a send. Returns false when this device cannot keep the record. */
-export function recordHandoffDelivery(digest: string, delivery: HandoffDelivery): boolean {
-  const store = storage();
-  if (!store) return false;
+/** This device's older notes about a handoff. */
+export function notedHandoffDeliveries(digest: string): HandoffDelivery[] {
   try {
-    store.setItem(HANDOFF_DELIVERIES_KEY, JSON.stringify(withHandoffDelivery(readLedger(), digest, delivery)));
+    return parseHandoffLedger(storage()?.getItem(HANDOFF_DELIVERIES_KEY) ?? null)[digest] ?? [];
   } catch {
-    return false;
+    return [];
   }
-  window.dispatchEvent(new Event(HANDOFF_DELIVERIES_EVENT));
-  return true;
 }
 
-/** useSyncExternalStore subscription: same-tab sends and other windows. */
-export function subscribeHandoffDeliveries(onChange: () => void): () => void {
-  if (typeof window === "undefined") return () => {};
-  const onStorage = (event: StorageEvent) => {
-    if (event.key === null || event.key === HANDOFF_DELIVERIES_KEY) onChange();
-  };
-  window.addEventListener(HANDOFF_DELIVERIES_EVENT, onChange);
-  window.addEventListener("storage", onStorage);
-  return () => {
-    window.removeEventListener(HANDOFF_DELIVERIES_EVENT, onChange);
-    window.removeEventListener("storage", onStorage);
-  };
+/** The server's answer, or null when it isn't one. */
+export function parseHandoffDeliveryRecords(payload: unknown): HandoffDeliveryRecord[] | null {
+  const answer = payload as { ok?: unknown; deliveries?: unknown } | null;
+  if (answer?.ok !== true || !Array.isArray(answer.deliveries)) return null;
+  return (answer.deliveries as Array<HandoffDeliveryRecord | null>).filter((entry): entry is HandoffDeliveryRecord =>
+    typeof entry?.familiarId === "string" &&
+    typeof entry.projectRoot === "string" &&
+    (entry.sessionId === null || typeof entry.sessionId === "string") &&
+    typeof entry.sentAt === "string" &&
+    !Number.isNaN(Date.parse(entry.sentAt)));
+}
+
+const withoutTrailingSlash = (root: string) => root.replace(/[\\/]+$/, "");
+
+/** Both records as one list, oldest first. The server's word wins. */
+export function mergeHandoffDeliveries(
+  noted: readonly HandoffDelivery[],
+  records: readonly HandoffDeliveryRecord[],
+  familiars: readonly { id: string; display_name?: string; name?: string }[],
+): HandoffDelivery[] {
+  const recorded = records.map((record): HandoffDelivery => {
+    const familiar = familiars.find((entry) => entry.id === record.familiarId);
+    return {
+      familiarId: record.familiarId,
+      familiarName: familiar?.display_name?.trim() || familiar?.name?.trim() || record.familiarId,
+      projectRoot: record.projectRoot,
+      projectName: withoutTrailingSlash(record.projectRoot).split(/[\\/]/).at(-1) || record.projectRoot,
+      sentAt: record.sentAt,
+      sessionId: record.sessionId,
+    };
+  });
+  const older = noted.filter((note) => !recorded.some((entry) =>
+    entry.familiarId === note.familiarId &&
+    withoutTrailingSlash(entry.projectRoot) === withoutTrailingSlash(note.projectRoot)));
+  return [...older, ...recorded].sort((a, b) => Date.parse(a.sentAt) - Date.parse(b.sentAt));
 }

@@ -18,6 +18,9 @@ export type AgentsNewChatRequest = {
   initialDraft?: string;
   initialControls?: InitialCommandControls | null;
   origin?: SessionOrigin;
+  /** Content key when `initialPrompt` delivers a handoff. The server refuses
+   *  the same one twice and names the original chat (#6630). */
+  handoffDigest?: string;
 };
 
 function isNullableString(value: unknown): value is string | null {
@@ -70,6 +73,7 @@ function isAgentsNewChatRequest(value: unknown): value is AgentsNewChatRequest {
       || request.initialControls === null
       || isInitialCommandControls(request.initialControls))
     && (request.origin === undefined || isActiveSessionOrigin(request.origin))
+    && (request.handoffDigest === undefined || typeof request.handoffDigest === "string")
   );
 }
 

@@ -65,7 +65,7 @@ import { blankChatProjectRoot, retainOpenChatSession, scopeChatBrowseSessions, t
 
 type View =
   | { kind: "list" }
-  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; /** The thread's own familiar, named by whoever opened it. `familiarId` may be a stand-in. */ ownerFamiliarId?: string | null; origin?: SessionOrigin };
+  | { kind: "chat"; sessionId: string | null; started?: boolean; retryComposeId?: string; retryRuntimeHost?: string | null; retryComposerDraftKey?: string; projectRoot?: string; projectScopeAtOpen?: ProjectSelection; initialPrompt?: string; initialDraft?: string; initialAttachments?: ChatAttachment[]; initialControls?: InitialCommandControls; familiarId?: string | null; /** The thread's own familiar, named by whoever opened it. `familiarId` may be a stand-in. */ ownerFamiliarId?: string | null; origin?: SessionOrigin; /** Content key when the prompt delivers a handoff (#6630). */ handoffDigest?: string };
 
 type Props = {
   /** Only the explicit refused-send round trip may restore an unmounted route. */
@@ -143,7 +143,7 @@ type Props = {
 
 export type ChatRouterHandle = {
   goToList: () => void;
-  newChat: (projectRoot?: string, initialPrompt?: string, familiarId?: string | null, origin?: SessionOrigin, initialControls?: InitialCommandControls, initialAttachments?: ChatAttachment[], initialDraft?: string) => void;
+  newChat: (projectRoot?: string, initialPrompt?: string, familiarId?: string | null, origin?: SessionOrigin, initialControls?: InitialCommandControls, initialAttachments?: ChatAttachment[], initialDraft?: string, handoffDigest?: string) => void;
   /** `familiarHint` is the thread's own familiar when the caller knows it: the
    *  session list is scoped to the active familiar, so another familiar's
    *  thread would otherwise open under the current one (#5584). */
@@ -678,6 +678,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
                 initialControls: prev.initialControls,
                 familiarId: nextFamiliarId,
                 origin: prev.origin,
+                handoffDigest: prev.handoffDigest,
               }
         : { kind: "list" },
     );
@@ -730,7 +731,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
   const imperativeHandle = useMemo<ChatRouterHandle>(
     () => ({
       goToList: () => setView({ kind: "list" }),
-      newChat: (projectRoot?: string, initialPrompt?: string, familiarId?: string | null, origin?: SessionOrigin, initialControls?: InitialCommandControls, initialAttachments?: ChatAttachment[], initialDraft?: string) => {
+      newChat: (projectRoot?: string, initialPrompt?: string, familiarId?: string | null, origin?: SessionOrigin, initialControls?: InitialCommandControls, initialAttachments?: ChatAttachment[], initialDraft?: string, handoffDigest?: string) => {
         const next = selectFamiliarForChat(familiarId);
         advanceComposeInstance();
         setView({
@@ -744,6 +745,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
           initialControls,
           familiarId: next?.id ?? familiarId ?? null,
           origin,
+          handoffDigest,
         });
       },
       openSession: (sessionId: string, findQuery?: string, autoVoice?: boolean, familiarHint?: string | null) => {
@@ -913,6 +915,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
             initialAttachments: view.kind === "chat" ? view.initialAttachments : undefined,
             initialControls: view.kind === "chat" ? view.initialControls : undefined,
             origin: view.kind === "chat" ? view.origin : undefined,
+            handoffDigest: view.kind === "chat" ? view.handoffDigest : undefined,
             familiarId: next?.id ?? familiarId,
           });
         }}
@@ -965,6 +968,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
       initialAttachments={view.kind === "chat" ? view.initialAttachments : undefined}
       initialControls={view.kind === "chat" ? view.initialControls : undefined}
       origin={view.kind === "chat" ? view.origin : undefined}
+      handoffDigest={view.kind === "chat" ? view.handoffDigest : undefined}
       openFindQuery={pendingFind?.query}
       openFindNonce={pendingFind?.nonce}
       openVoiceNonce={pendingVoice?.nonce}

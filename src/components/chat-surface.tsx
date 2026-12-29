@@ -434,6 +434,9 @@ export function ChatSurface({
           d?.familiarId,
           d?.origin,
           d?.initialControls ?? undefined,
+          undefined,
+          undefined,
+          d?.handoffDigest,
         ),
       );
     };
@@ -522,6 +525,7 @@ export function ChatSurface({
           pendingChatAction.initialControls ?? undefined,
           pendingChatAction.initialAttachments ?? undefined,
           pendingChatAction.initialDraft ?? undefined,
+          pendingChatAction.handoffDigest,
         ),
       );
       onPendingChatActionHandled();

@@ -92,6 +92,10 @@ export type Turn = {
   modelControls?: ModelControlValues;
   /** Semantic marker for a turn that deliberately used the runtime default. */
   modelOverrideScope?: "runtime-default";
+  /** Content key of the handoff this user turn carries (#6630). */
+  handoffDigest?: string;
+  /** This reply was refused because its handoff had already been sent. */
+  handoffAlreadyDelivered?: boolean;
   origin?: "chat" | "voice";
   voiceCallId?: string;
   /** ResearchMission id this turn started or reports (chat /research, #4808). */

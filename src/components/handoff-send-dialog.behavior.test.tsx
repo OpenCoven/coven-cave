@@ -35,7 +35,6 @@ vi.mock("@/lib/agents-new-chat", async (importOriginal) => ({
 }));
 
 import { AGENTS_NEW_CHAT_RESULT_EVENT } from "@/lib/agents-new-chat";
-import { HANDOFF_DELIVERIES_KEY } from "@/lib/handoff-deliveries";
 import { HandoffSendDialog } from "./handoff-send-dialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -138,7 +137,8 @@ test("the exact message is shown before sending and is what gets sent", async ()
   await act(async () => sendButton().props.onClick());
   expect(mocks.requestAgentsNewChat).toHaveBeenCalledTimes(1);
   const request = mocks.requestAgentsNewChat.mock.calls[0][0];
-  expect(request).toMatchObject({ familiarId: "echo", projectRoot: "/work/cave", initialPrompt: brief });
+  // The digest is what lets the server refuse the same handoff twice.
+  expect(request).toMatchObject({ familiarId: "echo", projectRoot: "/work/cave", initialPrompt: brief, handoffDigest: "d1" });
   expect(request.requestId).toMatch(/^handoff-d1-/);
   expect(text(sendButton())).toBe("Starting chat…");
   expect(sendButton().props.disabled).toBe(true);
@@ -152,9 +152,9 @@ test("the exact message is shown before sending and is what gets sent", async ()
   expect(onSent).toHaveBeenCalledWith(expect.objectContaining({
     familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave", projectName: "Cave",
   }));
-  const ledger = JSON.parse(store.get(HANDOFF_DELIVERIES_KEY));
-  expect(ledger.d1).toHaveLength(1);
-  expect(ledger.d1[0].familiarId).toBe("echo");
+  // A started launch isn't a delivery yet: the server can still refuse it, so
+  // this device keeps no record of its own.
+  expect(store.size).toBe(0);
 });
 
 test("a refused launch is reported in the dialog and never recorded as sent", async () => {
@@ -163,7 +163,7 @@ test("a refused launch is reported in the dialog and never recorded as sent", as
   const { requestId } = mocks.requestAgentsNewChat.mock.calls[0][0];
   await act(async () => settle({ requestId, ok: false, error: "This familiar cannot access the fix thread's project." }));
   expect(onSent).not.toHaveBeenCalled();
-  expect(store.has(HANDOFF_DELIVERIES_KEY)).toBe(false);
+  expect(store.size).toBe(0);
   const alerts = renderer.root.findAll((node) => node.props.role === "alert").map(text);
   expect(alerts).toContain("This familiar cannot access the fix thread's project.");
   expect(sendButton().props.disabled).toBe(false);
@@ -203,6 +203,34 @@ test("a repeat send to the same familiar and project is called out", async () =>
   });
   expect(text(sendButton())).toBe("Send again to Echo");
   expect(text(renderer.root)).toMatch(/Already sent to Echo in Cave on .+ Sending again starts a second chat\./);
+});
+
+test("a handoff the server already delivered opens its chat instead of sending", async () => {
+  const opened = [];
+  window.addEventListener("cave:agents-open-session", (event) => opened.push(event.detail));
+  const { onClose } = await render({
+    deliveries: [{ familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave/", projectName: "cave", sentAt: "2026-12-13T16:42:00.000Z", sessionId: "chat-1" }],
+  });
+  expect(text(renderer.root)).toMatch(/Already sent to Echo in Cave on .+ The same handoff is only sent once\./);
+  expect(text(renderer.root)).not.toMatch(/starts a second chat|Cave opens a new chat/);
+  const open = renderer.root.findAll((node) => node.type === "button").find((node) => text(node) === "Open chat with Echo");
+  await act(async () => open.props.onClick());
+  expect(opened).toEqual([{ sessionId: "chat-1", familiarId: "echo" }]);
+  expect(onClose).toHaveBeenCalledTimes(1);
+  expect(mocks.requestAgentsNewChat).not.toHaveBeenCalled();
+
+  // Someone it hasn't gone to can still receive it.
+  await act(async () => select("Familiar").props.onChange({ target: { value: "sage" } }));
+  expect(text(sendButton())).toBe("Send to Sage");
+  expect(sendButton().props.disabled).toBe(false);
+});
+
+test("a delivered handoff whose chat was deleted can't be sent again", async () => {
+  await render({
+    deliveries: [{ familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave", projectName: "cave", sentAt: "2026-12-13T16:42:00.000Z", sessionId: null }],
+  });
+  expect(text(renderer.root)).toMatch(/Already sent to Echo in Cave on .+, and that chat was deleted\. The same handoff is only sent once\./);
+  expect(sendButton().props.disabled).toBe(true);
 });
 
 test("a handoff missing required sections can still be sent, with a note", async () => {

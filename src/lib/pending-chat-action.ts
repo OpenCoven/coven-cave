@@ -16,6 +16,8 @@ export type PendingChatAction =
       initialAttachments?: ChatAttachment[] | null;
       initialControls?: InitialCommandControls | null;
       origin?: SessionOrigin;
+      /** Content key when the prompt delivers a handoff (#6630). */
+      handoffDigest?: string;
       nonce: number;
     }
   | {

@@ -69,6 +69,7 @@ const CAVE_FILES = [
   "queue-project.json",
   "project-permissions.json",
   "group-chat-rooms.json",
+  "handoff-deliveries.json",
   "permission-config.json",
   "removed-familiars.json",
   "preferences.json",

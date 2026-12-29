@@ -2,7 +2,7 @@
 
 import "@/styles/chat-spec-card.css";
 
-import { useCallback, useMemo, useRef, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState } from "react";
 import { Button as CaveAction } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
 import type { SpecBlock } from "@/lib/spec-blocks";
@@ -16,14 +16,11 @@ import {
   type HandoffFact,
   type HandoffReadiness,
 } from "@/lib/handoff-document";
-import {
-  handoffDeliveriesFor,
-  subscribeHandoffDeliveries,
-  type HandoffDelivery,
-} from "@/lib/handoff-deliveries";
 import { useHandoffDelivery } from "@/lib/handoff-delivery-context";
+import { useHandoffDeliveries } from "@/lib/use-handoff-deliveries";
+import type { Familiar } from "@/lib/types";
 
-const NO_DELIVERIES: readonly HandoffDelivery[] = Object.freeze([]);
+const NO_FAMILIARS: readonly Familiar[] = Object.freeze([]);
 
 /** Key facts and the standard-outline check, shown above a handoff's text. */
 function HandoffLead({
@@ -118,12 +115,7 @@ export function ChatSpecCard({
     };
   }, [isHandoff, spec.markdown, spec.title]);
 
-  const digest = handoff?.digest ?? "";
-  const getDeliveries = useCallback(
-    () => (digest ? handoffDeliveriesFor(digest) : NO_DELIVERIES),
-    [digest],
-  );
-  const deliveries = useSyncExternalStore(subscribeHandoffDeliveries, getDeliveries, () => NO_DELIVERIES);
+  const deliveries = useHandoffDeliveries(handoff?.digest ?? "", delivery?.familiars ?? NO_FAMILIARS, view === "send");
   const lastDelivery = deliveries.at(-1);
   const canOfferSend = Boolean(isHandoff && delivery && delivery.canSend);
 

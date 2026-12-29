@@ -18,6 +18,10 @@ await writeFile(path.join(sourceHome, "cave", "config.json"), JSON.stringify({ m
 const legacySalemBytes = Buffer.from("7b226c6567616379223aff000d0a7d", "hex");
 await writeFile(path.join(sourceHome, "cave", "salem-pathfinder.json"), legacySalemBytes);
 await writeFile(path.join(sourceHome, "cave", "conversations", "chat-1.json"), JSON.stringify({ sessionId: "chat-1", text: "private chat" }));
+const deliveryOf = (digest: string, sessionId: string) => ({
+  digest, familiarId: "echo", projectRoot: "/work/cave", sessionId, reservedAt: "2026-12-01T00:00:00.000Z", pid: 1,
+});
+await writeFile(path.join(sourceHome, "cave", "handoff-deliveries.json"), JSON.stringify({ version: 1, deliveries: [deliveryOf("d1", "chat-1")] }));
 await writeFile(path.join(sourceHome, "journal", "entry.md"), "# Journal\n");
 await writeFile(path.join(sourceHome, "cave", "local-vault.key"), `${Buffer.alloc(32, 7).toString("base64")}\n`);
 await writeFile(path.join(sourceHome, "cave", "local-vault.enc.json"), JSON.stringify({ version: 1, secrets: { GH_TOKEN: { ciphertext: "encrypted-token" } } }));
@@ -133,6 +137,10 @@ await mkdir(path.dirname(staleRestoreAuthority), { recursive: true, mode: 0o700 
 await writeFile(staleRestoreAuthority, "stale restore authority", { mode: 0o600 });
 let recoveryCalls = 0;
 const durability: Array<{ operation: string; target: string }> = [];
+// A handoff sent since the backup must stay sent (#6630).
+await mkdir(path.join(process.env.COVEN_HOME!, "cave"), { recursive: true });
+const restoredDeliveries = path.join(process.env.COVEN_HOME!, "cave", "handoff-deliveries.json");
+await writeFile(restoredDeliveries, JSON.stringify({ version: 1, deliveries: [deliveryOf("d2", "chat-2")] }));
 await restoreBackupArchive(archive, passphrase, {
   researchDurabilityObserver: (operation, target) => {
     durability.push({ operation, target });
@@ -155,6 +163,11 @@ await restoreBackupArchive(archive, passphrase, {
   },
 });
 assert.equal(recoveryCalls, 1);
+assert.deepEqual(
+  JSON.parse(await readFile(restoredDeliveries, "utf8")).deliveries.map((entry: { sessionId: string }) => entry.sessionId),
+  ["chat-1", "chat-2"],
+  "restore adds the archived deliveries and keeps newer ones",
+);
 assert.deepEqual(await readFile(path.join(restoreHome, "cave", "salem-pathfinder.json")), legacySalemBytes, "restore preserves malformed legacy Salem bytes");
 assert.equal(await readFile(path.join(restoreHome, "cave", "conversations", "chat-1.json"), "utf8"), JSON.stringify({ sessionId: "chat-1", text: "private chat" }));
 assert.equal((await readFile(path.join(restoreHome, "cave", "local-vault.key"), "utf8")).trim(), Buffer.alloc(32, 7).toString("base64"));

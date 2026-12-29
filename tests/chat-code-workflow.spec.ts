@@ -166,6 +166,10 @@ async function installDaemonlessFixture(
     expect(route.request().method()).toBe("GET");
     return route.fulfill({ json: { ok: true, sessions: [OTHER_SESSION, SESSION] } });
   });
+  await page.route(/\/api\/chat\/handoffs(?:\?.*)?$/, (route) => {
+    expect(route.request().method()).toBe("GET");
+    return route.fulfill({ json: { ok: true, deliveries: [] } });
+  });
   await page.route(/\/api\/projects(?:\?.*)?$/, (route) => {
     expect(route.request().method()).toBe("GET");
     return route.fulfill({
@@ -879,14 +883,20 @@ test("repo chat hands an exact changed file to the same Coding Desk session and 
   await capture(page, testInfo, "chat-code-workflow-returned-chat");
 });
 
-test("a handoff reads cleanly and sends to another familiar as one reviewed message", async ({
-  page,
-}, testInfo) => {
-  test.skip(testInfo.project.name !== "desktop", "the send flow is a desktop dialog journey");
+const DELIVERED_SESSION_ID = "handoff-with-echo";
+const DELIVERED_TRANSCRIPT = "Picking up the auth boundary. First step: run the tests.";
+
+/** Nova's chat holds a handoff, and Echo can receive it in the same project. */
+async function installHandoffFixture(page: Page) {
   await installDaemonlessFixture(page, { familiarIds: ["nova", "echo"] });
   const ECHO = { ...FAMILIAR, id: "echo", display_name: "Echo", role: "Reviewer", icon: "ph:eye-fill" };
   const projectRequests: string[] = [];
-  const sends: Array<Record<string, unknown>> = [];
+  // What the server says about the handoff; every device gets this answer.
+  const deliveries: Array<Record<string, unknown>> = [];
+  await page.route(/\/api\/chat\/handoffs(?:\?.*)?$/, (route) => {
+    expect(new URL(route.request().url()).searchParams.get("digest")).toMatch(/^[0-9a-z]{1,32}$/);
+    return route.fulfill({ json: { ok: true, deliveries } });
+  });
   await page.route(/\/api\/familiars(?:\?.*)?$/, (route) => {
     expect(route.request().method()).toBe("GET");
     return route.fulfill({ json: { ok: true, familiars: [FAMILIAR, ECHO] } });
@@ -899,6 +909,28 @@ test("a handoff reads cleanly and sends to another familiar as one reviewed mess
       json: { ok: true, projects: [{ id: "alpha", name: "alpha", root: PROJECT_ROOT, access: "write", createdAt: ISO, updatedAt: ISO }] },
     });
   });
+  // A second familiar with a chat earns a milestone, which these tests don't cover.
+  await page.route(/\/api\/milestones(?:\?.*)?$/, (route) => route.fulfill({ json: { ok: false } }));
+  // The chat Echo got it in, when another device sent it.
+  await page.route(/\/api\/sessions\/list(?:\?.*)?$/, (route) => route.fulfill({
+    json: { ok: true, sessions: [OTHER_SESSION, SESSION, { ...SESSION, id: DELIVERED_SESSION_ID, title: "Echo has the handoff", familiarId: "echo", status: "idle" }] },
+  }));
+  await page.route((url) => url.pathname === `/api/chat/conversation/${DELIVERED_SESSION_ID}`, (route) => route.fulfill({
+    json: {
+      ok: true,
+      context: {},
+      conversation: { turns: [{ id: "turn-echo", role: "assistant", text: DELIVERED_TRANSCRIPT, createdAt: ISO }] },
+    },
+  }));
+  return { projectRequests, deliveries };
+}
+
+test("a handoff reads cleanly and sends to another familiar as one reviewed message", async ({
+  page,
+}, testInfo) => {
+  test.skip(testInfo.project.name !== "desktop", "the send flow is a desktop dialog journey");
+  const { projectRequests, deliveries } = await installHandoffFixture(page);
+  const sends: Array<Record<string, unknown>> = [];
   // The launched chat's first send is the delivery. Capture it and stop there.
   await page.route(/\/api\/chat\/send(?:\?.*)?$/, (route) => {
     expect(route.request().method()).toBe("POST");
@@ -948,28 +980,119 @@ test("a handoff reads cleanly and sends to another familiar as one reviewed mess
 
   await dialog.getByRole("button", { name: "Send to Echo" }).click();
   await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(1);
-  expect(sends[0]).toMatchObject({ familiarId: "echo", prompt: brief });
+  expect(sends[0]).toMatchObject({ familiarId: "echo", prompt: brief, handoffDigest: expect.stringMatching(/^[0-9a-z]{1,32}$/) });
   expect(String(sends[0].prompt)).toContain('````handoff title="Auth boundary handoff"');
   await expect(dialog).toBeHidden();
-  const ledger = await page.evaluate(() => JSON.parse(window.localStorage.getItem("cave:handoff-deliveries:v1") ?? "{}"));
-  expect(Object.values(ledger).flat()).toEqual([
-    expect.objectContaining({ familiarId: "echo", familiarName: "Echo", projectRoot: PROJECT_ROOT }),
-  ]);
-
   // Echo's chat opened, so the selection followed it there (#7057).
   await expect(columnFamiliar(page, "Echo")).toHaveAttribute("aria-pressed", "true");
   await chooseFamiliar(page, "Nova");
-  // Back in the source chat, the card says where the handoff went, and a
-  // second send to the same place is called out before it happens.
-  await page.locator(".chat-sidebar").getByRole("button", { name: new RegExp(SESSION_TITLE) }).first().click();
-  await expect(card).toContainText("Sent to Echo", { timeout: 30_000 });
-  await capture(page, testInfo, "handoff-card-sent");
+  // The server refused that send, so the card doesn't claim it was delivered.
+  const sourceChat = page.locator(".chat-sidebar").getByRole("button", { name: new RegExp(SESSION_TITLE) }).first();
+  await sourceChat.click();
+  await expect(send).toBeVisible({ timeout: 30_000 });
+  await expect(card).not.toContainText("Sent to Echo");
+
+  // Another device then delivers it. Opening the dialog asks again, so this
+  // one offers that chat instead of a second send.
+  deliveries.push({ familiarId: "echo", projectRoot: PROJECT_ROOT, sessionId: DELIVERED_SESSION_ID, sentAt: ISO });
   await send.click();
   await expect(dialog).toContainText("Already sent to Echo in alpha");
-  await expect(dialog.getByRole("button", { name: "Send again to Echo" })).toBeVisible();
+  await expect(dialog).toContainText("The same handoff is only sent once.");
+  await expect(dialog.getByRole("button", { name: /^Send/ })).toHaveCount(0);
+  await capture(page, testInfo, "handoff-already-sent");
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "light"));
+  await capture(page, testInfo, "handoff-already-sent-light");
+  await page.evaluate(() => document.documentElement.setAttribute("data-mode", "dark"));
   await dialog.getByRole("button", { name: "Cancel" }).click();
   await expect(dialog).toBeHidden();
   await expect(send).toBeFocused();
+  await expect(card).toContainText("Sent to Echo");
+  await capture(page, testInfo, "handoff-card-sent");
+  await send.click();
+  await dialog.getByRole("button", { name: "Open chat with Echo" }).click();
+  await expect(dialog).toBeHidden();
+  await expect(page.getByText(DELIVERED_TRANSCRIPT)).toBeVisible({ timeout: 30_000 });
+  expect(sends).toHaveLength(1);
+});
+
+test("sending a handoff another device just delivered opens the original chat", async ({ page }, testInfo) => {
+  await installHandoffFixture(page);
+  const sends: Array<Record<string, unknown>> = [];
+  await page.route(/\/api\/chat\/send(?:\?.*)?$/, (route) => {
+    sends.push(route.request().postDataJSON());
+    return route.fulfill({
+      status: 409,
+      json: {
+        ok: false, code: "handoff_already_delivered", sessionId: DELIVERED_SESSION_ID, sentAt: ISO,
+        error: "This handoff was already sent. Its chat has the original.",
+      },
+    });
+  });
+  await openRepoConversation(page);
+  await page.locator(".chat-spec-card[data-kind=handoff]").getByRole("button", { name: "Send Auth boundary handoff to a familiar" }).click();
+  const dialog = page.getByRole("dialog", { name: "Send handoff to a familiar" });
+  await dialog.getByRole("button", { name: "Send to Echo" }).click();
+  await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(1);
+
+  await expect(page.getByText(DELIVERED_TRANSCRIPT)).toBeVisible({ timeout: 30_000 });
+  await expect(page).toHaveURL((url) => url.hash === `#chat-${DELIVERED_SESSION_ID}`);
+  // Nothing went wrong, so nothing says it did, and the refused copy is gone.
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await expect(page.getByText("You're receiving a handoff from Nova")).toHaveCount(0);
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue("");
+  await capture(page, testInfo, "handoff-original-opened");
+  expect(sends).toHaveLength(1);
+});
+
+test("a delivered handoff whose chat was deleted says so and offers no Retry", async ({ page }, testInfo) => {
+  await installHandoffFixture(page);
+  await page.route(/\/api\/chat\/send(?:\?.*)?$/, (route) => route.fulfill({
+    status: 409,
+    json: {
+      ok: false, code: "handoff_already_delivered", sessionId: null, sentAt: ISO,
+      error: "This handoff was already sent, and its chat was deleted. Nothing was sent again.",
+    },
+  }));
+  await openRepoConversation(page);
+  await page.locator(".chat-spec-card[data-kind=handoff]").getByRole("button", { name: "Send Auth boundary handoff to a familiar" }).click();
+  await page.getByRole("dialog", { name: "Send handoff to a familiar" }).getByRole("button", { name: "Send to Echo" }).click();
+  await expect(page.getByText("This handoff was already sent", { exact: true })).toBeVisible({ timeout: 30_000 });
+  await expect(page.getByText("its chat was deleted. Nothing was sent again.").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Retry" })).toHaveCount(0);
+  await capture(page, testInfo, "handoff-deleted-chat");
+});
+
+test("trying a failed handoff again keeps its key, however it is sent", async ({ page }) => {
+  await installHandoffFixture(page);
+  const sends: Record<string, unknown>[] = [];
+  await page.route(/\/api\/chat\/send(?:\?.*)?$/, (route) => {
+    sends.push(route.request().postDataJSON() as Record<string, unknown>);
+    return route.fulfill({ status: 503, json: { ok: false, error: "Coven stopped answering." } });
+  });
+  await openRepoConversation(page);
+  await page.locator(".chat-spec-card[data-kind=handoff]").getByRole("button", { name: "Send Auth boundary handoff to a familiar" }).click();
+  await page.getByRole("dialog", { name: "Send handoff to a familiar" }).getByRole("button", { name: "Send to Echo" }).click();
+  await expect.poll(() => sends.length, { timeout: 30_000 }).toBe(1);
+  const key = sends[0].handoffDigest;
+  expect(key).toEqual(expect.stringMatching(/^[0-9a-z]{1,32}$/));
+
+  await page.getByRole("button", { name: "Retry response" }).click();
+  await expect.poll(() => sends.length).toBe(2);
+  expect(sends[1].handoffDigest).toBe(key);
+
+  await expect(page.getByRole("button", { name: "Retry response" })).toBeVisible();
+  await page.getByRole("button", { name: "Edit message" }).click();
+  await expect(page.getByRole("textbox", { name: "Message" })).toHaveValue(/handoff from Nova/);
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(3);
+  expect(sends[2].handoffDigest).toBe(key);
+
+  // A message typed afterwards is not the handoff.
+  await expect(page.getByRole("button", { name: "Retry response" })).toBeVisible();
+  await page.getByRole("textbox", { name: "Message" }).fill("Something else");
+  await page.getByRole("button", { name: "Send message" }).click();
+  await expect.poll(() => sends.length).toBe(4);
+  expect(sends[3]).not.toHaveProperty("handoffDigest");
 });
 
 test("resized desktop Chromium pins theme, constrained-pane, responsive-sheet, and reduced-motion contracts", async ({

@@ -19,7 +19,7 @@ import {
   HANDOFF_BRIEF_MAX_CHARS,
   handoffReadiness,
 } from "@/lib/handoff-document";
-import { recordHandoffDelivery, type HandoffDelivery } from "@/lib/handoff-deliveries";
+import type { HandoffDelivery } from "@/lib/handoff-deliveries";
 import type { HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
 import { fetchProjectsFromCache } from "@/lib/use-projects-cache";
 
@@ -145,7 +145,10 @@ export function HandoffSendDialog({
   const priorSend = destination && project
     ? [...deliveries].reverse().find((entry) => entry.familiarId === destination.id && sameRoot(entry.projectRoot, project.root))
     : undefined;
-  const canSend = Boolean(context.canSend && destination && project && !tooLong && !sending);
+  // The server delivers a handoff to a familiar and project once (#6630). An
+  // older note on this device never knew its chat, so that one can still go.
+  const delivered = priorSend && priorSend.sessionId !== undefined ? priorSend : undefined;
+  const canSend = Boolean(context.canSend && destination && project && !tooLong && !sending && !delivered);
 
   // Settle on Chat's answer for this exact request.
   useEffect(() => {
@@ -168,7 +171,6 @@ export function HandoffSendDialog({
         projectName: project.name,
         sentAt: new Date().toISOString(),
       };
-      recordHandoffDelivery(digest, delivery);
       onSent(delivery);
     };
     const timer = window.setTimeout(() => {
@@ -184,7 +186,7 @@ export function HandoffSendDialog({
       window.clearTimeout(timer);
       window.removeEventListener(AGENTS_NEW_CHAT_RESULT_EVENT, onResult);
     };
-  }, [sending, destination, project, digest, onSent]);
+  }, [sending, destination, project, onSent]);
 
   const send = () => {
     if (!canSend || !destination || !project) return;
@@ -199,6 +201,7 @@ export function HandoffSendDialog({
       projectRoot: project.root,
       sourceSessionId: null,
       initialPrompt: brief,
+      handoffDigest: digest,
     });
     if (!result.ok) {
       pendingRequestRef.current = null;
@@ -206,6 +209,16 @@ export function HandoffSendDialog({
       setError(result.error);
       setStatus(`Not sent. ${result.error}`);
     }
+  };
+
+  const sentTo = priorSend
+    ? `${priorSend.familiarName} in ${project?.name ?? priorSend.projectName} on ${formatHandoffSentAt(priorSend.sentAt)}`
+    : "";
+  const openDelivered = (sessionId: string) => {
+    onClose();
+    window.dispatchEvent(new CustomEvent("cave:agents-open-session", {
+      detail: { sessionId, familiarId: destination?.id ?? null },
+    }));
   };
 
   const familiarOptions = destinations.map((entry) => ({
@@ -234,20 +247,29 @@ export function HandoffSendDialog({
           <Button type="button" variant="ghost" onClick={onClose} disabled={sending}>
             Cancel
           </Button>
-          <Button type="button" variant="primary" onClick={send} disabled={!canSend} aria-describedby={descriptionId}>
-            <Icon name="ph:paper-plane-tilt" width={14} aria-hidden />
-            {sending
-              ? "Starting chat…"
-              : priorSend
-                ? `Send again to ${destination?.name ?? "familiar"}`
-                : `Send to ${destination?.name ?? "familiar"}`}
-          </Button>
+          {delivered?.sessionId ? (
+            <Button type="button" variant="primary" onClick={() => openDelivered(delivered.sessionId!)}>
+              <Icon name="ph:arrow-square-out" width={14} aria-hidden />
+              Open chat with {delivered.familiarName}
+            </Button>
+          ) : (
+            <Button type="button" variant="primary" onClick={send} disabled={!canSend} aria-describedby={descriptionId}>
+              <Icon name="ph:paper-plane-tilt" width={14} aria-hidden />
+              {sending
+                ? "Starting chat…"
+                : priorSend && !delivered
+                  ? `Send again to ${destination?.name ?? "familiar"}`
+                  : `Send to ${destination?.name ?? "familiar"}`}
+            </Button>
+          )}
         </>
       }
     >
       <div className="handoff-send">
         <p id={descriptionId} className="handoff-send__lede">
-          {destination && project
+          {delivered
+            ? "To pass this handoff on, choose another familiar or project."
+            : destination && project
             ? `Cave opens a new chat with ${destination.name} in ${project.name} and sends the message below. ${destination.name} starts on it right away and replies with a receipt.`
             : "Choose who picks this up and where they work. They get the whole handoff as one message and start on it right away."}
         </p>
@@ -320,8 +342,9 @@ export function HandoffSendDialog({
           <p className="handoff-send__notice" data-tone="caution">
             <Icon name="ph:clock-counter-clockwise" width={14} aria-hidden />
             <span>
-              Already sent to {priorSend.familiarName} in {priorSend.projectName} on {formatHandoffSentAt(priorSend.sentAt)}.
-              Sending again starts a second chat.
+              {delivered?.sessionId === null
+                ? `Already sent to ${sentTo}, and that chat was deleted. The same handoff is only sent once.`
+                : `Already sent to ${sentTo}. ${delivered ? "The same handoff is only sent once." : "Sending again starts a second chat."}`}
             </span>
           </p>
         ) : null}

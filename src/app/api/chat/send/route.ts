@@ -329,6 +329,11 @@ import {
   recordGroupReplyRejection,
   revalidateGroupReplyLaunch,
 } from "@/lib/server/group-chat-store";
+import {
+  claimHandoffDelivery,
+  isHandoffDigest,
+  releaseHandoffDelivery,
+} from "@/lib/server/handoff-delivery-store";
 import { isLocalOrigin } from "@/lib/server/local-origin";
 
 export const dynamic = "force-dynamic";
@@ -409,6 +414,7 @@ async function postChat(
         console.warn("[group-chat] could not record reply refusal", error);
       }
     }
+    if (!response.ok && admission.handoffChat) await returnHandoff(admission.handoffChat);
     // An accepted message makes the chat active again (#7104). A failure here
     // must not cost the person the reply that is already running.
     if (response.ok && admission.sentToChat) {
@@ -420,6 +426,13 @@ async function postChat(
   } finally {
     if (!admission.streamOwnsAdmission && admission.handle) unregisterChatRun(admission.handle);
   }
+}
+
+/** A refused handoff delivered nothing, so it can be sent again. */
+async function returnHandoff(sessionId: string) {
+  await releaseHandoffDelivery(sessionId).catch((error) => {
+    console.warn("[handoff] could not give back the reserved chat", error);
+  });
 }
 
 async function postAdmittedChat(
@@ -579,6 +592,48 @@ async function postAdmittedChat(
       (typeof body.sessionId !== "string" || !isSafeConversationSessionId(body.sessionId))) {
     return Response.json({ ok: false, error: "invalid session id" }, { status: 400 });
   }
+  const admitRun = () => {
+    admission.handle = tryRegisterChatRun([body.runId, body.sessionId], { runId: body.runId });
+    return admission.handle !== null;
+  };
+  if (body.handoffDigest !== undefined) {
+    // A handoff always starts a new chat in a project, so a saved chat, a room
+    // or a projectless send can't carry one.
+    if (!isHandoffDigest(body.handoffDigest) || body.sessionId || groupAdmission || surfaceOrigin
+        || typeof body.familiarId !== "string" || typeof body.projectRoot !== "string" || !body.projectRoot.trim()) {
+      return Response.json({ ok: false, error: "Invalid handoff." }, { status: 400 });
+    }
+    let claim;
+    try {
+      claim = await claimHandoffDelivery(
+        { digest: body.handoffDigest, familiarId: body.familiarId, projectRoot: body.projectRoot },
+        (sessionId) => {
+          body.sessionId = sessionId;
+          return admitRun();
+        },
+      );
+    } catch (error) {
+      console.warn("[handoff] reservation unavailable", error);
+      return Response.json({
+        ok: false,
+        code: "handoff_check_unavailable",
+        error: "Cave couldn't check whether this handoff was already sent, so nothing was sent. Try again.",
+      }, { status: 503 });
+    }
+    if (claim.kind === "delivered") {
+      return Response.json({
+        ok: false,
+        code: "handoff_already_delivered",
+        sessionId: claim.sessionId,
+        sentAt: claim.sentAt,
+        error: claim.sessionId
+          ? "This handoff was already sent. Its chat has the original."
+          : "This handoff was already sent, and its chat was deleted. Nothing was sent again.",
+      }, { status: 409 });
+    }
+    body.startNewConversation = true;
+    admission.handoffChat = claim.sessionId;
+  }
   const existingConversation = body.sessionId ? await loadConversation(body.sessionId) : null;
   if (existingConversation && existingConversation.familiarId !== body.familiarId) {
     return new Response(
@@ -608,9 +663,7 @@ async function postAdmittedChat(
   // earlier turn. Launching again would put two harnesses on one native
   // session, and the new registration would hide the earlier run from Stop
   // and the sessions list. Refuse before any attachment, queue or spawn work.
-  if (body.sessionId) {
-    admission.handle = tryRegisterChatRun([body.runId, body.sessionId], { runId: body.runId });
-  }
+  if (body.sessionId && !admission.handle) admitRun();
   if (body.sessionId && !admission.handle) {
     return Response.json({
       ok: false,

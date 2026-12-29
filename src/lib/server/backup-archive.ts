@@ -4,6 +4,7 @@ import { chmod, lstat, mkdir, open, readFile, readdir, rm } from "node:fs/promis
 import path from "node:path";
 import { writeFileAtomic as writeGenericFileAtomic } from "@/lib/server/atomic-write";
 import { parseGroupChatRoomsBackup, restoreGroupChatRooms } from "@/lib/server/group-chat-store";
+import { parseHandoffDeliveriesBackup, restoreHandoffDeliveries } from "@/lib/server/handoff-delivery-store";
 import {
   backupRoots,
   createBackupManifest,
@@ -587,6 +588,7 @@ export function validateArchivePlaintext(archive: ArchivePlaintext): void {
 }
 
 const GROUP_CHAT_ROOMS_PATH = "group-chat-rooms.json";
+const HANDOFF_DELIVERIES_PATH = "handoff-deliveries.json";
 
 export async function restoreBackupArchive(
   archiveBytes: Uint8Array,
@@ -605,12 +607,20 @@ export async function restoreBackupArchive(
   // bad entry fails the restore before anything is written.
   const groupRoomsFile = archive.files.find((file) => file.root === "cave" && file.path === GROUP_CHAT_ROOMS_PATH);
   const groupRooms = groupRoomsFile ? parseGroupChatRoomsBackup(Buffer.from(groupRoomsFile.data, "base64")) : null;
+  // Handoffs sent since the backup must stay sent (#6630), so these merge too.
+  const handoffsFile = archive.files.find((file) => file.root === "cave" && file.path === HANDOFF_DELIVERIES_PATH);
+  const handoffs = handoffsFile ? parseHandoffDeliveriesBackup(Buffer.from(handoffsFile.data, "base64")) : null;
   const writeArchiveFiles = async (): Promise<void> => {
     for (const file of archive.files) {
       const target = resolveBackupEntryPath(file.root, file.path, roots);
       const data = Buffer.from(file.data, "base64");
       if (file === groupRoomsFile && groupRooms) {
         await restoreGroupChatRooms(groupRooms);
+        restored.push({ root: file.root, path: file.path, bytes: data.byteLength, secret: file.secret });
+        continue;
+      }
+      if (file === handoffsFile && handoffs) {
+        await restoreHandoffDeliveries(handoffs);
         restored.push({ root: file.root, path: file.path, bytes: data.byteLength, secret: file.secret });
         continue;
       }

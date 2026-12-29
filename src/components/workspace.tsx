@@ -2874,6 +2874,7 @@ export function Workspace() {
     origin?: SessionOrigin,
     actorHasProjectAccess?: boolean,
     initialDraft?: string,
+    handoffDigest?: string,
   ) => {
     if (!firstUse.ensureIntroduction()) return false;
     if (!familiarId) {
@@ -2896,6 +2897,7 @@ export function Workspace() {
       initialControls,
       initialDraft,
       origin,
+      handoffDigest,
       nonce: Date.now(),
     });
     setMode("chat");
@@ -2975,7 +2977,7 @@ export function Workspace() {
         }
         return startFamiliarChat(
           familiarId, projectRoot, request.initialPrompt, request.initialControls,
-          null, request.origin, true, request.initialDraft,
+          null, request.origin, true, request.initialDraft, request.handoffDigest,
         );
       }
       return false;
@@ -3117,6 +3119,7 @@ export function Workspace() {
           request.origin,
           actorHasProjectAccess,
           request.initialDraft,
+          request.handoffDigest,
         );
         if (launched) { launchablePendingChatRef.current = null; clearPendingAgentsNewChat(); setPendingAgentsNewChat(null); }
         else reportProblem("This chat couldn't start with that familiar and project. Check them, then try again.");

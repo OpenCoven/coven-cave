@@ -147,6 +147,9 @@ export type SendBody = {
    *  before the server has assigned/echoed a conversation id. */
   runId?: string;
   groupRoomId?: string;
+  /** Content key of a handoff this new chat delivers. The server starts one
+   *  chat per handoff, familiar and project, and refuses a repeat (#6630). */
+  handoffDigest?: string;
   sessionId?: string;
   /** A Board handoff or Group Chat dispatch can reserve Cave's stable id before any harness
    * session exists. Start its first turn fresh instead of treating that id as
@@ -542,6 +545,8 @@ export function finalizeRuntimeHandoff(
 
 export type ChatRunAdmission = {
   groupReply?: { roomId: string; runId: string };
+  /** The chat reserved for a handoff, given back if the send is refused. */
+  handoffChat?: string;
   handle: ChatRunHandle | null;
   /** The saved chat a message was sent to; absent for Cave's own hidden runs. */
   sentToChat?: string;

@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { parseHandoffLedger, withHandoffDelivery, type HandoffDelivery } from "./handoff-deliveries.ts";
+import {
+  mergeHandoffDeliveries,
+  parseHandoffDeliveryRecords,
+  parseHandoffLedger,
+  type HandoffDelivery,
+} from "./handoff-deliveries.ts";
 
 const delivery = (familiarId: string, sentAt: string): HandoffDelivery => ({
   familiarId,
@@ -26,32 +31,32 @@ test("invalid entries are dropped and valid ones kept", () => {
   assert.deepEqual(ledger.a.map((entry) => entry.familiarId), ["echo"]);
 });
 
-test("deliveries append newest last and stay bounded per document", () => {
-  let ledger = {};
-  for (let index = 0; index < 15; index += 1) {
-    ledger = withHandoffDelivery(ledger, "doc", delivery(`f${index}`, new Date(2026, 11, 13, 10, index).toISOString()));
-  }
-  const entries = (ledger as Record<string, HandoffDelivery[]>).doc;
-  assert.equal(entries.length, 12);
-  assert.equal(entries.at(-1)?.familiarId, "f14");
-  assert.equal(entries[0].familiarId, "f3");
+const echo = { id: "echo", display_name: "Echo" };
+const sent = (over = {}) => ({
+  familiarId: "echo", projectRoot: "/work/cave", sessionId: "chat-1", sentAt: "2026-12-29T10:00:00.000Z", ...over,
 });
 
-test("the ledger keeps the most recently sent documents when it overflows", () => {
-  let ledger: Record<string, HandoffDelivery[]> = {};
-  for (let index = 0; index < 205; index += 1) {
-    ledger = withHandoffDelivery(ledger, `doc-${index}`, delivery("echo", new Date(Date.UTC(2026, 0, 1, 0, index)).toISOString()));
-  }
-  assert.equal(Object.keys(ledger).length, 200);
-  assert.ok(ledger["doc-204"]);
-  assert.equal(ledger["doc-0"], undefined);
-  assert.equal(ledger["doc-4"], undefined);
-  assert.ok(ledger["doc-5"]);
+test("the server's record names the chat and replaces this device's older note", () => {
+  const merged = mergeHandoffDeliveries([delivery("echo", "2026-12-13T10:00:00.000Z")], [sent()], [echo]);
+  assert.deepEqual(merged, [{
+    familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave", projectName: "cave",
+    sentAt: "2026-12-29T10:00:00.000Z", sessionId: "chat-1",
+  }]);
 });
 
-test("withHandoffDelivery does not mutate its input", () => {
-  const original = { doc: [delivery("echo", "2026-12-13T10:00:00.000Z")] };
-  const snapshot = JSON.stringify(original);
-  withHandoffDelivery(original, "doc", delivery("nova", "2026-12-13T11:00:00.000Z"));
-  assert.equal(JSON.stringify(original), snapshot);
+test("a note for somewhere the server doesn't know is kept, oldest first", () => {
+  const merged = mergeHandoffDeliveries(
+    [delivery("nova", "2026-12-13T10:00:00.000Z")],
+    [sent({ sessionId: null }), sent({ familiarId: "gone", projectRoot: "C:\\work\\docs\\", sentAt: "2026-12-01T10:00:00.000Z" })],
+    [echo],
+  );
+  assert.deepEqual(merged.map((entry) => [entry.familiarName, entry.projectName, entry.sessionId]), [
+    ["gone", "docs", "chat-1"], ["NOVA", "Cave", undefined], ["Echo", "cave", null],
+  ]);
+});
+
+test("an answer from the server that isn't a delivery is ignored", () => {
+  assert.equal(parseHandoffDeliveryRecords({ ok: false, deliveries: [sent()] }), null);
+  assert.equal(parseHandoffDeliveryRecords(null), null);
+  assert.deepEqual(parseHandoffDeliveryRecords({ ok: true, deliveries: [sent(), { familiarId: "x" }, sent({ sentAt: "soon" })] }), [sent()]);
 });

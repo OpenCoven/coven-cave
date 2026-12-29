@@ -81,6 +81,14 @@ describe("pending request typed controls (#5902)", () => {
     assert.deepEqual(pending?.initialControls?.modelControls, { performance: "thorough" });
   });
 
+  it("keeps a handoff's content key, so a delayed launch is still refused twice", () => {
+    const { win, store } = makeWindow("/");
+    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ familiarId: "echo", initialPrompt: "Handoff", handoffDigest: "d1" }));
+    assert.equal(withWindow(win, readPendingAgentsNewChat)?.handoffDigest, "d1");
+    store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({ familiarId: "echo", initialPrompt: "Handoff", handoffDigest: 7 }));
+    assert.equal(withWindow(win, readPendingAgentsNewChat), null);
+  });
+
   it("rejects a malformed modelControls payload instead of handing it to the chat", () => {
     const { win, store } = makeWindow("/");
     store.set(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify({

@@ -31,7 +31,7 @@ assert.match(
 
 assert.match(
   surface,
-  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*pendingChatAction\.initialDraft \?\? undefined,\s*\)/s,
+  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*pendingChatAction\.initialDraft \?\? undefined,\s*pendingChatAction\.handoffDigest,\s*\)/s,
   "ChatSurface should forward the pending origin, initial prompt, attachments, and draft into ChatRouter.newChat",
 );
 
