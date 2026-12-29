@@ -39,6 +39,7 @@ import {
   terminatePtySessions,
   validateCwd,
 } from "./src/lib/server/server-pty-manager.ts";
+import { dropInheritedGitEnv } from "./src/lib/server/inherited-git-env.ts";
 import { warmHarnessSpawnPath } from "./src/lib/spawn-path-warmup.ts";
 import {
   createRemoteJsonCompression,
@@ -51,6 +52,10 @@ import { deferDeviceAccessStore } from "./src/lib/server/device-access/deferred.
 
 const require = createRequire(import.meta.url);
 const execFileAsync = promisify(execFile);
+
+// Before anything can run Git: Cave works in the folder it names, never in a
+// repository the launching terminal, hook or editor happened to be using.
+dropInheritedGitEnv(process.env);
 
 // Packaged desktop builds (the Tauri sidecar) run this server from inside the
 // .app bundle, where next.config.ts is not shipped. The standalone build

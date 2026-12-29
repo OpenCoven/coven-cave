@@ -279,6 +279,7 @@ export const SUITES = {
     "src/lib/server/checkpoint-restore.test.ts",
     "src/lib/server/commit-rollback.test.ts",
     "src/lib/server/git-operation-in-progress.test.ts",
+    "src/lib/server/inherited-git-env.test.ts",
     "src/lib/server/repository-lock-key.test.ts",
     "src/lib/hidden-unicode.test.ts",
     "src/lib/markdown-doc-links.test.ts",
