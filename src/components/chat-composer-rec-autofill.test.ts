@@ -6,7 +6,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const source = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const source = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 // The recommendation derives from the ACTIVE branch path's last settled
 // assistant turn — but only a reply can be keyboard-filled.

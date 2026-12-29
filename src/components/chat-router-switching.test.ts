@@ -270,6 +270,9 @@ assert.match(
 
 const chatViewSource = [
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 // The controls moved into the band, so the find-chrome pins read both files.
@@ -316,7 +319,7 @@ assert.deepEqual(
 // moving find out of the cluster entirely instead of squeezing it in.
 assert.match(
   chatViewSource,
-  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
+  /(?:<\/header>|<ChatHeader[\s\S]*?\/>)\s*\)\}[\s\S]*?<ChatFindBand/,
   "the find band renders under the title row, outside the action cluster",
 );
 assert.doesNotMatch(chatViewSource, /<ChatFindBar/, "the inline find widget is retired");

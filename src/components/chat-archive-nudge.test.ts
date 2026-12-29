@@ -13,10 +13,10 @@ const componentSrc = readFileSync(
   new URL("./chat-archive-nudge.tsx", import.meta.url),
   "utf8",
 );
-const chatViewSrc = readFileSync(
-  new URL("./chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatViewSrc = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+].join("\n");
 const libSrc = readFileSync(
   new URL("../lib/chat-archive-nudge.ts", import.meta.url),
   "utf8",
@@ -104,8 +104,18 @@ assert.match(
 );
 assert.match(
   chatViewSrc,
-  /import \{[\s\S]*isChatArchiveNudgeDismissed,[\s\S]*markChatArchiveNudgeDismissed,[\s\S]*shouldShowChatArchiveNudge,[\s\S]*\} from "@\/lib\/chat-archive-nudge"/,
-  "chat-view imports all three nudge helpers from the lib",
+  /import \{[^}]*\bisChatArchiveNudgeDismissed\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports isChatArchiveNudgeDismissed from the lib",
+);
+assert.match(
+  chatViewSrc,
+  /import \{[^}]*\bmarkChatArchiveNudgeDismissed\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports markChatArchiveNudgeDismissed from the lib",
+);
+assert.match(
+  chatViewSrc,
+  /import \{[^}]*\bshouldShowChatArchiveNudge\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports shouldShowChatArchiveNudge from the lib",
 );
 assert.match(
   chatViewSrc,
@@ -142,7 +152,7 @@ assert.ok(
 );
 assert.match(
   chatViewSrc,
-  /<ChatArchiveNudge[\s\S]*?\/>\s*\) : null\}\s*\{inlineComposer \? null : showDockedComposer \? composerNode : null\}/,
+  /<ChatArchiveNudge[\s\S]*?\/>\s*\) : null\}\s*\{(?:dockedComposer|inlineComposer \? null : showDockedComposer \? composerNode : null)\}/,
   "archive guidance is adjacent to the composer",
 );
 assert.match(
