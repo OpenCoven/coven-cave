@@ -85,7 +85,7 @@ export function MobileChatContextMenu({
   ].filter(Boolean).join(" · ");
 
   return (
-    <DisclosurePanel className="cave-mobile-context" summary="Context"
+    <DisclosurePanel className="cave-mobile-context" summary={<Icon name="ph:info" width={18} aria-hidden />}
       triggerProps={{ className: "cave-mobile-context-trigger", "aria-label": "Open chat context" }}>
       <div className="cave-mobile-context-panel">
         <div className="cave-mobile-context-card">

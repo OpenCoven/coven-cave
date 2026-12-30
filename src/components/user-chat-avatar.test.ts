@@ -22,7 +22,7 @@ assert.match(component, /name\.slice\(0, 1\)\.toUpperCase\(\)/, "named profiles 
 assert.match(component, /import \{ AvatarLightbox \} from "\.\/ui\/avatar-lightbox"/, "uses the shared lightbox primitive, not a hand-rolled dialog");
 assert.match(
   component,
-  /<AvatarLightbox[\s\S]*?src=\{src\}[\s\S]*?category="Profile"[\s\S]*?triggerClassName=\{className\}/,
+  /<AvatarLightbox[\s\S]*?src=\{src\}[\s\S]*?category="Profile"[\s\S]*?triggerClassName=\{`ui-touch-reach \$\{className/,
   "the avatar image expands into the shared lightbox, keeping the chat ring styling",
 );
 assert.match(component, /Edit in Settings →/, "the profile path is preserved as a labeled modal footer action");
@@ -34,7 +34,7 @@ assert.match(
 assert.match(component, /if \(src\) \{/, "click-to-expand only applies when there is an image to enlarge");
 assert.match(
   component,
-  /cave-user-chat-avatar \$\{className/,
+  /cave-user-chat-avatar ui-touch-reach \$\{className/,
   "the no-image fallback keeps the ring classes on its settings button",
 );
 

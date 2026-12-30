@@ -322,7 +322,7 @@ export function StreamingTurnResponse({
               <Button
                 size="xs"
                 variant="ghost"
-                className="focus-ring streaming-turn-current__copy"
+                className="focus-ring ui-touch-reach streaming-turn-current__copy"
                 aria-label={copyLabel}
                 onClick={() => {
                   void Promise.resolve(onCopyCompleted()).then((succeeded) => {

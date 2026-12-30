@@ -1219,6 +1219,15 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   transition: background-color var(--duration-fast) var(--ease-standard);
 }
 
+/* The strip scrolls sideways, which would cut off the trigger's tap area. It
+   takes that room mostly from below, clear of the buttons on the row above. */
+@media (pointer: coarse) {
+  .cave-chat-header-status:has(> .cave-run-activity) {
+    padding-block: var(--space-1) var(--space-4);
+    margin-block: calc(-1 * var(--space-1)) calc(-1 * var(--space-4));
+  }
+  .cave-run-activity__trigger::after { inset-block-start: calc(50% + var(--space-1) * 1.5); }
+}
 .cave-run-activity__trigger:hover,
 .cave-run-activity__trigger[aria-expanded="true"] {
   background: color-mix(in oklch, var(--foreground) 6%, transparent);
