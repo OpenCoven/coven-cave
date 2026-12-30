@@ -574,7 +574,9 @@ struct ChatView: View {
         }
         .caveSheet(item: $commandTarget) { target in
             if target.reference.matches(app.connection), visibleThreadContext.projectId == target.projectId {
-                ChatCommandTerminalView(target: target, references: app.chatCommandReferences)
+                ChatCommandTerminalView(target: target, references: app.chatCommandReferences,
+                                        familiarName: app.familiar(target.familiarId)?.displayName ?? target.familiarId,
+                                        projectName: app.projects.first { $0.id == target.projectId }?.name ?? target.projectId)
             }
         }
         .onChange(of: visibleThreadContext.projectId) { _, _ in commandTarget = nil }

@@ -115,8 +115,9 @@ struct MarkdownWebView: UIViewRepresentable {
     var onFailure: (() -> Void)? = nil
     /// Reader TOC: the renderer's headings, in document order.
     var onHeadings: (([ReaderHeading]) -> Void)? = nil
-    /// Only assistant bubbles participate in the first-rich-content baseline.
+    /// Shows Run on finished Bash blocks and opens the review for one.
     var onReviewBash: ((String) -> Void)? = nil
+    /// Only assistant bubbles participate in the first-rich-content baseline.
     var measureFirstRichRender = false
 
     func makeCoordinator() -> Coordinator {
