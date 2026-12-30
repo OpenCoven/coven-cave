@@ -68,8 +68,8 @@ Chat remembers the selected mode when you resume the conversation. Replacing or 
 ### Flow executions and Chat
 
 Automated Flow transcripts stay in **Flow runs**, not the ordinary Chat list.
-Research iterations stay grouped under their mission. In Chat's Sessions list,
-choose **Session view options > Flow runs** to inspect execution history and
+Research iterations stay grouped under their mission. In the Chats list,
+choose **Chat view options > Flow runs** to inspect execution history and
 read transcripts without creating a chat.
 Use **Discuss in Chat** when you want a separate conversation with the familiar:
 it links back to the execution and starts with a bounded snapshot of its output,

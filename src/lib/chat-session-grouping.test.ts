@@ -86,9 +86,9 @@ test("deriveChatDaySections: sections follow row order without re-sorting", () =
 });
 
 test("sessionCountLine: shown of total with pluralization on total", () => {
-  assert.equal(sessionCountLine(3, 16), "3 of 16 sessions");
-  assert.equal(sessionCountLine(1, 1), "1 of 1 session");
-  assert.equal(sessionCountLine(0, 4), "0 of 4 sessions");
+  assert.equal(sessionCountLine(3, 16), "3 of 16 chats");
+  assert.equal(sessionCountLine(1, 1), "1 of 1 chat");
+  assert.equal(sessionCountLine(0, 4), "0 of 4 chats");
 });
 
 test("normalizeChatRailMode: recent passes, everything else is projects", () => {
@@ -221,7 +221,7 @@ test("chat-list: segmented Flat/Project/Date grouping + persisted key + count li
   );
   assert.match(
     chatList,
-    /role="group"[\s\S]*?aria-label="Group sessions by"/,
+    /role="group"[\s\S]*?aria-label="Group chats by"/,
     "Sessions grouping must expose an explicitly labeled pressed-button group",
   );
   assert.match(
@@ -231,7 +231,7 @@ test("chat-list: segmented Flat/Project/Date grouping + persisted key + count li
   );
   assert.doesNotMatch(
     chatList,
-    /<select[\s\S]*?aria-label="Group sessions by"/,
+    /<select[\s\S]*?aria-label="Group chats by"/,
     "Sessions grouping must not use a native select",
   );
   assert.doesNotMatch(

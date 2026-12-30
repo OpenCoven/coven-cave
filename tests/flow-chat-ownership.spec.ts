@@ -63,7 +63,7 @@ test("Flow runs stay separate until an explicit discussion is created", async ({
   await group.click();
   await expect(page.locator(".chat-session-card")).toHaveCount(1);
   await expect(page.locator(".chat-session-card")).toContainText("Flow: a human discussion");
-  await page.getByRole("button", { name: "Session view options" }).click();
+  await page.getByRole("button", { name: "Chat view options" }).click();
   await page.getByRole("menuitem", { name: "Flow runs", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "Flow runs" });
   await expect(dialog).toBeVisible({ timeout: 30_000 });
