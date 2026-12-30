@@ -487,6 +487,13 @@ export function ChatComposerDock({
           );
         },
       }}
+      onUseConnector={(title) => {
+        // Whatever is typed stays, after the name.
+        const lead = `Use ${title} to `;
+        onInputChange(`${lead}${input}`);
+        inputRef.current?.focus();
+        requestAnimationFrame(() => inputRef.current?.setSelectionRange(lead.length, lead.length));
+      }}
       context={{
         projects,
         allowNoProject: false,

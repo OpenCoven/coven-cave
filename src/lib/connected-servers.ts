@@ -75,6 +75,22 @@ export function useConnectedServers(harness: string | null | undefined, active =
   return { data: entry.data, loading: entry.reading !== null, error: entry.error, refresh };
 }
 
+/** The address without its query, which is how a connected server is listed. */
+const address = (link: string | undefined): string | null => {
+  try {
+    const url = new URL(link ?? "");
+    return `${url.origin}${url.pathname === "/" ? "" : url.pathname}`;
+  } catch {
+    return null;
+  }
+};
+
+/** A directory server this runtime already has, by its name or, when it was
+ *  added under another one, by its link. */
+export function serverIsConnected(servers: readonly ConnectedServer[], server: { id: string; target?: string }): boolean {
+  return servers.some((item) => item.name === server.id || (item.transport !== "stdio" && item.target === address(server.target)));
+}
+
 async function send<T extends { ok: boolean }>(path: string, method: "POST" | "DELETE", body: unknown): Promise<T | { ok: false; code: string; error: string }> {
   try {
     const response = await fetch(`/api/mcp/servers${path}`, {

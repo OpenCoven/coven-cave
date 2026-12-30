@@ -27,6 +27,7 @@ import {
   useConnectedServers,
   type ConnectedServer,
   type McpCheck,
+  serverIsConnected,
 } from "@/lib/connected-servers";
 import { consumeConnectorsRequest, FAMILIAR_OPEN_CONNECTORS_EVENT, type ConnectorsRequest } from "@/lib/familiar-connectors-events";
 import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
@@ -49,16 +50,6 @@ function whereFor(transport: string, target?: string): string {
     return "Hosted";
   }
 }
-
-/** The address without its query, which is how a connected server is listed. */
-const address = (link: string | undefined): string | null => {
-  try {
-    const url = new URL(link ?? "");
-    return `${url.origin}${url.pathname === "/" ? "" : url.pathname}`;
-  } catch {
-    return null;
-  }
-};
 
 type RowState = { busy: "check" | "sign-in" | "remove" | null; check?: McpCheck; error?: string };
 
@@ -227,8 +218,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
 
   const listed = useMemo(() => new Map((catalog ?? []).map((server) => [server.id, server])), [catalog]);
   const servers = useMemo(() => access?.servers ?? [], [access]);
-  const isConnected = useCallback((server: McpServerInfo) => servers.some((item) =>
-    item.name === server.id || (item.transport !== "stdio" && item.target === address(server.target))), [servers]);
+  const isConnected = useCallback((server: McpServerInfo) => serverIsConnected(servers, server), [servers]);
 
   const open = useCallback((server?: McpServerInfo, replace = false) => {
     setChoice(server?.spec
@@ -236,7 +226,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
       : {});
   }, []);
 
-  // A request from the Marketplace or the chat menu waits for the directory.
+  // A request from the Marketplace waits for the directory.
   useEffect(() => {
     const take = () => { const next = consumeConnectorsRequest(); if (next) setRequest(next); };
     take();
@@ -247,8 +237,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     if (!request || (request.connect && !catalog) || !(access || connected.error)) return;
     setRequest(null);
     const server = request.connect ? listed.get(request.connect) : undefined;
-    if (request.add) open();
-    else if (server && (server.launchChange || !isConnected(server))) open(server, Boolean(server.launchChange));
+    if (server && (server.launchChange || !isConnected(server))) open(server, Boolean(server.launchChange));
     else if (request.connect) setQuery(server ? titleFor(server.id, server) : request.connect);
   }, [request, catalog, access, connected.error, listed, isConnected, open]);
 

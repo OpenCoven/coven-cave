@@ -218,12 +218,13 @@ test("mistakes are said beside the field, and a withdrawn server explains itself
 test("the chat menu lists what is connected and leads to adding one", async ({ page }, info) => {
   await open(page, { stayInChat: true, servers: [{ name: "linear", transport: "http", target: "https://mcp.linear.app/mcp", enabled: true, signIn: "needed" }] });
   // A phone opens on the chat list, so start a chat to reach the message box.
-  if (info.project.name !== "desktop") await page.getByRole("button", { name: "New session" }).click();
+  if (info.project.name !== "desktop") await page.getByRole("button", { name: /^New (session|chat)$/ }).click();
   await page.getByRole("button", { name: "Tools", exact: true }).first().click();
   await page.getByRole("menuitem", { name: "Connectors" }).click();
   await expect(page.getByRole("menuitem", { name: /^Linear/ })).toContainText("Sign in");
   await expect(page.getByRole("menuitem", { name: /ElevenLabs/ })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Add a connector" }).click();
+  await page.getByRole("menuitem", { name: "Find a connector…" }).click();
+  await dialog(page).getByRole("button", { name: "Add your own" }).click();
   await expect(dialog(page).getByRole("textbox", { name: "Link, command or setup code" })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(connected(page)).toContainText("Linear");
