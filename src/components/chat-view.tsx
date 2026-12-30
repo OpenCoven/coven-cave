@@ -109,7 +109,9 @@ import {
   responseMetadataModel,
 } from "@/lib/chat-response-metadata";
 import type { StreamEvent } from "@/lib/stream-events";
-import { extractChatRenderedText } from "@/lib/chat-rendered-text";
+import {
+  extractChatRenderedText,
+} from "@/lib/chat-rendered-text";
 import {
   AUTO_MISSION_CHANGED_EVENT,
   autoMissionStatusDraft,
