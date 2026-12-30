@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Locator, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
 test.use({ serviceWorkers: "block" });
@@ -450,6 +450,16 @@ async function openControlledStream(page: Page, surface: "main" | "quick") {
   return { main, emit };
 }
 
+/** Main Chat's failure card has the one Retry while it is open (#7312). Closing
+ *  it hands Retry back to the reply. */
+async function closeFailureCard(main: Locator, replyRetry: Locator) {
+  const card = main.locator(".cave-chat-error-strip");
+  await expect(card.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
+  await expect(replyRetry).toHaveCount(0);
+  await card.getByRole("button", { name: /Dismiss|Close/ }).click();
+  await expect(card).toHaveCount(0);
+}
+
 for (const surface of ["main", "quick"] as const) {
 test(`${surface}: Run activity keeps the execution record compact and keyboard reachable at 320 px`, async ({ page }, testInfo) => {
   await page.setViewportSize({ width: 320, height: 700 });
@@ -527,6 +537,7 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
   await emit({ kind: "error", message: "The test provider disconnected." });
   await emit({ kind: "done", sessionId: "s-response-complete", isError: true });
   const retry = response.getByRole("button", { name: "Retry response", exact: true });
+  if (surface === "main") await closeFailureCard(main, retry);
   await expect(retry).toHaveCount(1);
   await expect(response.getByRole("listitem").filter({ hasText: failureNote }).getByRole("button", {
     name: "Retry response", exact: true,
@@ -546,7 +557,9 @@ test(`${surface}: failed streaming preserves partial text and keeps Retry visibl
   const phase = response.locator(".streaming-turn-current__phase");
   await expect(phase).toBeVisible();
   await expect(phase).toHaveText(/Failed$/);
-  await expect(response.getByRole("button", { name: "Retry response", exact: true })).toBeVisible();
+  const retry = response.getByRole("button", { name: "Retry response", exact: true });
+  if (surface === "main") await closeFailureCard(main, retry);
+  await expect(retry).toBeVisible();
   await expect(live.locator(".streaming-turn-current__spinner")).toHaveCount(0);
 });
 

@@ -169,6 +169,7 @@ export const TranscriptRows = memo(function TranscriptRows({
   onPage,
   familiar,
   busy,
+  failureCardShown,
   readOnly,
   saved,
   foundTurnId,
@@ -194,6 +195,8 @@ export const TranscriptRows = memo(function TranscriptRows({
   onPage: (direction: -1 | 1) => void;
   familiar: Familiar;
   busy: boolean;
+  /** The failure card above the message box is explaining the last reply. */
+  failureCardShown: boolean;
   readOnly: boolean;
   /** The chat has a saved session to go on from. */
   saved: boolean;
@@ -250,6 +253,8 @@ export const TranscriptRows = memo(function TranscriptRows({
       };
     })();
     const replyable = !readOnly && isTurnReplyable(t);
+    // One failure, one Retry: the card has it while it is open (#7312).
+    const cardRetries = failureCardShown && Boolean(t.error) && t.id === latestAssistantId;
     return (
       <TurnRow
         key={t.id}
@@ -260,7 +265,7 @@ export const TranscriptRows = memo(function TranscriptRows({
         showTimestamp={showTimestamp}
         found={foundTurnId === t.id}
         onEdit={!readOnly && t.role === "user" && t.text.trim() ? () => handlersRef.current.editTurnInComposer(t) : undefined}
-        onRegenerate={!readOnly && canRegenerateTurn(allTurns, busy, t) ? () => handlersRef.current.regenerateFor(t)?.() : undefined}
+        onRegenerate={!readOnly && !cardRetries && canRegenerateTurn(allTurns, busy, t) ? () => handlersRef.current.regenerateFor(t)?.() : undefined}
         onContinue={canContinueStoppedReply(allTurns, t, { busy, readOnly, saved }) ? () => handlersRef.current.continueStoppedReply(t.id) : undefined}
         onReply={replyable ? () => handlersRef.current.replyFor(t)?.() : undefined}
         onAskAbout={replyable ? (quote) => handlersRef.current.askAboutFor(t)?.(quote) : undefined}
@@ -1052,6 +1057,9 @@ export function TurnRowImpl({
                 pending={turn.pending}
                 hideCopyAction
                 isError={Boolean(turn.error) || showEmptySuccessfulFallback}
+                // The status row already says "Failed"; the note marks where
+                // text broke off, so a reply without any needs only the row.
+                hideErrorNote={!showEmptySuccessfulFallback && !visible.trim()}
                 label={familiar.display_name}
                 messageId={turn.id}
                 feedbackContext={feedbackContext ?? { familiarId: familiar.id }}
