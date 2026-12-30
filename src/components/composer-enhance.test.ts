@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -10,7 +11,7 @@ import { readFile } from "node:fs/promises";
 const source = await readFile(new URL("./composer-enhance.tsx", import.meta.url), "utf8");
 const actionsMenu = await readFile(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
 const chat = [
-  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const quick = await readFile(new URL("./quick-chat-controls.tsx", import.meta.url), "utf8");
