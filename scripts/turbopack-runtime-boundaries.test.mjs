@@ -20,6 +20,13 @@ const expectedBoundaries = new Map([
     ['lstatSync(/* turbopackIgnore: true */ next)', 1],
     ['readlinkSync(/* turbopackIgnore: true */ next)', 1],
   ]],
+  // A command from chat runs in the reviewed project folder (#6580).
+  ["../src/lib/server/chat-command-terminal.ts", [
+    ['realpathSync.native(/* turbopackIgnore: true */ review.cwd)', 1],
+    ['path.join(/* turbopackIgnore: true */ tmpdir(), "cave-chat-bash-")', 1],
+    ['path.join(/* turbopackIgnore: true */ realpathSync.native(/* turbopackIgnore: true */ dir), "command")', 1],
+    ['writeFileSync(/* turbopackIgnore: true */ script,', 1],
+  ]],
   ["../src/lib/server/journal-command-intent.ts", [
     ['path.join(/* turbopackIgnore: true */ await realpath(/* turbopackIgnore: true */ directory), ".cave-command-intents")', 1],
     ['path.join(/* turbopackIgnore: true */ root, `${digest(adoptionKey)}.json`)', 1],

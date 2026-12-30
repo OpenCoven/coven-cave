@@ -7,6 +7,16 @@ import { setTimeout as delay } from "node:timers/promises";
 import { ChatCommandRuns, type CommandReview } from "./chat-command-runs.ts";
 import { launchLocalCommand } from "./chat-command-terminal.ts";
 
+// The packaged server carries node-pty under its own name. A bundled import asks
+// for a generated one that packaging doesn't provide, and then the whole route
+// answers 500, even for a review that starts nothing.
+test("the terminal module is loaded by its own name, and only to start a command", async () => {
+  const source = await readFile(new URL("./chat-command-terminal.ts", import.meta.url), "utf8");
+  assert.doesNotMatch(source, /^import (?!type)[^;]*from "node-pty"/m);
+  const launch = source.slice(source.indexOf("export function launchLocalCommand"));
+  assert.match(launch, /loadTerminal\(\)\.spawn\("\/usr\/bin\/sandbox-exec"/);
+});
+
 test("review, retry and attach share one confined interactive Bash process", { skip: process.platform !== "darwin" }, async () => {
   const fixture = await realpath(await mkdtemp(path.join(tmpdir(), "chat-command-test-")));
   const project = await mkdtemp(path.join(fixture, "project-"));

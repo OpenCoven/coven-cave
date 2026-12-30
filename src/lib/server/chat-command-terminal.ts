@@ -1,10 +1,11 @@
 import { spawn as spawnProcess } from "node:child_process";
 import { createInterface } from "node:readline";
 import { sshSupervisor } from "./ssh-command-supervisor.ts";
+import { createRequire } from "node:module";
 import { mkdtempSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { spawn, type IPty } from "node-pty";
+import type { IPty } from "node-pty";
 import { shellQuote } from "../familiar-runtime.ts";
 import { CommandReviewError, type CommandReview, type TerminalAttachment } from "./chat-command-runs.ts";
 
@@ -21,18 +22,24 @@ const projectProfile = `
 (allow file-write* (subpath (param "PROJECT")) (literal "/dev/null"))
 `;
 
+/** Loaded by its plain name from the server's own folder. A bundled import asks
+ *  for a generated name the packaged app doesn't carry. */
+function loadTerminal(): typeof import("node-pty") {
+  return createRequire(path.join(/* turbopackIgnore: true */ process.cwd(), "package.json"))("node-pty");
+}
+
 export function launchLocalCommand(review: Readonly<CommandReview>): TerminalAttachment {
   if (review.hostKind !== "local" || process.platform !== "darwin") {
     throw new CommandReviewError(409, "A project-scoped Bash terminal is unavailable on this host.");
   }
-  const root = realpathSync.native(review.cwd);
+  const root = realpathSync.native(/* turbopackIgnore: true */ review.cwd);
   if (root !== review.cwd || root === "/") throw new CommandReviewError(409, "Project folder changed.");
-  const dir = mkdtempSync(path.join(tmpdir(), "cave-chat-bash-"));
-  const script = path.join(realpathSync.native(dir), "command");
-  let child: ReturnType<typeof spawn>;
+  const dir = mkdtempSync(path.join(/* turbopackIgnore: true */ tmpdir(), "cave-chat-bash-"));
+  const script = path.join(/* turbopackIgnore: true */ realpathSync.native(/* turbopackIgnore: true */ dir), "command");
+  let child: IPty;
   try {
-    writeFileSync(script, review.script, { mode: 0o600, flag: "wx" });
-    child = spawn("/usr/bin/sandbox-exec", [
+    writeFileSync(/* turbopackIgnore: true */ script, review.script, { mode: 0o600, flag: "wx" });
+    child = loadTerminal().spawn("/usr/bin/sandbox-exec", [
       "-D", `PROJECT=${root}`, "-D", `SCRIPT=${script}`, "-p", projectProfile,
       "/bin/bash", "--noprofile", "--norc", script,
     ], {
