@@ -169,7 +169,7 @@ export const TranscriptRows = memo(function TranscriptRows({
   onPage,
   familiar,
   busy,
-  failureCardShown,
+  cardRetryTurnId,
   readOnly,
   saved,
   foundTurnId,
@@ -195,8 +195,8 @@ export const TranscriptRows = memo(function TranscriptRows({
   onPage: (direction: -1 | 1) => void;
   familiar: Familiar;
   busy: boolean;
-  /** The failure card above the message box is explaining the last reply. */
-  failureCardShown: boolean;
+  /** The failed reply whose Retry is on the failure card right now. */
+  cardRetryTurnId: string | null;
   readOnly: boolean;
   /** The chat has a saved session to go on from. */
   saved: boolean;
@@ -254,7 +254,7 @@ export const TranscriptRows = memo(function TranscriptRows({
     })();
     const replyable = !readOnly && isTurnReplyable(t);
     // One failure, one Retry: the card has it while it is open (#7312).
-    const cardRetries = failureCardShown && Boolean(t.error) && t.id === latestAssistantId;
+    const cardRetries = t.id === cardRetryTurnId;
     return (
       <TurnRow
         key={t.id}

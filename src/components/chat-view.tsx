@@ -463,6 +463,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // re-expands its detail every time a *new* error fires (not just the first).
   const [debugError, setDebugError] = useState<{ seq: number; turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode } | null>(null);
   const debugErrorSeqRef = useRef(0);
+  // Some failures offer another way on instead of Retry.
+  const [cardHasRetry, setCardHasRetry] = useState(false);
   // The refused-model choice in progress on the error card (#7062).
   const [modelFixState, setModelFixState] = useState<"idle" | "saving" | "failed">("idle");
   const raiseDebugError = useCallback((ctx: { turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode }) => {
@@ -1526,6 +1528,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       scopedDraftKey,
       composerHostValue,
       lastFailedSend,
+      failedTurnId: debugError?.turnId,
       grantableProject,
       grantUndo,
       accessActionBusy,
@@ -2641,7 +2644,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onPage={pageTranscript}
             familiar={familiar}
             busy={busy}
-            failureCardShown={error !== null && lastFailedSend !== null}
+            cardRetryTurnId={error !== null && cardHasRetry ? debugError?.turnId ?? null : null}
             readOnly={offlineReadOnly}
             saved={sessionId !== null}
             foundTurnId={foundTurnId}
@@ -2818,6 +2821,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onSendWithFittingRuntime={(target) => void sendWithFittingRuntime(target)}
         onSendWithFittingModel={sendWithFittingModel}
         onRetryFromErrorCard={retryFromErrorCard}
+        onErrorCardRetryShown={setCardHasRetry}
         onOpenDebug={openDebug}
         handleUseHarnessFix={handleUseHarnessFix}
         onLeaveChatForSettings={leaveChatForSettings}

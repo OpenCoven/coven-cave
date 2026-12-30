@@ -478,8 +478,13 @@ assert.match(
 
 assert.match(
   source,
-  /const cardRetries = failureCardShown && Boolean\(t\.error\) && t\.id === latestAssistantId;/,
-  "Only the failed reply the open failure card explains gives up its own Retry (#7312)",
+  /const cardRetries = t\.id === cardRetryTurnId;/,
+  "Only the reply the failure card names gives up its own Retry (#7312)",
+);
+assert.match(
+  source,
+  /cardRetryTurnId=\{error !== null && cardHasRetry \? debugError\?\.turnId \?\? null : null\}/,
+  "A card without a Retry leaves the reply its own (#7312)",
 );
 
 assert.match(
