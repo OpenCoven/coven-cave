@@ -322,10 +322,12 @@ fn ensure_browser(
     let tracker_for_title = Arc::clone(&event_tracker);
     let owner_for_title = owner.clone();
     let builder = builder.on_document_title_changed(move |webview, title| {
-        let Ok(url) = webview.url() else { return };
+        // Check this first: a page that crashed has no address, and asking the
+        // web view for one then would end Cave.
         if title.trim().is_empty() {
             return;
         }
+        let Ok(url) = webview.url() else { return };
         let sequence = tracker_for_title
             .lock()
             .ok()
