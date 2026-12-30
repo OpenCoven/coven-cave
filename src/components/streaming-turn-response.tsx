@@ -68,8 +68,9 @@ function TurnResults({ model }: { model: StreamingTurnViewModel }) {
       <div role="list" className="streaming-turn-results__list">
         {model.results.map((result) => {
           const presentation = RESULT_PRESENTATION[result.state];
-          // "App tests failed" already says how it went; "Focused tests" doesn't.
-          const saysOutcome = result.label.toLowerCase().includes(presentation.word);
+          // "App tests failed" already says how it went. "Focused tests" doesn't,
+          // and neither does "Failed uploads can be retried".
+          const saysOutcome = ` ${result.label.trim().toLowerCase()}`.endsWith(` ${presentation.word}`);
           return (
             <div
               key={result.id}
