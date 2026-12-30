@@ -21,7 +21,7 @@ export function parseSkillsPayload(json: unknown): SkillOption[] {
   );
 }
 
-type LazyList<T> = { items: T[]; loading: boolean; loaded: boolean };
+type LazyList<T> = { items: T[]; loading: boolean; loaded: boolean; failed: boolean; retry: () => void };
 
 // Module-level cache keyed by URL. Popover contents mount fresh on every open
 // (and can remount mid-flight while the menu positions itself), so per-instance
@@ -37,6 +37,9 @@ const listCache = new Map<string, CacheEntry>();
 // Last successfully parsed list per URL — lets a freshly mounted menu render
 // synchronously from the previous result while any revalidation runs.
 const lastItems = new Map<string, unknown[]>();
+// URLs whose last load failed with nothing older to show. An empty list then
+// means "unknown", and the menu must not call it "none installed" (#7312).
+const failedUrls = new Set<string>();
 const STALE_AFTER_MS = 15_000;
 
 /** Fetch+parse a list once per URL; concurrent and later callers share the result. */
@@ -51,6 +54,8 @@ export function loadList<T>(url: string, parse: (json: unknown) => T[]): Promise
     promise: fetch(url, { cache: "no-store" })
       .then((r) => r.json())
       .then((json) => {
+        if ((json as { ok?: unknown } | null)?.ok !== true) throw new Error("unreadable list");
+        failedUrls.delete(url);
         entry.settled = true;
         entry.at = Date.now();
         const items = parse(json) as unknown[];
@@ -65,6 +70,7 @@ export function loadList<T>(url: string, parse: (json: unknown) => T[]): Promise
           return hit.promise as Promise<unknown[]>;
         }
         listCache.delete(url);
+        failedUrls.add(url);
         return [] as unknown[];
       }),
   };
@@ -72,34 +78,51 @@ export function loadList<T>(url: string, parse: (json: unknown) => T[]): Promise
   return entry.promise as Promise<T[]>;
 }
 
+/** Whether the last load failed with nothing older to show (#7312). */
+export function listFailed(url: string): boolean {
+  return failedUrls.has(url);
+}
+
+/** A skill was added: every list of them is out of date. */
+export const SKILLS_REFRESH_EVENT = "cave:skills-refresh";
+
+/** Tells the mounted `/skill` pickers, and drops this menu's saved copy. */
+export function refreshSkillLists(): void {
+  const saved = listCache.get("/api/skills/local");
+  if (saved) saved.at = 0;
+  window.dispatchEvent(new CustomEvent(SKILLS_REFRESH_EVENT));
+}
+
 /** Test hook: reset the shared cache between cases. */
 export function resetComposerAddMenuCache(): void {
   listCache.clear();
+  failedUrls.clear();
   lastItems.clear();
 }
 
 function useLazyList<T>(active: boolean, url: string, parse: (json: unknown) => T[]): LazyList<T> {
-  const [state, setState] = useState<LazyList<T>>(() => {
+  const [attempt, setAttempt] = useState(0);
+  const [state, setState] = useState<Omit<LazyList<T>, "retry">>(() => {
     // Render instantly from the last known list; the effect below revalidates.
     const cached = lastItems.get(url) as T[] | undefined;
     return cached
-      ? { items: cached, loading: false, loaded: true }
-      : { items: [], loading: false, loaded: false };
+      ? { items: cached, loading: false, loaded: true, failed: false }
+      : { items: [], loading: false, loaded: false, failed: false };
   });
   useEffect(() => {
     if (!active) return;
     let alive = true;
-    setState((s) => (s.loaded ? s : { ...s, loading: true }));
+    setState((s) => (s.loaded && !s.failed ? s : { ...s, loading: true, failed: false }));
     loadList(url, parse).then((items) => {
-      if (alive) setState({ items, loading: false, loaded: true });
+      if (alive) setState({ items, loading: false, loaded: true, failed: listFailed(url) });
     });
     return () => {
       alive = false;
     };
     // parse is a module-level pure fn; url is constant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, url]);
-  return state;
+  }, [active, url, attempt]);
+  return { ...state, retry: () => setAttempt((n) => n + 1) };
 }
 
 /** Skills for the "+" menu — fetched the first time the menu opens. */
@@ -107,7 +130,10 @@ export function useComposerSkills(active: boolean): {
   skills: SkillOption[];
   loading: boolean;
   loaded: boolean;
+  /** The list couldn't be read, so an empty one says nothing about what is installed. */
+  failed: boolean;
+  retry: () => void;
 } {
-  const { items, loading, loaded } = useLazyList(active, "/api/skills/local", parseSkillsPayload);
-  return { skills: items, loading, loaded };
+  const { items, ...state } = useLazyList(active, "/api/skills/local", parseSkillsPayload);
+  return { skills: items, ...state };
 }

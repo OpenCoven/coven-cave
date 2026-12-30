@@ -102,7 +102,16 @@ assert.match(
 
 // ── Shared listbox id + fetches ──────────────────────────────────────────────
 assert.match(src, /const slashListboxId = useId\(\);/, "the listbox id is per-mount — home and chat composers can be mounted simultaneously");
-assert.match(src, /(?:fetch|sharedJsonFetch(?:<[^>]*>)?)\("\/api\/skills\/local"\)/, "skills come from the local skill scan");
+assert.match(
+  src,
+  /sharedJsonFetch<[^>]*>\("\/api\/skills\/local", \{ force \}\)/,
+  "skills come from the local skill scan",
+);
+assert.match(
+  src,
+  /const refresh = \(\) => load\(true\);\s*window\.addEventListener\("cave:skills-refresh", refresh\);/,
+  "a skill added in Chat is read again, so it can be used at once (#7312)",
+);
 assert.match(src, /(?:fetch|sharedJsonFetch(?:<[^>]*>)?)\("\/api\/prompts", \{ force \}\)/, "prompts come from /api/prompts, seeded with the built-ins");
 
 console.log("use-inline-slash-menus.test.ts: ok");
