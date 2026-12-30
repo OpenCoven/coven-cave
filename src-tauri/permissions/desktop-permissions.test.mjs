@@ -788,8 +788,8 @@ test("browser event labels use the same native prefix in Rust and React", () => 
   assert.match(browserRust, /const BROWSER_LABEL_PREFIX: &str = "cave-browser-";/);
   assert.match(browserPane, /const NATIVE_BROWSER_LABEL_PREFIX = "cave-browser-";/);
   assert.match(browserPane, /return `\$\{NATIVE_BROWSER_LABEL_PREFIX\}\$\{label\}-tab-`;/);
-  assert.equal(browserPane.match(/startsWith\(eventPrefix\)/g)?.length, 2);
-  assert.equal(browserPane.match(/slice\(eventPrefix\.length\)/g)?.length, 2);
+  assert.equal(browserPane.match(/startsWith\(eventPrefix\)/g)?.length, 3);
+  assert.equal(browserPane.match(/slice\(eventPrefix\.length\)/g)?.length, 3);
 });
 
 test("pty_start only accepts terminal session metadata", () => {
