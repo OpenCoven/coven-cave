@@ -234,18 +234,8 @@ const hideWebviewFn = rustBrowser.match(
 assert.ok(hideWebviewFn, "hide_webview() exists in src-tauri/src/browser.rs");
 assert.match(
   hideWebviewFn,
-  /#\[cfg\(any\(target_os = "windows", target_os = "linux"\)\)\][\s\S]*webview\.hide\(\)/,
-  "Windows hides WebView2 so it cannot capture clicks; Linux hides because parking is a no-op there (cave-vb79)",
-);
-assert.match(
-  hideWebviewFn,
-  /#\[cfg\(not\(any\(target_os = "windows", target_os = "linux"\)\)\)\][\s\S]*offscreen_browser_position\([\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*set_position\(offscreen_position\)/,
-  "the remaining platforms park the retained child fully outside its physical client area",
-);
-assert.match(
-  hideWebviewFn,
-  /set_position\(offscreen_position\)[\s\S]*#\[cfg\(target_os = "macos"\)\]\s*webview\.hide\(\)/,
-  "macOS hides the page after parking it, so WebKit stops drawing it",
+  /offscreen_browser_position\([\s\S]*set_position\(PhysicalPosition::new\(x, y\)\)[\s\S]*#\[cfg\(desktop\)\]\s*webview\.hide\(\)/,
+  "every platform hides the page; macOS first parks it fully outside the client area",
 );
 const showWebviewFn = rustBrowser.match(
   /fn show_webview_at\([\s\S]*?\n\}/,
@@ -272,19 +262,15 @@ assert.match(
 // widget but never shows it again strands the browser invisible forever —
 // which is how extending the Linux hide (cave-vb79) could have gone wrong.
 {
-  // The first `cfg(any(...))` in each function is its hide/show guard.
   const guardOf = (fn: string) =>
-    (fn.match(/#\[cfg\(any\(([^)]*)\)\)\]/)?.[1] ?? "").replace(/\s+/g, "");
+    fn.match(/#\[cfg\((.*)\)\]\s*webview\.(?:hide|show)\(\)/)?.[1] ?? "";
   const hideGuard = guardOf(hideWebviewFn);
   assert.equal(
     hideGuard,
     guardOf(showWebviewFn),
     "every platform that hides the child webview must also show it again in show_webview_at",
   );
-  assert.ok(
-    hideGuard.includes('target_os="windows"') && hideGuard.includes('target_os="linux"'),
-    "the hiding platforms are Windows and Linux",
-  );
+  assert.equal(hideGuard, "desktop", "every desktop platform really hides the page");
 }
 assert.match(rustBrowser, /fn validate_browser_geometry[\s\S]{0,200}value\.is_finite\(\)[\s\S]{0,150}browser bounds must be finite/, "invalid browser geometry fails closed");
 for (const name of ["browser_navigate", "browser_set_bounds"]) {
