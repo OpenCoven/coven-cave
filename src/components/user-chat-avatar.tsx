@@ -34,7 +34,7 @@ export function UserChatAvatar({ className, ariaLabel }: Props) {
         src={src}
         label={name}
         category="Profile"
-        triggerClassName={className}
+        triggerClassName={`ui-touch-reach ${className ?? ""}`.trim()}
         footerActions={
           <Button
             variant="secondary"
@@ -54,7 +54,7 @@ export function UserChatAvatar({ className, ariaLabel }: Props) {
   return (
     <button
       type="button"
-      className={`cave-user-chat-avatar ${className ?? ""}`.trim()}
+      className={`cave-user-chat-avatar ui-touch-reach ${className ?? ""}`.trim()}
       aria-label={ariaLabel ?? "Open profile settings"}
       title="Profile settings"
       onClick={() => window.location.assign("/settings#profile")}

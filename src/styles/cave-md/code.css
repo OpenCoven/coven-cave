@@ -76,6 +76,14 @@
   cursor: pointer;
   border-radius: var(--radius-sm);
 }
+/* The header is already tall enough on touch; the button fills its start. */
+@media (pointer: coarse) {
+  .cave-code-collapse-btn {
+    width: var(--touch-target);
+    height: var(--touch-target);
+    margin-inline-start: -0.75em;
+  }
+}
 .cave-code-collapse-btn:hover {
   color: var(--code-chrome-ink);
   background: color-mix(in oklch, var(--code-chrome-ink) 8%, transparent);

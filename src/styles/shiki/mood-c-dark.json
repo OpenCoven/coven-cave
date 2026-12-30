@@ -51,7 +51,7 @@
     },
     {
       "scope": ["punctuation", "meta.brace", "meta.delimiter"],
-      "settings": { "foreground": "#8070a0" }
+      "settings": { "foreground": "#9a8abb" }
     },
     {
       "scope": ["operator", "keyword.operator.assignment", "keyword.operator.comparison"],
