@@ -61,6 +61,8 @@ import { ChatTurnTimeline } from "../chat-turn-timeline";
 import { chatActivityTimeline } from "@/lib/chat-activity-timeline";
 import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
 import { SettlingMarkdownBlock, StreamingMarkdownBlocks } from "../streaming-markdown-blocks";
+import { ToolCallerContext } from "@/components/chat-tool-card";
+import { useHandoffDelivery } from "@/lib/handoff-delivery-context";
 import { toolInputAsDiff, toolTargetFile } from "@/lib/tool-input-diff";
 import {
   AttachmentList,
@@ -495,6 +497,12 @@ export function TurnRowImpl({
     () => ({ id: familiar.id, name: familiar.display_name }),
     [familiar.id, familiar.display_name],
   );
+  // A chat can move to another familiar, so a call is named by what its reply
+  // recorded, never by who has the chat now (#7172).
+  const roster = useHandoffDelivery()?.familiars;
+  const answeredBy = turn.responseMetadata?.familiarId;
+  const toolCaller = !answeredBy ? null
+    : (answeredBy === familiar.id ? familiar : roster?.find((entry) => entry.id === answeredBy))?.display_name ?? null;
   const rawText = turn.role === "assistant" ? turn.text : "";
   const pending = turn.role === "assistant" && Boolean(turn.pending);
   const [streamedTurnId, setStreamedTurnId] = useState(pending ? turn.id : null);
@@ -974,6 +982,7 @@ export function TurnRowImpl({
 
   return (
     <UiBlockStateScope key={turn.id}>
+    <ToolCallerContext.Provider value={toolCaller}>
     <div
       data-turn-id={turn.id}
       className={`cave-linear-turn cave-linear-turn--assistant${found ? " cave-turn-found" : ""}${foldFaded ? " cave-linear-turn--fold-faded" : ""}`}
@@ -1113,6 +1122,7 @@ export function TurnRowImpl({
         </div>
       </div>
     </div>
+    </ToolCallerContext.Provider>
     </UiBlockStateScope>
   );
 }
