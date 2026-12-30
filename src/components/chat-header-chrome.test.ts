@@ -1,9 +1,10 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const chatView = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const groupChatView = readFileSync(new URL("./group-chat-view.tsx", import.meta.url), "utf8");
@@ -71,7 +72,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const handleFamiliarDrop = useCallback\([\s\S]{0,1000}?promoteToCoven\(dropped\)/,
+  /const handleFamiliarDrop = (?:useCallback\()?\([\s\S]{0,1000}?promoteToCoven\(dropped\)/,
   "dragging a familiar into a solo Chat must still promote it to a coven",
 );
 assert.match(

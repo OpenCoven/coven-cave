@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -13,10 +14,7 @@ const componentSrc = readFileSync(
   new URL("./chat-archive-nudge.tsx", import.meta.url),
   "utf8",
 );
-const chatViewSrc = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
-].join("\n");
+const chatViewSrc = readChatViewSource();
 const libSrc = readFileSync(
   new URL("../lib/chat-archive-nudge.ts", import.meta.url),
   "utf8",
@@ -137,7 +135,7 @@ assert.match(
 // archive while keeping an unarchived chat open.
 assert.match(
   chatViewSrc,
-  /const setChatArchived = useCallback\(async \(archived: boolean\) => \{[\s\S]*\/api\/sessions\/\$\{encodeURIComponent\(sessionId\)\}[\s\S]*JSON\.stringify\(\{ archived \}\)[\s\S]*onSessionsChanged\?\.\(\)[\s\S]*if \(archived\)[\s\S]*onBack\?\.\(sessionId\)/,
+  /const setChatArchived = (?:useCallback\()?async \(archived: boolean\) => \{[\s\S]*\/api\/sessions\/\$\{encodeURIComponent\(sessionId\)\}[\s\S]*JSON\.stringify\(\{ archived \}\)[\s\S]*onSessionsChanged\?\.\(\)[\s\S]*if \(archived\)[\s\S]*onBack\?\.\(sessionId\)/,
   "the shared archive handler PATCHes the requested state and leaves only after archive",
 );
 assert.match(

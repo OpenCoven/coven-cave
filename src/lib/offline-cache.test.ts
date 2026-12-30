@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readChatViewSource } from "../components/chat-view/chat-view-source.ts";
 import test from "node:test";
 
 import {
@@ -360,12 +361,7 @@ test("status reports occupancy and the classified faults", async () => {
 });
 
 test("conversation loading persists live history and falls back to a labelled read-only copy", () => {
-  const chatView = [
-    readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8"),
-    readFileSync(new URL("../components/chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
-    readFileSync(new URL("../components/chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
-    readFileSync(new URL("../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
-  ].join("\n");
+  const chatView = readChatViewSource();
   const sources = readFileSync(new URL("./chat/history-sources.ts", import.meta.url), "utf8");
   assert.match(sources, /readOfflineCache(?:<[^>]+>)?\(\s*"conversation"/);
   assert.match(sources, /writeOfflineCache\(\s*"conversation"/);
