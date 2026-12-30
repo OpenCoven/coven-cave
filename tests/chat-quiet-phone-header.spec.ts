@@ -36,6 +36,16 @@ for (const width of [320, 390, 430]) {
     expect(line.y).toBeGreaterThanOrEqual(name.y + name.height - 1);
     expect((await setup.boundingBox())!.x + (await setup.boundingBox())!.width).toBeLessThanOrEqual(width);
     expect((await main.locator(".cave-mobile-header-identity").getByRole("button", { name: /chat context/ }).boundingBox())!.x + 44).toBeLessThanOrEqual(width);
+    // Offline and the last run share a line where both fit, so a short phone
+    // keeps its space for the chat and its error card.
+    if (width >= 390) {
+      const run = main.locator(".cave-chat-header-status").getByRole("button").first();
+      await expect(run).toBeVisible();
+      const [offlineRow, runRow] = [(await offline.boundingBox())!, (await run.boundingBox())!];
+      expect(runRow.y + runRow.height / 2).toBeGreaterThan(offlineRow.y);
+      expect(runRow.y + runRow.height / 2).toBeLessThan(offlineRow.y + offlineRow.height);
+      expect(runRow.x + runRow.width).toBeLessThanOrEqual(width);
+    }
   });
 }
 

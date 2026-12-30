@@ -632,6 +632,27 @@
     min-height: var(--touch-target);
   }
 
+  /* Offline and the last run share a line where there is room, so a short
+     phone keeps its space for the chat and its error card. */
+  .cave-chat-linear-header:has(> .cave-mobile-offline) {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  .cave-chat-linear-header:has(> .cave-mobile-offline) > * {
+    flex: 1 1 100%;
+  }
+
+  .cave-chat-linear-header > .cave-mobile-offline {
+    flex: 1 1 auto;
+  }
+
+  .cave-chat-linear-header > .cave-mobile-offline ~ .cave-chat-header-row {
+    flex: 0 1 auto;
+    width: auto;
+  }
+
   /* Linked-task chip — full-width row directly under the identity line, so the
      chat's task affiliation is visible without opening the kebab menu. */
   .cave-mobile-header-task {
