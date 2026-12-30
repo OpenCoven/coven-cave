@@ -20,7 +20,7 @@ export const MARKETPLACE_SECTIONS: ReadonlyArray<{ id: MarketplaceSection; label
 export const MARKETPLACE_SECTION_HINT: Record<MarketplaceSection, string> = {
   browse: "Things you already installed or authored, kept together in one local inventory.",
   crafts: "Versioned Role loadouts — preview, verify, equip, update, and detach Craft bundles.",
-  roles: "Personas your familiars wear — each bundles skills, tools, MCP servers, and workflows.",
+  roles: "Personas your familiars wear — each bundles skills, tools, connectors, and workflows.",
   skills: "Installed and authored skills in Yours.",
   build: "Author a new skill directly in a local skill root.",
   capabilities: "What each runtime you've installed can do — retired from the hub; deep links land on Yours.",
@@ -37,7 +37,7 @@ export const MARKETPLACE_SEARCH_LABEL: Record<Exclude<MarketplaceSection, "capab
  *  not the primary rail) paired with rail icons. */
 export const MARKETPLACE_TYPE_RAIL: ReadonlyArray<{ id: KindFilter; label: string; icon: IconName }> = [
   { id: "all", label: "All items", icon: "ph:squares-four" },
-  { id: "mcp", label: "MCP servers", icon: "ph:plugs" },
+  { id: "mcp", label: "Connectors", icon: "ph:plugs" },
   { id: "api", label: "APIs", icon: "ph:cloud-bold" },
   { id: "skill", label: "Skills", icon: "ph:sparkle" },
 ];

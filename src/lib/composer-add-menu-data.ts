@@ -1,19 +1,12 @@
 "use client";
 
 // Lazy data sources for the composer "+" cascade menu (ComposerAddMenu):
-// skills (`/api/skills/local`) and connectors (`/api/mcp`, its first client
-// consumer). Fetch-on-first-open so the resting composer costs nothing; pure
-// response mapping lives in exported helpers for behavioral tests.
+// skills (`/api/skills/local`). Fetch-on-first-open so the resting composer
+// costs nothing; pure response mapping lives in exported helpers for
+// behavioral tests. Connectors come from `connected-servers.ts`.
 
 import { useEffect, useState } from "react";
 import { dedupeSkillsById, type SkillOption } from "./slash-skill.ts";
-
-export type ComposerConnector = {
-  id: string;
-  transport: string;
-  /** Command (stdio) or url (http) — the one-line muted subtitle. */
-  target?: string;
-};
 
 /** Parse the /api/skills/local payload into deduped, name-sorted options. */
 export function parseSkillsPayload(json: unknown): SkillOption[] {
@@ -26,23 +19,6 @@ export function parseSkillsPayload(json: unknown): SkillOption[] {
   return dedupeSkillsById(rows).sort((a, b) =>
     (a.name || a.id).localeCompare(b.name || b.id),
   );
-}
-
-/** Parse the /api/mcp payload into id-sorted connector rows. */
-export function parseConnectorsPayload(json: unknown): ComposerConnector[] {
-  const obj = (json && typeof json === "object" ? json : {}) as Record<string, unknown>;
-  if (obj.ok !== true || !Array.isArray(obj.servers)) return [];
-  return obj.servers
-    .filter(
-      (s): s is ComposerConnector =>
-        Boolean(s) && typeof s === "object" && typeof (s as ComposerConnector).id === "string",
-    )
-    .map((s) => ({
-      id: s.id,
-      transport: typeof s.transport === "string" ? s.transport : "stdio",
-      target: typeof s.target === "string" ? s.target : undefined,
-    }))
-    .sort((a, b) => a.id.localeCompare(b.id));
 }
 
 type LazyList<T> = { items: T[]; loading: boolean; loaded: boolean };
@@ -120,7 +96,7 @@ function useLazyList<T>(active: boolean, url: string, parse: (json: unknown) => 
     return () => {
       alive = false;
     };
-    // parse is a module-level pure fn at both call sites; url is constant.
+    // parse is a module-level pure fn; url is constant.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [active, url]);
   return state;
@@ -134,14 +110,4 @@ export function useComposerSkills(active: boolean): {
 } {
   const { items, loading, loaded } = useLazyList(active, "/api/skills/local", parseSkillsPayload);
   return { skills: items, loading, loaded };
-}
-
-/** MCP connectors for the "+" menu — fetched the first time the menu opens. */
-export function useComposerConnectors(active: boolean): {
-  connectors: ComposerConnector[];
-  loading: boolean;
-  loaded: boolean;
-} {
-  const { items, loading, loaded } = useLazyList(active, "/api/mcp", parseConnectorsPayload);
-  return { connectors: items, loading, loaded };
 }
