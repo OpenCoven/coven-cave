@@ -257,7 +257,8 @@ function renderCodeBlockFrame({
   // this block is backed by a file (openable, comparable), a patch (appliable)
   // or merely quoted (neither). Every action below is gated on it, so a
   // control never offers something the block cannot deliver.
-  const provHtml = `<span class="cave-code-prov cave-code-prov--${block.provenance}" title="${escHtml(
+  // A quoted block promises nothing, so it wears no label (#7312).
+  const provHtml = block.provenance === "quoted" ? "" : `<span class="cave-code-prov cave-code-prov--${block.provenance}" title="${escHtml(
     provenanceTitle(block.provenance),
   )}">${escHtml(provenanceLabel(block.provenance))}</span>`;
   // Filled in by the working-tree check after render (wireCodeReading); hidden
