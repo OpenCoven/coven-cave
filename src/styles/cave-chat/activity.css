@@ -154,8 +154,8 @@
 }
 
 /* The turn's disclosures — reasoning and the work line — sit on one quiet
-   hairline card. Everything inside them is a flat row that lifts one surface
-   step when open, never a second box (design language §8). */
+   hairline card. Everything inside them is a flat row that is set in one
+   surface step when open, never a second box (design language §8). */
 .cave-reasoning-block,
 .cave-tool-group {
   --tool-accent: var(--text-muted);
@@ -176,6 +176,13 @@
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-card);
   background: var(--bg-raised);
+}
+.streaming-turn-activity > .ui-disclosure__header {
+  border-radius: inherit;
+}
+/* The card is raised already, so what opens inside it is set in instead. */
+.streaming-turn-activity .cave-run-details__list {
+  background: var(--bg-base);
 }
 .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
 .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
@@ -525,8 +532,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 }
 
 /* A tool card. Standalone (the turn timeline, the edit-card strip under a
-   reply) it is a hairline card; inside the work line it is a flat row that
-   lifts one surface step when open, so the panel never nests boxes (§8).
+   reply) it is a hairline card; inside the work line it is a flat row that is
+   set in one surface step when open, so the panel never nests boxes (§8).
    The category tints the glyph (data-tool-category → --tool-accent), not a
    frame. */
 .cave-tool-block {
@@ -561,7 +568,7 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 }
 
 .cave-work-line .cave-tool-block[data-expanded="true"] {
-  background: color-mix(in oklch, var(--bg-raised) 55%, transparent);
+  background: var(--bg-base);
 }
 
 .cave-tool-block__summary {
