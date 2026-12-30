@@ -4,8 +4,9 @@ import { useEffect, useId, useImperativeHandle, useRef, useState, type KeyboardE
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { OverflowMenu } from "@/components/ui/overflow-menu";
-import { PopoverItem } from "@/components/ui/popover";
+import { PopoverItem, PopoverSubmenu } from "@/components/ui/popover";
 import { Icon } from "@/lib/icon";
+import { useProjects } from "@/lib/use-projects";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
 import { browserHost, browserTabTitle, normalizeBrowserUrl, type BrowserTab } from "./browser-tab-state";
 
@@ -13,6 +14,13 @@ import { browserHost, browserTabTitle, normalizeBrowserUrl, type BrowserTab } fr
 function TabIcon({ url }: { url: string }) {
   const letter = browserHost(url).replace(/^www\./, "").match(/^\p{L}/u)?.[0];
   return <span className="browser-tab-icon" aria-hidden>{letter ? letter.toUpperCase() : <Icon name="ph:globe" width={12} />}</span>;
+}
+
+/** Mounted only while its menu is open, so the Browser never loads projects otherwise. */
+function ProjectChoices({ onChoose }: { onChoose: Props["onSave"] }) {
+  const { projects, loading, error } = useProjects();
+  if (!projects.length) return <PopoverItem disabled>{error ? "Couldn't load your projects" : loading ? "Loading projects…" : "No projects yet"}</PopoverItem>;
+  return projects.map((project) => <PopoverItem key={project.id} onSelect={() => onChoose({ id: project.id, name: project.name })}>{project.name}</PopoverItem>);
 }
 
 export type BrowserBarHandle = { focusAddress: (showTabs: boolean) => void };
@@ -37,6 +45,7 @@ type Props = {
   onNewTab: () => void;
   /** Open a new chat with a message about this page, for the person to finish and send. */
   onAsk: (withCopiedText: boolean) => void;
+  onSave: (project: { id: string; name: string }) => void;
   onOpenExternal: () => void;
   onOpenDedicated?: () => void;
   /** Something was chosen, so the page takes the focus. */
@@ -49,7 +58,7 @@ type Props = {
  * page down: the page is a native layer, so anything drawn over it would be
  * hidden behind it.
  */
-export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onAsk, onOpenExternal, onOpenDedicated, onChosen }: Props) {
+export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onAsk, onSave, onOpenExternal, onOpenDedicated, onChosen }: Props) {
   const keys = useKeySymbols();
   const trayId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -166,6 +175,7 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
         <OverflowMenu ariaLabel="More Browser actions">
           <PopoverItem icon="ph:plus" onSelect={onNewTab}>New tab</PopoverItem>
           <PopoverItem icon="ph:clipboard-text" disabled={!address} onSelect={() => onAsk(true)}>Ask about copied text</PopoverItem>
+          {address && <PopoverSubmenu icon="ph:folder" label="Save to a project"><ProjectChoices onChoose={onSave} /></PopoverSubmenu>}
           <PopoverItem icon="ph:arrow-square-out" disabled={!address} onSelect={onOpenExternal}>Open in your browser</PopoverItem>
           {onOpenDedicated && <PopoverItem icon="ph:arrows-out" disabled={!address} onSelect={onOpenDedicated}>Open in its own window</PopoverItem>}
         </OverflowMenu>

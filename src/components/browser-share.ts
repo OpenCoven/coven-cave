@@ -14,13 +14,20 @@ function shareableAddress(raw: string): string {
   } catch { return raw; }
 }
 
+const plainTitle = (title: string) => oneLine(title).slice(0, 120);
+
+/** A page as a project source. Familiars with Full access to the project can read it. */
+export const pageAsSource = (page: { url: string; title: string }, host: string) => ({
+  kind: "link" as const, title: plainTitle(page.title) || host, url: shareableAddress(page.url), body: "",
+});
+
 /**
  * The start of a message about a page. The person sees it in the message box,
  * can change it, and sends it themselves. What a site wrote is quoted, so it
  * reads as the page's words and not as the person's.
  */
 export function askAboutPageDraft(page: { url: string; title: string }, copied?: string): string {
-  const title = oneLine(page.title).slice(0, 120).replace(/[“”"]/g, "'");
+  const title = plainTitle(page.title).replace(/[“”"]/g, "'");
   const about = `About this page${title && title !== page.url ? `: “${title}”` : ""}\n${shareableAddress(page.url)}\n\n`;
   const text = copied?.replace(/\r\n?/g, "\n").trim();
   if (!text) return about;

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { test } from "node:test";
-import { askAboutPageDraft, COPIED_TEXT_LIMIT } from "./browser-share.ts";
+import { askAboutPageDraft, COPIED_TEXT_LIMIT, pageAsSource } from "./browser-share.ts";
 
 const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
 const [bar, pane, overlay] = await Promise.all([read("./browser-bar.tsx"), read("./browser-pane.tsx"), read("../lib/browser-native-overlay.ts")]);
@@ -53,4 +53,12 @@ test("copied text is quoted line by line and has a limit", () => {
 test("asking about a page only ever writes a draft", () => {
   assert.match(pane, /requestAgentsNewChat\(\{ initialDraft: askAboutPageDraft/);
   assert.doesNotMatch(pane, /initialPrompt/, "initialPrompt would send by itself");
+});
+
+test("a saved page is one plain link that the project route accepts", async () => {
+  const { validateProjectSourceDraft } = await import("../lib/project-sources.ts");
+  const source = pageAsSource({ url: "https://val:secret@one.test/moon", title: "Moon\n\n# calendar\u202E" }, "one.test");
+  assert.deepEqual(source, { kind: "link", title: "Moon # calendar", url: "https://one.test/moon", body: "" });
+  assert.equal(validateProjectSourceDraft(source).ok, true);
+  assert.equal(pageAsSource({ url: "https://one.test/", title: " " }, "one.test").title, "one.test");
 });

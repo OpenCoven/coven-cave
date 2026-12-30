@@ -347,3 +347,57 @@ test("asking about a page opens a message the person finishes and sends", async 
   await page.screenshot({ path: testInfo.outputPath("browser-ask.png") });
   expect(sent.filter((url) => /send/.test(url)), "nothing is sent for them").toEqual([]);
 });
+
+test("a page saves to a project once", async ({ page }, testInfo) => {
+  let sources: { id: string; url: string; title: string; kind: string }[] = [];
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "garden", name: "Moon garden", root: "/tmp/garden", access: "write", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }] } }));
+  await page.route("**/api/projects/garden/sources**", (route) => {
+    const request = route.request();
+    if (request.method() === "POST") {
+      sources = [{ id: "s1", ...request.postDataJSON() }];
+      return route.fulfill({ status: 201, json: { ok: true, source: sources[0] } });
+    }
+    if (request.method() === "DELETE") { sources = []; return route.fulfill({ json: { ok: true, removed: true } }); }
+    return route.fulfill({ json: { ok: true, sources } });
+  });
+  const { showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/moon" }]);
+  await expect(showing("Title of /moon")).toBeVisible();
+  const save = async () => {
+    await page.getByRole("button", { name: "More Browser actions" }).click();
+    await page.getByRole("menuitem", { name: "Save to a project" }).click();
+    await page.getByRole("menuitem", { name: "Moon garden" }).click();
+  };
+  await save();
+  await expect(page.getByText("Saved to Moon garden. Familiars with Full access to it can read the link.")).toBeVisible();
+  expect(sources).toEqual([{ id: "s1", kind: "link", title: "Title of /moon", url: "https://one.test/moon", body: "" }]);
+  await page.screenshot({ path: testInfo.outputPath("browser-saved.png") });
+  await save();
+  await expect(page.getByText("This page is already in Moon garden.")).toBeVisible();
+});
+
+test("saving a page can be undone, and a failure says so", async ({ page }) => {
+  const calls: string[] = [];
+  let broken = false;
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "garden", name: "Moon garden", root: "/tmp/garden", access: "write", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }] } }));
+  await page.route("**/api/projects/garden/sources**", (route) => {
+    const request = route.request();
+    calls.push(`${request.method()} ${new URL(request.url()).search}`);
+    if (request.method() === "GET") return route.fulfill({ json: { ok: true, sources: [] } });
+    if (broken) return route.fulfill({ status: 409, json: { ok: false, error: "A project can hold up to 200 sources. Remove one first." } });
+    return route.fulfill({ json: { ok: true, source: { id: "s1" } } });
+  });
+  const { showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/moon" }]);
+  await expect(showing("Title of /moon")).toBeVisible();
+  const save = async () => {
+    await page.getByRole("button", { name: "More Browser actions" }).click();
+    await page.getByRole("menuitem", { name: "Save to a project" }).click();
+    await page.getByRole("menuitem", { name: "Moon garden" }).click();
+  };
+  await save();
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Removed from Moon garden.")).toBeVisible();
+  expect(calls.at(-1)).toBe("DELETE ?sourceId=s1");
+  broken = true;
+  await save();
+  await expect(page.getByText("Couldn't save this page to Moon garden. A project can hold up to 200 sources. Remove one first.")).toBeVisible();
+});

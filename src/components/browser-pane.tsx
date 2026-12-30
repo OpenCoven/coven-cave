@@ -32,7 +32,7 @@ import {
 import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabTitle, liveBrowserTabUrl, setLiveBrowserTabTitle, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
 import { BrowserBar, type BrowserBarHandle } from "./browser-bar";
-import { askAboutPageDraft } from "./browser-share";
+import { askAboutPageDraft, pageAsSource } from "./browser-share";
 import { requestAgentsNewChat } from "@/lib/agents-new-chat";
 import {
   BROWSER_REFUSALS,
@@ -159,6 +159,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [notice, setNotice] = useState<string | null>(null);
   // A download outlives the page it came from, so it has its own line.
   const [download, setDownload] = useState<BrowserDownload | null>(null);
+  const [saved, setSaved] = useState<{ project: { id: string; name: string }; sourceId: string } | null>(null);
   const [addressBar, setAddressBar] = useState<string>("");
   const transientNavigationUrlRef = useRef<string | null>(null);
   // Save every move, except a link opened for one visit: that tab is saved
@@ -940,6 +941,34 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     return level.unregister;
   }, []);
 
+  const sourcesRequest = async (projectId: string, init?: RequestInit, query = "") => {
+    try {
+      const response = await fetch(`/api/projects/${encodeURIComponent(projectId)}/sources${query}`, { cache: "no-store", ...init });
+      const payload = await response.json();
+      if (response.ok && payload.ok) return payload;
+      return { ok: false, error: response.status === 404 ? "The project isn't there any more." : /\.$/.test(payload.error) ? payload.error : "Try again." };
+    } catch { return { ok: false, error: "Try again." }; }
+  };
+  const savePage = async (project: { id: string; name: string }) => {
+    setNotice(null);
+    setSaved(null);
+    const source = pageAsSource({ url: activeUrl, title: activeTab.title }, browserHost(activeUrl));
+    const existing = await sourcesRequest(project.id);
+    if (existing.ok && existing.sources.some((entry: { url?: string }) => entry.url === source.url)) {
+      setNotice(`This page is already in ${project.name}.`);
+      return;
+    }
+    const added = existing.ok ? await sourcesRequest(project.id, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(source) }) : existing;
+    if (added.ok) setSaved({ project, sourceId: added.source.id });
+    else setNotice(`Couldn't save this page to ${project.name}. ${added.error}`);
+  };
+  const undoSave = async () => {
+    if (!saved) return;
+    const removed = await sourcesRequest(saved.project.id, { method: "DELETE" }, `?sourceId=${encodeURIComponent(saved.sourceId)}`);
+    setSaved(null);
+    setNotice(removed.ok ? `Removed from ${saved.project.name}.` : `Couldn't remove it. It is on the Sources tab of ${saved.project.name}.`);
+  };
+
   // Only ever a draft: nothing leaves until the person sends it.
   const askAboutPage = async (withCopiedText: boolean) => {
     setNotice(null);
@@ -989,6 +1018,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         onNewTab={addTab}
         onChosen={() => pageRef.current?.focus({ preventScroll: true })}
         onAsk={(withCopiedText) => void askAboutPage(withCopiedText)}
+        onSave={(project) => void savePage(project)}
         onOpenExternal={openInSystemBrowser}
         onOpenDedicated={onOpenDedicated && (() => onOpenDedicated(activeUrl))}
       />
@@ -997,6 +1027,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           <div className="browser-notice">
             <span>{notice}</span>
             <IconButton size="xs" icon="ph:x" aria-label="Dismiss message" onClick={() => setNotice(null)} />
+          </div>
+        )}
+        {saved && (
+          <div className="browser-notice">
+            <span>Saved to {saved.project.name}. Familiars with Full access to it can read the link.</span>
+            <Button size="xs" variant="ghost" onClick={() => void undoSave()}>Undo</Button>
+            <IconButton size="xs" icon="ph:x" aria-label="Dismiss saved message" onClick={() => setSaved(null)} />
           </div>
         )}
         {download && (
