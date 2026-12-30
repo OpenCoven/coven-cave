@@ -153,9 +153,6 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
-  color: color-mix(in oklch, var(--text-muted) 72%, transparent);
-}
-.chat-status-chip[aria-pressed="true"] .chat-status-chip__count {
   color: var(--text-secondary);
 }
 
@@ -209,7 +206,7 @@
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--text-2xs);
   font-variant-numeric: tabular-nums;
-  color: color-mix(in oklch, var(--text-muted) 70%, transparent);
+  color: var(--text-secondary);
 }
 .chat-activity-header__rule {
   flex: 1;

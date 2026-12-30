@@ -985,7 +985,7 @@ export function TurnRowImpl({
           <button
             ref={avatarBtnRef}
             type="button"
-            className="cave-linear-turn-avatar-btn"
+            className="cave-linear-turn-avatar-btn ui-touch-reach"
             aria-expanded={expanded}
             aria-controls={`familiar-card-${turn.id}`}
             aria-label={`Show ${familiar.display_name}'s details`}

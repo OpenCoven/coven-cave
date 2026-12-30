@@ -116,6 +116,21 @@
   transition: background-color 0.12s ease, color 0.12s ease;
 }
 
+/* A small control that must stay small still takes a full-size tap: the area
+   around it reaches the touch target without moving anything. The control and
+   the box around it must not clip their overflow. */
+@media (pointer: coarse) {
+  .ui-touch-reach { position: relative; }
+  .ui-touch-reach::after {
+    content: "";
+    position: absolute;
+    inset: 50% auto auto 50%;
+    width: max(100%, var(--touch-target));
+    height: max(100%, var(--touch-target));
+    translate: -50% -50%;
+  }
+}
+
 .ui-modal-close:hover {
   background: var(--muted);
   color: var(--foreground);

@@ -158,6 +158,11 @@
   outline-offset: 2px;
 }
 
+/* The photo keeps its own round crop, so on touch the button can reach past it. */
+@media (pointer: coarse) {
+  .cave-user-chat-avatar { overflow: visible; }
+}
+
 .cave-user-chat-avatar__image {
   width: 100%;
   height: 100%;
@@ -371,6 +376,10 @@
 
 .cave-chat-linear .cave-composer-input {
   min-height: var(--space-10);
+}
+
+@media (pointer: coarse) {
+  .cave-chat-linear .cave-composer-input { min-height: var(--touch-target); }
 }
 
 .cave-chat-linear .cave-composer-controls {

@@ -52,7 +52,7 @@ const C = {
   constant: moodColor("constant.numeric", "#ffb3c6"),
   property: moodColor("support.type.property-name", "#9dd5ff"),
   attribute: moodColor("entity.other.attribute-name", "#b8d8ff"),
-  punct: moodColor("punctuation", "#8070a0"),
+  punct: moodColor("punctuation", "#9a8abb"),
   operator: moodColor("operator", "#c09ef0"),
   inserted: moodColor("markup.inserted", "#89ddff"),
   deleted: moodColor("markup.deleted", "#ff8a9b"),
