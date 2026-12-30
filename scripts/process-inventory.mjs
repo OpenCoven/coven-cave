@@ -96,6 +96,11 @@ export const PLACES = {
     does: "Git and `gh` for the changes panel: files, branches and commit messages.",
     tests: ["src/app/api/changes/route-boundaries.test.ts", "src/app/api/changes/route-staged.test.ts"],
   },
+  "src/app/api/chat/send/chat-send-attempt.ts": {
+    kind: "input", programs: 3,
+    does: "Runs the familiar's runtime with the message, here or over SSH.",
+    tests: ["src/app/api/chat/send/route-hermes-boundaries.integration.test.ts", "src/app/api/chat/send/route-claude-write-scope.integration.test.ts"],
+  },
   "src/app/api/chat/send/chat-send-capabilities.ts": {
     kind: "fixed", programs: 3,
     does: "Asks an installed runtime what it supports, and stops it when it takes too long.",
@@ -104,11 +109,6 @@ export const PLACES = {
     kind: "input", programs: 1,
     does: "Runs OpenClaw with the message.",
     tests: ["src/app/api/chat/send/route-openclaw-bridge.integration.test.ts"],
-  },
-  "src/app/api/chat/send/route.ts": {
-    kind: "input", programs: 3,
-    does: "Runs the familiar's runtime with the message, here or over SSH.",
-    tests: ["src/app/api/chat/send/route-hermes-boundaries.integration.test.ts", "src/app/api/chat/send/route-claude-write-scope.integration.test.ts"],
   },
   "src/app/api/coven/exec/route.ts": {
     kind: "input", programs: 1,
