@@ -5,6 +5,8 @@ import { readFile } from "node:fs/promises";
 const route = [
   await readFile(new URL("./route.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
 ].join("\n");
 const capabilities = await readFile(new URL("./chat-send-capabilities.ts", import.meta.url), "utf8");
 
@@ -277,12 +279,12 @@ assert.match(
 );
 assert.match(
   route,
-  /const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 \* 1024;[\s\S]*?let discardingOpenCodeFrame = false;[\s\S]*?Buffer\.byteLength\(jsonBuf, "utf8"\) > MAX_OPENCODE_JSONL_FRAME_BYTES[\s\S]*?discardingOpenCodeFrame = true;[\s\S]*?oversized-jsonl-event/,
+  /const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 \* 1024;[\s\S]*?let discardingOpenCodeFrame = false;[\s\S]*?Buffer\.byteLength\((?:state\.)?jsonBuf, "utf8"\) > (?:MAX_OPENCODE_JSONL_FRAME_BYTES|maxOpenCodeJsonlFrameBytes)[\s\S]*?discardingOpenCodeFrame = true;[\s\S]*?oversized-jsonl-event/,
   "unterminated OpenCode JSONL frames are bounded, discarded through their newline, and quarantined without retaining provider payloads",
 );
 assert.match(
   route,
-  /openCodeCompatibility\?\.mode === "plain"[\s\S]*?Buffer\.byteLength\(jsonBuf, "utf8"\) > MAX_OPENCODE_JSONL_FRAME_BYTES[\s\S]*?const plainChunk = jsonBuf;[\s\S]*?jsonBuf = "";[\s\S]*?handleLine\(plainChunk\)/,
+  /openCodeCompatibility\?\.mode === "plain"[\s\S]*?Buffer\.byteLength\((?:state\.)?jsonBuf, "utf8"\) > (?:MAX_OPENCODE_JSONL_FRAME_BYTES|maxOpenCodeJsonlFrameBytes)[\s\S]*?const plainChunk = (?:state\.)?jsonBuf;[\s\S]*?(?:state\.)?jsonBuf = "";[\s\S]*?handleLine\(plainChunk\)/,
   "plain OpenCode compatibility mode flushes oversized partial stdout instead of buffering it indefinitely",
 );
 assert.match(

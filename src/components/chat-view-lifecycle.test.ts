@@ -1,23 +1,13 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const source = [
-  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
 ].join("\n");
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const turnStateSource = readFileSync(new URL("../lib/chat-turn-state.ts", import.meta.url), "utf8");
@@ -510,7 +500,7 @@ assert.match(
 // false, error: true) must keep passing it, or the pill below never renders.
 const regenerateForBody =
   source.match(
-    /function regenerateFor\(turn: Turn\)[\s\S]*?\n  \}\n\n  \/\/ Branch navigator/,
+    /function regenerateFor\(turn: Turn\)[\s\S]*?\n  \}\n\n  (?:\/\/ Branch navigator|const send =)/,
   )?.[0] ?? "";
 assert.ok(regenerateForBody, "regenerateFor body should be extractable (CHAT-D12-03)");
 assert.doesNotMatch(

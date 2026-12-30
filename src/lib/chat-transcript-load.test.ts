@@ -100,28 +100,35 @@ test("caller ownership guards can refuse cache paint after a live generation or 
 
 test("ChatView binds saved-history loading to current owner refs and keeps all reset surfaces fenced", () => {
   const source = readFileSync(new URL("../components/chat-view.tsx", import.meta.url), "utf8");
+  const historySource = readFileSync(new URL("../components/chat-view/use-chat-history.ts", import.meta.url), "utf8");
   const slashSource = readFileSync(new URL("../components/chat-view/chat-slash-commands.ts", import.meta.url), "utf8");
   const parsed = ts.createSourceFile("chat-view.tsx", source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
+  const parsedHistory = ts.createSourceFile("use-chat-history.ts", historySource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   const parsedSlash = ts.createSourceFile("chat-slash-commands.ts", slashSource, ts.ScriptTarget.Latest, true, ts.ScriptKind.TS);
   let effect: ts.Block | undefined;
+  let effectFile: ts.SourceFile = parsedHistory;
   let resets = 0;
   function visit(node: ts.Node, file: ts.SourceFile) {
-    if (file === parsed && ts.isCallExpression(node) && node.expression.getText(file) === "useEffect") {
+    if ((file === parsed || file === parsedHistory) && ts.isCallExpression(node) && node.expression.getText(file) === "useEffect") {
       const callback = node.arguments[0];
       if (callback && ts.isArrowFunction(callback) && ts.isBlock(callback.body) && callback.body.statements.some(statement =>
         ts.isReturnStatement(statement) && statement.expression && ts.isCallExpression(statement.expression) && statement.expression.expression.getText(file) === "startChatHistoryLoad"
-      )) effect = callback.body;
+      )) {
+        effect = callback.body;
+        effectFile = file;
+      }
     }
     if (ts.isBinaryExpression(node) && node.operatorToken.kind === ts.SyntaxKind.PlusEqualsToken && node.left.getText(file) === "transcriptResetRevisionRef.current") resets += 1;
     ts.forEachChild(node, (child) => visit(child, file));
   }
   visit(parsed, parsed);
+  visit(parsedHistory, parsedHistory);
   visit(parsedSlash, parsedSlash);
   assert.ok(effect, "the admitted history effect delegates to the coordinator");
   assert.equal(resets, 4, "the three explicit clear surfaces and access invalidation fence pending history");
-  const start = effect.statements.findIndex(statement => ts.isVariableStatement(statement) && statement.declarationList.declarations.some(declaration => declaration.name.getText(parsed) === "endThreadSpan"));
+  const start = effect.statements.findIndex(statement => ts.isVariableStatement(statement) && statement.declarationList.declarations.some(declaration => declaration.name.getText(effectFile) === "endThreadSpan"));
   assert.ok(start >= 0, "the owning view starts the existing thread-open span");
-  const body = ts.transpile(effect.statements.slice(start).map(statement => statement.getText(parsed)).join("\n"), { target: ts.ScriptTarget.ESNext });
+  const body = ts.transpile(effect.statements.slice(start).map(statement => statement.getText(effectFile)).join("\n"), { target: ts.ScriptTarget.ESNext });
   const turnsRef = { current: [{ id: "saved" }] };
   const resetRef = { current: 7 };
   const sources = { loadNetwork: () => Promise.resolve(null) };

@@ -10,11 +10,12 @@
 // The two things worth pinning are the ones that could silently rot: the scope
 // it sends (wrong scope = writes the wrong record) and when the row is offered
 // (always-on = a no-op action users learn to ignore).
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = readChatViewSource();
 const popover = readFileSync(new URL("./composer-runtime-chip.tsx", import.meta.url), "utf8");
 const chips = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 const route = readFileSync(new URL("../app/api/chat/model-state/route.ts", import.meta.url), "utf8");

@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readChatViewSource } from "../../components/chat-view/chat-view-source.ts";
 
 const helper = await readFile(
   new URL("../../lib/server/project-permission-requests.ts", import.meta.url),
@@ -16,7 +17,7 @@ const projectTreeClient = await readFile(
   new URL("../../components/project-tree.tsx", import.meta.url),
   "utf8",
 );
-const chatView = await readFile(new URL("../../components/chat-view.tsx", import.meta.url), "utf8");
+const chatView = readChatViewSource();
 
 assert.match(
   helper,
@@ -138,8 +139,13 @@ assert.match(
 );
 assert.match(
   chatView,
-  /useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiar\.id\)/,
+  /useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiarId\)/,
   "chat mention file index should pass the active familiarId to the loader",
+);
+assert.match(
+  chatView,
+  /useChatMentions\(\{\s*familiarId:\s*familiar\.id,/,
+  "chat view should wire the active familiar.id into useChatMentions",
 );
 const chatFileIndex = await readFile(new URL("../../lib/use-chat-project-file-index.ts", import.meta.url), "utf8");
 assert.match(
