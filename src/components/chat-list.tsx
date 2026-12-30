@@ -1337,7 +1337,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               headline="No chats yet"
               subtitle={compact ? "Chats you start are kept here." : `Start one with New chat. ${familiar ? `${familiar.display_name} answers` : "The familiar you choose answers"}, and it’s kept here.`}
               actions={
-                <Button variant="ghost" size="sm" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
+                <Button variant="ghost" size="sm" className="chat-list-empty-archived" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
                   Archived chats
                 </Button>
               }

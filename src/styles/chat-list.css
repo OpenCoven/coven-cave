@@ -457,7 +457,8 @@
   .chat-sessions-toolbar .ui-icon-btn {
     min-width: var(--touch-target);
   }
-  .chat-view-options .ui-popover-item {
+  .chat-view-options .ui-popover-item,
+  .chat-list-empty-archived {
     min-height: var(--touch-target);
   }
   .chat-sessions-toolbar .chat-status-chip {

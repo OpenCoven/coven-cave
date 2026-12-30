@@ -13,7 +13,11 @@ test("an empty chats page rests on its title and one action (#7312)", async ({ p
   await expect(list.getByRole("group", { name: "Filter chats by status" })).toHaveCount(0);
   await expect(list.getByText(/session/i)).toHaveCount(0);
   // Archived chats stay reachable with nothing else on the page.
-  await list.getByRole("button", { name: "Archived chats" }).click();
+  const archived = list.getByRole("button", { name: "Archived chats" });
+  if (await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)) {
+    expect((await archived.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+  }
+  await archived.click();
   await expect(list.getByRole("button", { name: "Back to chats" })).toBeVisible();
 });
 
