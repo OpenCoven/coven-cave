@@ -24,13 +24,19 @@ test("who wrote a reply is one menu away, by keyboard too (#7312)", async ({ pag
   await expect(reply.getByRole("button", { name: "Check again" })).toBeVisible();
 });
 
-test("asking about a collapsed reply opens it to show the answer (#7312)", async ({ page }) => {
+test("a collapsed reply shows who wrote it, and collapsing never asks again (#7312)", async ({ page }) => {
   const main = await openQuietChat(page, { turns: [userTurn(), replyTurn("The import now reads each file once.")] });
-  await page.route("**/api/chat/conversation/*/attribution**", (route) => route.fulfill({ json: { label: "unverified" } }));
+  let checks = 0;
+  await page.route("**/api/chat/conversation/*/attribution**", (route) => { checks += 1; return route.fulfill({ json: { label: "unverified" } }); });
   const reply = main.locator(".cave-linear-turn--assistant").last();
   await reply.getByRole("button", { name: /^Collapse/ }).click();
   await expect(reply.getByText("Response collapsed")).toBeVisible();
   await reply.getByRole("button", { name: "More response actions" }).click();
   await page.getByRole("menuitem", { name: "Check who wrote this" }).click();
-  await expect(reply.getByText("Cave couldn’t confirm who wrote this.")).toBeInViewport();
+  const answer = reply.getByText("Cave couldn’t confirm who wrote this.");
+  await expect(answer).toBeInViewport();
+  await reply.getByRole("button", { name: /^Expand/ }).click();
+  await expect(reply.getByText("The import now reads each file once.")).toBeVisible();
+  await expect(answer).toBeVisible();
+  expect(checks).toBe(1);
 });

@@ -865,9 +865,6 @@ export function TurnRowImpl({
     : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
-      {authorCheckSession && authorChecks > 0 ? (
-        <ReplyAttribution asked={authorChecks} sessionId={authorCheckSession} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
-      ) : null}
       {streamingFlowOpsActive && streamingFlowOps
         ? streamingFlowOps.pieces.map((piece) =>
             piece.kind === "flow-ops" ? (
@@ -1114,6 +1111,11 @@ export function TurnRowImpl({
                 branchNav={branchNav}
               />
             </div>
+            {/* Outside the part that collapses, which would forget an answer or
+                a message on its way (#7312). */}
+            {authorCheckSession && authorChecks > 0 ? (
+              <ReplyAttribution asked={authorChecks} sessionId={authorCheckSession} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+            ) : null}
           </div>
         </div>
       </div>

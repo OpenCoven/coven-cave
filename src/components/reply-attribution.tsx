@@ -35,11 +35,14 @@ export function ReplyAttribution({ sessionId, turnId, text, asked = 0 }: ViewPro
   const [check, setCheck] = useState<(Props & { description: string; citation?: string; pending?: Proposal }) | null>(null);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
+  /** Counts checks and sends: an answer that something newer passed is dropped. */
+  const latest = useRef(0);
   const rootRef = useRef<HTMLDivElement>(null);
   const url = "/api/chat/conversation/" + encodeURIComponent(sessionId) +
     "/attribution?turnId=" + encodeURIComponent(turnId);
   const current = check?.sessionId === sessionId && check.turnId === turnId && check.text === text ? check : null;
   async function inspect() {
+    const mine = ++latest.current;
     setCheck({ sessionId, turnId, text, description: "" });
     let description = AUTHOR_CHECK_FAILED;
     let citation: string | undefined;
@@ -56,7 +59,7 @@ export function ReplyAttribution({ sessionId, turnId, text, asked = 0 }: ViewPro
         }
       }
     } catch { /* No answer: the check failed, which says nothing about the author. */ }
-    setCheck({ sessionId, turnId, text, description, citation, pending });
+    if (mine === latest.current) setCheck({ sessionId, turnId, text, description, citation, pending });
   }
   useEffect(() => {
     // A message on its way keeps this view: asking again must not free its form.
@@ -69,6 +72,7 @@ export function ReplyAttribution({ sessionId, turnId, text, asked = 0 }: ViewPro
   async function send(prompt: string, decision?: "approve" | "decline") {
     if (inFlight.current || !current?.citation || !prompt.trim()) return;
     inFlight.current = true;
+    latest.current += 1;
     setSending(true);
     let description = "Delivery unknown. Check the conversation before sending again.";
     try {

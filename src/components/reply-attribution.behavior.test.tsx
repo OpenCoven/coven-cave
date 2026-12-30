@@ -91,3 +91,21 @@ it("asking again while a message is on its way keeps the form busy (#7312)", asy
   await act(async () => { renderer!.root.findByType("form").props.onSubmit({ preventDefault() {}, currentTarget: {} }); });
   expect(fetch.mock.calls.filter(([, init]) => init?.method === "POST")).toHaveLength(1);
 });
+
+it("a slow earlier check can't replace a newer answer (#7312)", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  let answerFirst!: (value: unknown) => void;
+  const fetch = vi.fn().mockReturnValueOnce(new Promise((resolve) => { answerFirst = resolve; })).mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", fetch);
+  const view = (asked: number) => <LiveRegionProvider><ReplyAttribution asked={asked} sessionId="chat" turnId="reply" text={text} /></LiveRegionProvider>;
+  await act(async () => { renderer = create(view(1)); });
+  await act(async () => { renderer!.update(view(2)); });
+  const digest = vi.spyOn(crypto.subtle, "digest");
+  await act(async () => {
+    answerFirst({ ok: true, json: async () => evidence });
+    await vi.waitFor(() => expect(digest).toHaveBeenCalled());
+    await digest.mock.results.at(-1)!.value;
+  });
+  expect(renderer!.root.findByType(ReplyAttribution).findByProps({ role: "status" }).children.join("")).toBe(AUTHOR_CHECK_FAILED);
+  expect(renderer!.root.findAllByType("form")).toHaveLength(0);
+});
