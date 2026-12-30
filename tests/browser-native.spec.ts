@@ -291,3 +291,16 @@ test("a new tab loads nothing until someone picks an address", async ({ page }, 
   await expect(showing("New tab")).toBeVisible();
   await expect(address).toBeFocused();
 });
+
+test("tab icons are drawn by Cave, so no one else learns which sites are open", async ({ page }) => {
+  const outside: string[] = [];
+  page.on("request", (request) => { if (!["127.0.0.1", "localhost"].includes(new URL(request.url()).hostname)) outside.push(request.url()); });
+  const { openTabs, showing } = await openBrowser(page, [{ id: "one", url: "https://www.garden.test/" }, { id: "two", url: "http://192.168.0.9:8080/" }]);
+  await expect(showing("Title of /")).toBeVisible();
+  await openTabs();
+  await page.waitForTimeout(500);
+  expect(outside.filter((url) => /favicon|garden|192\.168/.test(url))).toEqual([]);
+  const icons = page.getByRole("tablist", { name: "Open tabs" }).locator(".browser-tab-icon");
+  await expect(icons.first()).toHaveText("G");
+  await expect(icons.last().locator("svg"), "a number says nothing, so it gets a globe").toBeVisible();
+});

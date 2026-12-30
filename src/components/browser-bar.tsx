@@ -7,8 +7,13 @@ import { OverflowMenu } from "@/components/ui/overflow-menu";
 import { PopoverItem } from "@/components/ui/popover";
 import { Icon } from "@/lib/icon";
 import { platformizeHint, useKeySymbols } from "@/lib/platform-keys";
-import { TabFavicon } from "./browser-tab-favicon";
 import { browserHost, browserTabTitle, normalizeBrowserUrl, type BrowserTab } from "./browser-tab-state";
+
+/** The site's first letter. Fetching a real icon would tell someone else which sites are open. */
+function TabIcon({ url }: { url: string }) {
+  const letter = browserHost(url).replace(/^www\./, "").match(/^\p{L}/u)?.[0];
+  return <span className="browser-tab-icon" aria-hidden>{letter ? letter.toUpperCase() : <Icon name="ph:globe" width={12} />}</span>;
+}
 
 export type BrowserBarHandle = { focusAddress: (showTabs: boolean) => void };
 
@@ -178,7 +183,7 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
                 <div className="browser-site" data-active={isActive} data-tab-id={tab.id} key={tab.id}>
                   <Button variant="ghost" role="tab" data-tab-id={tab.id} aria-label={title} aria-selected={isActive} tabIndex={reachable ? 0 : -1} title={tab.url}
                     onClick={() => { close(); onChosen(); onSelectTab(tab.id); }}>
-                    <TabFavicon url={tab.url} title={title} size={16} />
+                    <TabIcon url={tab.url} />
                     <span className="browser-site-title">{title}</span>
                     {tab.url && <span className="browser-site-host" aria-hidden>{browserHost(tab.url)}</span>}
                   </Button>
