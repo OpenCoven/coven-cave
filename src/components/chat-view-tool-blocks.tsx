@@ -424,7 +424,8 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   const outcome = (
     <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
       <Icon name={toolStatusIcon(tool.status)} width={12} aria-hidden />
-      {toolStatusLabel(tool.status)}
+      {/* Success is the quiet default: the tick shows it and the word is still read out (#7312). */}
+      <span className={tool.status === "ok" ? "sr-only" : undefined}>{toolStatusLabel(tool.status)}</span>
     </span>
   );
   // Codex-style inline edit card: a mutation tool (Edit/Write/MultiEdit/
