@@ -5,6 +5,7 @@ import {
   matchStuckCreatedRows,
   parseDaemonTime,
 } from "./stuck-created-sweep.ts";
+import { readChatSendRouteSource } from "../../app/api/chat/send/chat-send-source.ts";
 
 // --- parseDaemonTime: daemon emits nanosecond fractions Date.parse doesn't
 // guarantee — the parser truncates to milliseconds and never throws.
@@ -86,16 +87,7 @@ const OPTS = { cwd: CWD, prompt: "ping", sinceMs: Date.parse("2026-07-12T07:53:0
 // --- route wiring pins: the sweep must stay on the no-handshake failure path
 // of NEW chats only, and must never run for resumes, cancels, or ssh runtimes.
 {
-  const route = [
-    readFileSync(
-      new URL("../../app/api/chat/send/route.ts", import.meta.url),
-      "utf8",
-    ),
-    readFileSync(
-      new URL("../../app/api/chat/send/chat-send-post-turn.ts", import.meta.url),
-      "utf8",
-    ),
-  ].join("\n");
+  const route = readChatSendRouteSource();
   assert.match(
     route,
     /if \(!cancelledByUser && !body\.sessionId && !sessionId && !sshRuntime\) \{\s*const swept = await sweepStuckCreatedSessions\(\{/,
