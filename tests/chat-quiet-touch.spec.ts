@@ -50,6 +50,13 @@ test("the small controls around a reply take a full-size tap on a phone (#7312)"
   await expectFullTarget(main.locator(".cave-composer-input").first(), "Message box");
 });
 
+test("your own photo takes a full-size tap too (#7312)", async ({ page }) => {
+  await page.route("**/api/profile", (route) => route.fulfill({ json: { ok: true, profile: {}, avatar: { present: true, updatedAt: "2026-12-01T00:00:00.000Z" } } }));
+  await page.route("**/api/profile/avatar**", (route) => route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64"><rect width="64" height="64" fill="#888"/></svg>' }));
+  const main = await openQuietChat(page, { turns: [userTurn(), replyTurn("Done.")] });
+  await expectFullTarget(main.locator("button.cave-linear-turn-avatar--human").first(), "Your photo");
+});
+
 test("questions from a familiar take a full-size tap on a phone (#7312)", async ({ page }) => {
   const main = await openQuietChat(page, { turns: [userTurn(), replyTurn('Which way?\n<coven:approve kind="questions" id="a" prompt="Where should the rows be kept?" options="In memory|In a local file" />')] });
   await main.getByText("In memory", { exact: true }).click();

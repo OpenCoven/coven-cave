@@ -34,7 +34,7 @@ export function UserChatAvatar({ className, ariaLabel }: Props) {
         src={src}
         label={name}
         category="Profile"
-        triggerClassName={className}
+        triggerClassName={`ui-touch-reach ${className ?? ""}`.trim()}
         footerActions={
           <Button
             variant="secondary"

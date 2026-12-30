@@ -46,7 +46,7 @@
   .cave-linear-turn-avatar-btn { overflow: visible; }
   .cave-linear-turn-avatar-btn > * { border-radius: inherit; overflow: hidden; }
   /* The turn clips at its own left edge, so both pictures reach to the right. */
-  :is(.cave-linear-turn-avatar-btn, .cave-user-chat-avatar)::after {
+  :is(.cave-linear-turn-avatar-btn, .cave-user-chat-avatar, .cave-linear-turn-avatar--human)::after {
     inset-inline-start: 0;
     translate: 0 -50%;
   }

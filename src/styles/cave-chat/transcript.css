@@ -160,7 +160,7 @@
 
 /* The photo keeps its own round crop, so on touch the button can reach past it. */
 @media (pointer: coarse) {
-  .cave-user-chat-avatar { overflow: visible; }
+  :is(.cave-user-chat-avatar, .cave-linear-turn-avatar--human) { overflow: visible; }
 }
 
 .cave-user-chat-avatar__image {
