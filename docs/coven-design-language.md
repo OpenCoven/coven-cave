@@ -414,10 +414,15 @@ phones; a new Chat state adds a spec there.
 
 - **Say each state once.** One place shows that a familiar is working, with one
   Stop. One place shows that a reply failed, with one Retry.
-- **Success is quiet.** A finished chat, reply or tool call has no badge. The
-  word stays for screen readers. Running, failed and waiting are shown.
+- **Success is quiet.** A finished chat or tool call has no badge, and the word
+  stays for screen readers. A reply says how long it took, once. Running, failed
+  and waiting are shown.
 - **Neighbouring tool calls share one surface**, with a hairline between them.
   Each keeps its own row, so nothing moves when the next one arrives.
+- **Cards share one surface.** Tool calls, tables, files, questions, saved
+  results and Run details use `--bg-raised`, a hairline and `--radius-card`.
+- **Name only what was recorded.** A tool call names the familiar its reply
+  recorded and the time Cave saw it start, or leaves them out.
 - **An open card is one surface.** Its parts are separated by space and a
   hairline, not by boxes inside the card.
 - **No choice, no control.** A switch with one option, or a filter with nothing
