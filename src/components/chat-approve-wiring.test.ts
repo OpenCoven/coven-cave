@@ -1,15 +1,11 @@
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = [
-  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
-].join("\n");
+const source = readChatViewSource();
 const start = source.indexOf("async function sendApprovalAnswers(");
-const end = source.indexOf("const transcriptHandlersRef =", start);
+const end = source.indexOf("const onComposerKey =", start);
 const submit = source.slice(start, end);
 
 test("approval answers use the real send boundary with their own parent and no draft data", () => {
