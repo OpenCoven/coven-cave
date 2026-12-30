@@ -258,49 +258,6 @@ pub(super) fn preferred_main_webview<R: Runtime>(app: &AppHandle<R>) -> Option<W
 #[cfg(test)]
 mod tests {
     use super::*;
-    use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
-    use tauri::{
-        webview::WebviewBuilder, LogicalPosition, LogicalSize, WebviewUrl,
-        WebviewWindowBuilder,
-    };
-
-    /// A main window as Cave creates it, with one Browser tab open inside it.
-    fn app_with_browser_tab_open() -> tauri::App<MockRuntime> {
-        let app = mock_builder()
-            .manage(MainWindowRegistry::default())
-            .build(mock_context(noop_assets()))
-            .expect("mock app");
-        WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
-            .build()
-            .expect("main window");
-        app.state::<MainWindowRegistry>()
-            .register("main")
-            .expect("register primary");
-        app.get_window("main")
-            .expect("main window")
-            .add_child(
-                WebviewBuilder::new("cave-browser-window-main--main-tab-1", WebviewUrl::default()),
-                LogicalPosition::new(0.0, 0.0),
-                LogicalSize::new(100.0, 100.0),
-            )
-            .expect("browser tab");
-        app
-    }
-
-    #[test]
-    fn an_open_browser_tab_does_not_hide_its_main_window() {
-        let app = app_with_browser_tab_open();
-        let labels = main_webviews(app.handle())
-            .iter()
-            .map(|webview| webview.label().to_string())
-            .collect::<Vec<_>>();
-        assert_eq!(labels, ["main"], "Cave's own view is found, and the page is not");
-        assert_eq!(
-            preferred_main_webview(app.handle()).map(|webview| webview.label().to_string()),
-            Some("main".to_string()),
-            "the tray and recovery still have a window to use"
-        );
-    }
 
     #[test]
     fn main_window_labels_are_narrow_and_explicit() {
@@ -398,5 +355,54 @@ mod tests {
         registry.remove("main-2");
         assert!(!registry.is_registered("main"));
         assert!(!registry.is_registered("main-2"));
+    }
+}
+
+/// Needs Tauri's mock runtime, which Windows test programs cannot load.
+#[cfg(all(test, not(target_os = "windows")))]
+mod browser_tab_tests {
+    use super::*;
+    use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
+    use tauri::{
+        webview::WebviewBuilder, LogicalPosition, LogicalSize, WebviewUrl,
+        WebviewWindowBuilder,
+    };
+
+    /// A main window as Cave creates it, with one Browser tab open inside it.
+    fn app_with_browser_tab_open() -> tauri::App<MockRuntime> {
+        let app = mock_builder()
+            .manage(MainWindowRegistry::default())
+            .build(mock_context(noop_assets()))
+            .expect("mock app");
+        WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+            .build()
+            .expect("main window");
+        app.state::<MainWindowRegistry>()
+            .register("main")
+            .expect("register primary");
+        app.get_window("main")
+            .expect("main window")
+            .add_child(
+                WebviewBuilder::new("cave-browser-window-main--main-tab-1", WebviewUrl::default()),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(100.0, 100.0),
+            )
+            .expect("browser tab");
+        app
+    }
+
+    #[test]
+    fn an_open_browser_tab_does_not_hide_its_main_window() {
+        let app = app_with_browser_tab_open();
+        let labels = main_webviews(app.handle())
+            .iter()
+            .map(|webview| webview.label().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(labels, ["main"], "Cave's own view is found, and the page is not");
+        assert_eq!(
+            preferred_main_webview(app.handle()).map(|webview| webview.label().to_string()),
+            Some("main".to_string()),
+            "the tray and recovery still have a window to use"
+        );
     }
 }
