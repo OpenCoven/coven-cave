@@ -33,6 +33,7 @@ const SRC = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
  */
 const RAW_INTERVAL_ALLOWLIST = new Map([
   ["components/calendar-view-primitives.tsx", "wall-clock minute ticker for the now-line; no network"],
+  ["components/sidebar-coven-strip.tsx", "wall-clock minute ticker so the now card's age (\"12m\") stays honest; it only re-reads Date.now(), issues no request, and runs only while something needs you"],
   ["components/role-surfaces/x-comms-surface.tsx", "two local tickers, no network: a 60s clock so the room's slot labels and countdowns age honestly, and the 8s undo countdown on the toast — the same shape calendar-view-primitives.tsx carries above. The room issues no requests at all; its drafts are demo fixtures held in component state"],
   ["components/update-available.tsx", "6-hour recheck cadence; a hidden-tab skip would defer updates for days"],
   ["components/familiar-x-section.tsx", "attempt-scoped X OAuth completion poll; the user is necessarily in ANOTHER window authorizing, so this is the one poll that must keep running while our tab is hidden — it is bounded by the attempt deadline and cancelled on unmount"],
