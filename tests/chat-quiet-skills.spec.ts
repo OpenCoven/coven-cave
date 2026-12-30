@@ -70,7 +70,7 @@ test("a list that couldn't load says so, and nothing made up is offered (#7312)"
   await page.route("**/api/skills/local", (route) => answers
     ? route.fulfill({ json: { ok: true, skills: [{ id: "tidy", name: "Tidy" }] } })
     : route.fulfill({ status: 500, json: { ok: false } }));
-  await page.route("**/api/skills/directory", (route) => route.fulfill({ json: { ok: true, source: "fallback", reason: "Using bundled fallback directory fixture.", fetchedAt: "", entries: [entry("skill-scanner", { source: "fallback" })] } }));
+  await page.route("**/api/skills/directory", (route) => route.fulfill({ json: { ok: true, source: "unavailable", reason: "Directory source unavailable.", fetchedAt: "", entries: [] } }));
   await openQuietChat(page);
   await skillsMenu(page);
   await expect(page.getByText("Your skills couldn’t be loaded.")).toBeVisible();
@@ -82,5 +82,5 @@ test("a list that couldn't load says so, and nothing made up is offered (#7312)"
   await page.getByRole("menuitem", { name: "Find a skill…" }).click();
   const dialog = page.getByRole("dialog", { name: "Find a skill" });
   await expect(dialog.getByText(/The skill directory didn’t answer/)).toBeVisible();
-  await expect(dialog.getByText("skill-scanner")).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: /^Add/ })).toHaveCount(0);
 });

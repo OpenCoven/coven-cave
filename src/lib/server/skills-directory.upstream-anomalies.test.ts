@@ -2,8 +2,8 @@
 // anomaly (#6359).
 //
 // Three fetches, two registry entries. The directory listing and the search
-// endpoint (www.skills.sh, `skills-directory`) degrade to the bundled
-// fallback fixture and never throw; the SKILL.md preview
+// endpoint (www.skills.sh, `skills-directory`) degrade to an empty listing
+// marked unavailable and never throw; the SKILL.md preview
 // (raw.githubusercontent.com, `github-raw`) degrades to null. Each has a
 // ten-minute cache, stepped past between matrix calls; the explicit tests at
 // the end require failures to stay retryable without waiting for the TTL.
@@ -67,14 +67,13 @@ const liveDirectory = (outcome: MatrixOutcome) => {
   assert.equal(listing.entries[0].owner, "vercel-labs");
 };
 
-/** The directory could not be read: the bundled fixture answers, marked as such, and never throws. */
-const bundledFallback = (outcome: MatrixOutcome) => {
+/** The directory could not be read: the answer says so and lists nothing, so no made-up skill can be shown or installed (#7312). */
+const directoryUnavailable = (outcome: MatrixOutcome) => {
   const listing = outcome.body as Listing;
   assert.equal(listing.ok, true, "a directory outage is still an ok listing");
-  assert.equal(listing.source, "fallback");
-  assert.match(listing.reason ?? "", /fallback directory fixture|Directory source unavailable/);
-  assert.equal(listing.entries.some((entry) => entry.owner === "vercel-labs"), false, "no live entry leaks into the fallback answer");
-  assert.ok(listing.entries.every((entry) => entry.source === "registry"), "fallback entries carry the fixture's registry source");
+  assert.equal(listing.source, "unavailable");
+  assert.equal(listing.reason, "Directory source unavailable.");
+  assert.deepEqual(listing.entries, []);
 };
 
 test("listSkillDirectoryEntries() (directory HTML) across upstream anomalies", async (t) => {
@@ -84,7 +83,7 @@ test("listSkillDirectoryEntries() (directory HTML) across upstream anomalies", a
     beforeEach: stepPastCache,
     invoke: () => listSkillDirectoryEntries(),
     healthy: liveDirectory,
-    degraded: { default: bundledFallback },
+    degraded: { default: directoryUnavailable },
   });
 });
 
@@ -101,7 +100,7 @@ test("listSkillDirectoryEntries(query) (search JSON) across upstream anomalies",
       const call = harness.calls("skills-directory").at(-1);
       assert.equal(new URL(call!.url).searchParams.get("q"), "find");
     },
-    degraded: { default: bundledFallback },
+    degraded: { default: directoryUnavailable },
   });
 });
 
@@ -145,7 +144,7 @@ test("a directory failure is not cached: the first listing after skills.sh heals
   stepPastCache();
   harness.inject("skills-directory", { kind: "http", status: 503 });
   harness.reset();
-  bundledFallback(await outcomeOf(listSkillDirectoryEntries()));
+  directoryUnavailable(await outcomeOf(listSkillDirectoryEntries()));
   // upstreamFetch retries a failed read once before the route sees it.
   assert.equal(harness.calls("skills-directory").length, 2);
 
@@ -181,7 +180,7 @@ test("a search failure is not cached either", async () => {
   stepPastCache();
   harness.inject("skills-directory", { kind: "network" });
   harness.reset();
-  bundledFallback(await outcomeOf(listSkillDirectoryEntries("find")));
+  directoryUnavailable(await outcomeOf(listSkillDirectoryEntries("find")));
   harness.heal("skills-directory");
   harness.reset();
   assert.equal((await listSkillDirectoryEntries("find")).source, "live");
@@ -191,7 +190,7 @@ test("a search failure is not cached either", async () => {
 test("a drifted search parse is not cached and heals without a clock step", async () => {
   stepPastCache();
   harness.inject("skills-directory", { kind: "schema-drift" });
-  bundledFallback(await outcomeOf(listSkillDirectoryEntries("frontend")));
+  directoryUnavailable(await outcomeOf(listSkillDirectoryEntries("frontend")));
   harness.heal("skills-directory");
   harness.reset();
   assert.equal((await listSkillDirectoryEntries("frontend")).source, "live");
@@ -225,7 +224,7 @@ test("every failed search and preview heals without resetting route caches or ad
     stepPastCache();
     harness.inject("skills-directory", anomaly);
     harness.inject("github-raw", anomaly);
-    bundledFallback(await outcomeOf(listSkillDirectoryEntries("find")));
+    directoryUnavailable(await outcomeOf(listSkillDirectoryEntries("find")));
     noPreview(await outcomeOf(readRemoteSkillMarkdown(previewEntry)));
     harness.heal();
     harness.reset();

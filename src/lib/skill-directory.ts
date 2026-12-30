@@ -31,7 +31,7 @@ export type SkillBrowserEntry = {
   hotScore?: number;
   registryUrl?: string;
   sourceUrl?: string;
-  source?: "registry" | "local" | "daemon" | "fallback";
+  source?: "registry" | "local" | "daemon";
   local?: {
     installed: boolean;
     path?: string;

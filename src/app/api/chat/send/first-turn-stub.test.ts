@@ -5,12 +5,10 @@
 // hold the route wiring for both harness paths (coven-run and OpenClaw).
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 

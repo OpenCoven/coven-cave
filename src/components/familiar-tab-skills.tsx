@@ -270,15 +270,18 @@ function SkillRow({ row, onOpen }: { row: FamiliarSkillRow; onOpen: (row: Famili
 function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
   const [entries, setEntries] = useState<DirectoryEntry[] | null>(null);
   const [loadState, setLoadState] = useState<"loading" | "done" | "error">("loading");
+  const [attempt, setAttempt] = useState(0);
   const [installState, setInstallState] = useState<Record<string, "busy" | "done" | "error">>({});
 
   useEffect(() => {
     let cancelled = false;
     fetch("/api/skills/directory")
       .then((res) => res.json())
-      .then((json: { ok?: boolean; entries?: DirectoryEntry[] }) => {
+      .then((json: { ok?: boolean; source?: string; entries?: DirectoryEntry[] }) => {
         if (cancelled) return;
-        if (json?.ok && Array.isArray(json.entries)) {
+        // "unavailable" lists only installed skills, so an empty result there
+        // says nothing about what the directory offers (#7312).
+        if (json?.ok && json.source !== "unavailable" && Array.isArray(json.entries)) {
           // Real marketplace entries only; recommending already-installed
           // skills would be noise.
           setEntries(json.entries.filter((e) => !e.installed).slice(0, 6));
@@ -293,7 +296,7 @@ function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
     return () => {
       cancelled = true;
     };
-  }, []);
+  }, [attempt]);
 
   const install = useCallback((entry: DirectoryEntry) => {
     setInstallState((s) => ({ ...s, [entry.id]: "busy" }));
@@ -350,9 +353,12 @@ function FamiliarEmptyTeachState({ familiarName }: { familiarName: string }) {
         {loadState === "loading" ? (
           <p className="familiar-skills__muted-line">Loading marketplace recommendations…</p>
         ) : loadState === "error" ? (
-          <p className="familiar-skills__muted-line">
-            Couldn't reach the marketplace directory. Browse the marketplace instead.
-          </p>
+          <div className="familiar-skills__muted-line flex flex-wrap items-center gap-1">
+            <span role="status">Couldn't reach the marketplace directory. Check your connection, then try again.</span>
+            <Button variant="ghost" size="xs" leadingIcon="ph:arrow-clockwise" onClick={() => { setLoadState("loading"); setAttempt((n) => n + 1); }}>
+              Try again
+            </Button>
+          </div>
         ) : entries && entries.length === 0 ? (
           <p className="familiar-skills__muted-line">
             No uninstalled skills in the directory right now.

@@ -48,10 +48,8 @@ export function SkillDialog({ onClose, onUse }: { onClose: () => void; onUse: (s
         .then(async (response) => {
           const body = (await response.json()) as SkillDirectoryListResponse;
           if (!response.ok || !body.ok || !Array.isArray(body.entries)) throw new Error("unreadable");
-          // Without the directory the route lists bundled samples. They can't
-          // be added, so only what is really on this computer is shown.
-          const directory = body.source !== "fallback";
-          setFound({ query: asked, directory, entries: body.entries.filter((entry) => entry.installed || (directory && publisher(entry))) });
+          // Without the directory, the route lists only this computer's skills.
+          setFound({ query: asked, directory: body.source !== "unavailable", entries: body.entries.filter((entry) => entry.installed || publisher(entry)) });
           setLimit(PAGE);
         })
         .catch(() => { if (!stop.signal.aborted) setFound({ query: asked, failed: true }); });
