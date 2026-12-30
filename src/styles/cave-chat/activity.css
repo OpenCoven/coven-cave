@@ -424,8 +424,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 }
 
 /* A call's outcome. Live states and failures carry a tint; a finished,
-   successful call is static metadata and reads as muted text (§8: a badge
-   means live state). The label is always a word, never only a colour. */
+   successful call is a muted tick (§8: a badge means live state), and its
+   word stays for screen readers. Every other state shows its word. */
 .cave-tool-status {
   display: inline-flex;
   align-items: center;
@@ -541,6 +541,18 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 
 .cave-tool-block[data-expanded="true"] {
   padding-bottom: var(--space-2);
+}
+
+/* Calls made one after another share one surface, a hairline between each. */
+[data-joins-above] > .cave-tool-block {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+[data-joins-below] > .cave-tool-block {
+  border-block-end-width: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .cave-work-line .cave-tool-block {
