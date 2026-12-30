@@ -506,6 +506,7 @@
   }
 }
 
+.cave-mobile-offline,
 .cave-mobile-header-identity,
 .cave-mobile-header-task,
 .cave-mobile-action-strip,
@@ -613,35 +614,22 @@
     margin: -8px -6px -8px -4px;
   }
 
-  .cave-mobile-daemon-pill {
-    display: inline-flex;
-    min-height: 28px;
-    max-width: 76px;
-    flex: 0 0 auto;
+  .cave-mobile-offline {
+    display: flex;
+    min-width: 0;
     align-items: center;
-    gap: 5px;
-    border-radius: var(--radius-pill);
-    padding: 0 9px;
-    font-size: var(--text-2xs);
-    font-weight: 650;
-    white-space: nowrap;
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
   }
 
-  .cave-mobile-daemon-pill > span {
-    width: 6px;
-    height: 6px;
-    border-radius: var(--radius-pill);
-    background: currentColor;
+  .cave-mobile-offline__text {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
-  .cave-mobile-daemon-pill--ready {
-    background: color-mix(in oklch, var(--color-success) 14%, transparent);
-    color: var(--color-success);
-  }
-
-  .cave-mobile-daemon-pill--offline {
-    background: color-mix(in oklch, var(--color-danger) 16%, transparent);
-    color: var(--color-danger);
+  .cave-mobile-offline .cave-chat-meta-setup {
+    min-height: var(--touch-target);
   }
 
   /* Linked-task chip — full-width row directly under the identity line, so the

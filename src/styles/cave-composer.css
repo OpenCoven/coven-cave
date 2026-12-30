@@ -444,17 +444,22 @@
   margin: 0 auto;
 }
 
-.cave-mobile-context-trigger {
+/* Named through its header so it wins over the shared disclosure button. */
+.cave-mobile-context > .ui-disclosure__header > .cave-mobile-context-trigger {
   display: grid;
+  width: var(--touch-target);
   min-width: var(--touch-target);
   min-height: var(--touch-target);
   place-items: center;
-  border: 1px solid var(--border-hairline);
+  padding: 0;
+  border: 0;
   border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-panel) 48%, transparent);
+  background: transparent;
   color: var(--text-secondary);
-  list-style: none;
 }
+
+/* The icon and its name are enough; the button's state is announced. */
+.cave-mobile-context-trigger > .ui-disclosure__action { display: none; }
 
 .cave-mobile-context .ui-disclosure__body { display: contents; }
 .cave-mobile-context .ui-disclosure__body[hidden] { display: none; }
