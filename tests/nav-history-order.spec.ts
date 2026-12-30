@@ -146,17 +146,17 @@ test.describe("what Back means on each page", () => {
     await open(page);
     await go(page, "familiar");
     await expectTab(page, "Identity");
-    await familiarTab(page, "MCP").click();
-    await expectTab(page, "MCP");
+    await familiarTab(page, "Connectors").click();
+    await expectTab(page, "Connectors");
     await go(page, "board");
     await expectPage(page, "Tasks");
 
     await back(page).click();
-    await expectTab(page, "MCP");
+    await expectTab(page, "Connectors");
     await back(page).click();
     await expectTab(page, "Identity");
     await forward(page).click();
-    await expectTab(page, "MCP");
+    await expectTab(page, "Connectors");
     await forward(page).click();
     await expectPage(page, "Tasks");
   });

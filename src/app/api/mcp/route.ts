@@ -1,7 +1,7 @@
 /**
  * /api/mcp
  *
- * Lists the MCP servers available to attach to a workflow, read from the
+ * Lists the MCP servers a person can connect or attach to a workflow, read from the
  * marketplace registry (`marketplace/exports/mcp/mcp.json`). Each entry is the
  * server's id plus its transport and target (command or url) for display in the
  * attach picker. `withdrawn` names the servers the Marketplace no longer offers
@@ -16,6 +16,8 @@ import path from "node:path";
 import { loadConfig } from "@/lib/cave-config";
 import type { LaunchChange, MarketplaceJsonPlugin, PluginManifest } from "@/lib/marketplace-catalog";
 import { launchChanges } from "@/lib/server/marketplace-launch-change";
+import type { McpServerSpec } from "@/lib/mcp-connect";
+import { catalogServers, type McpServerNeed } from "@/lib/server/mcp-catalog";
 import { marketplacePayloadCacheRoot } from "@/lib/server/marketplace-payload";
 
 export const dynamic = "force-dynamic";
@@ -26,6 +28,12 @@ export type McpServerInfo = {
   transport: "stdio" | "http" | string;
   /** The command (stdio) or url (http), for a one-line subtitle. */
   target?: string;
+  /** The shown name. */
+  title?: string;
+  /** The entry as listed, with `${NAME}` where a value goes. */
+  spec?: McpServerSpec;
+  /** The values a person supplies before it can run. */
+  needs?: McpServerNeed[];
   /** Set when the plugin that provides this server was installed at a version
    *  that launched differently. Copying the config again records `to`. */
   launchChange?: LaunchChange & { plugin: string };
@@ -97,7 +105,11 @@ export async function GET() {
       return { id, transport, target };
     })
     .sort((a, b) => a.id.localeCompare(b.id));
-  const changed = await changedServers();
+  const [changed, catalog] = await Promise.all([changedServers(), catalogServers()]);
+  for (const server of out) {
+    const listed = catalog.get(server.id);
+    if (listed) Object.assign(server, { title: listed.title, spec: listed.spec, needs: listed.needs });
+  }
   for (const server of out) if (changed[server.id]) server.launchChange = changed[server.id];
   return NextResponse.json({ ok: true, servers: out, withdrawn: await withdrawnServers() });
 }

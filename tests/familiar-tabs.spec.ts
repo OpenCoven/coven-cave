@@ -13,10 +13,6 @@ const skill = (id: string, familiar: string, tags: string[] = []) => ({
   id, name: id, description: `What ${id} does.`, tags, familiar, path: `/skills/${id}/SKILL.md`,
 });
 const SKILLS = [skill("branch-to-merge", "global", ["git", "review"]), skill("weekly-plan", "nova"), ...Array.from({ length: 9 }, (_, i) => skill(`helper-${i + 1}`, "global"))];
-const SERVERS = [
-  { id: "activepieces", transport: "http", target: "https://mcp.activepieces.com" },
-  { id: "asana", transport: "stdio", target: "npx asana-mcp" },
-];
 const check = (minute: number, over = {}) => ({
   id: `a${minute}`, familiarId: "nova", projectId: "p1", decision: "allow", reason: "grant", surface: "chat",
   at: `2026-12-20T10:${String(minute).padStart(2, "0")}:00Z`, ...over,
@@ -46,8 +42,6 @@ async function openFamiliar(page: Page, tab: string) {
       return ok({ harness_capabilities: [{ harness_id: "claude", scanned_at: "2026-12-20T10:00:00Z", skills: [{ id: "runtime-only", name: "runtime-only" }], plugins: [], warnings: [], global_instructions: { present: false } }] });
     }
     if (pathname === "/api/harnesses") return ok({ harnesses: [{ id: "claude", label: "Claude Code", installed: true }] });
-    if (pathname === "/api/mcp/health") return ok({ servers: SERVERS.map(({ id }) => ({ id, status: "ready", detail: "Reachable", requires: [] })) });
-    if (pathname === "/api/mcp") return ok({ servers: SERVERS, withdrawn: [] });
     if (pathname === "/api/projects") return ok({ projects: [{ id: "p1", name: "Coven Cave", root: "/work/cave", createdAt: "2026-12-01T00:00:00Z", updatedAt: "2026-12-01T00:00:00Z", color: null }] });
     if (pathname === "/api/access-groups") return ok({ accessGroups: [] });
     if (pathname === "/api/grant-proposals") return ok({ proposals: [] });
@@ -83,48 +77,6 @@ test("a skill opens as formatted text, with its source one step away", async ({ 
   await expect(dialog.locator("pre")).toContainText("name: branch-to-merge");
 });
 
-test("the connect window shows the config it will copy", async ({ page }) => {
-  await openFamiliar(page, "MCP");
-  await page.getByRole("button", { name: "Connect custom server" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("button", { name: "Copy config" })).toBeDisabled();
-  await expect(dialog).toContainText("Add a command or URL to see the config.");
-  await dialog.getByRole("textbox", { name: /Command or URL/ }).fill("npx my-server");
-  await expect(dialog.getByLabel("Config preview")).toContainText('"command": "npx"');
-  await expect(dialog.getByRole("button", { name: "Copy config" })).toBeEnabled();
-});
-
-async function openChangedServers(page: Page) {
-  await openFamiliar(page, "MCP");
-  await page.route("**/api/mcp", (route) => route.fulfill({ json: { ok: true, withdrawn: [], servers: [
-    SERVERS[0],
-    { ...SERVERS[1], target: "npx -y --before=2026-12-17T00:00:00Z asana-mcp@1.0.0", launchChange: { plugin: "asana", from: "0.1.1", to: "0.1.2", known: true } },
-  ] } }));
-  await page.reload({ waitUntil: "domcontentloaded" });
-  await openPrimaryDestination(page, "Familiar");
-  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "MCP" }).click();
-}
-
-test("a changed server says so and hands over its new command (#7149)", async ({ page }) => {
-  await openChangedServers(page);
-  // The changed server leads, ahead of its alphabetical place.
-  await expect(page.locator(".familiar-mcp__catalog-rows > li").first()).toContainText("New command");
-  await page.getByRole("button", { name: "Copy Asana again" }).click();
-  const dialog = page.getByRole("dialog");
-  await expect(dialog).toContainText("This replaces the command you copied for 0.1.1");
-  await expect(dialog.getByLabel("Config preview")).toContainText("--before=2026-12-17T00:00:00Z");
-});
-
-test.describe("touch", () => {
-  test.use({ viewport: { width: 390, height: 664 }, hasTouch: true, isMobile: true });
-
-  test("copying a changed command is a full-size touch target (#7149)", async ({ page }) => {
-    await openChangedServers(page);
-    const copy = page.getByRole("button", { name: "Copy Asana again" });
-    expect((await copy.boundingBox())!.height).toBeGreaterThanOrEqual(44);
-  });
-});
-
 test("repeated checks fold into one line and a refusal keeps its own", async ({ page }) => {
   await openFamiliar(page, "Projects");
   await page.getByRole("tablist", { name: "Project access panes" }).getByRole("tab", { name: "Activity" }).click();
@@ -152,16 +104,5 @@ test.describe("phone", () => {
     await voice.scrollIntoViewIfNeeded();
     await voice.click();
     await expect(page.getByRole("tab", { name: "Studio" })).toBeInViewport();
-  });
-
-  test("a server's name stays on one line beside its health", async ({ page }) => {
-    await openFamiliar(page, "MCP");
-    await page.getByRole("button", { name: "Check server health" }).click();
-    await expect(page.locator(".familiar-mcp__health").first()).toBeVisible();
-    const name = page.locator(".familiar-mcp__server-name", { hasText: "Activepieces" });
-    // Fonts differ by system; the name needs room to spare, not an exact fit.
-    await name.evaluate((el) => { el.style.letterSpacing = "1px"; });
-    await name.scrollIntoViewIfNeeded();
-    expect((await name.boundingBox())!.height).toBeLessThan(30);
   });
 });

@@ -205,7 +205,7 @@ export function ComposerActionsMenu({
               ),
             }}
             skills={skills}
-            connectors
+            connectors={contextProps.runtime ? { harnessId: contextProps.runtime } : undefined}
             legacy={{
               dictation: improve.dictation,
               promptSnippets: improve.promptSnippets,

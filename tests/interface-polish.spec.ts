@@ -77,7 +77,7 @@ test("the familiar header keeps its text and menus readable", async ({ page }) =
   // Identity says it in full in About; the header carries it on the other tabs.
   await expect(page.getByRole("region", { name: "About" }).getByText(FAMILIAR.description)).toBeVisible({ timeout: 45_000 });
   await expect(hero.getByText(FAMILIAR.description)).toHaveCount(0);
-  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "MCP" }).click();
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: "Connectors" }).click();
   const description = hero.getByText(FAMILIAR.description);
   await expect(description).toBeVisible();
   // Squeezed beside the buttons on a phone, this was about 50px wide.

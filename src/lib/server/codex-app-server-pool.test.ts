@@ -195,6 +195,22 @@ rl.on("close", () => process.exit(0));
     assert.equal(crashOut.receivedAnyOutput, false);
     assert.equal(workerB.isClosed, true);
 
+    // Changed Codex settings end an idle worker now, and a busy one only after
+    // its reply (#7172).
+    const spawn = () => pool.spawnWorker({ command: process.execPath, fixedArgs: [mockServer], configArgs: [], cwd: dir, env: process.env, policyKey: policy1 });
+    const quiet = { onSession: () => {}, onTextDelta: () => {}, onReasoning: () => {}, onToolStart: () => {}, onToolEnd: () => {}, onUsage: () => {}, onFailure: () => {}, onStderr: () => {} };
+    const idle = spawn();
+    pool.park(idle, ["conv-idle"]);
+    const busy = spawn();
+    pool.retireAll();
+    await idle.waitForClose(2_000);
+    assert.equal(idle.isClosed, true);
+    assert.equal(busy.isClosed, false);
+    const finished = await busy.runTurn({ prompt: "still going", resumeThreadId: null, cwd: dir, model: null, effort: null, readOnly: false, grantDirs: [] }, quiet);
+    assert.equal(finished.completed, true, "the reply in progress is not cut off");
+    assert.equal(pool.park(busy, ["conv-busy"]), false, "it is not kept for the next message");
+    await busy.waitForClose(2_000);
+
     await pool.drainAll(2_000);
     assert.equal(pool.stats().total, 0);
   } finally {
