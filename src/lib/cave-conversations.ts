@@ -429,6 +429,21 @@ export function stripConversationStubTurn(
   return true;
 }
 
+/** The message a new one follows. A person's own branch names it. A Retry takes
+ *  a failed reply's place, but only while that reply is still the last thing in
+ *  the chat: anything sent since stays in view, and the Retry goes after it. */
+export function sendParentTurnId(
+  send: { parentTurnId?: string | null; retryOfTurnId?: string },
+  conv: Pick<ConversationFile, "turns" | "activeLeafId"> | null,
+): string | null {
+  if (send.parentTurnId !== undefined) return send.parentTurnId;
+  const last = conv?.activeLeafId ?? null;
+  if (!conv || !last || send.retryOfTurnId !== last) return last;
+  const failed = conv.turns.find((turn) => turn.id === last);
+  const asked = conv.turns.find((turn) => turn.id === failed?.parentId);
+  return failed?.role === "assistant" && failed.isError && asked?.role === "user" ? asked.parentId ?? null : last;
+}
+
 export async function deleteConversation(sessionId: string): Promise<boolean> {
   try {
     const file = pathFor(sessionId);

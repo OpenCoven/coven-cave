@@ -54,7 +54,7 @@ import { addableFamiliars } from "@/lib/coven-promotion";
 import { canDropFamiliar, listenForFamiliarDrag, type FamiliarDragDetail } from "@/lib/familiar-drag";
 import { type TurnRefusal } from "@/lib/chat-refusal";
 import { buildReachNote, COVEN_UPDATE_SETTINGS_HREF, type AccessGrantTarget, modeRuledOutBy, planReadyFromTools, type AccessRefusalCode } from "@/lib/chat-access-escape";
-import { readLiveChatGeneration, type LiveChatGenerationMetadata, type Turn } from "@/lib/chat-turn-state";
+import { failedReplyId, readLiveChatGeneration, type LiveChatGenerationMetadata, type Turn } from "@/lib/chat-turn-state";
 import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
 import { groupTranscriptTurns } from "@/lib/chat-transcript-groups";
 import { type ChatHistoryState } from "@/lib/chat/history-load";
@@ -1518,6 +1518,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const continuingRef = useRef(false);
   const switchingHarnessRef = useRef(false);
 
+  const failedTurnId = failedReplyId(activePath, debugError?.turnId, lastFailedSend?.text);
+  // The reply whose Retry is on the card above the message box instead.
+  const cardRetryTurnId = error !== null && cardHasRetry && failedTurnId ? failedTurnId : null;
+
   function getRecoveryActions() {
     return createChatRecoveryActions({
       familiar,
@@ -1528,7 +1532,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       scopedDraftKey,
       composerHostValue,
       lastFailedSend,
-      failedTurnId: debugError?.turnId,
+      failedTurnId,
       grantableProject,
       grantUndo,
       accessActionBusy,
@@ -2132,7 +2136,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       turns={turns}
       turnsRef={turnsRef}
       activePath={activePath}
-      activeLeafId={activeLeafId}
       activePendingTurn={activePendingTurn}
       lastSettledAssistantTurn={lastSettledAssistantTurn}
       historyState={historyState}
@@ -2644,7 +2647,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onPage={pageTranscript}
             familiar={familiar}
             busy={busy}
-            cardRetryTurnId={error !== null && cardHasRetry ? debugError?.turnId ?? null : null}
+            cardRetryTurnId={cardRetryTurnId}
             readOnly={offlineReadOnly}
             saved={sessionId !== null}
             foundTurnId={foundTurnId}

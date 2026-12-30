@@ -6,6 +6,7 @@ import {
   type ChatTurn,
   loadConversation,
   saveConversation,
+  sendParentTurnId,
   stripConversationStubTurn,
   withConversationLock,
 } from "@/lib/cave-conversations";
@@ -536,8 +537,7 @@ export async function finalizeChatSendTurn(ctx: ChatSendPostTurnContext): Promis
         // (non-branch) send, fall back to the prior activeLeafId so the
         // conversation stays a linear chain identical to the pre-branching
         // behaviour. First turn of a new chat gets null (no parent).
-        const branchParentId =
-          body.parentTurnId !== undefined ? body.parentTurnId : existing?.activeLeafId ?? null;
+        const branchParentId = sendParentTurnId(body, existing);
         const userTurn: ChatTurn = {
           id: userTurnId,
           role: "user",

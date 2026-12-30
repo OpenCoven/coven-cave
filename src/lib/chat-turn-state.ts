@@ -98,6 +98,42 @@ export type Turn = {
   researchRunId?: string;
 };
 
+/** The failed reply a failure card is about. A transcript reload gives saved
+ *  replies new ids, so a card's reply that is gone is the last one, if that one
+ *  failed and answered the same message. */
+export function failedReplyId(turns: readonly Turn[], turnId: string | undefined, sentText = ""): string | undefined {
+  if (!turnId || turns.some((turn) => turn.id === turnId)) return turnId;
+  const last = turns.at(-1);
+  if (last?.role !== "assistant" || !last.error) return undefined;
+  const asked = turns.find((turn) => turn.id === last.parentId);
+  return asked?.role === "user" && asked.text.trim() === sentText.trim() ? last.id : undefined;
+}
+
+/** What a Retry replaces: where the failed attempt sat in the open chat, and the
+ *  saved reply for the server to replace. An attempt that was never saved leaves
+ *  the earlier saved one to replace. A reply that didn't fail stays. */
+export function failedAttempt(
+  turns: readonly Turn[],
+  replyId: string | undefined,
+  earlierSavedReplyId?: string,
+): { parentId: string | null; savedReplyId?: string } | undefined {
+  const reply = replyId ? turns.find((turn) => turn.id === replyId) : undefined;
+  const asked = reply?.parentId ? turns.find((turn) => turn.id === reply.parentId) : undefined;
+  if (!reply?.error || asked?.role !== "user") return undefined;
+  const savedReplyId = reply.persistedTurnId === null ? earlierSavedReplyId : reply.persistedTurnId ?? reply.id;
+  return { parentId: asked.parentId ?? null, ...(savedReplyId ? { savedReplyId } : {}) };
+}
+
+/** The parent to name when a message branches. The server saves the id it is
+ *  given, and one it doesn't have would hide every earlier message after a
+ *  reload. Without a name the server puts the message after its last one. */
+export function savedBranchParent(turns: readonly Turn[], parentTurnId: string | null | undefined): { parentTurnId?: string | null } {
+  if (parentTurnId === undefined) return {};
+  if (parentTurnId === null) return { parentTurnId };
+  const parent = turns.find((turn) => turn.id === parentTurnId || turn.persistedTurnId === parentTurnId);
+  return parent && parent.persistedTurnId !== null ? { parentTurnId: parent.persistedTurnId ?? parent.id } : {};
+}
+
 export type ConversationHistoryTurn = {
   id: string;
   attentionClearOperationId?: string;

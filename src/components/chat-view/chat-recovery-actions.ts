@@ -14,7 +14,7 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { invalidateConversation } from "@/lib/conversation-cache";
-import type { Turn } from "@/lib/chat-turn-state";
+import { failedAttempt, type Turn } from "@/lib/chat-turn-state";
 import { CONTINUE_STOPPED_REPLY } from "@/lib/chat-stopped-reply";
 import type { LocalCodexRefusalCode } from "@/lib/local-codex";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
@@ -218,14 +218,6 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
     };
   }
 
-  // A retry takes the failed attempt's place in the chat, as the reply's own
-  // Retry does. Without this the same message would be there twice (#7312).
-  function failedAttemptBranch(): Partial<ChatSendOptions> {
-    const reply = failedTurnId ? turnsRef.current.find((turn) => turn.id === failedTurnId) : undefined;
-    const asked = reply?.parentId ? turnsRef.current.find((turn) => turn.id === reply.parentId) : undefined;
-    return asked?.role === "user" ? { parentTurnId: asked.parentId ?? null } : {};
-  }
-
   function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
     if (!lastFailedSend || busy) return;
     setError(null);
@@ -238,7 +230,7 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
       lastFailedSend.text,
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
-      { ...failedAttemptBranch(), ...savedOptions, ...optionOverrides },
+      { ...savedOptions, retryOf: failedAttempt(turnsRef.current, failedTurnId, savedOptions?.retryOf?.savedReplyId), ...optionOverrides },
       controlOverrides
         ? { ...(lastFailedSend.controls ?? currentSendControls()), ...controlOverrides }
         : lastFailedSend.controls,

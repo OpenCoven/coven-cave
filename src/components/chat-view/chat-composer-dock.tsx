@@ -14,7 +14,7 @@ import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import type { ChatModelState } from "@/lib/chat-model-state";
 import { buildQuotedPrompt, type ReplyTarget } from "@/lib/chat-reply";
 import { sendSpeedControls } from "@/lib/chat-speed";
-import type { Turn } from "@/lib/chat-turn-state";
+import { savedBranchParent, type Turn } from "@/lib/chat-turn-state";
 import type { ChatHistoryState } from "@/lib/chat/history-load";
 import {
   COMMAND_CONTROL_DEFAULTS,
@@ -75,7 +75,6 @@ export interface ChatComposerDockProps {
   turns: Turn[];
   turnsRef: MutableRefObject<Turn[]>;
   activePath: Turn[];
-  activeLeafId: string;
   activePendingTurn: Turn | undefined;
   lastSettledAssistantTurn: Turn | undefined;
   historyState: ChatHistoryState;
@@ -244,7 +243,6 @@ export function ChatComposerDock({
   turns,
   turnsRef,
   activePath,
-  activeLeafId,
   activePendingTurn,
   lastSettledAssistantTurn,
   historyState,
@@ -1072,7 +1070,6 @@ export function ChatComposerDock({
                           if (isOmnigentHostOptionId(runtimeHost)) throw new Error("Choose a chat host before scheduling a reply.");
                           if (!input.trim() && !attachments.length) return null;
                           if (input.trim().startsWith("/")) throw new Error("Send commands directly. Only replies can be scheduled.");
-                          const parent = pendingBranchParent !== undefined ? pendingBranchParent : activeLeafId || null;
                           return {
                             familiarId: familiar.id, sessionId,
                             prompt: buildQuotedPrompt(replyTarget, input.trim()),
@@ -1086,7 +1083,9 @@ export function ChatComposerDock({
                                 ? { modelOverride: modelState.effectiveModel, modelOverrideScope: "next-message" as const } : {}),
                             mentionedFiles: mentionedFiles.filter(p => input.includes(`@${p}`)).slice(0, MAX_FILE_MENTIONS),
                             mentionedFilesRoot: mentionRoot ?? undefined,
-                            parentTurnId: parent === null ? null : turnsRef.current.find(turn => turn.id === parent)?.persistedTurnId ?? parent,
+                            // Only an edit names a parent. The last message now may not be
+                            // the last when this is sent, and what follows it would vanish.
+                            ...savedBranchParent(turnsRef.current, pendingBranchParent),
                           };
                         }}
                         onScheduled={(scheduled) => {

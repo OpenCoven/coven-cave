@@ -483,7 +483,7 @@ assert.match(
 );
 assert.match(
   source,
-  /cardRetryTurnId=\{error !== null && cardHasRetry \? debugError\?\.turnId \?\? null : null\}/,
+  /const cardRetryTurnId = error !== null && cardHasRetry && failedTurnId \? failedTurnId : null;/,
   "A card without a Retry leaves the reply its own (#7312)",
 );
 
