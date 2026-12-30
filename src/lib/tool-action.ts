@@ -259,8 +259,14 @@ function words(name: string): string {
 /** Cave has no approval receipt to show yet (#5765), so the card says that. */
 export const APPROVAL_NOT_SHOWN = "This card can’t show who approved this call, or confirm what it changed.";
 
-/** Which familiar made a call and when Cave first saw it (#7172). The time is
- *  left out when Cave has none: a saved call without a record never had one. */
+/** When a call was made. Some runtimes report a call only once it is over; the
+ *  time Cave first saw that is when it ended, so it isn't offered as this. */
+export function toolCalledAt(activity: Pick<ToolActivity, "firstObservedAt" | "terminalObservedAt"> | undefined): number | null {
+  return activity && activity.terminalObservedAt !== activity.firstObservedAt ? activity.firstObservedAt : null;
+}
+
+/** Which familiar made a call, and when (#7172). Either part is left out when
+ *  Cave didn't record it. */
 export function toolCalledBy(familiar: string | null, time: string | null): string | null {
   if (!familiar) return time ? `Called ${time}.` : null;
   return time ? `Called by ${familiar}, ${time}.` : `Called by ${familiar}.`;

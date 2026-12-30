@@ -17,13 +17,13 @@ import { Icon, type IconName } from "@/lib/icon";
 import { isRenderableImageSrc } from "@/lib/image-blocks";
 import { openExternalUrl } from "@/lib/open-external";
 import { formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
-import { APPROVAL_NOT_SHOWN, toolCalledBy, toolReportedBy } from "@/lib/tool-action";
+import { APPROVAL_NOT_SHOWN, toolCalledAt, toolCalledBy, toolReportedBy } from "@/lib/tool-action";
 import { prettyToolOutput } from "@/lib/tool-readable";
 import { toolCommand, toolRequestFacts, toolResultView, type ToolFact, type ToolFile, type ToolResultBlock, type ToolTable, type ToolValue } from "@/lib/tool-result";
 import type { ToolCategory } from "@/lib/tool-visual";
 import { useCopy } from "@/lib/use-copy";
 
-/** The familiar whose reply the cards below belong to. */
+/** The familiar the reply recorded as its author; null when it recorded none. */
 export const ToolCallerContext = createContext<string | null>(null);
 
 /** Text long enough that selecting it by hand is a chore. */
@@ -324,7 +324,8 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
   const readPath = category === "read" && tool.status === "ok" && projectRoot ? request?.facts.find((fact) => fact.value.kind === "path")?.value : undefined;
   const picture = readPath?.kind === "path" && PICTURE_PATH.test(readPath.text) ? readPath.text : null;
   const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
-  const calledBy = toolCalledBy(caller, activity ? formatTimestamp(new Date(activity.firstObservedAt).toISOString(), dtPrefs) : null);
+  const calledAt = toolCalledAt(activity);
+  const calledBy = toolCalledBy(caller, calledAt === null ? null : formatTimestamp(new Date(calledAt).toISOString(), dtPrefs));
   const canShowRaw = Boolean(result?.reshaped || request);
   const showRaw = raw && canShowRaw;
   // A longer code block carries its own Copy, so a result that is one needs no second.

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capLiveToolPayload, LIVE_TOOL_INPUT_CAP, PERSIST_INPUT_CAP, ToolCallTracker, toPersistedTools } from "./chat-tool-events.ts";
-import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolCalledBy, toolInputRecord, toolReportedBy } from "./tool-action.ts";
+import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolCalledAt, toolCalledBy, toolInputRecord, toolReportedBy } from "./tool-action.ts";
 import { diffStat } from "./tool-edit-stat.ts";
 import { capToolInput } from "./tool-input-cap.ts";
 import { toolInputAsDiff, toolTargetPath } from "./tool-input-diff.ts";
@@ -209,6 +209,10 @@ test("a card says which familiar made the call and when, as far as Cave knows (#
   assert.equal(toolCalledBy("Nova", null), "Called by Nova.");
   assert.equal(toolCalledBy(null, "12.29 6:24 PM"), "Called 12.29 6:24 PM.");
   assert.equal(toolCalledBy(null, null), null);
+  assert.equal(toolCalledAt({ firstObservedAt: 100, terminalObservedAt: 150 }), 100);
+  assert.equal(toolCalledAt({ firstObservedAt: 100, terminalObservedAt: null }), 100);
+  assert.equal(toolCalledAt({ firstObservedAt: 150, terminalObservedAt: 150 }), null, "first seen when it was already over");
+  assert.equal(toolCalledAt(undefined), null);
 });
 
 test("a card says who reported the call in plain words (#7104)", () => {
