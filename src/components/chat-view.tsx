@@ -893,6 +893,13 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const skipSettleNotifyRef = useRef(0);
   const keys = useKeySymbols();
 
+  // Runs before the history load in useChatHistory, which remembers this array
+  // when it starts. Copied after it, a new empty array looks like newer work,
+  // and the saved transcript is thrown away.
+  useEffect(() => {
+    turnsRef.current = turns;
+  }, [turns]);
+
   const { emitAttentionClear, persistLiveTurns, updateLiveTurns, chatGone } = useChatHistory({
     familiar, sessionId, session, sessions, activeFamiliarId, flowBackedSession,
     historyState, historyRetryKey, setHistoryRetryKey, setTurns, setActiveLeafId,
@@ -1147,13 +1154,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (mentionMatches.length === 0) return;
     activeMentionOptionRef.current?.scrollIntoView({ block: "nearest" });
   }, [mentionActiveIdx, mentionMatches.length]);
-
-  useEffect(() => {
-    turnsRef.current = turns;
-  }, [turns]);
-
-  // Load history on attach; new chats open with a clean empty state
-
 
   useEffect(() => {
     const composer = inputRef.current;
