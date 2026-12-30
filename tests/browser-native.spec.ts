@@ -10,7 +10,6 @@ async function openBrowser(page: Page, tabs: { id: string; url: string; title?: 
     localStorage.setItem("cave:onboarding:dismissed", "1");
     if (!localStorage.getItem("cave.browser.pinnedTabs.v1")) {
       localStorage.setItem("cave.browser.pinnedTabs.v1", JSON.stringify(saved.map((tab) => ({ title: "", pinned: true, kind: "pinned", ...tab }))));
-      localStorage.setItem("cave.browser.railPinned.v1", "1");
     }
   }, tabs);
   const native = await installNativeBrowser(page);
@@ -22,30 +21,39 @@ async function openBrowser(page: Page, tabs: { id: string; url: string; title?: 
   await page.goto("/?mode=browser");
   const address = page.getByRole("textbox", { name: "Address bar" });
   await expect(address).toBeVisible({ timeout: 45_000 });
-  return { native, address, tab: (name: string) => page.getByRole("tab", { name, exact: true }) };
+  const tab = (name: string) => page.getByRole("tab", { name, exact: true });
+  const openTabs = async () => {
+    if (!await page.getByRole("tablist", { name: "Open tabs" }).isVisible()) await page.getByRole("button", { name: /open tabs?$/ }).click();
+  };
+  return {
+    native, address, tab, openTabs,
+    /** The page on screen, by its title. */
+    showing: (name: string) => page.getByRole("region", { name, exact: true }),
+    pick: async (name: string) => { await openTabs(); await tab(name).click(); },
+  };
 }
 
 const urls = async (calls: Promise<{ args: { url?: string } }[]>) => (await calls).map((call) => call.args.url);
 
 test("a page loads once, and the address follows wherever it goes", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   expect(await urls(native.calls("browser_navigate"))).toEqual(["https://one.test/start"]);
 
   // A link, a redirect or a script: the page is already there.
   await native.pageMoved(`${TAB}one`, "https://one.test/article");
   await expect(address).toHaveValue("https://one.test/article");
-  await expect(tab("Title of /article")).toBeVisible();
+  await expect(showing("Title of /article")).toBeVisible();
 
   // A move without a load.
   await native.pageMovedWithin(`${TAB}one`, "https://one.test/article/part-2", "Part 2");
   await expect(address).toHaveValue("https://one.test/article/part-2");
-  await expect(tab("Part 2")).toHaveAttribute("aria-selected", "true");
+  await expect(showing("Part 2")).toBeVisible();
 
   // Another tab and back.
-  await tab("two.test").click();
-  await expect(tab("Title of /")).toBeVisible();
-  await tab("Part 2").click();
+  await pick("two.test");
+  await expect(showing("Title of /")).toBeVisible();
+  await pick("Part 2");
   await expect(address).toHaveValue("https://one.test/article/part-2");
 
   await page.waitForTimeout(300);
@@ -53,41 +61,46 @@ test("a page loads once, and the address follows wherever it goes", async ({ pag
 });
 
 test("Back steps through the pages a tab really showed", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/a" }]);
-  await expect(tab("Title of /a")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/a" }]);
+  await expect(showing("Title of /a")).toBeVisible();
   await native.pageMoved(`${TAB}one`, "https://one.test/b");
   await expect(address).toHaveValue("https://one.test/b");
   // Following a link to the page before is a new step, not the page's own Back.
   await native.pageMoved(`${TAB}one`, "https://one.test/a");
   await expect(address).toHaveValue("https://one.test/a");
   const pane = page.getByLabel("Browser controls");
-  await expect(pane.getByRole("button", { name: "Forward" })).toBeDisabled();
+  // Forward is there only when there is somewhere to go.
+  await expect(pane.getByRole("button", { name: "Forward" })).toHaveCount(0);
   await pane.getByRole("button", { name: "Back" }).click();
   await expect(address).toHaveValue("https://one.test/b");
-  await expect(pane.getByRole("button", { name: "Forward" })).toBeEnabled();
+  await pane.getByRole("button", { name: "Forward" }).click();
+  await expect(address).toHaveValue("https://one.test/a");
+  await expect(pane.getByRole("button", { name: "Forward" })).toHaveCount(0);
+  await expect(pane.getByRole("button", { name: "Back" })).toBeFocused();
 });
 
 test("tabs come back where they were after Cave restarts", async ({ page }) => {
-  const { native, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, showing, pick, openTabs, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await native.pageMoved(`${TAB}one`, "https://one.test/article");
-  await expect(tab("Title of /article")).toBeVisible();
-  await tab("two.test").click();
-  await expect(tab("Title of /")).toBeVisible();
+  await expect(showing("Title of /article")).toBeVisible();
+  await pick("two.test");
+  await expect(showing("Title of /")).toBeVisible();
 
   await page.reload();
   // The tab that wasn't on screen kept its real page and name, and waits.
+  await openTabs();
   await expect(tab("Title of /article")).toHaveAttribute("title", "https://one.test/article");
   await expect(tab("Title of /")).toHaveAttribute("aria-selected", "true");
   await expect.poll(() => urls(native.calls("browser_navigate"))).toEqual(["https://two.test/"]);
 });
 
 test("a link opened here for one visit does not replace the saved tab", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("cave.browser.pinnedTabs.v1") ?? "[]").map((entry: { url: string }) => entry.url));
   await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:open-url-in-browser", { detail: { url: "https://visit.test/once" } })));
-  await expect(tab("Title of /once")).toBeVisible();
+  await expect(showing("Title of /once")).toBeVisible();
   expect(await saved()).toEqual(["https://one.test/start"]);
   // Carrying on from there makes it this tab's own page.
   await native.pageMoved(`${TAB}one`, "https://visit.test/next");
@@ -96,24 +109,24 @@ test("a link opened here for one visit does not replace the saved tab", async ({
 });
 
 test("Enter on the same address loads the page again", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await address.press("Enter");
   await expect.poll(async () => (await native.calls("browser_reload")).length).toBe(1);
-  await expect(tab("Title of /start")).toBeVisible();
+  await expect(showing("Title of /start")).toBeVisible();
 });
 
 test("a refused move keeps the page and its address", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await native.emit("browser:refused", { label: `${TAB}one`, reason: "not-web" });
   await expect(page.getByRole("status").filter({ hasText: "That link opens an app or a file" })).toBeVisible();
   await expect(address).toHaveValue("https://one.test/start");
 });
 
 test("a page that can't open says why, and Try again opens it", async ({ page }, testInfo) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await native.outcome("https://missing.test/", "not-found");
   await address.fill("missing.test");
   await address.press("Enter");
@@ -131,38 +144,38 @@ test("a page that can't open says why, and Try again opens it", async ({ page },
   await page.getByLabel("Browser controls").getByRole("button", { name: "Back" }).click();
   await expect(message).toBeHidden();
   await expect(address).toHaveValue("https://one.test/start");
-  await expect(tab("Title of /start")).toBeVisible();
+  await expect(showing("Title of /start")).toBeVisible();
   await page.getByLabel("Browser controls").getByRole("button", { name: "Forward" }).click();
   await expect(message).toBeVisible();
 
   await native.outcome("https://missing.test/", "opens");
   await message.getByRole("button", { name: "Try again" }).click();
-  await expect(tab("Title of /")).toBeVisible();
+  await expect(showing("Title of /")).toBeVisible();
   await expect(message).toBeHidden();
   expect(await urls(native.calls("browser_navigate"))).toEqual(["https://one.test/start", "https://missing.test/", "https://missing.test/", "https://missing.test/"]);
 });
 
 test("a page that stops working offers to load it again", async ({ page }) => {
-  const { native, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await native.emit("browser:failed", { label: `${TAB}one`, url: null, reason: "crashed", sequence: 0 });
   await expect(page.getByRole("alert").filter({ hasText: "This page stopped working" })).toBeVisible();
   await page.getByRole("alert").getByRole("button", { name: "Reload" }).click();
-  await expect(tab("Title of /start")).toBeVisible();
+  await expect(showing("Title of /start")).toBeVisible();
 
   // One that wasn't on screen just loads again when it is opened.
-  await tab("two.test").click();
-  await expect(tab("Title of /")).toBeVisible();
+  await pick("two.test");
+  await expect(showing("Title of /")).toBeVisible();
   await native.emit("browser:failed", { label: `${TAB}one`, url: null, reason: "crashed", sequence: 0 });
   await expect(page.getByRole("alert").filter({ hasText: "stopped working" })).toHaveCount(0);
   const before = (await native.calls("browser_navigate")).length;
-  await tab("Title of /start").click();
+  await pick("Title of /start");
   await expect.poll(async () => (await native.calls("browser_navigate")).length).toBe(before + 1);
 });
 
 test("a site that stays silent shows that the Browser is waiting", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   await native.outcome("https://slow.test/", "never answers");
   await address.fill("slow.test");
   await address.press("Enter");
@@ -171,20 +184,21 @@ test("a site that stays silent shows that the Browser is waiting", async ({ page
   await expect(page.getByRole("status").filter({ hasText: "Still waiting for slow.test" })).toBeVisible({ timeout: 15_000 });
   await native.outcome("https://slow.test/", "opens");
   await bar.getByRole("button", { name: "Reload" }).click();
-  await expect(tab("Title of /")).toBeVisible();
+  await expect(showing("Title of /")).toBeVisible();
   await expect(bar).not.toHaveAttribute("data-loading", "true");
   await expect(page.getByRole("status").filter({ hasText: "Still waiting" })).toHaveCount(0);
 });
 
 test("a link that asks for a new tab opens beside its page", async ({ page }) => {
-  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, address, showing, openTabs, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   // Nobody is clicking in a tab that isn't on screen.
   await native.emit("browser:new-tab", { label: `${TAB}two`, url: "https://ads.test/" });
   await native.emit("browser:new-tab", { label: `${TAB}one`, url: "https://one.test/linked" });
+  await openTabs();
   await expect(tab("Title of /linked")).toHaveAttribute("aria-selected", "true");
   await expect(address).toHaveValue("https://one.test/linked");
-  await expect(page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")).toHaveText(["Title of /start", "Title of /linked", "two.test"]);
+  await expect(page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")).toHaveText([/^.?Title of \/start/, /^.?Title of \/linked/, /^.?two\.test/]);
 
   // One that turns out to be a file closes, and its page is back.
   await native.outcome("https://one.test/report", "stopped");
@@ -194,8 +208,8 @@ test("a link that asks for a new tab opens beside its page", async ({ page }) =>
 });
 
 test("a download says where it went and can be shown in its folder", async ({ page }) => {
-  const { native, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
-  await expect(tab("Title of /start")).toBeVisible();
+  const { native, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
   const file = { label: `${TAB}one`, url: "https://one.test/report.pdf", name: "report.pdf", path: "/Users/someone/Downloads/report.pdf" };
   await native.emit("browser:download", { ...file, step: "started" });
   const status = page.getByRole("status").filter({ hasText: "report.pdf" });
@@ -209,4 +223,71 @@ test("a download says where it went and can be shown in its folder", async ({ pa
   await native.emit("browser:download", { ...file, step: "failed" });
   await expect(status).toContainText("Couldn't download report.pdf");
   await expect(status.getByRole("button", { name: "Try again" })).toBeVisible();
+});
+
+test("one field searches, opens an address and finds an open tab", async ({ page }, testInfo) => {
+  const { native, address, showing, openTabs } = await openBrowser(page, [{ id: "one", url: "https://one.test/start", title: "Garden notes" }, { id: "two", url: "https://two.test/", title: "Moon calendar" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  const viewport = page.locator("[data-native-browser-viewport]");
+  const top = (await viewport.boundingBox())!.y;
+  const tabs = page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab");
+
+  // The tray moves the page down, so nothing is hidden behind it.
+  await address.click();
+  await expect(tabs).toHaveCount(2);
+  expect((await viewport.boundingBox())!.y).toBeGreaterThan(top + 60);
+  await page.screenshot({ path: testInfo.outputPath("browser-tabs.png") });
+
+  await address.fill("moon");
+  await expect(tabs).toHaveCount(1);
+  await expect(page.getByRole("button", { name: "Search the web for “moon”" })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await expect(tabs.first()).toBeFocused();
+  await page.keyboard.press("Enter");
+  await expect(address).toHaveValue("https://two.test/");
+  await expect(tabs).toHaveCount(0);
+  expect((await viewport.boundingBox())!.y).toBe(top);
+  await expect(showing("Title of /"), "the page takes the focus").toBeFocused();
+
+  // The shortcut goes back to the field and shows the tabs.
+  await page.keyboard.press("ControlOrMeta+k");
+  await expect(address).toBeFocused();
+  await expect(tabs).toHaveCount(2);
+
+  // Escape, or leaving, puts the real address back.
+  await address.fill("half an idea");
+  await page.keyboard.press("Escape");
+  await expect(address).toHaveValue("https://two.test/");
+  await address.fill("another");
+  await page.getByRole("button", { name: "More Browser actions" }).focus();
+  await page.getByRole("button", { name: "More Browser actions" }).blur();
+  await expect(address).toHaveValue("https://two.test/");
+
+  await address.fill("moon phases");
+  await address.press("Enter");
+  await expect.poll(async () => (await urls(native.calls("browser_navigate"))).at(-1)).toBe("https://www.google.com/search?q=moon%20phases");
+
+  // Closing from the keyboard keeps the focus in the list.
+  await openTabs();
+  await tabs.first().focus();
+  await page.keyboard.press("Delete");
+  await expect(tabs).toHaveCount(1);
+  await expect(tabs.first()).toBeFocused();
+});
+
+test("a new tab loads nothing until someone picks an address", async ({ page }, testInfo) => {
+  const { native, address, showing } = await openBrowser(page, []);
+  await expect(showing("New tab")).toBeVisible();
+  await expect(page.getByText("Where to?")).toBeVisible();
+  await expect(address).toHaveValue("");
+  await page.waitForTimeout(400);
+  expect(await native.calls("browser_navigate")).toHaveLength(0);
+  await page.screenshot({ path: testInfo.outputPath("browser-new-tab.png") });
+  await page.getByRole("button", { name: "Docs" }).click();
+  await expect(address).toHaveValue(/^https:\/\/docs\.opencoven\.ai/);
+  await page.keyboard.press("Tab");
+  await page.getByRole("button", { name: "More Browser actions" }).click();
+  await page.getByRole("menuitem", { name: "New tab" }).click();
+  await expect(showing("New tab")).toBeVisible();
+  await expect(address).toBeFocused();
 });

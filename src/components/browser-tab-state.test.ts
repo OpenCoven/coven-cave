@@ -21,6 +21,8 @@ test("every failure says what happened and offers one next step", () => {
 
 test("tab titles prefer supplied page titles and compact host names", () => {
   assert.equal(browserTabTitle("https://www.opencoven.ai/docs", "Docs"), "Docs");
+  const long = "Garden notes for the longest night of the year";
+  assert.equal(browserTabTitle("https://one.test/", long), long, "a title is not cut mid-word");
   assert.equal(browserTabTitle("https://www.opencoven.ai/docs", "https://www.opencoven.ai/docs"), "opencoven.ai");
 });
 
@@ -28,7 +30,7 @@ test("a removed restored tab falls back without applying its old address", () =>
   const result = resolveRestoredBrowserNavigation(defaultPinnedTabs(), "removed-tab", "https://example.test/old");
   assert.deepEqual(result, {
     activeTabId: "browser-start",
-    address: "https://opencoven.ai",
+    address: "",
     restoredTabExists: false,
   });
 });

@@ -28,28 +28,6 @@ const rustBrowser = (
   )
 ).join("\n");
 
-assert.match(pane, /aria-label="Browser controls"/, "Browser controls are always present");
-assert.match(pane, /if \(e\.key !== "\["\) return;/, "rail keyboard shortcut stays available");
-
-// Restore the Browser rail preference on entry.
-assert.match(
-  pane,
-  /useState\(loadRailPinned\)/,
-  "railPinned must initialize from the persisted loadRailPinned() helper",
-);
-assert.match(
-  pane,
-  /useEffect\(\(\) => \{\s*saveRailPinned\(railPinned\);\s*\}, \[railPinned\]\)/,
-  "railPinned changes must be persisted via saveRailPinned",
-);
-assert.match(
-  pane,
-  /paneRef\.current\?\.contains\(e\.target as Node\)/,
-  "[ handler must be scoped to focus inside the pane",
-);
-
-assert.match(pane, /aria-expanded=\{railPinned\} aria-controls=\{sitesId\}/, "sites toggle exposes its state and target");
-assert.match(pane, /id=\{sitesId\} hidden=\{!railPinned\}/, "closed sites do not remain focusable");
 assert.match(browserResponsiveStyles, /@container browser-page[\s\S]*min-height: var\(--touch-target\)/, "narrow panes retain touch targets");
 
 // ───────── Native webview yields to DOM overlays ─────────
@@ -83,7 +61,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /quickOpenRef\.current \|\|\s*\n\s*failuresRef\.current\[activeTabId\] \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
+  /!activeUrl \|\|\s*\n\s*failuresRef\.current\[activeTabId\] \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
   "the bounds loop hides all webviews while the pane is covered",
 );
 // browser_navigate repositions/creates the webview at the given bounds, and
@@ -102,7 +80,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /const covered = quickOpenRef\.current \|\| surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
+  /const covered = surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
   "navigate loads covered webviews offscreen; the bounds loop re-seats them when the cover lifts",
 );
 assert.match(
@@ -147,7 +125,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /if \(!active \|\| !bridge \|\| !nativeBrowserAvailable \|\| !activeTab\) return;/,
+  /if \(!active \|\| !bridge \|\| !nativeBrowserAvailable \|\| !activeTab\?\.url\) return;/,
   "navigation cannot create or re-seat native browser layers while inactive",
 );
 assert.match(
@@ -325,12 +303,6 @@ assert.match(rustBrowser, /browser_report_user_navigation[\s\S]{0,600}window\.ad
 assert.match(workspace, /getItem\(PENDING_IN_APP_BROWSER_URL_KEY\) === request\.url[\s\S]*removeItem/, "session storage clears only after acknowledgement");
 assert.doesNotMatch(workspace, /setTimeout\(\(\) => browserPaneRef\.current\?\.navigateTo/, "lazy Browser navigation no longer relies on a one-shot timer/ref");
 
-// ───────── Task 4: Quick-open backdrop ─────────
-const qo = await readFile(new URL("./browser-quick-open.tsx", import.meta.url), "utf8");
-assert.match(qo, /bg-black\/40 backdrop-blur-sm/, "Backdrop must use bg-black/40 + backdrop-blur-sm");
-assert.match(qo, /onClick=\{onClose\}/, "Outer container must handle onClick={onClose}");
-assert.match(qo, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/, "Inner card must stopPropagation on click");
-
 // ───────── Security: iframe fallback sandbox ─────────
 // allow-top-navigation lets framed arbitrary content navigate the whole app
 // window away — it must never be in the fallback sandbox.
@@ -357,14 +329,5 @@ assert.match(pane, /animationstart[\s\S]{0,600}transitionend/, "CSS motion opens
 assert.match(shell, /dispatchEvent\(new Event\("cave:native-webview-layout"\)\)[\s\S]{0,80}\[banners\]/, "shell banner layout changes explicitly schedule native bounds reconciliation");
 assert.match(nativeOverlay, /__CAVE_BROWSER_RECONCILE_METRICS__/, "reconciliation count and duration are exposed for native profiling");
 assert.match(pane, /visibilitychange[\s\S]{0,300}hideAll\(\)/, "backgrounding immediately hides native webviews");
-
-// ───────── a11y: tab strip is a real tablist ─────────
-assert.match(pane, /role="tab"[^>]*aria-selected=\{isActive\}/, "the selected site is announced");
-assert.match(pane, /aria-label=\{`Close tab: \$\{title\}`\}/, "the close button names its tab");
-assert.match(pane, /aria-label="Address bar"/, "the address input is labeled");
-assert.doesNotMatch(pane, /toolbarOpen/, "the address bar stays available alongside the viewport");
-// quick-open palette is a focus-trapped dialog
-assert.match(qo, /role="dialog"\r?\n\s*aria-modal="true"/, "quick-open palette is an aria-modal dialog");
-assert.match(qo, /useFocusTrap\(true, cardRef, \{ onEscape: onClose/, "quick-open traps focus + restores it on close");
 
 console.log("browser-polish.test.ts: ok");

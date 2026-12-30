@@ -7,34 +7,39 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem("cave:onboarding:dismissed", "1"));
 });
 
-test("the Browser rail remembers its visibility and lets the keyboard switch between open tabs", async ({ page }) => {
+test("tabs open from the count in the address field and move with the keyboard", async ({ page }) => {
   await installCompletedFirstUse(page, {
     project: { id: "browser-project", name: "Workspace", root: "/tmp/browser-project" },
     familiarIds: ["nova"],
     actingFamiliarId: "nova",
   });
+  await page.route("https://*.test/**", (route) => route.fulfill({ contentType: "text/html", body: "<title>Page</title>" }));
   await page.goto("/?mode=browser");
-  await page.getByRole("button", { name: "Show sites" }).click();
-  const list = page.getByRole("tablist", { name: "Open tabs" });
-  const tabs = list.getByRole("tab");
-  await expect(tabs).toHaveCount(0);
-  const add = page.getByRole("button", { name: "New tab", exact: true });
-  await add.click();
-  await add.click();
+  const address = page.getByRole("textbox", { name: "Address bar" });
+  await expect(page.getByText("Where to?")).toBeVisible();
+  await expect(page.getByRole("button", { name: /open tab/ })).toHaveCount(0);
+  await address.fill("one.test");
+  await address.press("Enter");
+  await expect(page.getByRole("button", { name: "1 open tab" })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "More Browser actions" }).click();
+  await page.getByRole("menuitem", { name: "New tab" }).click();
+  await address.fill("two.test");
+  await address.press("Enter");
+
+  await page.getByRole("button", { name: "2 open tabs" }).click();
+  const tabs = page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab");
   await expect(tabs).toHaveCount(2);
   await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
   await tabs.last().focus();
-  await page.keyboard.press("Home");
-  await expect(tabs.first()).toBeFocused();
-  await expect(tabs.first()).toHaveAttribute("aria-selected", "true");
-  await expect(page.getByRole("tabpanel", { name: "OpenCoven", exact: true })).toBeVisible();
   await page.keyboard.press("ArrowUp");
-  await expect(tabs.last()).toBeFocused();
-  await expect(tabs.last()).toHaveAttribute("aria-selected", "true");
-  await page.getByRole("button", { name: "Hide sites" }).click();
+  await expect(tabs.first()).toBeFocused();
+  await expect(tabs.last(), "moving does not load a page").toHaveAttribute("aria-selected", "true");
+  await page.keyboard.press("Enter");
+  await expect(address).toHaveValue("https://one.test/");
+  await expect(tabs).toHaveCount(0);
+
   await page.reload();
-  await expect(page.getByRole("button", { name: "Show sites" })).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("button", { name: "Show sites" }).click();
+  await page.getByRole("button", { name: "2 open tabs" }).click();
   await expect(tabs).toHaveCount(2);
 });
 
@@ -46,7 +51,10 @@ test("the Browser stays on its page when asked to open Cave itself", async ({ pa
   });
   await page.goto("/?mode=browser");
   const address = page.getByRole("textbox", { name: "Address bar" });
-  await expect(address).not.toHaveValue("");
+  await page.route("https://one.test/**", (route) => route.fulfill({ contentType: "text/html", body: "One" }));
+  await address.fill("one.test");
+  await address.press("Enter");
+  await expect(address).toHaveValue("https://one.test/");
   const before = await address.inputValue();
   await address.fill(new URL("/settings", page.url()).toString());
   await address.press("Enter");

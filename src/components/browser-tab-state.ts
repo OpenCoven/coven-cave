@@ -2,11 +2,11 @@ export const HOME_URL = "https://opencoven.ai";
 export const DOCS_URL = "https://docs.opencoven.ai";
 
 const PINNED_STORAGE_KEY = "cave.browser.pinnedTabs.v1";
-const RAIL_PINNED_STORAGE_KEY = "cave.browser.railPinned.v1";
 
 export type BrowserTab = { id: string; url: string; title: string; pinned: boolean; kind: "pinned" | "home" | "transient" };
 
-export const HOME_TAB: BrowserTab = { id: "browser-start", url: HOME_URL, title: "OpenCoven", pinned: false, kind: "home" };
+/** An empty tab: it has no address, so nothing loads until someone picks one. */
+export const HOME_TAB: BrowserTab = { id: "browser-start", url: "", title: "", pinned: false, kind: "home" };
 
 /**
  * Restored registry state is only valid when its tab still exists in the
@@ -30,14 +30,14 @@ export function resolveRestoredBrowserNavigation(
   const fallback = tabs[0];
   return {
     activeTabId: fallback?.id ?? HOME_TAB.id,
-    address: fallback?.url ?? HOME_URL,
+    address: fallback?.url ?? "",
     restoredTabExists: false,
   };
 }
 
 export function normalizeBrowserUrl(raw: string): string {
   const trimmed = raw.trim();
-  if (!trimmed) return HOME_URL;
+  if (!trimmed) return "";
   let candidate = trimmed;
   if (/^localhost(:\d+)?(\/.*)?$/i.test(trimmed)) candidate = `http://${trimmed}`;
   else if (/^[a-z0-9-]+\.[a-z]{2,}/i.test(trimmed) && !/^[a-z][a-z0-9+.-]*:/i.test(trimmed)) candidate = `https://${trimmed}`;
@@ -96,12 +96,12 @@ export function browserFailureCopy(reason: BrowserFailureReason, url: string): {
 }
 
 export function browserTabTitle(url: string, title: string): string {
-  if (title && title !== url) return title.slice(0, 22);
+  if (title && title !== url) return title.slice(0, 200); // The layout shortens it to fit; a page can send any length.
   try {
     const parsed = new URL(url);
     if (parsed.hostname === "localhost") return `localhost:${parsed.port || "80"}`;
-    return parsed.hostname.replace(/^www\./, "").slice(0, 18);
-  } catch { return url.slice(0, 18); }
+    return parsed.hostname.replace(/^www\./, "");
+  } catch { return url.slice(0, 200); }
 }
 
 export function defaultPinnedTabs(): BrowserTab[] {
@@ -119,7 +119,7 @@ export function loadPinnedTabs(): BrowserTab[] {
         "opencoven-feedback": "https://feedback.opencoven.ai", github: "https://github.com/OpenCoven",
       };
       const restored = Array.isArray(stored) ? stored.filter((tab): tab is BrowserTab =>
-        tab?.kind === "pinned" && typeof tab.id === "string" && typeof tab.url === "string" &&
+        tab?.kind === "pinned" && typeof tab.id === "string" && typeof tab.url === "string" && tab.url &&
         legacySites[tab.id] !== tab.url.replace(/\/$/, "")) : [];
       if (restored.length) return restored;
     }
@@ -129,18 +129,5 @@ export function loadPinnedTabs(): BrowserTab[] {
 
 export function savePinnedTabs(tabs: BrowserTab[]) {
   if (typeof window === "undefined") return;
-  try { window.localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(tabs.filter(tab => tab.kind === "pinned"))); } catch { /* best effort */ }
-}
-
-export function loadRailPinned(): boolean {
-  try {
-    return typeof window !== "undefined" && window.localStorage.getItem(RAIL_PINNED_STORAGE_KEY) === "1";
-  } catch {
-    return false;
-  }
-}
-
-export function saveRailPinned(pinned: boolean) {
-  if (typeof window === "undefined") return;
-  try { window.localStorage.setItem(RAIL_PINNED_STORAGE_KEY, pinned ? "1" : "0"); } catch { /* best effort */ }
+  try { window.localStorage.setItem(PINNED_STORAGE_KEY, JSON.stringify(tabs.filter(tab => tab.kind === "pinned" && tab.url))); } catch { /* best effort */ }
 }

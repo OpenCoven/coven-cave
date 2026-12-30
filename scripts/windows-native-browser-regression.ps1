@@ -1600,7 +1600,6 @@ function Get-MainDomState {
     const rect = el.getBoundingClientRect();
     return style.visibility !== 'hidden' && style.display !== 'none' && rect.width > 1 && rect.height > 1;
   };
-  const activeTab = [...document.querySelectorAll('.browser-site[data-active="true"] > button:first-child')].find(visible);
   const inactiveTabs = [...document.querySelectorAll('.browser-site[data-active="false"] > button:first-child')].filter(visible);
   const reload = [...document.querySelectorAll('[aria-label="Reload"]')].find(visible);
   return {
@@ -1608,11 +1607,10 @@ function Get-MainDomState {
     hash: location.hash,
     address: document.querySelector('[aria-label="Address bar"]')?.value ?? null,
     hasViewport: Boolean(document.querySelector('[data-native-browser-viewport]')),
-    activeTabLabel: activeTab?.closest('.browser-site')?.dataset.tabId ?? null,
+    activeTabLabel: document.querySelector('.browser-pane')?.dataset.activeTab ?? null,
     inactiveTabCount: inactiveTabs.length,
-    quickOpenVisible: [...document.querySelectorAll('[role="dialog"], [role="listbox"]')].some(visible),
     toolbarVisible: visible(document.querySelector('[aria-label="Address bar"]')),
-    sitesVisible: visible(document.querySelector('.browser-sites-list')),
+    trayVisible: visible(document.querySelector('.browser-tray')),
     reloadControl: reload ? 'Reload' : null,
     loading: document.querySelector('.browser-page-viewport')?.getAttribute('aria-busy') === 'true',
     devicePixelRatio: window.devicePixelRatio,
@@ -1991,10 +1989,8 @@ function Invoke-OneStressCycle {
         href = $Link.href
         actualChildUrl = $null
         inactiveTabChanged = $false
-        quickOpenShown = $false
-        quickOpenHidden = $false
-        sitesCollapsed = $false
-        sitesExpanded = $false
+        trayShown = $false
+        trayHidden = $false
         reloadStarted = $false
         reloadCompleted = $false
         passed = $false
@@ -2007,10 +2003,15 @@ function Invoke-OneStressCycle {
     $transition.actualChildUrl = $childUrl.actualUrl
     $coverage.actualUrls += [string]$childUrl.actualUrl
 
-    # Physically switch a native Browser tab, then exercise the quick-open overlay.
+    # Open the tab tray, which moves the page down, then physically switch tab.
     # Keep a non-empty diagnostic needle; Windows PowerShell can collapse an
     # empty positional string while forwarding nested function arguments.
-    Assert-Condition ([int]$linkState.inactiveTabCount -ge 1) "No inactive native Browser tab existed before the tab-switch probe."
+    Assert-Condition (-not [bool]$linkState.trayVisible) "The tab tray was unexpectedly open before Ctrl+K."
+    Invoke-KeyChord $MainWindow ([byte]$VK_K) -Control
+    $trayState = Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and $s.trayVisible } "the tab tray to open above the viewport after Ctrl+K"
+    $transition.trayShown = $true
+    [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
+    Assert-Condition ([int]$trayState.inactiveTabCount -ge 1) "No inactive native Browser tab existed before the tab-switch probe."
     $activeTabBefore = [string]$linkState.activeTabLabel
     $inactiveBox = Invoke-PhysicalDomClick $MainWindow $MainTarget "any-inactive-tab" "inactive-tab"
     $switchedState = Wait-DomState $MainTarget {
@@ -2019,28 +2020,17 @@ function Invoke-OneStressCycle {
     $transition.inactiveTabChanged = $true
     Start-Sleep -Milliseconds $TransitionDelayMs
     [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
-    Assert-Condition (-not [bool]$switchedState.quickOpenVisible) "Quick-open was unexpectedly visible before Ctrl+K."
+    Assert-Condition (-not [bool]$switchedState.trayVisible) "The tab tray stayed open after a tab was chosen."
     Invoke-KeyChord $MainWindow ([byte]$VK_K) -Control
-    [void](Wait-DomState $MainTarget { param($s) $s.quickOpenVisible } "quick-open to become visible after Ctrl+K")
-    $transition.quickOpenShown = $true
-    Wait-NativeBrowserInactive $MainWindow
+    [void](Wait-DomState $MainTarget { param($s) $s.trayVisible } "the tab tray to open again after Ctrl+K")
     Invoke-KeyChord $MainWindow ([byte]$VK_ESCAPE)
-    [void](Wait-DomState $MainTarget { param($s) -not $s.quickOpenVisible } "quick-open to close after Escape")
-    $transition.quickOpenHidden = $true
-    [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
-
-    # The native viewport stays below the toolbar as the inner rail changes width.
-    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Hide sites" "aria")
-    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and -not $s.sitesVisible } "sites to collapse with the address bar visible")
-    $transition.sitesCollapsed = $true
+    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and -not $s.trayVisible } "the tab tray to close after Escape")
+    $transition.trayHidden = $true
     [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
     [void](Wait-DomState $MainTarget { param($s) $s.reloadControl -eq "Reload" -and -not $s.loading } "the active Browser tab to settle before reload" 15000)
     [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Reload" "aria")
     [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and $s.loading } "reload to enter the loading state" 5000)
     $transition.reloadStarted = $true
-    [void](Invoke-PhysicalDomClick $MainWindow $MainTarget "Show sites" "aria")
-    [void](Wait-DomState $MainTarget { param($s) $s.toolbarVisible -and $s.sitesVisible } "sites to reopen beside the viewport")
-    $transition.sitesExpanded = $true
     Start-Sleep -Milliseconds $TransitionDelayMs
     Invoke-PhysicalWindowResize $MainWindow (if (($Cycle % 2) -eq 0) { 28 } else { -28 })
     [void](Wait-NativeBrowserActive $MainWindow $MainTarget)
