@@ -1,10 +1,11 @@
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, it } from "node:test";
 import { fileURLToPath } from "node:url";
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
-const chatView = read("./chat-view.tsx");
+const chatView = readChatViewSource();
 const groupChat = read("./group-chat-view.tsx");
 const avatar = read("./user-chat-avatar.tsx");
 

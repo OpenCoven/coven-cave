@@ -33,6 +33,8 @@ assert.equal(identityGapSentence(["Model not reported"]), "The runtime didn’t 
 const chatRoute = [
   await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
   await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-post-turn.ts", import.meta.url), "utf8"),
   await readFile(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[id]/route.ts", import.meta.url), "utf8");

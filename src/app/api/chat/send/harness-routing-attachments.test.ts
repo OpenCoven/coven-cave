@@ -14,11 +14,11 @@ import {
   ToolCallTracker,
   toPersistedTools,
 } from "../../../../lib/chat-tool-events.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
-const chatRoute = await readFile(
-  new URL("./route.ts", import.meta.url),
-  "utf8",
-);
+const chatRoute = [
+  readChatSendRouteSource(),
+].join("\n");
 const attachmentDelivery = await readFile(
   new URL("./chat-send-attachments.ts", import.meta.url),
   "utf8",
