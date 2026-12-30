@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { ChatCommandRuns, type CommandReview } from "./chat-command-runs.ts";
+import { ChatCommandRuns, CommandReviewError, type CommandReview } from "./chat-command-runs.ts";
 
 test("approval and retry own one invocation, with authorization on all operations", async () => {
   const review: CommandReview = {
@@ -43,4 +43,44 @@ test("approval and retry own one invocation, with authorization on all operation
   await assert.rejects(runs.operate("device", id, "input", "late"), /exited/);
   assert.equal((await runs.approve("device", id)).exited, true);
   assert.equal(launches, 1);
+});
+
+test("a refusal says whether anything can have run", async () => {
+  const review: CommandReview = {
+    sessionId: "chat", familiarId: "cody", projectId: "p", hostKind: "local", host: "desk",
+    cwd: "/tmp/project", interpreter: "/bin/bash", access: "write", script: "true\n",
+  };
+  let now = 0;
+  const runs = new ChatCommandRuns(async () => review, () => { throw new Error("spawn failed"); }, () => now);
+  const waiting = runs.prepare("device", review).id;
+  await assert.rejects(runs.operate("device", waiting, "attach"), { code: "not_started" });
+  now = 6 * 60_000;
+  await assert.rejects(runs.approve("device", waiting), { code: "expired" });
+  const broken = runs.prepare("device", review).id;
+  await assert.rejects(runs.approve("device", broken), { code: "launch_failed" });
+  await assert.rejects(runs.approve("device", broken), { code: "launch_failed" }, "a failed launch is never tried twice");
+  await assert.rejects(runs.approve("device", "unknown"), { code: "gone" });
+});
+
+test("a run whose host dropped off never blocks later reviews", async () => {
+  const review: CommandReview = {
+    sessionId: "chat", familiarId: "cody", projectId: "p", hostKind: "ssh", host: "remote",
+    cwd: "/tmp/project", interpreter: "/bin/bash", access: "write", script: "true\n",
+  };
+  let now = 0;
+  let connected = true;
+  const runs = new ChatCommandRuns(async () => review, () => ({
+    write() {}, stop() {},
+    snapshot() {
+      if (!connected) throw new CommandReviewError(503, "The connection dropped.");
+      return { output: "", exited: false, exitCode: null };
+    },
+  }), () => now);
+  const { id } = runs.prepare("device", review);
+  await runs.approve("device", id);
+  connected = false;
+  await assert.rejects(runs.operate("device", id, "attach"), { status: 503 });
+  now = 25 * 60 * 60_000;
+  assert.ok(runs.prepare("device", review).id);
+  await assert.rejects(runs.operate("device", id, "attach"), { code: "gone" });
 });

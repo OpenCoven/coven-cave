@@ -147,6 +147,9 @@ test("HTTP pairing, desktop decisions, persistent authorization, audit and live 
     })).status, 403, "a copied credential is not another device's credential");
     assert.equal((await request("/api/client/v1/health", { headers: authenticatedHeaders })).status, 403);
     assert.equal((await request("/api/pty-ws", { headers: authenticatedHeaders })).status, 403);
+    assert.equal((await request("/api/pty-command", { method: "POST", headers: authenticatedHeaders })).status, 403);
+    assert.equal((await request("/api/chat/command-runs", { method: "POST", headers: authenticatedHeaders })).status, 200,
+      "a reviewed chat command reaches its own route, which checks the desktop switch (#6580)");
     const stream = await request("/api/stream", { headers: authenticatedHeaders });
     const reader = stream.body!.getReader();
     assert.equal((await reader.read()).done, false);

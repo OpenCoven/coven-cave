@@ -46,7 +46,7 @@ async function chat(sessionId: string, over: Record<string, unknown> = {}, cwd =
   } as unknown as Saved);
 }
 const select = (sessionId: string, over = {}) =>
-  resolveCommandReview({ sessionId, familiarId: "cody", projectId: "p", script, ...over });
+  resolveCommandReview({ sessionId, familiarId: "cody", projectId: "p", script, ...over }, "darwin");
 
 test("a familiar needs a write grant for the project", async () => {
   await chat("chat");
@@ -58,6 +58,13 @@ test("a familiar needs a write grant for the project", async () => {
   assert.equal(review.script, script);
   assert.equal(review.cwd, root);
   assert.equal(review.hostKind, "local");
+});
+
+test("a computer that can't confine a command says so before anyone approves it", async () => {
+  for (const platform of ["win32", "linux"] as const) {
+    await assert.rejects(resolveCommandReview({ sessionId: "chat", familiarId: "cody", projectId: "p", script }, platform),
+      { status: 409, message: /on a Mac or over SSH/ });
+  }
 });
 
 test("only a Bash block the familiar wrote in the open chat can run", async () => {

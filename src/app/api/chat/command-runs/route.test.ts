@@ -53,11 +53,14 @@ test("a phone can run commands only while the desktop switch is on, and can alwa
     const refused = await call({ action, id, input: "x", sessionId: "chat", familiarId: "cody", projectId: "p", script: review.script });
     assert.equal(refused.status, 403, action);
     assert.equal(refused.headers.get("cache-control"), "no-store");
-    assert.match((await refused.json()).error, /Allow commands from phone/);
+    const body = await refused.json();
+    assert.match(body.error, /Allow commands from phone/);
+    assert.equal(body.code, "phone_commands_off");
   }
   assert.equal(launches, 0);
 
   await updateMobileWriteAccess({ allowMobileCommandRuns: true });
+  assert.equal((await (await call({ action: "attach", id })).json()).code, "not_started", "nothing has run yet");
   assert.equal((await call({ action: "approve", id })).status, 200);
   assert.equal(launches, 1);
 
@@ -80,5 +83,7 @@ test("requests that are not from a verified phone are refused", async () => {
     }
   }
   assert.equal((await call({ action: "launch", id: "any" })).status, 400);
-  assert.equal((await call({ action: "attach", id: "unknown" })).status, 404);
+  const gone = await call({ action: "attach", id: "unknown" });
+  assert.equal(gone.status, 404);
+  assert.equal((await gone.json()).code, "gone");
 });

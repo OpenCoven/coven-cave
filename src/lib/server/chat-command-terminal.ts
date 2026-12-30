@@ -36,8 +36,8 @@ export function launchLocalCommand(review: Readonly<CommandReview>): TerminalAtt
       "-D", `PROJECT=${root}`, "-D", `SCRIPT=${script}`, "-p", projectProfile,
       "/bin/bash", "--noprofile", "--norc", script,
     ], {
-      cwd: root, name: "xterm-256color", cols: 80, rows: 24,
-      env: { PATH: "/usr/bin:/bin", HOME: root, TERM: "xterm-256color", LANG: "en_US.UTF-8" },
+      cwd: root, name: "dumb", cols: 80, rows: 24,
+      env: { PATH: "/usr/bin:/bin", HOME: root, TERM: "dumb", LANG: "en_US.UTF-8" },
     });
   } catch {
     rmSync(dir, { force: true, recursive: true });
@@ -93,14 +93,14 @@ unset payload
 supervise() { /usr/bin/python3 -I -u -c "$supervisor" "$@"; }
 case "$platform" in
   Darwin)
-    supervise /usr/bin/env -i HOME="$root" PATH=/usr/bin:/bin TERM=xterm-256color LANG=en_US.UTF-8 /usr/bin/sandbox-exec -D "PROJECT=$root" -D "SCRIPT=$script" -p "$profile" /bin/bash --noprofile --norc "$script" ;;
+    supervise /usr/bin/env -i HOME="$root" PATH=/usr/bin:/bin TERM=dumb LANG=en_US.UTF-8 /usr/bin/sandbox-exec -D "PROJECT=$root" -D "SCRIPT=$script" -p "$profile" /bin/bash --noprofile --norc "$script" ;;
   Linux)
     args=(--die-with-parent --unshare-all --new-session --clearenv --ro-bind /usr /usr --proc /proc --dev /dev --tmpfs /tmp)
     for system in /bin /lib /lib64; do
       if [ -L "$system" ]; then args+=(--symlink "$(readlink "$system")" "$system")
       elif [ -d "$system" ]; then args+=(--ro-bind "$system" "$system"); fi
     done
-    supervise /usr/bin/bwrap "\${args[@]}" --bind "$root" "$root" --ro-bind "$script" /command --chdir "$root" --setenv HOME "$root" --setenv PATH /usr/bin:/bin --setenv TERM xterm-256color /bin/bash --noprofile --norc /command ;;
+    supervise /usr/bin/bwrap "\${args[@]}" --bind "$root" "$root" --ro-bind "$script" /command --chdir "$root" --setenv HOME "$root" --setenv PATH /usr/bin:/bin --setenv TERM dumb /bin/bash --noprofile --norc /command ;;
 esac
 `;
 
@@ -152,7 +152,7 @@ export function launchSshCommand(review: Readonly<CommandReview>, sshConfig?: st
   child.stdin.on("error", disconnect);
   child.stdin.write(Buffer.from(review.script).toString("base64") + "\n");
   function checkConnection() {
-    if (disconnected && !exited) throw new CommandReviewError(503, "SSH disconnected before the host confirmed the command outcome.");
+    if (disconnected && !exited) throw new CommandReviewError(503, "The connection to that computer dropped before it confirmed the result. The command may have run, so check before you run it again.");
   }
   return {
     snapshot() { checkConnection(); return { output, exited, exitCode }; },

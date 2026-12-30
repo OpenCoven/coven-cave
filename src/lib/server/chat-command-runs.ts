@@ -29,9 +29,20 @@ type ReviewedRun = {
 
 export class CommandReviewError extends Error {
   readonly status: number;
-  constructor(status: number, message: string) {
+  /** Tells the phone whether anything can have run. */
+  readonly code: "refused" | "not_started" | "launch_failed" | "expired" | "gone";
+  constructor(status: number, message: string, code: CommandReviewError["code"] = "refused") {
     super(message);
     this.status = status;
+    this.code = code;
+  }
+}
+
+function stillRunning(terminal: TerminalAttachment | undefined): boolean {
+  try {
+    return terminal !== undefined && !terminal.snapshot().exited;
+  } catch {
+    return false; // Its host dropped off, so nobody can follow it any more.
   }
 }
 
@@ -52,7 +63,7 @@ export class ChatCommandRuns {
   prepare(owner: string, review: CommandReview) {
     const now = this.now();
     for (const [id, run] of this.runs) {
-      if (run.expiresAt <= now && (!run.terminal || run.terminal.snapshot().exited)) this.runs.delete(id);
+      if (run.expiresAt <= now && !stillRunning(run.terminal)) this.runs.delete(id);
     }
     if (this.runs.size >= 128) throw new CommandReviewError(429, "Command terminal limit reached.");
     const id = randomUUID();
@@ -63,7 +74,7 @@ export class ChatCommandRuns {
 
   private async current(owner: string, id: string) {
     const run = this.runs.get(id);
-    if (!run || run.owner !== owner) throw new CommandReviewError(404, "Command review unavailable.");
+    if (!run || run.owner !== owner) throw new CommandReviewError(404, "Command review unavailable.", "gone");
     let fresh: CommandReview;
     try {
       fresh = await this.authorize(run.review);
@@ -75,8 +86,9 @@ export class ChatCommandRuns {
       if (!run.launchAttempted) this.runs.delete(id);
       throw new CommandReviewError(409, "Command details changed. Review the command again.");
     }
-    if (this.runs.get(id) !== run || (!run.launchAttempted && run.expiresAt <= this.now())) {
-      throw new CommandReviewError(410, "Command review expired.");
+    if (this.runs.get(id) !== run) throw new CommandReviewError(410, "Command review unavailable.", "gone");
+    if (!run.launchAttempted && run.expiresAt <= this.now()) {
+      throw new CommandReviewError(410, "Command review expired.", "expired");
     }
     return run;
   }
@@ -88,15 +100,22 @@ export class ChatCommandRuns {
     if (!run.launchAttempted) {
       run.launchAttempted = true;
       run.expiresAt = this.now() + 24 * 60 * 60_000;
-      run.terminal = this.launch(run.review, id);
+      try {
+        run.terminal = this.launch(run.review, id);
+      } catch (error) {
+        throw new CommandReviewError(error instanceof CommandReviewError ? error.status : 503,
+          "Command launch unavailable.", "launch_failed");
+      }
     }
-    if (!run.terminal) throw new CommandReviewError(409, "Command launch unavailable.");
+    if (!run.terminal) throw new CommandReviewError(409, "Command launch unavailable.", "launch_failed");
     return run.terminal.snapshot();
   }
 
   async operate(owner: string, id: string, action: "attach" | "input" | "stop", input?: string) {
-    const { terminal } = await this.current(owner, id);
-    if (!terminal) throw new CommandReviewError(409, "Command has no terminal.");
+    const { terminal, launchAttempted } = await this.current(owner, id);
+    if (!terminal) {
+      throw new CommandReviewError(409, "Command has no terminal.", launchAttempted ? "launch_failed" : "not_started");
+    }
     if (action === "input") {
       if (terminal.snapshot().exited) throw new CommandReviewError(409, "Command has exited.");
       if (typeof input !== "string") throw new CommandReviewError(400, "Terminal input required.");

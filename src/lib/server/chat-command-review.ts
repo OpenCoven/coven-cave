@@ -14,7 +14,10 @@ import { CommandReviewError, type CommandReview } from "./chat-command-runs";
 
 export type CommandSelection = Pick<CommandReview, "sessionId" | "projectId" | "familiarId" | "script">;
 
-export async function resolveCommandReview(selection: CommandSelection): Promise<CommandReview> {
+export async function resolveCommandReview(
+  selection: CommandSelection,
+  platform: NodeJS.Platform = process.platform,
+): Promise<CommandReview> {
   const { sessionId, projectId, familiarId, script } = selection;
   if (!isSafeConversationSessionId(sessionId) || !script || Buffer.byteLength(script) > 64 * 1024) {
     throw new CommandReviewError(400, "Command selection is invalid.");
@@ -52,6 +55,9 @@ export async function resolveCommandReview(selection: CommandSelection): Promise
       throw new CommandReviewError(403, "The remote host and project folder no longer match.");
     }
   } else {
+    if (platform !== "darwin") {
+      throw new CommandReviewError(409, "This computer can't keep a command inside its project yet. Commands from your phone work on a Mac or over SSH.");
+    }
     assertPinnedLaunchRoot(project, recorded.cwd);
     // The command may write anywhere in this folder, so it must not hold the
     // grants, credentials and phone switches Cave keeps for itself.

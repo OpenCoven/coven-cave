@@ -10,7 +10,7 @@ export const runtime = "nodejs";
 
 const key = Symbol.for("opencoven.cave.chatCommandRuns");
 const state = globalThis as typeof globalThis & { [key]?: ChatCommandRuns };
-const runs = state[key] ??= new ChatCommandRuns(resolveCommandReview, launchChatCommand);
+const runs = state[key] ??= new ChatCommandRuns((review) => resolveCommandReview(review), launchChatCommand);
 
 function reply(body: unknown, status = 200) {
   return Response.json(body, { status, headers: { "Cache-Control": "no-store" } });
@@ -46,10 +46,10 @@ export async function POST(req: Request) {
     }
     return reply({ ok: false, error: "Invalid command action." }, 400);
   } catch (error) {
-    if (error instanceof CommandReviewError) return reply({ ok: false, error: error.message }, error.status);
+    if (error instanceof CommandReviewError) return reply({ ok: false, code: error.code, error: error.message }, error.status);
     if (error instanceof ProjectAccessDeniedError) {
-      return reply({ ok: false, error: "This familiar can't run commands in that project." }, 403);
+      return reply({ ok: false, code: "refused", error: "This familiar can't run commands in that project." }, 403);
     }
-    return reply({ ok: false, error: "The command's chat and project couldn't be checked." }, 409);
+    return reply({ ok: false, code: "refused", error: "The command's chat and project couldn't be checked." }, 409);
   }
 }

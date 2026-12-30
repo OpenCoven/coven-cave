@@ -84,6 +84,14 @@ authority. Existing mobile write permissions and passkey-presence policy still
 apply. Device management itself requires direct local ingress and, in packaged
 mode, the desktop's sidecar credential.
 
+One exception is separate and starts off. "Allow commands from phone" in desktop
+Settings lets an approved phone review and run one Bash block at a time from a
+saved chat reply, through `/api/chat/command-runs`. The familiar must hold a
+write grant for that project. The command runs confined to the chat's folder
+without network access. Only the desktop can change the switch, and
+`/api/pty*` stays refused to every phone. Stop still works after the switch is
+turned off.
+
 ## Persistence and audit
 
 The private server-side SQLite store holds credential hashes, decisions,

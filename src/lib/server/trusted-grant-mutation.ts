@@ -78,6 +78,7 @@ export async function requirePhoneCommandRun(req: Request): Promise<Response | n
   if ((await loadMobileWriteAccess()).allowMobileCommandRuns) return null;
   return NextResponse.json({
     ok: false,
+    code: "phone_commands_off",
     error: "commands from the phone are disabled — enable “Allow commands from phone” in desktop Settings",
   }, { status: 403 });
 }
