@@ -12,6 +12,7 @@
 import type { ToolActivity } from "./chat-activity.ts";
 import { runtimeDisplayLabel } from "./harness-adapters.ts";
 import { toolArgSummary } from "./tool-arg-summary.ts";
+import { heldBackReason } from "./tool-held-back.ts";
 import { bareToolName, mcpToolName, toolCategory, type ToolCategory } from "./tool-visual.ts";
 
 export type ToolActionKind =
@@ -204,6 +205,7 @@ function actionKind(name: string, category: ToolCategory, record: Rec | null, ch
 
 /** Describe a call from its tool name and arguments. */
 export function describeToolCall(name: string, input?: string | null, projectRoot?: string | null): ToolAction {
+  if (heldBackReason(input)) input = undefined;
   const record = toolInputRecord(input);
   const changes = toolFileChanges(record);
   const category = toolCategory(name);

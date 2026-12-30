@@ -8,6 +8,7 @@
 import { stripAnsi } from "./ansi.ts";
 import { isToolActive, type ToolStatus } from "./chat-tool-state.ts";
 import { isRenderableImageSrc, type ImageBlockDescriptor } from "./image-blocks.ts";
+import { heldBackReason, type HeldBackReason } from "./tool-held-back.ts";
 import { orderedToolEntries, prettyToolOutput, toolFieldLabel, toolValueKind } from "./tool-readable.ts";
 import type { ToolCategory } from "./tool-visual.ts";
 
@@ -49,6 +50,8 @@ export type ToolResultView = {
   withheld: boolean;
   /** The saved text stops before the result did. */
   cut: boolean;
+  /** Cave saved a note in place of the result. */
+  heldBack: HeldBackReason | null;
   /** The blocks read differently from the saved text, so Raw is worth offering. */
   reshaped: boolean;
 };
@@ -177,6 +180,7 @@ export function toolRequestFacts(input: string | null | undefined): { facts: Too
 
 /** The command a shell call ran, from its arguments. */
 export function toolCommand(input: string | null | undefined): string {
+  if (heldBackReason(input)) return "";
   const parsed = parseJson(input ?? "");
   if (parsed === undefined) return (input ?? "").trim();
   const command = isRecord(parsed) ? parsed.command ?? parsed.cmd : undefined;
@@ -329,6 +333,8 @@ function partBlocks(parts: Part[], call: Call): ToolResultBlock[] {
 }
 
 export function toolResultView(saved: string, call: Call): ToolResultView {
+  const heldBack = heldBackReason(saved);
+  if (heldBack) return { blocks: [], text: "", withheld: false, cut: false, heldBack, reshaped: false };
   const cut = saved.trimEnd().endsWith(CUT_SUFFIX);
   const output = cut ? saved.trimEnd().slice(0, -CUT_SUFFIX.length).trimEnd() : saved;
   const parsed = parseJson(output);
@@ -341,7 +347,7 @@ export function toolResultView(saved: string, call: Call): ToolResultView {
     return {
       blocks,
       text: terminal ? splitExitCode(stripAnsi(output), call.status).output : output,
-      withheld, cut,
+      withheld, cut, heldBack,
       reshaped: parsed !== undefined || Boolean(terminal) || first?.kind === "note" || first?.kind === "files",
     };
   }
@@ -352,7 +358,7 @@ export function toolResultView(saved: string, call: Call): ToolResultView {
   return {
     blocks: [...partBlocks(parts, call), ...(extra.length ? [{ kind: "fields" as const, facts: extra }] : [])],
     text: text || output,
-    withheld, cut,
+    withheld, cut, heldBack,
     reshaped: true,
   };
 }
@@ -360,7 +366,8 @@ export function toolResultView(saved: string, call: Call): ToolResultView {
 /** One line for a closed row: a short reply, or why a call failed. */
 export function toolResultPreview(output: string | undefined, call: Call): string {
   if (!output?.trim() || output.length > PREVIEW_MAX_OUTPUT || isToolActive(call.status)) return "";
-  const { blocks, text } = toolResultView(output, call);
+  const { blocks, text, heldBack } = toolResultView(output, call);
+  if (heldBack) return "Result not shown";
   const first = blocks[0];
   const terminal = blocks.find((block) => block.kind === "terminal");
   const unhappy = call.status !== "ok" || Boolean(terminal?.exitCode);

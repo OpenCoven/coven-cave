@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { containsSecretText, redactSecretText } from "../secret-redaction.ts";
+import { HELD_BACK_NOTES } from "../tool-held-back.ts";
 
 export type DisplayClassification = "tool-input" | "tool-output" | "tool-name" | "provider-summary" | "provider-progress" | "diagnostic";
 const CLASSIFICATIONS = new Set<unknown>(["tool-input", "tool-output", "tool-name", "provider-summary", "provider-progress", "diagnostic"]);
@@ -44,6 +45,13 @@ export function projectDisplayText(value: unknown, policy?: { classification: Di
     // form too, so escaped JSON cannot conceal an email or signed URL.
     return signedUrls !== value || opaque || filtered !== redacted || containsSecretText(value) ? filtered : value;
   } catch { return undefined; }
+}
+
+/** A tool's complete request or result as Cave shows and saves it, or the note
+ * that says it was held back. Live events and saved chats share this. */
+export function projectToolPayload(value: string, classification: "tool-input" | "tool-output"): string {
+  if (Buffer.byteLength(value) > MAX_UNIT_BYTES) return HELD_BACK_NOTES["too-large"];
+  return projectDisplayText(value, { classification, complete: true }) ?? HELD_BACK_NOTES["not-checked"];
 }
 
 /** Native correlation stays private when it is not a safe display token. The

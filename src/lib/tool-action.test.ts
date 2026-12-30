@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capLiveToolPayload, LIVE_TOOL_INPUT_CAP, PERSIST_INPUT_CAP, ToolCallTracker, toPersistedTools } from "./chat-tool-events.ts";
+import { toolArgDetail } from "./tool-arg-summary.ts";
 import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolInputRecord, toolReportedBy } from "./tool-action.ts";
 import { diffStat } from "./tool-edit-stat.ts";
 import { capToolInput } from "./tool-input-cap.ts";
@@ -214,4 +215,12 @@ test("a card says who reported the call in plain words (#7104)", () => {
   assert.equal(toolReportedBy(undefined), "Cave has no record of what reported this call.");
   // What can't be confirmed is still said: never dropped, never called approved.
   assert.match(APPROVAL_NOT_SHOWN, /can’t show who approved this call, or confirm what it changed/);
+});
+
+test("a request Cave held back names no target (#6064)", () => {
+  const note = "[tool payload omitted: disclosure limit exceeded]";
+  for (const name of ["Bash", "Write", "Skill", "WebFetch", "custom_tool"]) {
+    assert.deepEqual(describeToolCall(name, note), describeToolCall(name, undefined), name);
+    assert.equal(toolArgDetail(name, note), "", "nor does the live activity line");
+  }
 });

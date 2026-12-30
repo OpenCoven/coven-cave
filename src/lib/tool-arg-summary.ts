@@ -6,6 +6,8 @@
 // shows `Read(src/foo.ts)`-style summaries so a run can be audited without
 // expanding each tool block.
 
+import { heldBackReason } from "./tool-held-back.ts";
+
 const MAX_SUMMARY_CHARS = 48;
 
 // Well-known argument keys, most identifying first.
@@ -82,7 +84,7 @@ function fullRecordDetail(name: string, record: Record<string, unknown>): string
  */
 export function toolArgSummary(name: string, input?: string | null): string {
   const raw = (input ?? "").trim();
-  if (!raw) return "";
+  if (!raw || heldBackReason(raw)) return "";
 
   const parsed = tryParseJson(raw);
   if (parsed !== undefined && parsed !== null) {
@@ -116,7 +118,7 @@ export function toolArgSummary(name: string, input?: string | null): string {
  */
 export function toolArgDetail(name: string, input?: string | null): string {
   const raw = (input ?? "").trim();
-  if (!raw) return "";
+  if (!raw || heldBackReason(raw)) return "";
 
   const parsed = tryParseJson(raw);
   if (parsed !== undefined && parsed !== null) {

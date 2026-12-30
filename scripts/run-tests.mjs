@@ -2069,6 +2069,7 @@ export const SUITES = {
     "src/lib/conversation-cache.test.ts",
     "src/lib/thread-warmup.test.ts",
     "src/lib/conversation-tool-output.test.ts",
+    "src/lib/conversation-held-back-tools.test.ts",
     "src/lib/tool-output-fetch.test.ts",
     "src/lib/use-tool-output.test.ts",
     "src/lib/offline-cache.test.ts",

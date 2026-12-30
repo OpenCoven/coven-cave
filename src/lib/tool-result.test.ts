@@ -238,3 +238,17 @@ test("hostile output can't make the error search slow", () => {
   }
   assert.ok(performance.now() - started < 1_000);
 });
+
+const TOO_LARGE = "[tool payload omitted: disclosure limit exceeded]";
+const NOT_CHECKED = "[tool payload omitted: could not safely inspect]";
+
+test("a result Cave held back is Cave's note, never the tool's own words (#6064)", () => {
+  for (const [note, reason] of [[TOO_LARGE, "too-large"], [NOT_CHECKED, "not-checked"]] as const) {
+    const result = view(note, "shell");
+    assert.equal(result.heldBack, reason);
+    assert.deepEqual([result.blocks, result.text, result.reshaped], [[], "", false]);
+    assert.equal(toolResultPreview(note, { category: "shell", status: "ok" }), "Result not shown");
+    assert.equal(toolCommand(note), "", "a request held back names no command");
+  }
+  assert.equal(view(`The log says ${TOO_LARGE}`).heldBack, null, "only the whole note counts");
+});

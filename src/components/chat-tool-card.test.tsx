@@ -52,6 +52,23 @@ test("hidden data is mentioned only when some was hidden", async () => {
   expect(text(await mount({ output: "Done." }))).not.toContain("Cave hid");
 });
 
+test("a request or result Cave held back is explained in plain words (#6064)", async () => {
+  const large = "[tool payload omitted: disclosure limit exceeded]";
+  const unchecked = "[tool payload omitted: could not safely inspect]";
+  const root = await mount({ input: large, output: large });
+  expect(sections(root)).toEqual(["Result", "Request"]);
+  const all = text(root);
+  expect(all).toContain("This result is too large to check for private details, so Cave doesn’t show it.");
+  expect(all).toContain("This request is too large to check for private details, so Cave doesn’t show it.");
+  expect(all).not.toContain("tool payload omitted");
+  expect(all).not.toContain("reported no output");
+  expect(button(root, "Copy")).toBeUndefined();
+  expect(button(root, "Raw")).toBeUndefined();
+  expect(text(await mount({ output: unchecked }))).toContain("Cave couldn’t check this result for private details, so it isn’t shown.");
+  const edit = await mount({ name: "Edit", output: unchecked }, { category: "edit", diff: { title: "Code changes", text: "+a" } });
+  expect(text(edit)).toContain("Cave couldn’t check this result");
+});
+
 test("Raw shows the saved text for both sides, and Readable brings the card back", async () => {
   const root = await mount();
   await act(async () => button(root, "Raw").props.onClick({}));

@@ -3,7 +3,7 @@ import { normalizeToolActivity } from "../chat-activity.ts";
 import { normalizeReasoningBlocks } from "../chat-reasoning-blocks.ts";
 import { isKnownToolOutcome, normalizeToolStatus } from "../chat-tool-state.ts";
 import type { ToolOutputLookup } from "../conversation-tool-output.ts";
-import { projectDisplayId, projectDisplayText, projectProgressDetails } from "./chat-display-projection.ts";
+import { projectDisplayId, projectDisplayText, projectProgressDetails, projectToolPayload } from "./chat-display-projection.ts";
 import { projectReasoningText } from "./chat-reasoning-projection.ts";
 import { projectLegacyAssistantText, projectLegacyToolOffsets } from "./legacy-reasoning-projection.ts";
 
@@ -31,8 +31,10 @@ export function projectStoredTool(value: unknown): StoredTool | undefined {
   const id = storedDisplayId(tool.id);
   const status = normalizeToolStatus(tool.status);
   const activity = normalizeToolActivity(tool.activity, tool.id, status);
-  const input = projectDisplayText(tool.input, { classification: "tool-input", complete: true });
-  const output = projectDisplayText(tool.output, { classification: "tool-output", complete: isKnownToolOutcome(status) });
+  // Say when something was held back: with nothing here, a card would claim
+  // the runtime reported none (#6064).
+  const input = typeof tool.input === "string" ? projectToolPayload(tool.input, "tool-input") : undefined;
+  const output = typeof tool.output === "string" && isKnownToolOutcome(status) ? projectToolPayload(tool.output, "tool-output") : undefined;
   // Select the historical display schema explicitly. Unknown siblings (opaque
   // provider state, forged disclosure flags, etc.) never ride along in a spread.
   return {

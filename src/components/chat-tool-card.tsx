@@ -17,6 +17,7 @@ import { Icon, type IconName } from "@/lib/icon";
 import { isRenderableImageSrc } from "@/lib/image-blocks";
 import { openExternalUrl } from "@/lib/open-external";
 import { APPROVAL_NOT_SHOWN, toolReportedBy } from "@/lib/tool-action";
+import { heldBackMessage, heldBackReason } from "@/lib/tool-held-back";
 import { prettyToolOutput } from "@/lib/tool-readable";
 import { toolCommand, toolRequestFacts, toolResultView, type ToolFact, type ToolFile, type ToolResultBlock, type ToolTable, type ToolValue } from "@/lib/tool-result";
 import type { ToolCategory } from "@/lib/tool-visual";
@@ -312,6 +313,7 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
     [hasOutput, output, category, tool.status, tool.input],
   );
   const request = useMemo(() => toolRequestFacts(tool.input), [tool.input]);
+  const requestHeldBack = heldBackReason(tool.input);
   // The terminal already says what ran, so the request doesn't repeat it.
   const terminal = result?.blocks.find((block) => block.kind === "terminal");
   const asked = request?.facts.filter((fact) => !(terminal?.command && fact.value.kind !== "fields" && (fact.key === "command" || fact.key === "cmd"))) ?? null;
@@ -340,13 +342,14 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
           {pending ? <PendingOutput {...pending} />
             : picture && only?.kind === "code" && isTinyCode(only.text) ? <p className="tool-card__note">{only.text.trim()}</p>
             : result?.blocks.length ? result.blocks.map((block, index) => <ResultBlock key={index} block={block} status={tool.status} projectRoot={projectRoot} />)
-            : <p className="tool-card__note">{result ? "The tool returned an empty result." : missingOutputText(tool.status)}</p>}
+            : <p className="tool-card__note">{result?.heldBack ? heldBackMessage("result", result.heldBack) : result ? "The tool returned an empty result." : missingOutputText(tool.status)}</p>}
           {result?.cut && !pending ? <p className="tool-card__note">Only the start of this result was saved.</p> : null}
         </Section>
       )}
       {!diff && tool.input && (asked ? asked.length > 0 : !terminal?.command) ? (
         <Section label="Request" title="Request">
-          {asked ? <ToolFacts facts={asked} projectRoot={projectRoot} /> : <ToolCode text={tool.input} />}
+          {requestHeldBack ? <p className="tool-card__note">{heldBackMessage("request", requestHeldBack)}</p>
+            : asked ? <ToolFacts facts={asked} projectRoot={projectRoot} /> : <ToolCode text={tool.input} />}
         </Section>
       ) : null}
     </>

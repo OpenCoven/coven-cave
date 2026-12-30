@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from "node:crypto";
 import type { ToolActivity } from "./chat-activity.ts";
 import { projectToolObservation, type ToolObservationContext } from "./server/chat-activity-projection.ts";
-import { projectDisplayId, projectDisplayText, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
+import { projectDisplayId, projectDisplayText, projectToolPayload, rebaseDisplayOffsets } from "./server/chat-display-projection.ts";
 import { isKnownToolOutcome, isToolActive, namesRefusal, retainToolStatus, type ToolOutcome, type ToolStatus } from "./chat-tool-state.ts";
 import { capToolInput } from "./tool-input-cap.ts";
 
@@ -94,9 +94,7 @@ export function capLiveToolPayload(value: string | undefined, cap: number): stri
  * must be withheld by their adapter until a complete value is available. */
 function projectLiveToolPayload(value: string | undefined, cap: number): string | undefined {
   if (value === undefined) return undefined;
-  if (utf8Bytes(value) > 256 * 1024) return "[tool payload omitted: disclosure limit exceeded]";
-  const projected = projectDisplayText(value, { classification: cap === LIVE_TOOL_INPUT_CAP ? "tool-input" : "tool-output", complete: true });
-  if (projected === undefined) return "[tool payload omitted: could not safely inspect]";
+  const projected = projectToolPayload(value, cap === LIVE_TOOL_INPUT_CAP ? "tool-input" : "tool-output");
   if (cap === LIVE_TOOL_INPUT_CAP && utf8Bytes(projected) > cap) {
     // Cut an input's long values, not its JSON: the card reads its file and diff from it.
     return capToolInput(projected, cap, utf8Bytes) ?? capLiveToolPayload(projected, cap);

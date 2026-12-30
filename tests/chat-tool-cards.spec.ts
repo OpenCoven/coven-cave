@@ -203,3 +203,67 @@ test("an omitted tool output loads when its card opens, with Retry on failure (#
   await expect(card.getByText(FULL)).toBeVisible();
   expect(outputRequests).toBe(2);
 });
+
+test("a saved chat says when a request or result was held back (#6064)", async ({ page }) => {
+  const HELD_BACK = "[tool payload omitted: disclosure limit exceeded]";
+  await page.addInitScript(() => {
+    window.localStorage.setItem("cave:active-familiar", "nova");
+    window.localStorage.setItem("cave:onboarding:dismissed", "1");
+  });
+  await page.route("**/api/familiars**", (route) =>
+    route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Orchestrator", status: "active", icon: "ph:sparkle-fill" }] } }),
+  );
+  await page.route("**/api/projects**", (route) =>
+    route.fulfill({ json: { ok: true, projects: [{ id: "project-repo", name: "repo", root: "/repo", createdAt: ISO, updatedAt: ISO }] } }),
+  );
+  await page.route("**/api/sessions/list**", (route) =>
+    route.fulfill({
+      json: {
+        ok: true,
+        sessions: [{
+          id: "tools-3", title: "Held back", status: "completed", origin: "chat", project_root: "/repo",
+          harness: "claude", familiarId: "nova", exit_code: 0, archived_at: null,
+          created_at: ISO, updated_at: ISO, attention: { state: "none", since: null, reason: null },
+        }],
+      },
+    }),
+  );
+  await page.route("**/api/chat/conversation/**", (route) => route.fulfill({
+    json: {
+      ok: true,
+      context: { task: null, github: [] },
+      conversation: {
+        familiarId: "nova",
+        activeLeafId: "t2",
+        turns: [
+          { id: "t1", parentId: null, role: "user", text: "Read the log", createdAt: ISO },
+          {
+            id: "t2", parentId: "t1", role: "assistant", text: "The log was long.", createdAt: ISO,
+            tools: [
+              { id: "tool-both", name: "Bash", status: "ok", durationMs: 40, input: HELD_BACK, output: HELD_BACK },
+              { id: "tool-none", name: "Read", status: "ok", durationMs: 20, input: JSON.stringify({ file_path: "/repo/a.ts" }) },
+            ],
+          },
+        ],
+      },
+    },
+  }));
+
+  await page.goto("/#chat-tools-3", { waitUntil: "domcontentloaded" });
+  const main = page.getByTestId("chat-main");
+  await expect(main.getByText("The log was long.")).toBeVisible({ timeout: 45_000 });
+  await main.locator(".streaming-turn-activity > .ui-disclosure__header > button[aria-expanded]").first().click();
+  for (const group of await main.locator(".cave-tool-group > .ui-disclosure__header > button[aria-expanded=false]").all()) await group.click();
+
+  const heldBack = main.locator(".cave-tool-block").filter({ hasText: "Result not shown" });
+  await expect(heldBack).toHaveCount(1);
+  await heldBack.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
+  await expect(heldBack.getByRole("region", { name: "Result", exact: true })).toHaveText("This result is too large to check for private details, so Cave doesn’t show it.");
+  await expect(heldBack.getByRole("region", { name: "Request", exact: true })).toContainText("This request is too large to check for private details, so Cave doesn’t show it.");
+
+  // A call that really reported nothing still says so.
+  const none = main.locator(".cave-tool-block").filter({ hasText: "a.ts" });
+  await none.locator(":scope > .ui-disclosure__header > button.ui-disclosure__trigger").click();
+  await expect(none.getByText("The runtime reported no output for this action.")).toBeVisible();
+  await expect(main.getByText("tool payload omitted")).toHaveCount(0);
+});
