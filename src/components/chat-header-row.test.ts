@@ -363,6 +363,11 @@ assert.equal(
   "Write content renders as all-plus lines without a phantom trailing row",
 );
 assert.equal(
+  toolInputAsDiff("Edit", JSON.stringify({ file_path: "/tmp/demo/a.ts", old_string: "a", new_string: "b" })),
+  ["--- a/tmp/demo/a.ts", "+++ b/tmp/demo/a.ts", "-a", "+b"].join("\n"),
+  "an absolute path is named like any other, never a//tmp (#7312)",
+);
+assert.equal(
   toolInputAsDiff("Write", JSON.stringify({ file_path: "empty.ts", content: "" })),
   "+++ b/empty.ts",
   "Empty Write content renders only the file header, not a phantom + row",
