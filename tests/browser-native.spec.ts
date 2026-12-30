@@ -305,6 +305,20 @@ test("tab icons are drawn by Cave, so no one else learns which sites are open", 
   await expect(icons.last().locator("svg"), "a number says nothing, so it gets a globe").toBeVisible();
 });
 
+test("a link from another page opens in the tab on screen, whichever tab that is", async ({ page }) => {
+  const { native, address, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/first" }, { id: "two", url: "https://two.test/second" }]);
+  await expect(showing("Title of /first")).toBeVisible();
+  await pick("two.test");
+  await expect(showing("Title of /second")).toBeVisible();
+  await page.getByRole("button", { name: "Tasks", exact: true }).click();
+  await expect(address).toBeHidden();
+
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:open-url-in-browser", { detail: { url: "https://visit.test/once" } })));
+  await expect(address).toHaveValue("https://visit.test/once");
+  await expect(showing("Title of /once"), "the page on screen is the one in the address").toBeVisible();
+  expect((await native.calls("browser_navigate")).at(-1)?.args).toMatchObject({ label: "main-tab-two", url: "https://visit.test/once" });
+});
+
 test("asking about a page opens a message the person finishes and sends", async ({ page }, testInfo) => {
   const sent: string[] = [];
   page.on("request", (request) => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/chat")) sent.push(request.url()); });

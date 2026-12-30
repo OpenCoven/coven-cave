@@ -4,6 +4,7 @@ import {
   BROWSER_MOTION_WINDOW_MS,
   BROWSER_RECONCILE_INTERVAL_MS,
   nativeBrowserBounds,
+  pageRectBesideNotices,
   NATIVE_WEBVIEW_COVER_SELECTOR,
   WEBVIEW_OFFSCREEN,
 } from "./browser-native-overlay.ts";
@@ -43,4 +44,18 @@ test("native browser bounds use the renderer's physical pixel ratio", () => {
     w: 1,
     h: 1,
   });
+});
+
+test("a floating notice makes room for itself instead of hiding the page", () => {
+  const page = { left: 800, top: 100, right: 1400, bottom: 860, width: 600, height: 760 };
+  const beside = (...boxes: object[]) => {
+    const { top, bottom, height } = pageRectBesideNotices(page as DOMRect, { querySelectorAll: () => boxes.map((box) => ({ getBoundingClientRect: () => box })) } as unknown as Document);
+    return { top, bottom, height };
+  };
+  const notice = (left: number, top: number, height = 40) => ({ left, top, right: left + 320, bottom: top + height, width: 320, height });
+  assert.deepEqual(beside(), { top: 100, bottom: 860, height: 760 });
+  assert.deepEqual(beside(notice(670, 778)), { top: 100, bottom: 770, height: 670 }, "at the foot, the page ends above it");
+  assert.deepEqual(beside(notice(670, 110)), { top: 158, bottom: 860, height: 702 }, "at the head, the page starts below it");
+  assert.deepEqual(beside(notice(300, 778)), { top: 100, bottom: 860, height: 760 }, "a notice elsewhere changes nothing");
+  assert.deepEqual(beside(notice(670, 160, 600)), { top: 100, bottom: 860, height: 760 }, "too little left: the page yields as before");
 });
