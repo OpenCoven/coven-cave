@@ -1059,9 +1059,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     composerCaret, setComposerCaret, inputRef, attachments, turns,
     modelState, composerModelValue, linkedContext, busy,
   });
-  // In-flight assistant turn drives the MetaLine's live state: its lifecycle
-  // picks the phase wording and its createdAt anchors the elapsed ticker
-  // (CHAT-D3-06).
+  // The in-flight assistant turn's lifecycle picks the MetaLine's phase wording.
   const activePendingTurn = useMemo(
     () => [...turns].reverse().find((turn) => turn.role === "assistant" && turn.pending),
     [turns],
@@ -1741,7 +1739,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       sendApprovalAnswers,
       approvalUnavailableReason,
     };
-    transcriptHandlersRef.current.cancelSend = cancelSend;
   });
 
   useEffect(() => {

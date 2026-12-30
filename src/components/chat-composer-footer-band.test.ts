@@ -253,7 +253,7 @@ assert.doesNotMatch(
 );
 assert.match(
   metaLineSource,
-  /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live="polite"/,
+  /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live=/,
   "the live region is the meta text span",
 );
 

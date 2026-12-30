@@ -70,7 +70,7 @@ const ENTRIES: Entry[] = [
   {
     id: "thinking-state",
     name: "Thinking",
-    note: "Expandable agent trace. Cave already ships a compact ThinkingIndicator; this is the expandable-trace end of the same idea.",
+    note: "Expandable agent trace. Cave shows a reply's thinking as one line; this is the expandable-trace end of the same idea.",
     render: () => <ThinkingState variant="Steps" />,
   },
   {

@@ -55,7 +55,7 @@ assert.match(
 assert.doesNotMatch(turnRow, /cave-linear-turn-badge--op/, "no OP badge in a one-to-one chat");
 assert.doesNotMatch(styles, /cave-linear-turn-badge--op/, "its styling goes with it");
 // The assistant's author line is the response's status row (#5954): name,
-// "Completed in 3:01", time and the hover extras on one line, Copy on hover.
+// "Completed in 3m 01s", time and the hover extras on one line, Copy on hover.
 assert.match(
   turnRow,
   /<StreamingTurnResponse[\s\S]*?author=\{\{ name: authorName, meta: authorMeta \}\}[\s\S]*?copyReveal="hover"/,
@@ -135,7 +135,7 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /busy\s*\? "Streaming… \(send to queue · esc to cancel\)"/,
+  /busy\s*\? `Message \$\{familiar\.display_name\}, sent after this reply…`/,
   "Streaming explains that the composer now queues follow-ups ahead of the recommendation branch",
 );
 

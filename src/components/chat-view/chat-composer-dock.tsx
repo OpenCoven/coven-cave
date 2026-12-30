@@ -820,13 +820,11 @@ export function ChatComposerDock({
               autoSelected={autoModeSelected}
               autoRunning={autoMissionActive}
               busy={busy}
-              canStop={canStop}
               canRetry={Boolean(lastFailedSend)}
               canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
               hasSession={Boolean(sessionId)}
               onAuto={onToggleMobileAutoMode}
               onRetry={onRetryLastSend}
-              onStop={cancelSend}
               onSummarize={onSummarizeSession}
               onAttach={() => fileInputRef.current?.click()}
               onVoice={() => void openVoiceCall()}
@@ -985,7 +983,7 @@ export function ChatComposerDock({
                     replySettling
                       ? "Saving the failed reply…"
                       : busy
-                      ? "Streaming… (send to queue · esc to cancel)"
+                      ? `Message ${familiar.display_name}, sent after this reply…`
                       : composerMode !== "chat" ? placeholderFor(composerMode, familiar.display_name)
                       : recommendedNextPath
                         ? recommendedNextPath.prompt
@@ -1112,11 +1110,11 @@ export function ChatComposerDock({
                         className="cave-composer-stop"
                         onClick={cancelSend}
                         disabled={!canStop}
-                        title="Stop response (esc)"
-                        aria-label="Cancel response"
+                        title="Stop response (Esc)"
+                        aria-label="Stop response"
                         aria-keyshortcuts="Escape"
                       >
-                        esc · stop
+                        Stop
                       </CovenButton>
                     ) : null}
                     <EnhanceControl

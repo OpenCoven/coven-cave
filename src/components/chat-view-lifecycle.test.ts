@@ -54,7 +54,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function MetaLine[\s\S]*className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*role="status"[^>]*aria-live="polite"/,
+  /function MetaLine[\s\S]*className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*role="status"[^>]*aria-live=/,
   "…and the meta text is the live region that announces it",
 );
 
@@ -290,7 +290,7 @@ assert.match(
 
 assert.match(
   source,
-  /title="Queue message"[\s\S]*?aria-label="Queue message"[\s\S]*?title="Stop response \(esc\)"[\s\S]*?aria-label="Cancel response"/,
+  /title="Queue message"[\s\S]*?aria-label="Queue message"[\s\S]*?title="Stop response \(Esc\)"[\s\S]*?aria-label="Stop response"/,
   "a live response must expose both Queue and Cancel controls",
 );
 
@@ -599,7 +599,7 @@ assert.match(
 // "… · 7s · 12.4k tok · $0.08" — and stays silent when there is no usage.
 assert.match(
   source,
-  /const dur = fmtDuration\(args\.durationMs\);\s*\n\s*if \(dur\) segs\.push\(dur\);[\s\S]{0,300}?const usage = usageSummary\(args\.usage, args\.costUsd\);\s*\n\s*if \(usage\) segs\.push\(usage\);/,
+  /const dur = formatReplyDuration\(args\.durationMs\);\s*\n\s*if \(dur\) segs\.push\(dur\);[\s\S]{0,300}?const usage = usageSummary\(args\.usage, args\.costUsd\);\s*\n\s*if \(usage\) segs\.push\(usage\);/,
   "MetaLine's complete state appends the usage summary after the duration in the same dot-separated format (CHAT-D12-02)",
 );
 
@@ -617,32 +617,20 @@ assert.match(
 
 // ── CHAT-D12-01: consolidate simultaneous streaming status signals ──
 
-// (a) While the turn has neither visible text nor streamed reasoning, the
-// generic ThinkingIndicator owns the status. As soon as reasoning arrives,
-// its inline disclosure becomes the live surface instead, avoiding duplicate
-// thinking chrome. One shared flag gates both the chip and the fallback.
+// (a) The reply's own row is the one live status from the first moment, so no
+// second "Thinking" line or lifecycle chip runs beside it (#7312). Settled
+// chips stay load-bearing: a failed turn (pending: false) always shows the
+// Failed chip that anchors the Retry pill (#416/#420).
 assert.match(
   source,
-  /const indicatorVisible = Boolean\(turn\.pending\) && !visible && !reasoning && !reasoningBlocks\?\.length;/,
-  "TurnRow reserves the generic indicator for pending turns without visible text, legacy reasoning or structured summaries (CHAT-D12-01)",
+  /\{turnStatus !== "complete" && !turn\.pending && \(/,
+  "The lifecycle chip waits until the turn settles (CHAT-D12-01)",
 );
+assert.doesNotMatch(source, /ThinkingIndicator|ui-thinking/, "A waiting reply has no second status line");
 assert.match(
   source,
-  /\{turnStatus !== "complete" && !indicatorVisible && !turn\.pending && \(/,
-  "Lifecycle chip is suppressed while the unified response status or ThinkingIndicator is visible (CHAT-D12-01)",
-);
-assert.match(
-  source,
-  /\{indicatorVisible \? \(\s*\n\s*<ThinkingIndicator label="Thinking" startedAt=\{turn\.createdAt \? new Date\(turn\.createdAt\)\.getTime\(\) : undefined\} \/>/,
-  "ThinkingIndicator renders off the same flag that suppresses the chip (CHAT-D12-01)",
-);
-// Settled chips stay load-bearing: the suppression must key off pending, so a
-// failed turn (pending: false) always shows the Failed chip that anchors the
-// Retry pill (#416/#420).
-assert.doesNotMatch(
-  source,
-  /const indicatorVisible =[^\n]*turn\.error/,
-  "Indicator-visibility flag must not involve turn.error — settled Failed chips always render (CHAT-D12-01)",
+  /aria-live=\{state === "streaming" \? "off" : "polite"\}/,
+  "The header leaves a running reply's announcements to the reply",
 );
 
 // (b) The synthetic "Receiving response" progress row settles at the first
@@ -678,43 +666,9 @@ assert.match(
   "A tool event settles the harness-start step too (tooling turns can run long before prose)",
 );
 
-// (c) CHAT-D3-06: the MetaLine streaming state carries a compact ticking
-// elapsed ("writing… · 14s · esc to cancel") so the wall-clock counter
-// survives past the first token. SR-quiet: the ticker lives in an aria-hidden
-// span INSIDE the role="status" live region, so the per-second rewrite is
-// excluded from the accessibility tree (the CHAT-D12-04 rewrites-per-second
-// problem); the announced meta string only changes on state transitions.
-assert.match(
-  source,
-  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?useVisibleInterval\([\s\S]*?, 1000[\s\S]*?aria-hidden="true"/,
-  "MetaLineElapsed ticks on a 1s interval and renders aria-hidden (CHAT-D3-06)",
-);
-assert.match(
-  source,
-  /\{state === "streaming" && pendingSince \? <MetaLineElapsed since=\{pendingSince\} \/> : null\}\s*\n\s*\{state === "streaming" \? " · esc to cancel" : null\}/,
-  "Streaming meta line renders elapsed between the phase wording and the esc hint (CHAT-D3-06)",
-);
-// The esc hint moved out of the meta builder into MetaLine's JSX so the ticker
-// could slot in before it — the segment builder must not duplicate it.
-const metaLineSegmentsBody =
-  source.match(/function metaLineSegments\([\s\S]*?\n}\n/)?.[0] ?? "";
-assert.ok(metaLineSegmentsBody, "metaLineSegments body should be extractable (CHAT-D3-06)");
-assert.doesNotMatch(
-  metaLineSegmentsBody,
-  /esc to cancel/,
-  "metaLineSegments no longer carries the esc hint — MetaLine renders it after the ticker (CHAT-D3-06)",
-);
-// The ticker anchors to the in-flight assistant turn's createdAt.
-assert.match(
-  source,
-  /pendingSince=\{activePendingTurn\?\.createdAt \?\? null\}/,
-  "ChatView anchors the MetaLine ticker to the pending assistant turn (CHAT-D3-06)",
-);
-assert.match(
-  styles,
-  /\.cave-chat-meta-line__elapsed\s*\{[\s\S]*?font-variant-numeric:\s*tabular-nums/,
-  "Elapsed ticker uses tabular digits so the meta line doesn't jitter (CHAT-D3-06)",
-);
+// (c) #7312 replaces CHAT-D3-06's header ticker: the reply's own status row
+// counts the time, and the message box has the one Stop button.
+assert.doesNotMatch(source, /MetaLineElapsed|esc to cancel/, "the header repeats neither the time nor the way to stop");
 
 // The composer draft survives a reload: input initialises from localStorage
 // and is written back on change (and cleared when emptied, e.g. after a send).

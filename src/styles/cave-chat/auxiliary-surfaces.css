@@ -1257,7 +1257,7 @@
 }
 
 /* Main Chat (#5954): the status row is the turn's author line —
-   "Cody · Completed in 3:01 · 09:30" — with Copy kept off the resting line. */
+   "Cody · Completed in 3m 01s · 09:30" — with Copy kept off the resting line. */
 .streaming-turn-current__row--author .streaming-turn-current__phase {
   flex: 0 1 auto;
 }
