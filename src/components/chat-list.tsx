@@ -139,6 +139,8 @@ type Props = {
   familiars?: Familiar[];
   sessions: SessionRow[];
   browseScope?: ChatBrowseScope;
+  /** There are chats, and the scope hides them all. */
+  chatsOutsideScope?: boolean;
   selection: ProjectSelection;
   onSelectionChange: (selection: ProjectSelection) => void;
   daemonRunning?: boolean;
@@ -251,7 +253,7 @@ async function patchSessionArchiveRequest(
   }
 }
 
-export function ChatList({ familiar, familiars = [], sessions, browseScope, selection, onSelectionChange, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
+export function ChatList({ familiar, familiars = [], sessions, browseScope, chatsOutsideScope = false, selection, onSelectionChange, onOpen, onNewChat, onSessionsChanged, onSessionsDeleted, onOpenUrl, sessionsLoaded = true, sessionsError = false, compact = false }: Props) {
   // Keeps the "Xm ago" labels current without a data refresh — and, since the
   // activity bands are computed from the same clock, keeps a session that ages
   // out of "Today" from sitting under the wrong header until the list reloads.
@@ -720,6 +722,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // With no chats yet there is nothing to search, group or sort, so the page
   // rests on its title and one action. A companion panel keeps its New button.
   const nothingToSort = !compact && sessionsLoaded && !sessionsError && !hasAny && !showArchived && !hasAppliedFilters;
+  // Chosen familiars hide everyone else's chats, so this isn't a first run.
+  const filteredByFamiliar = chatsOutsideScope || (familiar ? sessions.some((session) => session.familiarId !== familiar.id && !session.archived_at) : false);
   const viewOptions = (
     <OverflowMenu
       ariaLabel="Chat view options"
@@ -1017,6 +1021,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               );
             })}
           </div>}
+          {/* Without the toolbar, archived chats and Flow runs keep their way in. */}
+          {nothingToSort ? viewOptions : null}
           <ChatGroupChatButton />
           <Button
             variant="primary"
@@ -1334,8 +1340,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               compact
               className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/35"
               icon="ph:sparkle"
-              headline="No chats yet"
-              subtitle={compact ? "Chats you start are kept here." : `Start one with New chat. ${familiar ? `${familiar.display_name} answers` : "The familiar you choose answers"}, and it’s kept here.`}
+              headline={filteredByFamiliar ? "No chats match these filters" : "No chats yet"}
+              subtitle={filteredByFamiliar ? "Clear the filters to see all chats." : compact ? "Chats you start are kept here." : `Start one with New chat. ${familiar ? `${familiar.display_name} answers` : "The familiar you choose answers"}, and it’s kept here.`}
               actions={
                 <Button variant="ghost" size="sm" className="chat-list-empty-archived" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
                   Archived chats

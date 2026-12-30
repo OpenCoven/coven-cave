@@ -17,8 +17,23 @@ test("an empty chats page rests on its title and one action (#7312)", async ({ p
   if (await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)) {
     expect((await archived.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
   }
+  // Flow runs has no other way in, and automations run without any chats.
+  await list.getByRole("button", { name: "Chat view options" }).click();
+  await page.getByRole("menuitem", { name: "Flow runs" }).click();
+  const runs = page.getByRole("dialog");
+  await expect(runs).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(runs).toHaveCount(0);
   await archived.click();
   await expect(list.getByRole("button", { name: "Back to chats" })).toBeVisible();
+});
+
+test("a familiar without chats isn't a first run (#7312)", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 800 });
+  await openQuietChat(page, { path: "/?mode=chat", sessions: [quietSession({ familiarId: "sage" })] });
+  const list = page.locator(".chat-list-surface");
+  await expect(list.getByText("No chats match these filters")).toBeVisible({ timeout: 45_000 });
+  await expect(list.getByText("No chats yet")).toHaveCount(0);
 });
 
 test("with chats, the page counts and filters chats (#7312)", async ({ page }) => {
