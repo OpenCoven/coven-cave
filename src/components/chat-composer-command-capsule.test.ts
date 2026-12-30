@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ const read = (relativePath: string) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
 const source = [
-  read("./chat-view.tsx"),
+  readChatViewSource(),
   read("./chat-view/chat-composer-dock.tsx"),
 ].join("\n");
 const css = read("../styles/cave-composer.css");

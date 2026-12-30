@@ -9,17 +9,19 @@ import { readFile } from "node:fs/promises";
 const chatRoute = [
   await readFile(new URL("./route.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 
 assert.match(
   chatRoute,
-  /createConversationStub,[\s\S]*?stripConversationStubTurn,[\s\S]*?withConversationLock,[\s\S]*?\} from "@\/lib\/cave-conversations";/,
+  /createConversationStub,[\s\S]*?\} from "@\/lib\/cave-conversations";[\s\S]*?stripConversationStubTurn,[\s\S]*?withConversationLock,[\s\S]*?\} from "@\/lib\/cave-conversations";/,
   "Chat send should persist and serialize first-turn stubs through the conversation store helpers",
 );
 assert.match(
   chatRoute,
-  /markChatRunProjectionSettled,[\s\S]*?markChatRunTransportSettled,[\s\S]*?registerChatRun,[\s\S]*?unregisterChatRun,[\s\S]*?addChatRunKeys,[\s\S]*?type ChatRunHandle,[\s\S]*?\} from "@\/lib\/server\/chat-stop-registry";/,
+  /markChatRunTransportSettled,[\s\S]*?unregisterChatRun,[\s\S]*?addChatRunKeys,[\s\S]*?type ChatRunHandle,[\s\S]*?\} from "@\/lib\/server\/chat-stop-registry";[\s\S]*?markChatRunProjectionSettled,[\s\S]*?\} from "@\/lib\/server\/chat-stop-registry";/,
   "Chat send should distinguish transport settlement from projection settlement in the shared run registry",
 );
 
