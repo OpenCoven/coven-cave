@@ -89,6 +89,11 @@ pub(super) fn with_new_tabs_and_downloads(
             use tauri::webview::DownloadEvent::{Finished, Requested};
             let (url, path, step) = match event {
                 Requested { url, destination } => {
+                    // A download link doesn't pass the check for moves.
+                    if let Some(reason) = refuse_from_page(&url, crate::pty::trusted_main_port()) {
+                        emit_refused(&app, &owner.window_label, &owner.client_label, reason);
+                        return false;
+                    }
                     if let Ok(mut saving) = saving.lock() {
                         saving.push((url.clone(), destination.clone()));
                     }

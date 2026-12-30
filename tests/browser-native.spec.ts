@@ -275,6 +275,23 @@ test("one field searches, opens an address and finds an open tab", async ({ page
   await expect(tabs.first()).toBeFocused();
 });
 
+test("the open tabs can be left and closed from the keyboard", async ({ page }) => {
+  const { address, showing, openTabs, tab } = await openBrowser(page, ["one", "two", "three"].map((id) => ({ id, url: `https://${id}.test/${id}` })));
+  await expect(showing("Title of /one")).toBeVisible();
+  const list = page.getByRole("tablist", { name: "Open tabs" });
+  await openTabs();
+  await tab("two.test").focus();
+  await page.keyboard.press("Escape");
+  await expect(list).toBeHidden();
+  await expect(address).toBeFocused();
+
+  await openTabs();
+  await page.getByRole("button", { name: "Close tab: two.test" }).focus();
+  await page.keyboard.press("Enter");
+  await expect(list.getByRole("tab")).toHaveCount(2);
+  await expect(tab("three.test")).toBeFocused();
+});
+
 test("a new tab loads nothing until someone picks an address", async ({ page }, testInfo) => {
   const { native, address, showing } = await openBrowser(page, []);
   await expect(showing("New tab")).toBeVisible();
@@ -303,4 +320,87 @@ test("tab icons are drawn by Cave, so no one else learns which sites are open", 
   const icons = page.getByRole("tablist", { name: "Open tabs" }).locator(".browser-tab-icon");
   await expect(icons.first()).toHaveText("G");
   await expect(icons.last().locator("svg"), "a number says nothing, so it gets a globe").toBeVisible();
+});
+
+test("the address follows a page you went back to", async ({ page }) => {
+  const { native, address, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/next" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await pick("two.test");
+  await expect(address).toHaveValue("https://two.test/next");
+  await expect(showing("Title of /next")).toBeVisible();
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(address).toHaveValue("https://one.test/start");
+  await native.pageMoved(`${TAB}one`, "https://one.test/article");
+  await expect(address).toHaveValue("https://one.test/article");
+});
+
+test("a link opened for one visit stays unsaved through a redirect and a tab switch", async ({ page }) => {
+  const { native, address, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/next" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("cave.browser.pinnedTabs.v1") ?? "[]").map((entry: { url: string }) => entry.url));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:open-url-in-browser", { detail: { url: "https://visit.test/once" } })));
+  await expect(showing("Title of /once")).toBeVisible();
+  const { sequence } = (await native.calls("browser_navigate")).at(-1)!.args;
+  for (const phase of ["started", "finished"]) await native.emit("browser:page-load", { label: `${TAB}one`, url: "https://www.visit.test/once", phase, sequence });
+  await expect(address).toHaveValue("https://www.visit.test/once");
+  await pick("two.test");
+  await expect(address).toHaveValue("https://two.test/next");
+  await expect(showing("Title of /next")).toBeVisible();
+  expect(await saved()).toEqual(["https://one.test/start", "https://two.test/next"]);
+});
+
+test("the address follows a link clicked after coming back from a failed page", async ({ page }) => {
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await native.outcome("https://missing.test/", "not-found");
+  await address.fill("missing.test");
+  await address.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't find missing.test" })).toBeVisible();
+  await page.getByLabel("Browser controls").getByRole("button", { name: "Back" }).click();
+  await expect(address).toHaveValue("https://one.test/start");
+  await native.pageMoved(`${TAB}one`, "https://one.test/article");
+  await expect(address).toHaveValue("https://one.test/article");
+});
+
+test("a file opened in a new tab finishes after the tab closes", async ({ page }) => {
+  const { native, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await native.outcome("https://one.test/report", "never answers");
+  await native.emit("browser:new-tab", { label: `${TAB}one`, url: "https://one.test/report" });
+  await expect(page.getByRole("button", { name: "2 open tabs" })).toBeVisible();
+  await expect.poll(async () => (await urls(native.calls("browser_navigate"))).at(-1)).toBe("https://one.test/report");
+  const { label: asked, sequence } = (await native.calls("browser_navigate")).at(-1)!.args;
+  const file = { label: `cave-browser-${asked}`, url: "https://one.test/report", name: "report.zip", path: "/Users/someone/Downloads/report.zip" };
+  await native.emit("browser:download", { ...file, step: "started" });
+  await native.emit("browser:failed", { label: file.label, url: file.url, reason: "stopped", sequence });
+  await expect(page.getByRole("button", { name: "1 open tab" })).toBeVisible();
+  const closed = async () => (await native.calls("browser_close")).map((call) => call.args.label).includes(asked);
+  // The web view is what reports the file, so it goes only once that is done.
+  expect(await closed()).toBe(false);
+  await native.emit("browser:download", { ...file, step: "saved" });
+  await expect(page.getByRole("status").filter({ hasText: "Saved report.zip" })).toBeVisible();
+  await expect.poll(closed).toBe(true);
+});
+
+test("a refused redirect says why, and a tab opened for it closes", async ({ page }) => {
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  const why = page.getByRole("status").filter({ hasText: "The Browser can't open Cave itself" });
+  // WebKit reports a refused move as a load that stopped.
+  const refuse = async (label: string) => {
+    await native.emit("browser:refused", { label, reason: "cave" });
+    await native.emit("browser:failed", { label, url: "http://127.0.0.1:3000/", reason: "stopped", sequence: 0 });
+  };
+  await refuse(`${TAB}one`);
+  await expect(why).toBeVisible();
+  await expect(address).toHaveValue("https://one.test/start");
+
+  await native.outcome("https://one.test/trap", "never answers");
+  await native.emit("browser:new-tab", { label: `${TAB}one`, url: "https://one.test/trap" });
+  await expect(page.getByRole("button", { name: "2 open tabs" })).toBeVisible();
+  await expect.poll(async () => (await urls(native.calls("browser_navigate"))).at(-1)).toBe("https://one.test/trap");
+  await refuse(`cave-browser-${(await native.calls("browser_navigate")).at(-1)!.args.label}`);
+  await expect(page.getByRole("button", { name: "1 open tab" })).toBeVisible();
+  await expect(address).toHaveValue("https://one.test/start");
+  await expect(why).toBeVisible();
 });
