@@ -155,7 +155,7 @@ test("Phone CSS follows the token and responsive-pane contracts", () => {
   );
   assert.match(
     css,
-    /\.settings-phone-permissions-grid\s*\{[\s\S]*grid-template-columns:\s*repeat\(3,/,
+    /\.settings-phone-permissions-grid\s*\{[^}]*grid-template-columns:\s*repeat\(2,/,
   );
   assert.match(css, /@container settings-phone/);
   assert.match(css, /var\(--accent-presence\)/);
