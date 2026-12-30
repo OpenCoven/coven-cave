@@ -33,12 +33,16 @@ assert.equal(identityGapSentence(["Model not reported"]), "The runtime didn’t 
 const chatRoute = [
   await readFile(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
   await readFile(new URL("../app/api/chat/send/chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("../app/api/chat/send/chat-send-post-turn.ts", import.meta.url), "utf8"),
   await readFile(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const conversationRoute = await readFile(new URL("../app/api/chat/conversation/[id]/route.ts", import.meta.url), "utf8");
 const chatModels = await readFile(new URL("../app/api/chat/send/chat-send-models.ts", import.meta.url), "utf8");
 const chatView = [
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),

@@ -5,6 +5,7 @@
 // the WIRING, which is the part that silently rots: chrome that renders but is
 // never wired, a context that is never provided, a handoff whose origin is
 // dropped one hop before it arrives.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -12,7 +13,7 @@ const read = (rel) => readFile(new URL(rel, import.meta.url), "utf8");
 
 const bubble = await read("./message-bubble.tsx");
 const wiring = await read("./message-dom-wiring.ts");
-const chatView = await read("./chat-view.tsx");
+const chatView = readChatViewSource();
 const workspace = await read("./workspace.tsx");
 const codeView = await read("./code-view.tsx");
 const inspector = await read("./code-reading-inspector.tsx");

@@ -1,8 +1,11 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
-const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+const route = [
+  readChatSendRouteSource(),
+].join("\n");
 const capabilities = await readFile(new URL("./chat-send-capabilities.ts", import.meta.url), "utf8");
 
 assert.match(
@@ -57,8 +60,13 @@ assert.match(
 );
 assert.match(
   route,
-  /let openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = true;[\s\S]*?let openCodeSessionId: string \| null = null;[\s\S]*?onSession: \(nativeSessionId\) => \{[\s\S]*?openCodeSessionId = nativeSessionId;[\s\S]*?if \(!sessionId\) announceSession\(nativeSessionId\);[\s\S]*?openCodeSessionId \?\? \(openCodeNativeResumeUsed/,
-  "OpenCode preserves a native token only when this attempt actually resumed it, while event tokens remain separate from Cave's stable session id",
+  /let openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = false;[\s\S]*?openCodeNativeResumeUsed = true;[\s\S]*?let openCodeSessionId: string \| null = null;[\s\S]*?openCodeSessionId \?\? \(openCodeNativeResumeUsed/,
+  "OpenCode preserves a native token only when this attempt actually resumed it",
+);
+assert.match(
+  route,
+  /onSession: \(nativeSessionId\) => \{[\s\S]*?(?:state\.)?openCodeSessionId = nativeSessionId;[\s\S]*?if \(!(?:state\.)?sessionId\) announceSession\(nativeSessionId\);/,
+  "OpenCode event tokens remain separate from Cave's stable session id",
 );
 assert.match(
   route,
@@ -144,7 +152,7 @@ assert.match(
 );
 assert.match(
   route,
-  /onError: \(ev\) => \{[\s\S]*?openCodeModelRejected \|\|= modelRejectionInError\(ev\.message\);[\s\S]*?resumeFailed \|\|= RESUME_ERR_RE\.test\(ev\.message\);[\s\S]*?recordStdoutErrorTail\("OpenCode reported an error event", true\)/,
+  /onError: \(ev\) => \{[\s\S]*?(?:state\.)?openCodeModelRejected \|\|= modelRejectionInError\(ev\.message\);[\s\S]*?(?:state\.)?resumeFailed \|\|= (?:RESUME_ERR_RE|resumeErrRe)\.test\(ev\.message\);[\s\S]*?recordStdoutErrorTail\("OpenCode reported an error event", true\)/,
   "structured OpenCode errors retain only safe classifications while a missing native session triggers the fresh-session recovery",
 );
 assert.match(
@@ -264,17 +272,17 @@ assert.match(
 );
 assert.match(
   route,
-  /if \(openCodeStructuredProtocolQuarantined\) \{[\s\S]*?never allow later frames to create tools, results, or sessions[\s\S]*?handleOpenCodeJsonLine\(line, openCodeCompatibility\?\.schema, \{[\s\S]*?onText: \(ev\)/,
+  /if \((?:state\.)?openCodeStructuredProtocolQuarantined\) \{[\s\S]*?never allow later frames to create tools, results, or sessions[\s\S]*?handleOpenCodeJsonLine\(line, openCodeCompatibility\?\.schema, \{[\s\S]*?onText: \(ev\)/,
   "the current stream disables structured tool/session callbacks after quarantine while retaining only schema-validated text",
 );
 assert.match(
   route,
-  /const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 \* 1024;[\s\S]*?let discardingOpenCodeFrame = false;[\s\S]*?Buffer\.byteLength\(jsonBuf, "utf8"\) > MAX_OPENCODE_JSONL_FRAME_BYTES[\s\S]*?discardingOpenCodeFrame = true;[\s\S]*?oversized-jsonl-event/,
+  /const MAX_OPENCODE_JSONL_FRAME_BYTES = 256 \* 1024;[\s\S]*?let discardingOpenCodeFrame = false;[\s\S]*?Buffer\.byteLength\((?:state\.)?jsonBuf, "utf8"\) > (?:MAX_OPENCODE_JSONL_FRAME_BYTES|maxOpenCodeJsonlFrameBytes)[\s\S]*?discardingOpenCodeFrame = true;[\s\S]*?oversized-jsonl-event/,
   "unterminated OpenCode JSONL frames are bounded, discarded through their newline, and quarantined without retaining provider payloads",
 );
 assert.match(
   route,
-  /openCodeCompatibility\?\.mode === "plain"[\s\S]*?Buffer\.byteLength\(jsonBuf, "utf8"\) > MAX_OPENCODE_JSONL_FRAME_BYTES[\s\S]*?const plainChunk = jsonBuf;[\s\S]*?jsonBuf = "";[\s\S]*?handleLine\(plainChunk\)/,
+  /openCodeCompatibility\?\.mode === "plain"[\s\S]*?Buffer\.byteLength\((?:state\.)?jsonBuf, "utf8"\) > (?:MAX_OPENCODE_JSONL_FRAME_BYTES|maxOpenCodeJsonlFrameBytes)[\s\S]*?const plainChunk = (?:state\.)?jsonBuf;[\s\S]*?(?:state\.)?jsonBuf = "";[\s\S]*?handleLine\(plainChunk\)/,
   "plain OpenCode compatibility mode flushes oversized partial stdout instead of buffering it indefinitely",
 );
 assert.match(

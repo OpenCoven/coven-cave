@@ -1,3 +1,4 @@
+import { readChatViewSource } from "../components/chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -154,7 +155,7 @@ test("validatePreferencesPatch validates stopPhrase as a trimmed bounded string"
 const repoRoot = path.resolve(import.meta.dirname, "..", "..");
 
 test("chat composer send() intercepts the stop phrase before busy queueing", () => {
-  const src = readFileSync(path.join(repoRoot, "src/components/chat-view.tsx"), "utf8");
+  const src = readChatViewSource();
   assert.match(src, /matchesStopPhrase, readStopPhrase \} from "@\/lib\/stop-phrase"/);
   const intercept = src.indexOf("busy && matchesStopPhrase(text, readStopPhrase())");
   assert.ok(intercept > 0, "send() consults the stop phrase while busy");

@@ -1163,7 +1163,7 @@ fn run_sidecar_runtime(
 
     #[cfg(target_os = "windows")]
     let (mut command, process_job, launch_gate) = {
-        let process_job = windows_process_job::ProcessJob::new().map_err(|error| {
+        let process_job = windows_process_job::ProcessJob::new_for_sidecar().map_err(|error| {
             diagnostics.record_io_error("sidecar-spawn", "process-job-failed", &error);
             SidecarStartError::failed(
                 ReliabilityFailureClass::Permissions,
@@ -1259,6 +1259,9 @@ fn run_sidecar_runtime(
     #[cfg(target_os = "windows")]
     {
         command.creation_flags(0x08000000); // CREATE_NO_WINDOW
+        if let Ok(executable) = std::env::current_exe() {
+            command.env(windows_process_job::OUTSIDE_JOB_LAUNCHER_ENV, executable);
+        }
     }
 
     let mut child = command.spawn().map_err(|error| {

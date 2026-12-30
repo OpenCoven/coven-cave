@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import {
   attachmentCards,
   attachmentsLib,
@@ -15,6 +16,7 @@ import {
   styles,
   turnRow,
 } from "./chat-view-polish-fixtures.ts";
+import { readChatSendRouteSource } from "../app/api/chat/send/chat-send-source.ts";
 
 assert.match(
   source,
@@ -175,10 +177,7 @@ assert.match(
 );
 
 // Pins: composer mention picker (chat-view.tsx)
-const mentionSource = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
-].join("\n");
+const mentionSource = readChatViewSource();
 assert.match(
   mentionSource,
   /const mentionRoot = activeProjectRoot\.trim\(\);/,
@@ -191,12 +190,12 @@ assert.match(
 );
 assert.match(
   source,
-  /const mentionIndex = useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiar\.id\)/,
+  /const mentionIndex = useChatProjectFileIndex\(mentionToken \? mentionRoot : null, familiar(?:\.id|Id)\)/,
   "composer mentions load the current project through the shared index when the picker is active",
 );
 assert.match(
   source,
-  /const transcriptProjectIndex = useChatProjectFileIndex\(transcriptFileRoot, familiar\.id\)/,
+  /const transcriptProjectIndex = useChatProjectFileIndex\(transcriptFileRoot, familiar(?:\.id|Id)\)/,
   "transcript links index their session project independently of the picker",
 );
 
@@ -239,7 +238,7 @@ assert.match(
 );
 
 // Esc precedence (#402): mention dismiss → slash dismiss → busy cancel.
-const mentionComposerKey = mentionSource.match(/const onComposerKey = [\s\S]*?\n  \};/)?.[0] ?? "";
+const mentionComposerKey = mentionSource.match(/const onComposerKey = \(e: React\.KeyboardEvent<HTMLTextAreaElement>\) => \{[\s\S]*?\n  \};/)?.[0] ?? "";
 assert.match(
   mentionComposerKey,
   /if \(mentionOpen\) \{[\s\S]*?setMentionDismissed\(true\)/,
@@ -294,10 +293,7 @@ assert.match(
 );
 
 // Pins: send route validates mentions and appends the prompt block.
-const mentionSendSource = readFileSync(
-  new URL("../app/api/chat/send/route.ts", import.meta.url),
-  "utf8",
-);
+const mentionSendSource = readChatSendRouteSource();
 assert.match(
   mentionAttachmentSource,
   /async function resolveMentionedFiles\([\s\S]*?relPaths\.slice\(0, MAX_MENTIONED_FILES\)[\s\S]*?\.includes\("\.\."\)[\s\S]*?candidate\.startsWith\(realRoot \+ path\.sep\)/,

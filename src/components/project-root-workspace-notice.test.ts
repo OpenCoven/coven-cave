@@ -81,7 +81,7 @@ test("the shared add-project flow threads the server failure code to every rende
   for (const file of [
     "./project-picker.tsx",
     "./familiar-studio-projects-tab.tsx",
-    "./chat-view.tsx",
+    "./chat-view/chat-header.tsx",
     "./projects-view.tsx",
     "./composer-context-pill.tsx",
   ]) {

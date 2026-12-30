@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Connection seamlessness + stability (cave-30b). The app should hold one
 // warm connection, survive long streams and transient drops, discover the
@@ -11,7 +12,7 @@ const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.sw
 const permissionsClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient+Permissions.swift");
 const devClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient+Dev.swift");
 const connection = await read("apps/ios/CovenCave/CovenCave/Networking/CaveConnection.swift");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const app = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
 const rootView = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");

@@ -2,6 +2,7 @@
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { readFileSync } from "node:fs";
+import { readChatViewSource } from "./chat-view/chat-view-source";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("@/components/ui/modal", () => ({
@@ -257,7 +258,7 @@ describe("Flow execution history", () => {
 
   test("Chat toolbar lazy-loads history and direct Flow viewers block sends without title inference", () => {
     const list = readFileSync(new URL("./chat-list.tsx", import.meta.url), "utf8");
-    const chat = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+    const chat = readChatViewSource();
     expect(list).toMatch(/lazy\(\(\) => import\(["'].*flow-executions-dialog/);
     expect(list).toContain("Flow runs");
     expect(chat).not.toMatch(/title\.startsWith\("Flow/);

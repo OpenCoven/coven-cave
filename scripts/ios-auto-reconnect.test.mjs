@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // The app should recover from a slow/blipping desktop through one lifecycle
 // supervisor: all automatic signals wake the same jittered worker.
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 const app = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const chatView = await read("apps/ios/CovenCave/CovenCave/Views/ChatView.swift");
@@ -129,7 +130,7 @@ assert.match(
 );
 assert.match(
   model,
-  /private func resetHostScopedStateForNewConnection\(\)[\s\S]*?serverSessions = \[\][\s\S]{0,600}archivedServerSessions = \[\][\s\S]{0,600}sessionsError = nil[\s\S]{0,180}lastSessionsLoadedAt = nil[\s\S]*?operatorProfile = nil/,
+  /(?:private )?func resetHostScopedStateForNewConnection\(\)[\s\S]*?serverSessions = \[\][\s\S]{0,600}archivedServerSessions = \[\][\s\S]{0,600}sessionsError = nil[\s\S]{0,180}lastSessionsLoadedAt = nil[\s\S]*?operatorProfile = nil/,
   "pairing a different host must clear the previous host's sessions — active and archived alike (#5430) — and operator identity before new loads can fail",
 );
 assert.match(

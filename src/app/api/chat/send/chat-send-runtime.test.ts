@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import test from "node:test";
@@ -7,6 +7,7 @@ import {
   filterUsableLocalDirectories,
   shouldRetryBlankCopilotResume,
 } from "./chat-send-runtime.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 test("stale project grants never reach local harness launch arguments", async () => {
   const root = await mkdtemp(path.join(tmpdir(), "cave-chat-grants-"));
@@ -33,7 +34,7 @@ test("stale project grants never reach local harness launch arguments", async ()
 });
 
 test("Chat derives effective grants from usable local directories", async () => {
-  const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+  const route = readChatSendRouteSource();
   assert.match(
     route,
     /filterUsableLocalDirectories\([\s\S]*?accessibleProjects\.map\(\(entry\) => entry\.project\.root\)/,
@@ -99,7 +100,7 @@ test("blank Copilot resume retry preserves every existing boundary", () => {
 });
 
 test("Chat routes blank resumed Copilot attempts through the bounded retry predicate", async () => {
-  const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
+  const route = readChatSendRouteSource();
   assert.match(
     route,
     /shouldRetryBlankCopilotResume\(\{[\s\S]*?hasCopilotStream: Boolean\(copilotStream\),[\s\S]*?resumeTarget,[\s\S]*?durationMs: result\.duration_ms,[\s\S]*?resultIsError: result\.is_error,[\s\S]*?resumeFailed = true/,

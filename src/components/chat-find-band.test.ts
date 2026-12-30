@@ -2,6 +2,7 @@
 // Source pins for the find band (cave-7gr08, Chat.dc.html 2a). The behavioural
 // contract lives in src/lib/transcript-find.test.ts; these pin the wiring and
 // the design's structure — control row, toggles, hit list, empty state.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -12,7 +13,10 @@ import { act, create } from "react-test-renderer";
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
 const band = read("./chat-find-band.tsx");
-const chatView = read("./chat-view.tsx");
+const chatView = [
+  read("./chat-view/chat-header.tsx"),
+  readChatViewSource(),
+].join("\n");
 const css = read("../styles/cave-chat/activity.css");
 
 // ── The band replaced the inline widget, under the title row ────────────────
@@ -20,7 +24,7 @@ assert.doesNotMatch(chatView, /function ChatFindBar/, "the inline find bar is re
 assert.doesNotMatch(css, /\.cave-chat-find\b/, "and so is its CSS, exclusions included");
 assert.match(
   chatView,
-  /<\/header>\s*\)\}[\s\S]*?<ChatFindBand/,
+  /(?:<\/header>|<ChatHeader[\s\S]*?\/>)\s*\)\}[\s\S]*?<ChatFindBand/,
   "the band renders under the title row, not inside the action cluster",
 );
 assert.match(

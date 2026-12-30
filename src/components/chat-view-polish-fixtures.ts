@@ -15,6 +15,17 @@ export const source = [
   readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-transcript-scroll.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-model-controls.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-history.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-find.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-mentions.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/use-chat-project-context.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-turn-actions.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-types.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
 ].join("\n");
 export const toolRunDisclosureSource = readFileSync(
   new URL("./chat-tool-run-disclosure.ts", import.meta.url),

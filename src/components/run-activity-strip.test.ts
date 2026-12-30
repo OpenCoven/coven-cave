@@ -6,6 +6,7 @@ import { readFileSync } from "node:fs";
 // on the title row, with the chat's totals and the last run's status after settle.
 const src = [
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
 ].join("\n");
 

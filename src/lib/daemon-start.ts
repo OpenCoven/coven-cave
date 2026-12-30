@@ -1,4 +1,7 @@
 import { MOBILE_GATEWAY_RECOVERY, mobileGatewayFailureFromStderr, type MobileGatewayFailure } from "./daemon-mobile-gateway-failure.ts";
+import { existsSync } from "node:fs";
+import { homedir } from "node:os";
+import path from "node:path";
 import { execFile, spawn, type ChildProcess, type SpawnOptions } from "node:child_process";
 import { promisify } from "node:util";
 import { callDaemonTarget, localDaemonTarget, socketPath } from "./coven-daemon.ts";
@@ -301,6 +304,28 @@ export function directDaemonLaunchCommand(
   };
 }
 
+// Mirrors src-tauri/src/windows_process_job.rs.
+const OUTSIDE_JOB_SENTINEL = "--coven-cave-internal-outside-job-v1";
+const OUTSIDE_JOB_LAUNCHER_ENV = "COVEN_CAVE_OUTSIDE_JOB_LAUNCHER";
+
+/**
+ * On Windows, closing Cave ends every process in its job, which used to stop
+ * the Coven that Chat and the terminal were still using (#7281). The desktop
+ * app starts Coven outside that job, from the home folder so the service
+ * doesn't hold Cave's own folder open. Anything unexpected keeps the direct
+ * launch, whose errors name a missing Coven.
+ */
+export function outsideWindowsJobLaunch(
+  launch: { command: string; args: string[] },
+  env: NodeJS.ProcessEnv = process.env,
+  exists: (file: string) => boolean = existsSync,
+): { command: string; args: string[]; cwd?: string } {
+  const launcher = env[OUTSIDE_JOB_LAUNCHER_ENV];
+  if (!launcher || !path.win32.isAbsolute(launch.command)) return launch;
+  if (!exists(launcher) || !exists(launch.command)) return launch;
+  return { command: launcher, args: [OUTSIDE_JOB_SENTINEL, launch.command, ...launch.args], cwd: homedir() };
+}
+
 export type DaemonLifecycleInspection = {
   status: "running" | "stopped" | "stale" | "unknown";
 };
@@ -373,6 +398,7 @@ const SERVER_RUNTIME_ENV_KEYS = new Set([
   "TURBOPACK",
   "INIT_CWD",
   "PNPM_SCRIPT_SRC_DIR",
+  OUTSIDE_JOB_LAUNCHER_ENV,
 ]);
 const SERVER_RUNTIME_ENV_PREFIXES = ["NEXT_", "__NEXT", "npm_"];
 
@@ -853,7 +879,11 @@ async function runLocalDaemonStartCore({
     };
   }
   const spawnEnv = spawnEnvironment();
-  const child = spawnImpl(launch.command, launch.args, {
+  const { command, args, cwd } = platform === "win32"
+    ? outsideWindowsJobLaunch(launch)
+    : { ...launch, cwd: undefined };
+  const child = spawnImpl(command, args, {
+    cwd,
     stdio: ["ignore", "pipe", "pipe"],
     // POSIX uses an owned process group so timeout cleanup cannot strand a
     // foreground launcher's daemon descendant. Windows owns its launch tree via

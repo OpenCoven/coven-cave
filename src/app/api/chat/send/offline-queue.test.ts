@@ -1,9 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
 ].join("\n");
 
 assert.match(
@@ -54,7 +53,8 @@ assert.match(
 );
 
 const postIndex = chatRoute.indexOf("export async function POST");
-const accessIndex = chatRoute.indexOf("await authorizeChatProjectLaunch", postIndex);
+const admissionCallIndex = chatRoute.indexOf("await prepareChatSendAdmission", postIndex);
+const accessIndex = chatRoute.indexOf("await authorizeChatProjectLaunch");
 const queueIndex = chatRoute.indexOf(
   "const offlineChatResponse = await maybeQueueOfflineChat",
   postIndex,
@@ -64,7 +64,8 @@ const harnessPromptIndex = chatRoute.indexOf("const harnessPrompt =", queueIndex
 
 assert.ok(postIndex >= 0, "Chat send POST handler should exist");
 assert.ok(accessIndex >= 0, "Chat send should still run the project launch gate");
-assert.ok(queueIndex > accessIndex, "Offline queueing must run after project launch authorization");
+assert.ok(admissionCallIndex >= 0, "Chat send should run admission before queueing");
+assert.ok(queueIndex > admissionCallIndex, "Offline queueing must run after project launch authorization");
 // Checked separately from the ordering below: `indexOf` returns -1 when the
 // symbol is renamed, and `queueIndex < -1` then fails as an ORDERING violation,
 // which sends the next reader looking for a reordered handler that is fine.
