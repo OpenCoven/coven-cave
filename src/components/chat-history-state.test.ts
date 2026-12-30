@@ -90,3 +90,14 @@ test("chat history recovery uses direct verbs and shared buttons", () => {
     if (!cleanup.includes(call)) throw new Error(`gone-chat cleanup must call ${call}`);
   }
 }
+
+test("the transcript is current before a saved chat starts loading", () => {
+  // The loader remembers the array it starts from. When the copy ran after it,
+  // the first render's empty array looked like newer work, and a chat opened
+  // from a link or a reload stayed empty.
+  const coordinator = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+  const copy = coordinator.indexOf("turnsRef.current = turns;");
+  const load = coordinator.indexOf("= useChatHistory({");
+  assert.ok(copy > 0 && load > 0, "both steps are in the coordinator");
+  assert.ok(copy < load, "the copy runs before the history load");
+});
