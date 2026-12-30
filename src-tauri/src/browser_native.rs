@@ -18,9 +18,9 @@ pub(super) fn hide_webview(webview: &tauri::Webview) -> Result<(), String> {
     #[cfg(any(target_os = "windows", target_os = "linux"))]
     webview.hide().map_err(|e| e.to_string())?;
 
-    // WKWebView may drop its backing surface when hidden, so the remaining
-    // platforms retain the realized layer at its current size and move it
-    // entirely outside the physical client area.
+    // macOS moves the page outside the client area at its current size first,
+    // so its layer stays realized, and then hides it. WebKit treats a page that
+    // is only offscreen as visible: it would keep drawing at full speed.
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
     let offscreen_position = {
         let window = webview.window();
@@ -38,6 +38,8 @@ pub(super) fn hide_webview(webview: &tauri::Webview) -> Result<(), String> {
     webview
         .set_position(offscreen_position)
         .map_err(|e| e.to_string())?;
+    #[cfg(target_os = "macos")]
+    webview.hide().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -81,7 +83,7 @@ pub(super) fn show_webview_at(
         .map_err(|e| e.to_string())?;
     // Paired with the hide above: any platform that hides the widget must show
     // it again here, or the browser never comes back from a hidden state.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    #[cfg(desktop)]
     webview.show().map_err(|e| e.to_string())?;
     Ok(())
 }

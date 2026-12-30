@@ -225,7 +225,9 @@ for (const regression of [
 // ───────── Native webview lifecycle: no 1×1 offscreen parking ─────────
 // Shrinking the parked webview to 1×1 lets WKWebView drop its backing layer;
 // re-seating it with set_bounds could then render black. hide_webview must
-// move it offscreen only, keeping its real size so the layer stays realized.
+// move it offscreen at its real size, so the layer stays realized, before
+// hiding it. A page that is only offscreen counts as visible to WebKit, so it
+// would keep drawing at full speed.
 const hideWebviewFn = rustBrowser.match(
   /fn hide_webview\(webview: &tauri::Webview\) -> Result<\(\), String> \{[\s\S]*?\n\}/,
 )?.[0];
@@ -240,13 +242,18 @@ assert.match(
   /#\[cfg\(not\(any\(target_os = "windows", target_os = "linux"\)\)\)\][\s\S]*offscreen_browser_position\([\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*set_position\(offscreen_position\)/,
   "the remaining platforms park the retained child fully outside its physical client area",
 );
+assert.match(
+  hideWebviewFn,
+  /set_position\(offscreen_position\)[\s\S]*#\[cfg\(target_os = "macos"\)\]\s*webview\.hide\(\)/,
+  "macOS hides the page after parking it, so WebKit stops drawing it",
+);
 const showWebviewFn = rustBrowser.match(
   /fn show_webview_at\([\s\S]*?\n\}/,
 )?.[0];
 assert.ok(showWebviewFn, "show_webview_at() exists in src-tauri/src/browser.rs");
 assert.match(
   rustBrowser,
-  /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*PhysicalSize::new\(w, h\)[\s\S]*#\[cfg\(any\(target_os = "windows", target_os = "linux"\)\)\][\s\S]*webview\.show\(\)/,
+  /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*PhysicalSize::new\(w, h\)[\s\S]*#\[cfg\(desktop\)\]\s*webview\.show\(\)/,
   "hiding platforms atomically apply clamped bounds before revealing the child",
 );
 

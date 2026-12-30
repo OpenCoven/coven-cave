@@ -401,3 +401,15 @@ test("saving a page can be undone, and a failure says so", async ({ page }) => {
   await save();
   await expect(page.getByText("Couldn't save this page to Moon garden. A project can hold up to 200 sources. Remove one first.")).toBeVisible();
 });
+
+test("a hidden page that was shut down to free memory loads again when you return", async ({ page }) => {
+  const { native, showing, pick } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/next" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await pick("two.test");
+  await expect(showing("Title of /next")).toBeVisible();
+  await native.emit("browser:failed", { label: `${TAB}one`, url: "https://one.test/start", reason: "crashed", sequence: 0 });
+  await pick("Title of /start");
+  await expect(showing("Title of /start")).toBeVisible();
+  await expect(page.getByText("This page stopped working")).toHaveCount(0);
+  await expect.poll(async () => await urls(native.calls("browser_navigate"))).toEqual(["https://one.test/start", "https://two.test/next", "https://one.test/start"]);
+});
