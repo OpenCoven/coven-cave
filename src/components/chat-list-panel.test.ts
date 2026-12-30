@@ -25,7 +25,7 @@ assert.match(
 
 assert.match(
   source,
-  /<EmptyState[\s\S]*headline="No chats yet"/,
+  /<EmptyState[\s\S]*headline=\{filteredByFamiliar \? "No chats match these filters" : "No chats yet"\}/,
   "ChatList empty state should render through the shared EmptyState primitive",
 );
 
@@ -33,7 +33,7 @@ assert.match(
 // no second one. Archived chats are the only other place to go (#7312).
 assert.match(
   source,
-  /headline="No chats yet"[\s\S]{0,500}?setShowArchived\(true\)[\s\S]{0,60}?Archived chats/,
+  /: "No chats yet"\}[\s\S]{0,500}?setShowArchived\(true\)[\s\S]{0,60}?Archived chats/,
   "an empty list still leads to archived chats",
 );
 assert.doesNotMatch(source, /Ready for a new thread|Start with context/, "the empty page doesn't repeat its action");
