@@ -74,7 +74,9 @@ test("the New chat page rests on the Coven crown and keeps every control clear o
 
   // The project's own name, and how many chats there are.
   await expect(tiles.first().locator(".cave-sf__tile-place")).toHaveText("Cave");
-  await expect(dash.getByRole("tab", { name: /^Chats/ })).toHaveText("Chats6");
+  // Chats are the only source here, so this is text and not a switch (#7312).
+  await expect(dash.getByText("Chats 6", { exact: true })).toBeVisible();
+  await expect(dash.locator(".cave-sf__source")).toHaveCount(0);
 
   // The send hint waits until there is something to send.
   if (!isMobile) {
