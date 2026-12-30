@@ -5,8 +5,7 @@ import { scrubSidecarInternalEnv } from "@/lib/coven-bin";
 import { resolveNpxLaunchCommand } from "@/lib/npx-bin";
 import { readJsonBody, rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
-  listSkillDirectoryEntriesWithLocal,
-  matchDirectoryEntry,
+  findDirectoryEntryToInstall,
   type SkillDirectoryEntry,
 } from "@/lib/server/skills-directory";
 
@@ -58,8 +57,7 @@ export async function POST(req: Request) {
   const source = typeof parsed.body.source === "string" ? parsed.body.source.trim() : "";
   if (!id) return NextResponse.json({ ok: false, error: "id required" }, { status: 400 });
 
-  const directory = await listSkillDirectoryEntriesWithLocal();
-  const entry = matchDirectoryEntry(id, directory.entries, source);
+  const entry = await findDirectoryEntryToInstall(id, source);
   if (!entry) {
     return NextResponse.json({ ok: false, error: `skill "${id}" not found` }, { status: 404 });
   }

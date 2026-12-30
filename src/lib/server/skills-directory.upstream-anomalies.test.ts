@@ -19,7 +19,7 @@ const realNow = Date.now;
 Date.now = () => now;
 
 const harness = installUpstreamAnomalyFetch();
-const { listSkillDirectoryEntries, parseSkillsShSearchResponse, readRemoteSkillMarkdown } = await import("./skills-directory.ts");
+const { findDirectoryEntryToInstall, listSkillDirectoryEntries, listSkillDirectoryEntriesWithLocal, parseSkillsShSearchResponse, readRemoteSkillMarkdown } = await import("./skills-directory.ts");
 test.after(() => {
   harness.restore();
   Date.now = realNow;
@@ -29,6 +29,8 @@ const LIVE_SKILLS = [
   { source: "vercel-labs/skills", skillId: "find-skills", name: "find-skills", installs: 2_300_000, weeklyInstalls: [1, 2, 3], isOfficial: true },
   { source: "anthropics/skills", skillId: "frontend-design", name: "frontend-design", installs: 624_300, weeklyInstalls: [10, 11] },
 ];
+// Search reaches far more skills than the directory page lists.
+const SEARCH_ONLY_SKILL = { source: "acme/release-tools", skillId: "zz-release-notes", name: "zz-release-notes", installs: 12 };
 const DIRECTORY_HTML = `<!doctype html><html><body><script>self.__next_f.push([1,${JSON.stringify(JSON.stringify({ skills: LIVE_SKILLS, totalSkills: 2 }))}])</script></body></html>`;
 const SKILL_MD = "---\nname: find-skills\ndescription: Find skills on skills.sh\n---\n\n# find-skills\n";
 
@@ -41,7 +43,7 @@ harness.healthy("skills-directory", (request) => {
   if (url.pathname === "/api/search") {
     assert.equal(request.headers.get("accept"), "application/json");
     const q = url.searchParams.get("q") ?? "";
-    return Response.json({ skills: LIVE_SKILLS.filter((skill) => skill.name.includes(q)) });
+    return Response.json({ skills: [...LIVE_SKILLS, SEARCH_ONLY_SKILL].filter((skill) => skill.name.includes(q)) });
   }
   return new Response("Not Found", { status: 404 });
 });
@@ -155,6 +157,24 @@ test("a directory failure is not cached: the first listing after skills.sh heals
   harness.reset();
   liveDirectory(await outcomeOf(listSkillDirectoryEntries()));
   assert.equal(harness.calls("skills-directory").length, 0, "the live listing is then held for the window");
+});
+
+test("a search that finds nothing is an answer, not an outage (#7312)", async () => {
+  stepPastCache();
+  const listing = await listSkillDirectoryEntries("nothing-has-this-name");
+  assert.equal(listing.source, "live");
+  assert.deepEqual(listing.entries, []);
+  const merged = await listSkillDirectoryEntriesWithLocal("nothing-has-this-name");
+  assert.deepEqual(merged.entries, [], "installed skills that don't match are left out too");
+});
+
+test("a skill found by search can be installed, from its own publisher only (#7312)", async () => {
+  stepPastCache();
+  const found = await findDirectoryEntryToInstall("zz-release-notes", "acme/release-tools");
+  assert.equal(found?.id, "zz-release-notes");
+  assert.equal(found?.owner, "acme");
+  assert.equal(await findDirectoryEntryToInstall("zz-release-notes", "someone/else"), null);
+  assert.equal(await findDirectoryEntryToInstall("zz-release-notes", ""), null, "search never picks a publisher by itself");
 });
 
 test("a search failure is not cached either", async () => {
