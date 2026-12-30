@@ -13,7 +13,7 @@ import {
 } from "./standalone-budget.mjs";
 import { SIDECAR_DYNAMIC_PACKAGES } from "./sidecar-runtime-closure.mjs";
 
-assert.equal(STANDALONE_BUDGETS.fileCount, 12_000, "standalone output allows at most 12,000 files");
+assert.equal(STANDALONE_BUDGETS.fileCount, 9_200, "standalone output allows at most 9,200 files");
 
 async function write(root, relativePath, contents = "fixture\n") {
   const output = path.join(root, relativePath);
