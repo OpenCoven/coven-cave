@@ -181,6 +181,7 @@ export const CONTROLS = {
   "code-workbench-tree": { toggle: { narrow: 1 } },
   "command-palette": { overlay: { "level:overlay:palette": 1 }, toggle: { narrow: 1 } },
   "composer-add-menu": { toggle: { field: 1 } },
+  "composer-connector-dialog": { overlay: { dialog: 1 }, filter: { typed: 1 } },
   "composer-host-chip": { overlay: { dialog: 1 }, tabs: { field: 1 } },
   "composer-mode-tabs": { tabs: { field: 1 } },
   "composer-options-menu": { tabs: { field: 1 } },

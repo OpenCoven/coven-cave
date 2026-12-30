@@ -223,7 +223,8 @@ test("the chat menu lists what is connected and leads to adding one", async ({ p
   await page.getByRole("menuitem", { name: "Connectors" }).click();
   await expect(page.getByRole("menuitem", { name: /^Linear/ })).toContainText("Sign in");
   await expect(page.getByRole("menuitem", { name: /ElevenLabs/ })).toHaveCount(0);
-  await page.getByRole("menuitem", { name: "Add a connector" }).click();
+  await page.getByRole("menuitem", { name: "Find a connector…" }).click();
+  await dialog(page).getByRole("button", { name: "Add your own" }).click();
   await expect(dialog(page).getByRole("textbox", { name: "Link, command or setup code" })).toBeVisible();
   await dialog(page).getByRole("button", { name: "Cancel" }).click();
   await expect(connected(page)).toContainText("Linear");

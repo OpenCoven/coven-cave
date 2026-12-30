@@ -236,7 +236,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
       : {});
   }, []);
 
-  // A request from the Marketplace or the chat menu waits for the directory.
+  // A request from the Marketplace waits for the directory.
   useEffect(() => {
     const take = () => { const next = consumeConnectorsRequest(); if (next) setRequest(next); };
     take();
@@ -247,8 +247,7 @@ export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
     if (!request || (request.connect && !catalog) || !(access || connected.error)) return;
     setRequest(null);
     const server = request.connect ? listed.get(request.connect) : undefined;
-    if (request.add) open();
-    else if (server && (server.launchChange || !isConnected(server))) open(server, Boolean(server.launchChange));
+    if (server && (server.launchChange || !isConnected(server))) open(server, Boolean(server.launchChange));
     else if (request.connect) setQuery(server ? titleFor(server.id, server) : request.connect);
   }, [request, catalog, access, connected.error, listed, isConnected, open]);
 
