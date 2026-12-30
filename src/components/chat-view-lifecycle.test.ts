@@ -300,7 +300,7 @@ assert.match(
 
 assert.match(
   source,
-  /title="Queue message"[\s\S]*?aria-label="Queue message"[\s\S]*?title="Stop response \(esc\)"[\s\S]*?aria-label="Cancel response"/,
+  /title="Queue message"[\s\S]*?aria-label="Queue message"[\s\S]*?title="Stop response \(Esc\)"[\s\S]*?aria-label="Stop response"/,
   "a live response must expose both Queue and Cancel controls",
 );
 
@@ -688,43 +688,9 @@ assert.match(
   "A tool event settles the harness-start step too (tooling turns can run long before prose)",
 );
 
-// (c) CHAT-D3-06: the MetaLine streaming state carries a compact ticking
-// elapsed ("writing… · 14s · esc to cancel") so the wall-clock counter
-// survives past the first token. SR-quiet: the ticker lives in an aria-hidden
-// span INSIDE the role="status" live region, so the per-second rewrite is
-// excluded from the accessibility tree (the CHAT-D12-04 rewrites-per-second
-// problem); the announced meta string only changes on state transitions.
-assert.match(
-  source,
-  /function MetaLineElapsed\(\{ since \}: \{ since: string \}\)[\s\S]*?useVisibleInterval\([\s\S]*?, 1000[\s\S]*?aria-hidden="true"/,
-  "MetaLineElapsed ticks on a 1s interval and renders aria-hidden (CHAT-D3-06)",
-);
-assert.match(
-  source,
-  /\{state === "streaming" && pendingSince \? <MetaLineElapsed since=\{pendingSince\} \/> : null\}\s*\n\s*\{state === "streaming" \? " · esc to cancel" : null\}/,
-  "Streaming meta line renders elapsed between the phase wording and the esc hint (CHAT-D3-06)",
-);
-// The esc hint moved out of the meta builder into MetaLine's JSX so the ticker
-// could slot in before it — the segment builder must not duplicate it.
-const metaLineSegmentsBody =
-  source.match(/function metaLineSegments\([\s\S]*?\n}\n/)?.[0] ?? "";
-assert.ok(metaLineSegmentsBody, "metaLineSegments body should be extractable (CHAT-D3-06)");
-assert.doesNotMatch(
-  metaLineSegmentsBody,
-  /esc to cancel/,
-  "metaLineSegments no longer carries the esc hint — MetaLine renders it after the ticker (CHAT-D3-06)",
-);
-// The ticker anchors to the in-flight assistant turn's createdAt.
-assert.match(
-  source,
-  /pendingSince=\{activePendingTurn\?\.createdAt \?\? null\}/,
-  "ChatView anchors the MetaLine ticker to the pending assistant turn (CHAT-D3-06)",
-);
-assert.match(
-  styles,
-  /\.cave-chat-meta-line__elapsed\s*\{[\s\S]*?font-variant-numeric:\s*tabular-nums/,
-  "Elapsed ticker uses tabular digits so the meta line doesn't jitter (CHAT-D3-06)",
-);
+// (c) #7312 replaces CHAT-D3-06's header ticker: the reply's own status row
+// counts the time, and the message box has the one Stop button.
+assert.doesNotMatch(source, /MetaLineElapsed|esc to cancel/, "the header repeats neither the time nor the way to stop");
 
 // The composer draft survives a reload: input initialises from localStorage
 // and is written back on change (and cleared when emptied, e.g. after a send).

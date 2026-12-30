@@ -446,7 +446,7 @@ test("short setup retains the first failed request for Retry and Stop reaches ca
   await chat.getByRole("button", { name: "Retry", exact: true }).click();
   try {
     await expect.poll(() => started).toBe(true);
-    await chat.getByRole("button", { name: "Cancel response", exact: true }).click();
+    await chat.getByRole("button", { name: "Stop response", exact: true }).click();
     await expect.poll(() => stopped).toBe(1);
   } finally { release(); }
 });

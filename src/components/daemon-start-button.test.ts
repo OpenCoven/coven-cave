@@ -44,7 +44,7 @@ for (const id of ["daemon-offline", "daemon-start-error"]) {
 }
 assert.match(workspace, /const openDaemonSetup = useCallback\(\(\) => \{\s*onboardingOriginRef.current = "banner";\s*setOnboardingOpen\(true\)/,
   "recovery opens the mounted setup dialog without navigating away from chat");
-const metaRecovery = chat.slice(chat.indexOf("function MetaLineStartDaemon"), chat.indexOf("function MetaLineElapsed"));
+const metaRecovery = chat.slice(chat.indexOf("function MetaLineStartDaemon"), chat.indexOf("function ComposerContextMeter"));
 assert.match(metaRecovery, /useSetupOpener\("banner"\)/);
 assert.match(metaRecovery, /onClick=\{openSetup\}/);
 assert.match(metaRecovery, /\{setupHost\}/, "chat recovery works even without a Workspace host");

@@ -132,7 +132,7 @@ test("a slow first response keeps one send active and still shows its late answe
     await expect(conversation.getByText("Connecting to chat bridge", { exact: true })).toBeVisible();
     await page.clock.fastForward(16_000);
     await expect(conversation.getByText("Still waiting for the chat bridge", { exact: true })).toBeVisible();
-    await expect(chat.getByRole("button", { name: "Cancel response" })).toBeVisible();
+    await expect(chat.getByRole("button", { name: "Stop response" })).toBeVisible();
     expect(sends).toBe(1);
 
     release();

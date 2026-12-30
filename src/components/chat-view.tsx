@@ -4360,7 +4360,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       sendApprovalAnswers,
       approvalUnavailableReason,
     };
-    transcriptHandlersRef.current.cancelSend = cancelSend;
   });
 
   // Auto-send a prompt handed off from the home composer. Deferred one
