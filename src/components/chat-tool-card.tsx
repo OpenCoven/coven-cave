@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/chat-tool-card.css";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import { ImageCarousel } from "@/components/image-carousel";
@@ -266,6 +266,36 @@ function ResultBlock({ block, status, projectRoot }: { block: ToolResultBlock; s
 /** An older output that isn't in the transcript yet (#5581). */
 export type PendingToolOutput = { status: "loading" | "error"; retry?: () => void };
 
+/** How far a press may travel and still be a press. */
+const PRESS_TRAVEL_PX = 8;
+
+/** The card can change height while Retry is held down, for example when its
+ *  code is coloured. Holding the pointer keeps that press on Retry (#6064).
+ *  Dragging away still cancels it. */
+function RetryButton({ onRetry }: { onRetry: () => void }) {
+  const pressedAt = useRef<{ x: number; y: number } | null>(null);
+  return (
+    <CovenButton
+      variant="link"
+      density="compact"
+      onPointerDown={(event) => {
+        pressedAt.current = { x: event.clientX, y: event.clientY };
+        event.currentTarget.setPointerCapture(event.pointerId);
+      }}
+      onPointerCancel={() => { pressedAt.current = null; }}
+      onClick={(event) => {
+        const start = pressedAt.current;
+        pressedAt.current = null;
+        // A keyboard press has no pointer, so it has no travel to check.
+        if (start && event.detail > 0 && Math.hypot(event.clientX - start.x, event.clientY - start.y) > PRESS_TRAVEL_PX) return;
+        onRetry();
+      }}
+    >
+      Retry
+    </CovenButton>
+  );
+}
+
 function PendingOutput({ status, retry }: PendingToolOutput) {
   if (status === "loading") {
     return (
@@ -276,7 +306,7 @@ function PendingOutput({ status, retry }: PendingToolOutput) {
   }
   return (
     <p role="alert" className="tool-card__note">
-      {retry ? <>Couldn&apos;t load this output.{" "}<CovenButton variant="link" density="compact" onClick={retry}>Retry</CovenButton></>
+      {retry ? <>Couldn&apos;t load this output.{" "}<RetryButton onRetry={retry} /></>
         : "Reload this chat to load its saved output."}
     </p>
   );

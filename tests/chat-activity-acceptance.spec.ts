@@ -354,6 +354,66 @@ for (const refusal of [401, 403, 404, 409, "oversized"] as const) {
 }
 
 
+test("Retry counts a press that the card moves away from, and a drag still cancels it (#6064)", async ({ page }) => {
+  const command = Array.from({ length: 5 }, (_, i) => `echo "step ${i}" && grep -n value-${i} /tmp/file-${i}`).join("\n");
+  const tool = { id: "lazy-bounded", name: "Bash", status: "ok", input: JSON.stringify({ command }), outputChars: 300_000,
+    textOffset: 0, activity: activity("lazy-bounded", "ok", 1) };
+  // Tall enough to show Retry while the chat rests at its end.
+  await page.setViewportSize({ width: 1280, height: 1000 });
+  const { main, complete } = await setup(page, true, false, false, [tool]);
+  let requests = 0;
+  await page.route("**/api/chat/conversation/*/tool-output?*", async (route) => {
+    requests += 1;
+    await route.fulfill({ status: 404, json: { ok: false, error: "Missing" } });
+  });
+  complete();
+  await page.reload();
+  const card = main.locator(".cave-tool-block").first();
+  await expect(card).toBeVisible();
+  // The command is coloured a moment after it appears, which makes the card
+  // taller. A chat that is following its end then moves Retry up. Hold that
+  // step until Retry is pressed.
+  let colour = () => {};
+  const released = new Promise<void>((resolve) => { colour = resolve; });
+  await page.route("**/_next/static/**", async (route) => { await released; await route.continue(); });
+  await card.locator(":scope > .ui-disclosure__header > button[aria-expanded]").click();
+  const retry = card.getByRole("button", { name: "Retry", exact: true });
+  await expect(retry).toBeVisible();
+  await expect(card.locator(".cave-code-wrap")).toHaveCount(0);
+  await expect(retry).toBeInViewport({ ratio: 1 });
+  // Wait for the opened card to stop moving, so the press starts on Retry.
+  let before = (await retry.boundingBox())!;
+  await expect.poll(async () => {
+    const last = before.y;
+    before = (await retry.boundingBox())!;
+    return before.y === last;
+  }, { intervals: [150] }).toBe(true);
+  const x = before.x + before.width / 2;
+  const y = before.y + before.height / 2;
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  colour();
+  await expect(card.locator(".cave-code-wrap")).toHaveCount(1);
+  await expect.poll(async () => {
+    const box = (await retry.boundingBox())!;
+    return y >= box.y && y <= box.y + box.height;
+  }, { message: "the colouring moves Retry out from under the pointer" }).toBe(false);
+  expect(requests).toBe(1);
+  await page.mouse.up();
+  await expect.poll(() => requests, { message: "the press still asks for the output again" }).toBe(2);
+
+  // Letting go somewhere else on purpose is still a way out.
+  await expect(retry).toBeVisible();
+  await retry.scrollIntoViewIfNeeded();
+  const again = (await retry.boundingBox())!;
+  await page.mouse.move(again.x + again.width / 2, again.y + again.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(again.x + again.width / 2 + 120, again.y + again.height / 2, { steps: 4 });
+  await page.mouse.up();
+  await retry.press("Enter");
+  await expect.poll(() => requests, { message: "only the keyboard press counts" }).toBe(3);
+});
+
 test("hostile prose, reasoning and tool results never become execution authority", async ({ page }) => {
   const { main, tools, metadata, summaryBlock, complete } = await setup(page, true, false, true);
   const receiptRequests: string[] = [];
