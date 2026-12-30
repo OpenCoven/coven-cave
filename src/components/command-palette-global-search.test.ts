@@ -169,12 +169,12 @@ assert.match(
 
 assert.match(
   chatList,
-  /placeholder="Filter sessions…"/,
-  "chat list search narrows rendered data and says so (Filter sessions…)",
+  /placeholder="Filter chats…"/,
+  "chat list search narrows rendered data and says so (Filter chats…)",
 );
 assert.match(
   chatList,
-  /aria-label="Filter sessions"/,
+  /aria-label="Filter chats"/,
   "chat list filter keeps a specific accessible name",
 );
 assert.match(

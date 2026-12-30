@@ -16,7 +16,7 @@ test("the packed composer retains named palettes, local fonts and body portal fo
   await installChatContext(page);
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.goto("/");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
   await expect(composer).toBeVisible({ timeout: 45_000 });
   const trigger = composer.getByRole("button", { name: "Tools", exact: true });
@@ -307,7 +307,7 @@ test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager
   await page.route("**/api/board**", route => route.fulfill({ json: { ok: true, cards } }));
   await page.route("**/api/sessions/list**", route => route.fulfill({ json: { ok: true, sessions: [] } }));
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
 
   const dashboard = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
   const pager = dashboard.getByRole("group", { name: "Tasks pages" });

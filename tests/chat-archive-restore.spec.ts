@@ -68,10 +68,10 @@ async function openList(page: Page) {
   await expect(card).toBeVisible({ timeout: 30_000 });
 }
 const rows = (page: Page) => page.locator(".chat-session-card");
-const search = (page: Page) => page.getByRole("searchbox", { name: "Filter sessions" });
+const search = (page: Page) => page.getByRole("searchbox", { name: "Filter chats" });
 async function showArchived(page: Page) {
-  await page.getByRole("button", { name: "Session view options" }).click();
-  await page.getByRole("menuitemcheckbox", { name: "Show archived sessions" }).click();
+  await page.getByRole("button", { name: "Chat view options" }).click();
+  await page.getByRole("menuitemcheckbox", { name: "Show archived chats" }).click();
 }
 const OLD = () => [chat("old-1", "Billing export bug", 900, { archived_at: ago(800) }), chat("old-2", "Team offsite plan", 950, { archived_at: ago(700) })];
 
@@ -83,7 +83,7 @@ test("the archive is its own view, and a chat comes back with one press", async 
   await expect(page.getByText("Archived chats (2)", { exact: true })).toBeVisible();
   await expect(rows(page)).toHaveCount(2);
   await expect(rows(page).filter({ hasText: "Release notes draft" })).toHaveCount(0);
-  await expect(page.getByText("2 sessions", { exact: true })).toBeVisible();
+  await expect(page.getByText("2 chats", { exact: true })).toBeVisible();
 
   // In view without hovering or opening a menu.
   const restore = page.getByRole("button", { name: "Unarchive chat Billing export bug", exact: true });

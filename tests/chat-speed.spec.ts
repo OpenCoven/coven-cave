@@ -97,7 +97,7 @@ async function openChat(page: Page, options: { chat?: string | null; thinking?: 
     // Leaving the page first makes each visit a fresh load of that chat.
     await page.goto("about:blank");
     await page.goto(`/?mode=chat${id ? `#chat-${id}` : ""}`, { waitUntil: "domcontentloaded" });
-    if (!id && test.info().project.name !== "desktop") await page.getByRole("button", { name: "New session", exact: true }).click();
+    if (!id && test.info().project.name !== "desktop") await page.getByRole("button", { name: "New chat", exact: true }).click();
     const main = page.getByTestId("chat-main");
     await expect(main.locator(".cave-composer-input")).toBeVisible({ timeout: 45_000 });
     if (id) await expect(page).toHaveURL((url) => url.hash === `#chat-${id}`);

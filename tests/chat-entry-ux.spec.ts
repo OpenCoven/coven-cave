@@ -54,7 +54,7 @@ async function seed(page: Page, active = true) {
 
 async function openMainComposer(page: Page) {
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
-  const newSession = page.getByRole("button", { name: "New session", exact: true });
+  const newSession = page.getByRole("button", { name: "New chat", exact: true });
   await expect(composer.or(newSession).first()).toBeVisible({ timeout: 45_000 });
   if (!(await composer.isVisible())) {
     try {
@@ -220,7 +220,7 @@ test("Chat switches a draft to a read-only plan without changing its project", a
     return route.fulfill({ contentType: "text/event-stream", body: 'data: {"kind":"done","sessionId":"planned"}\n\n' });
   });
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   const composer = page.getByTestId("chat-main").locator(".cave-composer-panel:visible");
   await expect(composer).toBeVisible({ timeout: 30_000 });
   if (isMobile) await composer.getByRole("textbox", {name:"Message"}).click();
@@ -240,7 +240,7 @@ test("Chat switches a draft to a read-only plan without changing its project", a
 test("new chat keeps the composer, project default and existing work reachable in narrow short panes", async ({ page, isMobile }, testInfo) => {
   await seed(page);
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   const dash = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
   await expect(dash).toBeVisible();
   await expect(page.getByTestId("chat-main").locator(".cave-chat-linear-header")).toHaveCount(0);
@@ -443,7 +443,7 @@ test("the familiar chooser searches a larger roster and distinguishes matching n
   await page.route("**/api/familiars**", route => route.fulfill({ json: { ok: true, familiars: roster } }));
   await page.goto("/?mode=chat");
   // Past six familiars the strip ends with a card that opens the searchable chooser.
-  const choose = isMobile ? page.getByRole("button", { name: "New session", exact: true }) : page.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Find a familiar/ });
+  const choose = isMobile ? page.getByRole("button", { name: "New chat", exact: true }) : page.getByRole("list", { name: "Familiars" }).getByRole("button", { name: /^Find a familiar/ });
   await choose.click();
   const gate = page.getByRole("dialog", { name: "Choose a familiar" });
   const search = gate.getByRole("searchbox", { name: "Find a familiar" });
@@ -471,7 +471,7 @@ test("read-only chat carries the selected access into the unsent composer", asyn
   await seed(page, false);
   await page.goto("/?mode=chat");
   if (isMobile) {
-    await page.getByRole("button", { name: "New session", exact: true }).click();
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await page.getByRole("dialog", { name: "Choose a familiar", exact: true }).getByRole("button", { name: "Cody", exact: true }).click();
   } else {
     const readOnly = page.getByRole("button", { name: "Read-only", exact: true });

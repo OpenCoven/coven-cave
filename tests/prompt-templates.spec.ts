@@ -85,7 +85,7 @@ async function openChatDraft(page: Page) {
   await page.goto("/");
   const draft = page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true });
   if ((page.viewportSize()?.width ?? 0) < 768) {
-    await page.getByRole("button", { name: "New session", exact: true }).click();
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
   }
   await expect(draft).toBeVisible({ timeout: 45_000 });
   await expect(page.getByRole("complementary", { name: "Getting started" })).toContainText(/Your workspace is ready\.|Review default context/, { timeout: 45_000 });

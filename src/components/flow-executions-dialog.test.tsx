@@ -269,9 +269,9 @@ describe("Flow execution history", () => {
     // chat/history-sources.test.ts and chat/history-load.test.ts.
   });
 
-  test("Flow runs lives in Session view options rather than adding another toolbar button", () => {
+  test("Flow runs lives in the chat view options rather than adding another toolbar button", () => {
     const list = readFileSync(new URL("./chat-list.tsx", import.meta.url), "utf8");
-    const options = list.split('ariaLabel="Session view options"')[1]?.split("</OverflowMenu>")[0];
+    const options = list.split('ariaLabel="Chat view options"')[1]?.split("</OverflowMenu>")[0];
     expect(options?.includes("Flow runs")).toBe(true);
     expect(options).toMatch(/onSelect=\{\(\) => setFlowRunsOpen\(true\)\}/);
     expect(list.includes("onClick={() => setFlowRunsOpen(true)}")).toBe(false);

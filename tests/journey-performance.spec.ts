@@ -180,7 +180,7 @@ async function routeJourneys(context: BrowserContext, baseURL: string, state: Co
     const check = () => {
       // Desktop opens on the Chat composer; phones open on the chat list.
       const textarea = document.querySelector<HTMLTextAreaElement>('[data-testid="chat-main"] textarea[aria-label="Message"]');
-      const list = document.querySelector('input[aria-label="Filter sessions"]');
+      const list = document.querySelector('input[aria-label="Filter chats"]');
       if ((textarea && !textarea.readOnly && !textarea.disabled) || list) { probe.interactiveMs = performance.now(); return; }
       requestAnimationFrame(check);
     };
@@ -306,7 +306,7 @@ type Run = {
   viewport: ViewportName;
 };
 
-const chatList = (page: Page) => page.getByRole("searchbox", { name: "Filter sessions" }).filter({ visible: true }).first();
+const chatList = (page: Page) => page.getByRole("searchbox", { name: "Filter chats" }).filter({ visible: true }).first();
 
 /** Chat is ready: its composer on desktop, its chat list on phones. */
 async function readyChat(page: Page) {
@@ -317,7 +317,7 @@ async function readyChat(page: Page) {
 /** Phones open Chat on the list; a new message starts from New session. */
 async function ensureComposer(run: Run) {
   if (await composer(run.page).isVisible()) return;
-  await run.step(() => run.page.getByRole("button", { name: "New session", exact: true }).filter({ visible: true }).first().click());
+  await run.step(() => run.page.getByRole("button", { name: "New chat", exact: true }).filter({ visible: true }).first().click());
   await expect(composer(run.page)).toBeEditable();
 }
 

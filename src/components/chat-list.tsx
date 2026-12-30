@@ -10,7 +10,7 @@ import { stripLeadingTrailingEmoji, disambiguateSessionTitles } from "@/lib/cave
 import { Icon } from "@/lib/icon";
 import { modelIcon, modelLabel } from "@/lib/model-label";
 import { useKeySymbols } from "@/lib/platform-keys";
-import { useIsMobile, useIsCoarsePointer } from "@/lib/use-viewport";
+import { useIsMobile, useIsCoarsePointer, useIsPhone } from "@/lib/use-viewport";
 import { useOwnPageHeading } from "@/components/page-heading";
 import { OriginChip } from "@/components/ui/origin-chip";
 import { SessionStatusPill } from "@/components/ui/session-status-pill";
@@ -348,6 +348,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   const sortAnchorRef = useRef<HTMLButtonElement>(null);
   const keys = useKeySymbols();
   const isMobile = useIsMobile();
+  const isPhone = useIsPhone();
   // Touch devices can't hover-reveal the per-row controls, and rendering all
   // five permanently (the old .touch-always-visible behaviour) ate most of
   // each row — one ⋯ menu carries them instead.
@@ -370,8 +371,6 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
   // The control stays live whenever a chat can start at all — the familiar is
   // chosen downstream, not defaulted here.
   const canStartChat = familiars.length > 0;
-  const panelRuntime = familiar?.harness ?? (familiar ? "codex" : "mixed");
-  const panelTitle = familiar?.display_name ?? "Familiars";
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, { coordinateGetter: sortableKeyboardCoordinates }),
@@ -718,6 +717,68 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
     }
     return out;
   }, [contentHits, scopedGroups, mine, search]);
+  // With no chats yet there is nothing to search, group or sort, so the page
+  // rests on its title and one action. A companion panel keeps its New button.
+  const nothingToSort = !compact && sessionsLoaded && !sessionsError && !hasAny && !showArchived && !hasAppliedFilters;
+  const viewOptions = (
+    <OverflowMenu
+      ariaLabel="Chat view options"
+      icon="ph:sliders-horizontal"
+      size="sm"
+      minWidth={216}
+      popoverClassName="chat-view-options"
+    >
+      {/* A phone has no room to keep these beside the chats, so the
+          one menu holds them (#7312). */}
+      {isPhone ? (
+        <>
+          <PopoverItem icon="ph:list-checks-bold" onSelect={() => { setSelectMode(!selectMode); setSelectedIds(new Set()); }}>
+            {selectMode ? "Stop selecting" : "Select chats"}
+          </PopoverItem>
+          <PopoverSeparator />
+          {CHAT_GROUP_BY_OPTIONS.map((option) => (
+            <PopoverItem key={option.id} checked={groupBy === option.id} onSelect={() => setGroupBy(option.id)}>
+              {option.title}
+            </PopoverItem>
+          ))}
+          <PopoverSeparator />
+          {CHAT_SESSION_SORT_ORDER.map((key) => (
+            <PopoverItem key={key} checked={sessionSort === key} onSelect={() => setSessionSort(key)}>
+              {CHAT_SESSION_SORT_LABEL[key]}
+            </PopoverItem>
+          ))}
+          <PopoverSeparator />
+        </>
+      ) : null}
+      <PopoverItem onSelect={() => setFlowRunsOpen(true)}>
+        Flow runs
+      </PopoverItem>
+      <PopoverSeparator />
+      {CHAT_SESSION_KIND_ORDER.map((key) => {
+        const presentation = CHAT_SESSION_KIND[key];
+        return (
+          <PopoverItem
+            key={key}
+            icon={presentation.icon}
+            checked={kindFilter === key}
+            disabled={chatStatusChipDisabled(kindCounts[key], kindFilter === key)}
+            onSelect={() => setKindFilter(kindFilter === key ? "all" : key)}
+          >
+            {presentation.label} ({kindCounts[key]})
+          </PopoverItem>
+        );
+      })}
+      <PopoverSeparator />
+      <PopoverItem
+        icon="ph:archive"
+        checked={showArchived}
+        checkedRole="checkbox"
+        onSelect={() => setShowArchived((value) => !value)}
+      >
+        Show archived chats
+      </PopoverItem>
+    </OverflowMenu>
+  );
   const showContentSection =
     search.trim().length >= 2 && (contentLoading || contentMatches.length > 0);
 
@@ -918,9 +979,11 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
         {!compact && (
         <div className="chat-list-heading flex items-center gap-3 px-4 pb-0 pt-3">
           <h1 className="chat-sessions-title min-w-0 truncate">Chats</h1>
-          <span className="chat-sessions-count shrink-0">
-            {mine.length} {mine.length === 1 ? "session" : "sessions"}
-          </span>
+          {hasAny ? (
+            <span className="chat-sessions-count shrink-0">
+              {mine.length} {mine.length === 1 ? "chat" : "chats"}
+            </span>
+          ) : null}
           <span className="flex-1" />
           {/* Direct three-choice grouping (cave-zdbij): Flat / Project / Date
               segmented buttons replacing the old dropdown, so the grouping
@@ -928,9 +991,9 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               groupBy values, so grouping/sorting/filtering behavior is
               unchanged. Sits on the surface title row — the toolbar's one-line
               search/status/sort contract has no room for it. */}
-          <div
+          {nothingToSort || isPhone ? null : <div
             role="group"
-            aria-label="Group sessions by"
+            aria-label="Group chats by"
             className="chat-list-group-tabs shrink-0 flex items-center gap-1 rounded-lg border border-[var(--border-hairline)] p-1"
           >
             {CHAT_GROUP_BY_OPTIONS.map((option) => {
@@ -953,7 +1016,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 </button>
               );
             })}
-          </div>
+          </div>}
           <ChatGroupChatButton />
           <Button
             variant="primary"
@@ -963,18 +1026,18 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             disabled={!canStartChat}
             className="chat-list-new-button shrink-0"
           >
-            New session
+            New chat
           </Button>
         </div>
         )}
 
-        {/* Compact session toolbar — search, counted status filters, and sort
+        {/* Compact chat toolbar — search, counted status filters, and sort
             stay on one line. Work-kind and view controls live in the overflow
             menu so adding a filter cannot wrap the primary reading path. */}
-        <div className={`chat-sessions-toolbar mt-3 flex items-center gap-2 px-4 pb-3 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
+        {nothingToSort ? <div className="pb-3" /> : <div className={`chat-sessions-toolbar mt-3 flex items-center gap-2 px-4 pb-3 ${compact ? "flex-wrap" : "flex-nowrap"}`}>
           <div
             role="search"
-            aria-label="Sessions"
+            aria-label="Chats"
             className={`chat-list-search-control relative min-w-0 flex-1 ${compact ? "max-w-[520px]" : "min-w-[160px] max-w-[250px]"}`}
           >
             <SearchField
@@ -989,8 +1052,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   setSearch("");
                 }
               }}
-              placeholder="Filter sessions…"
-              aria-label="Filter sessions"
+              placeholder="Filter chats…"
+              aria-label="Filter chats"
             />
             {search && (
               <div className="absolute inset-y-0 end-0 flex items-center">
@@ -1015,10 +1078,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
             title="Search all chats globally (type:chat)"
             className="shrink-0"
           />
+          {/* On a phone it sits beside search, in the order it is read and focused. */}
+          {!compact && isPhone ? viewOptions : null}
 
           {!compact && (
             <>
-              <span role="group" aria-label="Filter sessions by status" className="chat-sessions-status flex min-w-0 items-center gap-0.5 overflow-x-auto">
+              <span role="group" aria-label="Filter chats by status" className="chat-sessions-status flex min-w-0 items-center gap-0.5 overflow-x-auto">
                 <Button
                   variant="ghost"
                   size="sm"
@@ -1065,41 +1130,9 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   {sessionCountLine(visibleRows, mine.length)}
                 </span>
               ) : null}
+              {isPhone ? null : <>
               <span className="flex-1" />
-              <OverflowMenu
-                ariaLabel="Session view options"
-                icon="ph:sliders-horizontal"
-                size="sm"
-                minWidth={216}
-              >
-                <PopoverItem onSelect={() => setFlowRunsOpen(true)}>
-                  Flow runs
-                </PopoverItem>
-                <PopoverSeparator />
-                {CHAT_SESSION_KIND_ORDER.map((key) => {
-                  const presentation = CHAT_SESSION_KIND[key];
-                  return (
-                    <PopoverItem
-                      key={key}
-                      icon={presentation.icon}
-                      checked={kindFilter === key}
-                      disabled={chatStatusChipDisabled(kindCounts[key], kindFilter === key)}
-                      onSelect={() => setKindFilter(kindFilter === key ? "all" : key)}
-                    >
-                      {presentation.label} ({kindCounts[key]})
-                    </PopoverItem>
-                  );
-                })}
-                <PopoverSeparator />
-                <PopoverItem
-                  icon="ph:archive"
-                  checked={showArchived}
-                  checkedRole="checkbox"
-                  onSelect={() => setShowArchived((value) => !value)}
-                >
-                  Show archived sessions
-                </PopoverItem>
-              </OverflowMenu>
+              {viewOptions}
               <Button variant="ghost" size="sm" leadingIcon="ph:list-checks-bold" aria-pressed={selectMode} aria-label={selectMode ? "Exit select mode" : "Select multiple chats"} onClick={() => { setSelectMode(!selectMode); setSelectedIds(new Set()); }}>
                 {selectMode ? "Cancel" : "Select"}
               </Button>
@@ -1122,9 +1155,9 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 anchorRef={sortAnchorRef}
                 placement="bottom-end"
                 minWidth={186}
-                ariaLabel="Sort sessions"
+                ariaLabel="Sort chats"
               >
-                <PopoverBody role="menu" ariaLabel="Sort sessions">
+                <PopoverBody role="menu" ariaLabel="Sort chats">
                   {CHAT_SESSION_SORT_ORDER.map((key) => (
                     <PopoverItem
                       key={key}
@@ -1139,6 +1172,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                   ))}
                 </PopoverBody>
               </Popover>
+              </>}
             </>
           )}
 
@@ -1150,8 +1184,8 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                 onClick={() => setShowArchived((v) => !v)}
                 active={showArchived}
                 aria-pressed={showArchived}
-                aria-label={showArchived ? "Hide archived sessions" : "Show archived sessions"}
-                title={showArchived ? "Hide archived sessions" : "Show archived sessions"}
+                aria-label={showArchived ? "Hide archived chats" : "Show archived chats"}
+                title={showArchived ? "Hide archived chats" : "Show archived chats"}
                 className="chat-list-filter-button"
               />
 
@@ -1189,12 +1223,12 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               size="sm"
               onClick={() => onNewChat(undefined, scopedFamiliarId)}
               disabled={!canStartChat}
-              aria-label="New session"
-              title="New session"
+              aria-label="New chat"
+              title="New chat"
               className="chat-list-new-button"
             />
           )}
-        </div>
+        </div>}
 
       </header>
 
@@ -1270,7 +1304,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
           </div>
         ) : sessionsError && !hasAny ? (
           /* The session list FAILED to load — existing chats may be intact but
-             unreadable. "Ready for a new thread" here read as "your chats are
+             unreadable. An empty list here read as "your chats are
              gone" (cave-x6k5). The 4s poll retries automatically. */
           <div className="flex h-full flex-col justify-between px-4 py-4">
             <EmptyState
@@ -1283,8 +1317,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
           </div>
         ) : !hasAny && browseScope && (!browseScope.ready || browseScope.selection !== "all") ? (
           /* Project-scoped and empty (#5585): an unavailable scope or an empty
-             project is not a first run, so it never reads "Ready for a new
-             thread". Loading is handled by the skeleton above. */
+             project is not a first run, so it never reads "No chats yet". Loading is handled by the skeleton above. */
           <div className="flex h-full flex-col justify-between px-4 py-4">
             <EmptyState
               compact
@@ -1301,47 +1334,20 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
               compact
               className="rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/35"
               icon="ph:sparkle"
-              headline="Ready for a new thread"
-              subtitle={
-                <>
-                  <span>
-                    Start a focused chat with {panelTitle}. The thread will inherit the selected
-                    familiar's runtime and show up here once it starts.
-                  </span>
-                  <span className="mt-4 block divide-y divide-[var(--border-hairline)] border-y border-[var(--border-hairline)] text-left">
-                    <span className="flex items-center justify-between gap-3 py-2">
-                      <span className="text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Runtime</span>
-                      <span className="min-w-0 truncate font-mono text-[length:var(--text-xs)] text-[var(--text-secondary)]">{panelRuntime}</span>
-                    </span>
-                    <span className="flex items-center justify-between gap-3 py-2">
-                      <span className="text-[length:var(--text-2xs)] font-medium uppercase tracking-[0.08em] text-[var(--text-muted)]">Model</span>
-                      <span className="min-w-0 truncate font-mono text-[length:var(--text-xs)] text-[var(--text-secondary)]">{familiar?.model ?? "default"}</span>
-                    </span>
-                  </span>
-                </>
-              }
+              headline="No chats yet"
+              subtitle={compact ? "Chats you start are kept here." : `Start one with New chat. ${familiar ? `${familiar.display_name} answers` : "The familiar you choose answers"}, and it’s kept here.`}
               actions={
-                <Button
-                  variant="primary"
-                  size="sm"
-                  leadingIcon="ph:plus-bold"
-                  onClick={() => onNewChat(undefined, scopedFamiliarId)}
-                  disabled={!canStartChat}
-                >
-                  Start with context
+                <Button variant="ghost" size="sm" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
+                  Archived chats
                 </Button>
               }
             />
-            <div className="rounded-md border border-dashed border-[var(--border-hairline)] px-3 py-2 text-[length:var(--text-xs)] leading-5 text-[var(--text-muted)]">
-              <span className="font-medium text-[var(--text-secondary)]">Tip:</span> use {keys.mod}F
-              to jump back to chat search after this list has history.
-            </div>
           </div>
         ) : visibleRows === 0 && !showContentSection ? (
           <div className="flex flex-col items-center justify-center gap-2 py-16 text-center">
             <Icon name="ph:magnifying-glass" width={20} className="text-[var(--text-muted)]" />
             <p className="text-sm text-[var(--text-muted)]">
-              {search.trim() ? `No sessions match “${search}”` : "No sessions match the current filters"}
+              {search.trim() ? `No chats match “${search}”` : "No chats match these filters"}
             </p>
             {search.trim() && !showArchived ? (
               <Button variant="secondary" size="xs" leadingIcon="ph:archive" onClick={() => setShowArchived(true)}>
@@ -1723,7 +1729,9 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, sele
                                   and it is the SAME component the detail header
                                   renders — one status vocabulary across both
                                   session surfaces. */}
-                              <SessionStatusPill status={statusKey} />
+                              {statusKey === "completed"
+                                ? <span className="sr-only">Completed</span>
+                                : <SessionStatusPill status={statusKey} />}
                               {/* "open", not a bare duration. This value is
                                   `updated_at − created_at` — the wall-clock
                                   span the session has been alive, which is not
