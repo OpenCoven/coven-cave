@@ -24,8 +24,12 @@ let server;
 after(async () => {
   if (server && server.exitCode === null && server.signalCode === null) {
     const stopped = new Promise((resolve) => server.once("exit", resolve));
-    server.kill("SIGKILL");
+    // Cave closes its terminals on a normal stop. A forced one can leave a
+    // terminal that was still starting, so it is only the fallback.
+    server.kill("SIGTERM");
+    const force = setTimeout(() => server.kill("SIGKILL"), 20_000);
     await stopped;
+    clearTimeout(force);
   }
   rmSync(scratch, { recursive: true, force: true });
 });
