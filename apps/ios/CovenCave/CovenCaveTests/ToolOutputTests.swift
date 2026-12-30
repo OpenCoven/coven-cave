@@ -1,4 +1,6 @@
 import Foundation
+import SwiftUI
+import UIKit
 import XCTest
 @testable import CovenCave
 
@@ -37,6 +39,11 @@ private actor DeferredToolOutput: ToolOutputLoading {
     }
 }
 
+private actor PurgedChats {
+    private(set) var ids: [String] = []
+    func add(_ id: String) { ids.append(id) }
+}
+
 @MainActor
 final class ToolOutputTests: XCTestCase {
     private func client() -> (CaveClient, URLSession) {
@@ -44,6 +51,69 @@ final class ToolOutputTests: XCTestCase {
         config.protocolClasses = [ToolOutputURLProtocol.self]
         let session = URLSession(configuration: config)
         return (CaveClient(connection: CaveConnection(host: "https://tool-output.example.test"), session: session), session)
+    }
+
+    private func descendants(of view: UIView) -> [UIView] {
+        [view] + view.subviews.flatMap(descendants)
+    }
+
+    /// iOS paints nothing for a view hundreds of thousands of points tall
+    /// (#6064). Drawing it off screen still works, so pixels can't show the
+    /// fault here: this checks that no view gets that tall.
+    func testLongOutputScrollsInsteadOfGrowing() async throws {
+        let line = "2026-12-29T00:00:00Z step finished with a fairly long message on this line\n"
+        for text in [String(repeating: line, count: 256 * 1024 / line.utf8.count), String(repeating: "x", count: 256 * 1024)] {
+            let window = UIWindow(frame: CGRect(x: 0, y: 0, width: 390, height: 844))
+            let host = UIHostingController(rootView: AnyView(ScrollView { ToolOutputText(text: text).padding() }))
+            window.rootViewController = host
+            window.makeKeyAndVisible()
+            defer { window.isHidden = true }
+            try await Task.sleep(for: .seconds(1))
+            window.layoutIfNeeded()
+            let views = descendants(of: window)
+            let output = try XCTUnwrap(views.compactMap { $0 as? UITextView }.first, "long output has no text view")
+            XCTAssertTrue(output.text.utf8.elementsEqual(text.utf8))
+            XCTAssertTrue(output.isSelectable)
+            XCTAssertFalse(output.isEditable)
+            XCTAssertGreaterThan(output.contentSize.height, 844)
+            XCTAssertLessThan(output.bounds.height, 844)
+            for scroll in views.compactMap({ $0 as? UIScrollView }) where scroll !== output && !scroll.isDescendant(of: output) {
+                XCTAssertLessThan(scroll.contentSize.height, 2 * 844)
+            }
+            host.rootView = AnyView(EmptyView())
+            try await Task.sleep(for: .milliseconds(300))
+            XCTAssertEqual(output.text, "", "a closed sheet must not keep the output")
+        }
+        XCTAssertFalse(ToolOutputTextView.isNeeded(for: "one short line"))
+        XCTAssertTrue(ToolOutputTextView.isNeeded(for: String(repeating: "a\n", count: 61)))
+        XCTAssertFalse(ToolOutputTextView.isNeeded(for: String(repeating: "a\n", count: 60)))
+    }
+
+    func testARefusedOutputDropsTheSavedCopyOfThatChatOnly() async throws {
+        for (status, purges) in [(401, true), (403, true), (404, false), (409, false), (500, false)] {
+            let (base, session) = client()
+            defer { session.invalidateAndCancel(); ToolOutputURLProtocol.handler = nil }
+            let purged = PurgedChats()
+            let client = CaveClient(connection: base.connection, session: session, onConversationAccessDenied: { await purged.add($0) })
+            ToolOutputURLProtocol.handler = { _ in (status, Data(#"{"ok":false}"#.utf8)) }
+            _ = try? await client.toolOutput(sessionId: "chat", toolId: "a")
+            let ids = await purged.ids
+            XCTAssertEqual(ids, purges ? ["chat"] : [], "status \(status)")
+        }
+    }
+
+    func testHeldBackPayloadsUsePlainWordsEverywhere() throws {
+        let note = "[tool payload omitted: disclosure limit exceeded]"
+        XCTAssertEqual(ToolHeldBack.message("result", for: note), "This result is too large to check for private details, so Cave doesn’t show it.")
+        XCTAssertEqual(ToolHeldBack.message("request", for: "[tool payload omitted: could not safely inspect]\n"),
+                       "Cave couldn’t check this request for private details, so it isn’t shown.")
+        XCTAssertNil(ToolHeldBack.message("result", for: "log says \(note)"))
+        let tools = try JSONDecoder().decode([ToolCall].self, from: JSONSerialization.data(withJSONObject: [
+            ["id": "a", "name": "Bash", "input": note, "output": note, "status": "error"],
+        ]))
+        let step = try XCTUnwrap(ActivityFold.steps(fromTools: tools)?.first)
+        XCTAssertEqual(step.detail, "This request is too large to check for private details, so Cave doesn’t show it.")
+        XCTAssertEqual(step.errorOutput, "This result is too large to check for private details, so Cave doesn’t show it.")
     }
 
     func testOversizedResponseIsCancelledBeforeTheServerFinishes() async {

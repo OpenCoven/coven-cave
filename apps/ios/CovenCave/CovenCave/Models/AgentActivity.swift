@@ -257,6 +257,7 @@ enum ActivityFold {
     /// glued on the end — so drop that marker before taking the tail, or every
     /// long failure would report the marker instead of the error.
     private static func capErrorOutput(_ text: String?) -> String? {
+        if let heldBack = ToolHeldBack.message("result", for: text) { return heldBack }
         guard var trimmed = text?.trimmingCharacters(in: .whitespacesAndNewlines),
               !trimmed.isEmpty else { return nil }
         if trimmed.hasSuffix(liveTruncationMarker) {
@@ -275,7 +276,7 @@ enum ActivityFold {
     /// Summarise the payload down to its most identifying argument instead —
     /// the same one-liner the web chat shows beside a tool name.
     private static func argSummary(name: String, input: String?) -> String? {
-        ToolArgSummary.summary(name: name, input: input, max: detailCap)
+        ToolHeldBack.message("request", for: input) ?? ToolArgSummary.summary(name: name, input: input, max: detailCap)
     }
 
     /// Map a persisted conversation turn's tool calls into activity steps so

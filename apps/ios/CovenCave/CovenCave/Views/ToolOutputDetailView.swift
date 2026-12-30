@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// Included in MessageBubble equality so callbacks cannot retain an old host
 /// or conversation when an otherwise unchanged transcript is reused.
@@ -21,6 +22,67 @@ struct ToolOutputTarget: Identifiable {
     var sessionId: String? {
         guard let reference, reference.matches(client?.connection) else { return nil }
         return reference.sessionId
+    }
+}
+
+/// Long output in its own scrolling area. One SwiftUI `Text` that is hundreds
+/// of thousands of points tall stays blank (#6064); a text view draws only the
+/// part on screen, and the whole result can still be selected.
+struct ToolOutputTextView: UIViewRepresentable {
+    let text: String
+
+    static func isNeeded(for text: String) -> Bool {
+        text.utf8.count > 4096 || text.lazy.filter(\.isNewline).prefix(61).count > 60
+    }
+
+    func makeUIView(context: Context) -> UITextView {
+        // TextKit 2 can leave a very long line blank after scrolling inside it.
+        let view = UITextView(usingTextLayoutManager: false)
+        view.isEditable = false
+        view.dataDetectorTypes = []
+        view.backgroundColor = .clear
+        view.textColor = .label
+        view.textContainerInset = .zero
+        view.textContainer.lineFragmentPadding = 0
+        view.adjustsFontForContentSizeCategory = true
+        view.accessibilityLabel = "Saved output"
+        view.accessibilityIdentifier = "tool-output-text"
+        return view
+    }
+
+    func updateUIView(_ view: UITextView, context: Context) {
+        let body = UIFont.preferredFont(forTextStyle: .body)
+        view.font = UIFont(descriptor: body.fontDescriptor.withDesign(.monospaced) ?? body.fontDescriptor, size: 0)
+        // String equality ignores some Unicode differences; output must not.
+        if !view.text.utf8.elementsEqual(text.utf8) { view.text = text }
+    }
+
+    static func dismantleUIView(_ view: UITextView, coordinator: ()) {
+        view.text = ""
+    }
+}
+
+/// The loaded output of one tool.
+struct ToolOutputText: View {
+    let text: String
+
+    var body: some View {
+        if text.isEmpty {
+            Text("The tool returned no text output.").foregroundStyle(.secondary)
+        } else if let heldBack = ToolHeldBack.message("result", for: text) {
+            Text(heldBack).foregroundStyle(.secondary)
+        } else if ToolOutputTextView.isNeeded(for: text) {
+            ToolOutputTextView(text: text)
+                .containerRelativeFrame(.vertical) { height, _ in height * 0.6 }
+                .frame(maxWidth: .infinity)
+        } else {
+            // Verbatim projected text. Never interpret output as
+            // Markdown, HTML, navigation, or another executable action.
+            Text(verbatim: text)
+                .font(.body.monospaced())
+                .textSelection(.enabled)
+                .fixedSize(horizontal: false, vertical: true)
+        }
     }
 }
 
@@ -109,16 +171,7 @@ struct ToolOutputDetailView: View {
             case .idle, .loading:
                 ProgressView("Loading output…")
             case .loaded(let text):
-                if text.isEmpty {
-                    Text("The tool returned no text output.").foregroundStyle(.secondary)
-                } else {
-                    // Verbatim projected text. Never interpret output as
-                    // Markdown, HTML, navigation, or another executable action.
-                    Text(verbatim: text)
-                        .font(.body.monospaced())
-                        .textSelection(.enabled)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                ToolOutputText(text: text)
             case .failed(let error):
                 Text(error.message)
                 if error == .transport || error == .unavailable || error == .invalidResponse {

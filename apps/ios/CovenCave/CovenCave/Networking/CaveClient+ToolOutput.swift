@@ -56,12 +56,15 @@ extension CaveClient: ToolOutputLoading {
         let (bytes, response) = try await (injectedSession ?? Self.toolOutputSession)
             .bytes(for: req, delegate: DeviceAccessRedirectGuard.shared)
         defer { bytes.task.cancel() }
-        try Task.checkCancellation()
         guard let http = response as? HTTPURLResponse, http.url == req.url else {
             // The shared redirect guard protects credentials. This detail read
             // also requires the response to belong to the exact requested tool.
             throw ToolOutputError.invalidResponse
         }
+        // Being refused here means this phone lost access to the chat, so its
+        // saved copy goes too, even if the sheet has just been closed.
+        try await purgeConversationIfAccessDenied(http, sessionId: sessionId)
+        try Task.checkCancellation()
         switch http.statusCode {
         case 200: break
         case 400: throw ToolOutputError.invalidRequest
