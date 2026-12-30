@@ -48,7 +48,7 @@ export function ProposalReviewCard({ review }: { review: ProposalReview }) {
   const subject = review.target ? `${review.tool} → ${review.target}` : review.tool;
   return (
     <div
-      className="cave-proposal-review-card flex flex-col gap-1.5 rounded-md border border-[var(--border-hairline)] bg-[color-mix(in_oklch,var(--bg-raised)_78%,transparent)] px-3 py-2 text-[length:var(--text-xs)]"
+      className="cave-proposal-review-card flex flex-col gap-1.5 rounded-[var(--radius-card)] border border-[var(--border-hairline)] bg-[var(--bg-raised)] px-3 py-2 text-[length:var(--text-xs)]"
       data-verdict={review.verdict}
       role="group"
       aria-label={`Proposal review: ${v.label}${review.reason ? ` — ${review.reason}` : ""}`}

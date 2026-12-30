@@ -174,8 +174,8 @@
    when, stays with the disclosure (#5765). */
 .streaming-turn-activity {
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
 }
 .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
 .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
@@ -533,8 +533,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   --tool-accent: var(--text-muted);
   min-width: 0;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 46%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
   padding: var(--space-1) var(--space-2);
   transition: background var(--duration-fast) var(--ease-standard);
 }
