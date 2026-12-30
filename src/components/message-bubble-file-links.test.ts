@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -43,7 +44,7 @@ const matches = (s) => FILE_REF_RE.exec(s);
 const bubble = await readFile(new URL("./message-bubble.tsx", import.meta.url), "utf8");
 const wiring = await readFile(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
 const chatView = [
-  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   await readFile(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const css = (

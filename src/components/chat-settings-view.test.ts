@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -10,7 +11,7 @@ import { readFileSync } from "node:fs";
 
 const settingsView = readFileSync(new URL("./chat-settings-view.tsx", import.meta.url), "utf8");
 const surface = readFileSync(new URL("./chat-surface.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = readChatViewSource();
 
 // --- chat-surface: Settings is merged into the Familiar scope -----------------
 

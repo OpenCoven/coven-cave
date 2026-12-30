@@ -12,13 +12,14 @@
  * (null→sessionId) does not.  ChatView clears displayedCreationRunIdRef when
  * the nonce changes, revoking A's ownership for B.
  */
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement, useLayoutEffect, useRef, useState } from "react";
 import { act, create } from "react-test-renderer";
 
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
-const viewSource = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const viewSource = readChatViewSource();
 
 // ── 1. ChatRouter owns the nonce ─────────────────────────────────────────────
 
