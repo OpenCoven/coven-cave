@@ -153,7 +153,7 @@ for (const harness of ROUTED) {
 
 test("every place a finished reply is saved runs the refresh, whatever the harness", async () => {
   let saves = 0;
-  for (const file of ["route.ts", "openclaw-chat-response.ts"]) {
+  for (const file of ["route.ts", "chat-send-post-turn.ts", "openclaw-chat-response.ts"]) {
     const source = await readFile(new URL(`./${file}`, import.meta.url), "utf8");
     const sites = source.split("await saveConversation(conv);").slice(1);
     saves += sites.length;
