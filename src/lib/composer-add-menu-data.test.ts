@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
+  listFailed,
   loadList,
   parseConnectorsPayload,
   parseSkillsPayload,
@@ -109,6 +110,23 @@ test("loadList: failure resolves empty and clears the cache so next open retries
     const second = await loadList("/api/skills/local", parseSkillsPayload);
     assert.deepEqual(second.map((s) => s.id), ["b"], "retry after failure");
     assert.equal(calls, 2);
+  } finally {
+    globalThis.fetch = realFetch;
+    resetComposerAddMenuCache();
+  }
+});
+
+test("loadList: an unreadable answer is a failure, not an empty list (#7312)", async () => {
+  resetComposerAddMenuCache();
+  let answer: object = { ok: false, error: "boom" };
+  const realFetch = globalThis.fetch;
+  globalThis.fetch = (async () => ({ json: async () => answer })) as unknown as typeof fetch;
+  try {
+    assert.deepEqual(await loadList("/api/skills/local", parseSkillsPayload), []);
+    assert.equal(listFailed("/api/skills/local"), true, "nothing is known, so nothing is claimed");
+    answer = { ok: true, skills: [] };
+    assert.deepEqual(await loadList("/api/skills/local", parseSkillsPayload), []);
+    assert.equal(listFailed("/api/skills/local"), false, "a real empty list is not a failure");
   } finally {
     globalThis.fetch = realFetch;
     resetComposerAddMenuCache();

@@ -69,8 +69,8 @@ assert.match(
 );
 assert.match(
   menu,
-  /label="Browse skills"[\s\S]*?openMarketplace\(\)/,
-  "Browse skills routes to the Marketplace",
+  /label="Find a skill…"[\s\S]*?skills\.onFindSkill\(\)/,
+  "Find a skill opens over the chat (#7312)",
 );
 assert.match(
   menu,
@@ -88,6 +88,7 @@ assert.match(
   "Manage connectors routes to the Marketplace",
 );
 assert.match(menu, /No skills installed yet\./, "skills flyout has an empty state");
+assert.match(menu, /skillData\.loaded && !skillData\.failed && skillData\.skills\.length === 0/, "a failed load never reads as nothing installed");
 assert.match(menu, /No connectors configured yet\./, "connectors flyout has an empty state");
 
 // ── Legacy utilities keep their gates through the relocation ────────────────

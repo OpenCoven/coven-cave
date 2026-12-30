@@ -28,7 +28,7 @@ import {
   type ProjectAccessLevel,
 } from "@/lib/project-access-levels";
 
-/** Route "Browse skills" / "Manage connectors" to the Marketplace surface. */
+/** Route "Manage connectors" to the Marketplace surface. */
 function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
@@ -196,6 +196,8 @@ export function ComposerAddMenu({
   skills?: {
     /** Insert `/skill <id> ` into the composer for argument editing. */
     onPickSkill: (skill: SkillOption) => void;
+    /** Search for a skill to add or use, over the chat. */
+    onFindSkill: () => void;
   };
   connectors?: boolean;
   legacy?: AddMenuLegacySection;
@@ -344,7 +346,13 @@ export function ComposerAddMenu({
       {skills ? (
         <PopoverSubmenu icon="ph:puzzle-piece" label="Skills" minWidth={230}>
           {skillData.loading ? <MenuNote>Loading skills…</MenuNote> : null}
-          {skillData.loaded && skillData.skills.length === 0 ? (
+          {skillData.failed && !skillData.loading ? (
+            <>
+              <MenuNote>Your skills couldn’t be loaded.</MenuNote>
+              <AddMenuRow icon="ph:arrow-clockwise" label="Try again" onSelect={skillData.retry} />
+            </>
+          ) : null}
+          {skillData.loaded && !skillData.failed && skillData.skills.length === 0 ? (
             <MenuNote>No skills installed yet.</MenuNote>
           ) : null}
           {skillData.skills.map((s) => (
@@ -361,19 +369,19 @@ export function ComposerAddMenu({
           ))}
           <PopoverSeparator />
           <AddMenuRow
+            icon="ph:magnifying-glass"
+            label="Find a skill…"
+            onSelect={() => {
+              onClose();
+              skills.onFindSkill();
+            }}
+          />
+          <AddMenuRow
             icon="ph:wrench"
             label="Manage skills"
             onSelect={() => {
               onClose();
               openSkillsTab();
-            }}
-          />
-          <AddMenuRow
-            icon="ph:storefront"
-            label="Browse skills"
-            onSelect={() => {
-              onClose();
-              openMarketplace();
             }}
           />
         </PopoverSubmenu>
