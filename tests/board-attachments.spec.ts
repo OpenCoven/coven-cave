@@ -18,7 +18,7 @@ test("Chat composer files stage and display as chips with remove controls", asyn
   await page.addInitScript(() => window.localStorage.setItem("cave:onboarding:dismissed", "1"));
 
   await page.goto("/", { waitUntil: "domcontentloaded" });
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
 
   // ── Stage two files ──────────────────────────────────────────────────────────
   await page.getByTestId("chat-main").getByRole("button", { name: "Tools", exact: true }).click();

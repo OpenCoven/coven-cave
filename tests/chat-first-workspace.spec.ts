@@ -76,7 +76,7 @@ test("a fresh workspace opens Chat and hides Home from primary navigation and th
   await expect(nav.getByRole(isMobile ? "tab" : "button", { name: /^Chat/ }).first()).toBeVisible();
   await expect(nav.getByRole(isMobile ? "tab" : "button", { name: "Home", exact: true })).toHaveCount(0);
   if (isMobile) {
-    const newSession = page.getByRole("button", { name: "New session", exact: true });
+    const newSession = page.getByRole("button", { name: "New chat", exact: true });
     await expect(newSession).toBeVisible();
     await expect.poll(() => newSession.evaluate((button) => {
       const viewport = document.documentElement.clientWidth;
@@ -92,7 +92,7 @@ test("a fresh workspace opens Chat and hides Home from primary navigation and th
     await expect(palette).toBeVisible();
     await expect(palette.getByText("Home", { exact: true })).toHaveCount(0);
   } else {
-    await page.getByRole("button", { name: "New session", exact: true }).click();
+    await page.getByRole("button", { name: "New chat", exact: true }).click();
     await expect(message(page)).toBeEditable();
     if (dir) await page.screenshot({ path: `${dir}/chat-composer-${info.project.name}.png`, animations: "disabled" });
   }
@@ -114,7 +114,7 @@ test("legacy Home mode keeps the Chat deep link and the old draft is explicitly 
   expect(await page.evaluate(() => localStorage.getItem("cave:familiar:nova:last-surface"))).toBe("home");
 
   await page.goto("/?mode=home");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   await page.getByRole("button", { name: "Restore previous workspace draft" }).click();
   await expect(message(page)).toHaveValue("A saved workspace draft");
   expect(await page.evaluate(() => localStorage.getItem("cave:home-composer-draft:v1"))).toBeNull();

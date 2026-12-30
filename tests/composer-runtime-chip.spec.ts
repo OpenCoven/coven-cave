@@ -250,7 +250,7 @@ async function openModelChat(page: Page, isMobile: boolean) {
     await page.addInitScript(() => localStorage.setItem("cave:workspace:project-scope:v1", JSON.stringify("p1")));
   }
   await page.goto("/?mode=chat");
-  if (startsOnList) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (startsOnList) await page.getByRole("button", { name: "New chat", exact: true }).click();
 }
 
 test.describe("composer runtime picker (context chips)", () => {

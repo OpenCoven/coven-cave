@@ -37,7 +37,7 @@ async function seed(page: Page, chats: number, everySource = false) {
 
 async function openNewChat(page: Page, isMobile: boolean) {
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   return page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
 }
 
