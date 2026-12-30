@@ -15,6 +15,7 @@ import {
   readFamiliarWorkspaces,
   readFamiliarWorkspacesStrict,
 } from "./coven-paths.ts";
+import { readChatSendRouteSource } from "../app/api/chat/send/chat-send-source.ts";
 
 const restoreEnv = captureTestEnv(
   "COVEN_HOME",
@@ -99,7 +100,7 @@ assert.match(roleSource, /familiarWorkspace/);
 assert.match(roleSource, /path\.join\((?:\/\* turbopackIgnore: true \*\/ )?covenHome\(\), "roles"\)/);
 assert.doesNotMatch(roleSource, /\.openclaw/);
 
-const chatSend = await readFile("src/app/api/chat/send/route.ts", "utf8");
+const chatSend = readChatSendRouteSource();
 const chatSendRuntime = await readFile("src/app/api/chat/send/chat-send-runtime.ts", "utf8");
 assert.match(chatSend, /resolveFamiliarWorkspace/);
 assert.match(chatSendRuntime, /Resolve a familiar workspace/);

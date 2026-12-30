@@ -33,15 +33,18 @@ export function FamiliarAvatar({ familiar, size = "md", className, title, expand
   // new familiar/version re-attempts from the top.
   const sources = useMemo(
     () =>
-      [familiar.avatarImage, familiar.avatarImageFallback].filter(
+      // The Order emblem comes FIRST: a familiar with an Order is shown by its
+      // Order, portrait or not (lib/familiar-orders). Portraits follow only as
+      // fallbacks if the tile fails to load; the glyph is the last resort.
+      [familiar.orderEmblemImage, familiar.avatarImage, familiar.avatarImageFallback].filter(
         (s): s is string => Boolean(s),
       ),
-    [familiar.avatarImage, familiar.avatarImageFallback],
+    [familiar.orderEmblemImage, familiar.avatarImage, familiar.avatarImageFallback],
   );
   const [srcIdx, setSrcIdx] = useState(0);
   useEffect(() => {
     setSrcIdx(0);
-  }, [familiar.avatarImage, familiar.avatarImageFallback]);
+  }, [familiar.orderEmblemImage, familiar.avatarImage, familiar.avatarImageFallback]);
 
   // The workspace avatar source is `/api/familiars/<id>/avatar`, which the
   // packaged sidecar gates behind an auth token that a native <img> can't

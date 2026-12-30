@@ -12,7 +12,10 @@ const popover = readFileSync(
   "utf8",
 );
 const pill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const css = readFileSync(
   new URL("../styles/composer-environment-popover.css", import.meta.url),
   "utf8",

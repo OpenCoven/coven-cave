@@ -12,6 +12,8 @@ async function source(url: URL): Promise<string> {
 
 const chatView = [
   await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const linkedWork = await source(new URL("./composer-linked-work-actions.tsx", import.meta.url));

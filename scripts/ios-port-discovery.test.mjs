@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Bare-host port discovery (bead cave-y482 part 3, extended by cave-l3vsw).
 //
@@ -19,7 +20,7 @@ import { readFile } from "node:fs/promises";
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const connection = await read("apps/ios/CovenCave/CovenCave/Networking/CaveConnection.swift");
 const devScript = await read("scripts/dev-app.sh");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 
 // --- CaveConnection: the full wrapper range is probed ------------------------
 assert.match(

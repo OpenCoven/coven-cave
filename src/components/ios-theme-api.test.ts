@@ -5,7 +5,11 @@ import { readFileSync } from "node:fs";
 const base = new URL("../../apps/ios/CovenCave/CovenCave/", import.meta.url);
 const models = readFileSync(new URL("Models/Models.swift", base), "utf8");
 const client = readFileSync(new URL("Networking/CaveClient.swift", base), "utf8");
-const appModel = readFileSync(new URL("State/AppModel.swift", base), "utf8");
+const appModel = [
+  readFileSync(new URL("State/AppModel.swift", base), "utf8"),
+  readFileSync(new URL("State/AppModel+Connection.swift", base), "utf8"),
+  readFileSync(new URL("State/AppModel+Sessions.swift", base), "utf8"),
+].join("\n");
 const theme = readFileSync(new URL("Theme/Theme.swift", base), "utf8");
 const app = readFileSync(new URL("CovenCaveApp.swift", base), "utf8");
 const root = readFileSync(new URL("Views/RootView.swift", base), "utf8");
@@ -33,7 +37,7 @@ assert.match(
   /func loadCoreResources\([\s\S]*async let theme = Result\.capturing \{ try await client\.fetchTheme\(\) \}[\s\S]*await loadProjectContext\(using: client[\s\S]*if case \.success\(let snapshot\) = await theme,[\s\S]*connectionConfigurationLeaseIsCurrent\(configurationGeneration\)[\s\S]*adopt\(snapshot\)/,
   "core-resource bootstrap adopts the theme snapshot alongside project context while its connection lease remains current",
 );
-assert.match(appModel, /private func adopt\(_ snapshot: ThemeSnapshot\)[\s\S]*ChromePalette\(snapshot: snapshot\)/, "adopt maps the snapshot into the chrome palette");
+assert.match(appModel, /(?:private )?func adopt\(_ snapshot: ThemeSnapshot\)[\s\S]*ChromePalette\(snapshot: snapshot\)/, "adopt maps the snapshot into the chrome palette");
 
 assert.match(app, /\.environment\(\\\.chrome,\s*resolved\.chrome\)[\s\S]*\.tint\(resolved\.chrome\.accent\)[\s\S]*\.preferredColorScheme\(resolved\.scheme\)/, "app scene injects and applies the resolved chrome + scheme");
 // The appearance override (Match desktop / Light / Dark) resolves against the

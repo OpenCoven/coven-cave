@@ -164,3 +164,60 @@ console.log("familiar-resolve.test.ts: ok");
   const plain = resolveFamiliar(base, { override: { color: " oklch(0.82 0.08 20) " }, archived: false });
   assert.equal(plain.color, "oklch(0.82 0.08 20)");
 }
+
+// ── Order emblem: the default avatar (lib/familiar-orders.ts) ───────────────
+{
+  // A declared Order gives the familiar its emblem tile, normalized.
+  const r = resolveFamiliar({ ...base, order: " Builder " }, { archived: false });
+  assert.equal(r.orderEmblemImage, "/familiar-orders/builder.webp");
+  // Portraits are kept alongside (FamiliarAvatar tries the emblem first).
+  const withImage = resolveFamiliar(
+    { ...base, order: "builder", avatarUrl: "/api/familiars/cody/avatar?v=1" },
+    { archived: false },
+  );
+  assert.equal(withImage.avatarImage, "/api/familiars/cody/avatar?v=1");
+  assert.equal(withImage.orderEmblemImage, "/familiar-orders/builder.webp");
+  // The Order emblem applies even with a hand-picked glyph; the glyph stays
+  // resolved as the last-resort fallback.
+  const picked = resolveFamiliar({ ...base, order: "builder" }, { glyphOverride: "ph:cat-fill", archived: false });
+  assert.equal(picked.orderEmblemImage, "/familiar-orders/builder.webp");
+  assert.equal(picked.glyph.name, "ph:cat-fill");
+  // Unknown or missing orders fall back to the glyph chain as before.
+  assert.equal(resolveFamiliar({ ...base, order: "guardian" }, { archived: false }).orderEmblemImage, undefined);
+  assert.equal(resolveFamiliar(base, { archived: false }).orderEmblemImage, undefined);
+}
+
+// Every Order has a tile on disk.
+{
+  const { existsSync } = await import("node:fs");
+  const { FAMILIAR_ORDER_IDS, familiarOrderEmblemUrl } = await import("./familiar-orders.ts");
+  for (const order of FAMILIAR_ORDER_IDS) {
+    const file = new URL(`../../public${familiarOrderEmblemUrl(order)}`, import.meta.url);
+    assert.ok(existsSync(file), `missing emblem tile for ${order}`);
+  }
+  assert.ok(existsSync(new URL(`../../public${familiarOrderEmblemUrl("supreme", "he/him")}`, import.meta.url)), "missing supreme-lion tile");
+}
+
+// The Supreme is a lioness unless the pronouns are explicitly masculine.
+{
+  const { familiarOrderEmblemUrl, isMasculinePronouns } = await import("./familiar-orders.ts");
+  for (const p of ["he/him", "He / Him", "he", "him/his"]) assert.equal(isMasculinePronouns(p), true, p);
+  for (const p of [undefined, null, "", "she/her", "they/them", "he/she", "she/he", "any", "it/its"]) assert.equal(isMasculinePronouns(p), false, String(p));
+  assert.equal(familiarOrderEmblemUrl("supreme"), "/familiar-orders/supreme.webp");
+  assert.equal(familiarOrderEmblemUrl("supreme", "she/her"), "/familiar-orders/supreme.webp");
+  assert.equal(familiarOrderEmblemUrl("supreme", "he/him"), "/familiar-orders/supreme-lion.webp");
+  assert.equal(familiarOrderEmblemUrl("builder", "he/him"), "/familiar-orders/builder.webp");
+  const { resolveFamiliar } = await import("./familiar-resolve.ts");
+  const fam = { id: "v", name: "V", order: "supreme", pronouns: "he/him" } as never;
+  assert.equal(resolveFamiliar(fam, { archived: false }).orderEmblemImage, "/familiar-orders/supreme-lion.webp");
+}
+
+// Direct AuthedImage renders use the same rule: emblem over portrait.
+{
+  const { familiarAvatarSrc } = await import("./familiar-orders.ts");
+  assert.equal(familiarAvatarSrc({ order: "Sentinel", avatarUrl: "/api/familiars/salem/avatar" }), "/familiar-orders/sentinel.webp");
+  assert.equal(familiarAvatarSrc({ order: "guardian", avatarUrl: "/api/familiars/x/avatar" }), "/api/familiars/x/avatar");
+  assert.equal(familiarAvatarSrc({ avatarUrl: null }), undefined);
+  assert.equal(familiarAvatarSrc(undefined), undefined);
+  assert.equal(familiarAvatarSrc({ order: "supreme", pronouns: "he/him" }), "/familiar-orders/supreme-lion.webp");
+}

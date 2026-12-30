@@ -8,10 +8,11 @@
 // ArrowUp, or a scrollbar grab that actually moves up. These source-text
 // assertions guard that wiring (the behavior is exercised live; this catches
 // accidental removal).
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const src = readChatViewSource();
 
 const scrollRelease = readFileSync(new URL("../lib/use-stick-to-bottom.ts", import.meta.url), "utf8");
 

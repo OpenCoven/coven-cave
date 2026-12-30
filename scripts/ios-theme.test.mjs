@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 
@@ -7,7 +8,7 @@ const base = "apps/ios/CovenCave/CovenCave";
 const models = await read(`${base}/Models/Models.swift`);
 const theme = await read(`${base}/Theme/Theme.swift`);
 const client = await read(`${base}/Networking/CaveClient.swift`);
-const model = await read(`${base}/State/AppModel.swift`);
+const model = readIosAppModelSource();
 const app = await read(`${base}/CovenCaveApp.swift`);
 const root = await read(`${base}/Views/RootView.swift`);
 const appearance = await read(`${base}/Theme/AppearanceMode.swift`);

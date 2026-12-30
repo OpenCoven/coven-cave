@@ -1,15 +1,11 @@
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const source = [
-  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
-].join("\n");
+const source = readChatViewSource();
 const start = source.indexOf("async function sendApprovalAnswers(");
-const end = source.indexOf("const transcriptHandlersRef =", start);
+const end = source.indexOf("const onComposerKey =", start);
 const submit = source.slice(start, end);
 
 test("approval answers use the real send boundary with their own parent and no draft data", () => {
@@ -48,6 +44,7 @@ test("streamed questions use confirmed store identity without replacing display 
   assert.match(source, /g\.turns\.map\(\(turn\) => renderTurn\(turn, groupIndex, previousTurn\(turn\)\)\)/);
   const route = [
     readFileSync(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+    readFileSync(new URL("../app/api/chat/send/chat-send-post-turn.ts", import.meta.url), "utf8"),
     readFileSync(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
   ].join("\n");
   assert.equal((route.match(/await saveConversation\(conv\);\s*persistedTurnId = assistantTurnId;/g) ?? []).length, 3);

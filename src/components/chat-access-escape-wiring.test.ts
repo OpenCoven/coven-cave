@@ -11,15 +11,11 @@
 //   default and a pick there ends the override.
 // The decisions themselves are unit-tested in src/lib/chat-access-escape.test.ts
 // and driven in tests/chat-access-escape.spec.ts.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const source = [
-  await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
-].join("\n");
+const source = readChatViewSource();
 const bar = await readFile(new URL("./chat-access-bar.tsx", import.meta.url), "utf8");
 
 assert.match(

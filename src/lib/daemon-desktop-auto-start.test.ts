@@ -161,6 +161,18 @@ function response(ok, payload) {
 }
 
 {
+  const errors = [];
+  const outcome = await runWorkspaceDaemonStart({
+    fetchImpl: async () => response(false, { ok: false, code: "readiness_timeout", error: "not ready" }),
+    dismissError: () => assert.fail("a timeout must not dismiss its diagnostic"),
+    reportError: (message) => errors.push(message),
+    refreshStatus: async () => {},
+  });
+  assert.equal(outcome, "failed");
+  assert.deepEqual(errors, ["not ready"], "a start the user pressed still says it timed out");
+}
+
+{
   const requests = [];
   const refreshes = [];
   const errors = [];
@@ -403,6 +415,37 @@ function bootHarness(outcomes) {
   const h = bootHarness(["failed"]);
   for (let i = 0; i < 20; i += 1) await h.poll(OFFLINE);
   assert.equal(h.starts.length, 1, "a failed boot start is reported, not repeated");
+}
+{
+  // On a slow computer the first start can run out of time before Coven answers
+  // and is then cleaned up. Cave tries again once the computer catches up.
+  let clock = 0;
+  const starts = [];
+  const errors = [];
+  const coordinator = createDaemonDesktopAutoStartCoordinator(
+    () => runWorkspaceDaemonStart({
+      automatic: true,
+      fetchImpl: async () => {
+        starts.push(clock);
+        return starts.length === 1
+          ? response(false, { ok: false, code: "readiness_timeout", error: "not ready within 8 seconds" })
+          : response(true, { ok: true });
+      },
+      dismissError: () => {},
+      reportError: (message) => errors.push(message),
+      refreshStatus: async () => {},
+    }),
+    { autoRestartEnabled: () => false, now: () => clock },
+  );
+  coordinator.observePlatform("desktop");
+  for (let i = 0; i < 20; i += 1) {
+    clock += 5_000;
+    coordinator.observeStatus(OFFLINE);
+    await new Promise((resolve) => setImmediate(resolve));
+  }
+  assert.equal(starts.length, 2, "a boot start that ran out of time is tried again, and a started one is not");
+  assert.ok(starts[1] - starts[0] >= DAEMON_RESTART_BACKOFF_MS[1] / 2, "after a wait");
+  assert.deepEqual(errors, [], "no error is shown while Cave is still trying");
 }
 {
   const h = bootHarness(["deferred"]);

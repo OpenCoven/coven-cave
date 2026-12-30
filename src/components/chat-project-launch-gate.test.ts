@@ -1,10 +1,13 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const read = (relative) => readFileSync(new URL(relative, import.meta.url), "utf8");
 const chat = [
-  read("./chat-view.tsx"),
+  readChatViewSource(),
+  read("./chat-view/chat-composer-dock.tsx"),
+  read("./chat-view/chat-overlays.tsx"),
   read("./chat-view/chat-send-controller.ts"),
   read("./chat-view/chat-recovery-actions.ts"),
   read("./chat-view-error-strip.tsx"),
