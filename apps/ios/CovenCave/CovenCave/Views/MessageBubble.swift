@@ -864,7 +864,7 @@ private struct ReplySourceView: View {
                                 sessionId: source.sessionId, turnId: turn, citation: citation, prompt: prompt
                             )
                             status = accepted
-                                ? "Waiting for confirmation. On desktop, check this reply’s source within five minutes."
+                                ? "Waiting for confirmation. On desktop, open this reply’s More menu and choose Check who wrote this, within five minutes."
                                 : "Continuation unavailable. No new conversation started."
                         } catch {
                             status = "Request status unknown. Check the desktop before trying again."

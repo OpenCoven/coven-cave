@@ -499,6 +499,9 @@ export function TurnRowImpl({
   const pending = turn.role === "assistant" && Boolean(turn.pending);
   const [streamedTurnId, setStreamedTurnId] = useState(pending ? turn.id : null);
   if (pending && streamedTurnId !== turn.id) setStreamedTurnId(turn.id);
+  // Asking from the More menu opens the answer under the reply (#7312). Asking
+  // again checks again.
+  const [authorChecks, setAuthorChecks] = useState(0);
 
   // Main Chat accepts authoritative assistant_replace events in addition to
   // accumulated chunks. Buffer the raw protocol source in replacement-safe mode,
@@ -850,11 +853,14 @@ export function TurnRowImpl({
   const retryFromSkillRun = skillUpdates.some(({ stage }) => stage === "error")
     ? retryResponse
     : undefined;
+  const authorCheckSession = hasCheckableAuthor({ ...turn, pending }) && turn.persistedTurnId !== null
+    ? feedbackContext?.sessionId
+    : undefined;
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
-      {hasCheckableAuthor({ ...turn, pending }) && feedbackContext?.sessionId && turn.persistedTurnId !== null && (
-        <ReplyAttribution sessionId={feedbackContext.sessionId} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
-      )}
+      {authorCheckSession && authorChecks > 0 ? (
+        <ReplyAttribution asked={authorChecks} sessionId={authorCheckSession} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+      ) : null}
       {streamingFlowOpsActive && streamingFlowOps
         ? streamingFlowOps.pieces.map((piece) =>
             piece.kind === "flow-ops" ? (
@@ -1053,6 +1059,7 @@ export function TurnRowImpl({
                 feedbackContext={feedbackContext ?? { familiarId: familiar.id }}
                 onRegenerate={turn.error ? undefined : onRegenerate}
                 onReply={onReply}
+                onCheckAuthor={authorCheckSession ? () => setAuthorChecks((count) => count + 1) : undefined}
                 onOpenUrl={onOpenUrl}
                 assistantBody={
                   showEmptySuccessfulFallback ? (

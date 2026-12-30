@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/reply-attribution.css";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { TextArea } from "@/components/ui/text-area";
 import { Button } from "@/components/ui/button";
@@ -27,12 +27,15 @@ export async function describeReply(result: ReplyCheck & { textDigest?: string }
 
 type Proposal = { id: string; prompt: string };
 type Props = { sessionId: string; turnId: string; text: string };
+/** `asked` counts presses of the reply's More menu item. Each one checks again. */
+type ViewProps = Props & { asked?: number };
 
-export function ReplyAttribution({ sessionId, turnId, text }: Props) {
+export function ReplyAttribution({ sessionId, turnId, text, asked = 0 }: ViewProps) {
   const { announce } = useAnnouncer();
   const [check, setCheck] = useState<(Props & { description: string; citation?: string; pending?: Proposal }) | null>(null);
   const [sending, setSending] = useState(false);
   const inFlight = useRef(false);
+  const rootRef = useRef<HTMLDivElement>(null);
   const url = "/api/chat/conversation/" + encodeURIComponent(sessionId) +
     "/attribution?turnId=" + encodeURIComponent(turnId);
   const current = check?.sessionId === sessionId && check.turnId === turnId && check.text === text ? check : null;
@@ -55,6 +58,14 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
     } catch { /* No answer: the check failed, which says nothing about the author. */ }
     setCheck({ sessionId, turnId, text, description, citation, pending });
   }
+  useEffect(() => {
+    // A message on its way keeps this view: asking again must not free its form.
+    if (!asked || inFlight.current) return;
+    rootRef.current?.scrollIntoView({ block: "nearest" });
+    void inspect();
+    // The press is the request; a later change of text offers the button again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [asked]);
   async function send(prompt: string, decision?: "approve" | "decline") {
     if (inFlight.current || !current?.citation || !prompt.trim()) return;
     inFlight.current = true;
@@ -80,7 +91,7 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
     inFlight.current = false;
   }
   return (
-    <div className="cave-reply-source">
+    <div ref={rootRef} className="cave-reply-source">
       <Button size="xs" variant="ghost" loading={current?.description === ""} disabled={sending} onClick={inspect}>
         {current ? "Check again" : "Check who wrote this"}
       </Button>
