@@ -41,6 +41,16 @@
   border-radius: inherit;
   overflow: hidden;
 }
+/* On touch the round crop moves to the face inside, so the button can reach past it. */
+@media (pointer: coarse) {
+  .cave-linear-turn-avatar-btn { overflow: visible; }
+  .cave-linear-turn-avatar-btn > * { border-radius: inherit; overflow: hidden; }
+  /* The turn clips at its own left edge, so both pictures reach to the right. */
+  :is(.cave-linear-turn-avatar-btn, .cave-user-chat-avatar)::after {
+    inset-inline-start: 0;
+    translate: 0 -50%;
+  }
+}
 .cave-linear-turn-avatar-btn:focus-visible {
   outline: 2px solid var(--ring-focus);
   outline-offset: 2px;

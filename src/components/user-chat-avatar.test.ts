@@ -34,7 +34,7 @@ assert.match(
 assert.match(component, /if \(src\) \{/, "click-to-expand only applies when there is an image to enlarge");
 assert.match(
   component,
-  /cave-user-chat-avatar \$\{className/,
+  /cave-user-chat-avatar ui-touch-reach \$\{className/,
   "the no-image fallback keeps the ring classes on its settings button",
 );
 

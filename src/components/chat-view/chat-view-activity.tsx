@@ -204,7 +204,7 @@ export function RunActivityStrip({
         ref={triggerRef}
         type="button"
         onClick={() => setExpanded((e) => !e)}
-        className="cave-run-activity__trigger focus-ring"
+        className="cave-run-activity__trigger ui-touch-reach focus-ring"
         aria-expanded={expanded}
         aria-controls={panelId}
         aria-haspopup="dialog"

@@ -134,7 +134,7 @@ export function Modal({
                   )}
                   <CovenButton variant="ghost"
                     type="button"
-                    className="ui-modal-close focus-ring"
+                    className="ui-modal-close ui-touch-reach focus-ring"
                     onClick={onClose}
                     aria-label="Close"
                   >

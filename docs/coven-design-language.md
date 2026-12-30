@@ -351,7 +351,9 @@ Non-negotiables, all with existing primitives:
   stays under the `bundle-budget.mjs` gate (650KB). A new heavy dependency
   belongs in a lazy chunk, full stop.
 - **Compact by default, touch-safe on mobile**: 44px `--touch-target`,
-  ≥16px inputs on touch (iOS zoom), safe-area insets tokenized.
+  ≥16px inputs on touch (iOS zoom), safe-area insets tokenized A control
+  that must stay small takes `.ui-touch-reach`: the tap area grows to 44px and
+  nothing moves. The boxes around it must not clip it.
 
 ## 8. Chrome discipline & progressive disclosure
 

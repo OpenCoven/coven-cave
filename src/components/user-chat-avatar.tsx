@@ -54,7 +54,7 @@ export function UserChatAvatar({ className, ariaLabel }: Props) {
   return (
     <button
       type="button"
-      className={`cave-user-chat-avatar ${className ?? ""}`.trim()}
+      className={`cave-user-chat-avatar ui-touch-reach ${className ?? ""}`.trim()}
       aria-label={ariaLabel ?? "Open profile settings"}
       title="Profile settings"
       onClick={() => window.location.assign("/settings#profile")}
