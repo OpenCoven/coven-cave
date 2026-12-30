@@ -7,12 +7,11 @@ const source = [
 ].join("\n");
 assert.match(source, /<ComposerActionsMenu/, "the grouped composer actions menu should be used");
 assert.doesNotMatch(source, /<ComposerPlusMenu/, "the plus menu should not own the composer footer");
-// "Both" reconciliation (2026-07-21): the pill rides the footer band below
-// the controls — the control row itself stays pill-free.
-assert.doesNotMatch(
-  source.match(/className="cave-composer-control-row">[\s\S]*?className="cave-composer-footer-band"/)?.[0] ?? "",
-  /<ComposerContextChips/,
-  "the context pill should not own the composer control row",
-);
+// One row of controls (#7312): on desktop the band below it exists only for
+// linked work.
+assert.match(source, /const showFooterBand = composerOnEdge \|\| hasLinkedWork;/);
+assert.match(source, /\{showFooterBand \? \(\s*<div className="cave-composer-footer-band">/, "nothing linked, no second row");
+assert.match(source, /\{!showFooterBand \? linkedContextRow : null\}/, "Create task then sits in the one row");
+assert.match(source, /<LinkedContextRow\s*createOnly=\{!showFooterBand\}/, "alone: linking an existing task is in Tools");
 
 console.log("composer-density.test.ts: ok");

@@ -973,7 +973,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     cancelComposerRestRef.current?.();
     const rest = () => {
       cancelComposerRestRef.current = null;
-      if (!dock.contains(document.activeElement)) setComposerEngaged(false);
+      // A tap on a menu row leaves nothing focused in Safari. While the project
+      // and model menu is open, its button must stay for the menu to hang from.
+      if (dock.contains(document.activeElement) || dock.querySelector('.cave-context-button[aria-expanded="true"]')) return;
+      setComposerEngaged(false);
     };
     const tracker = pointerPressRef.current;
     if (tracker) cancelComposerRestRef.current = tracker.afterPress(rest);

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton, openContext } from "./fixtures/composer-context";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
@@ -140,7 +141,7 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
   const chat = page.getByTestId("chat-main");
   const input = chat.locator(".cave-composer-input");
   await expect(input).toBeVisible({ timeout: 45_000 });
-  const modelChip = chat.getByRole("button", { name: /change model/ });
+  const modelChip = contextButton(chat);
   await expect(modelChip).toContainText(CLAUDE_MODEL, { timeout: 15_000 });
   await input.fill("Keep this exact message for retry.");
   await chat.getByRole("button", { name: "Send message" }).click();
@@ -152,10 +153,9 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
 }
 
 async function switchToCodex(page: Page, chat: ReturnType<Page["getByTestId"]>) {
-  const runtimeChip = chat.getByRole("button", { name: /Choose harness, current selection/ });
-  await runtimeChip.click();
+  await openContext(page, chat, "Harness");
   await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
-  await expect(runtimeChip).toContainText("Codex", { timeout: 10_000 });
+  await expect(contextButton(chat)).toHaveAccessibleName(/, Codex, /, { timeout: 10_000 });
   const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(modelMenu).toBeVisible();
   return modelMenu;
@@ -201,7 +201,7 @@ test.describe("Retry after the runtime or model changed (#6419)", () => {
     await retry.click();
     await expect.poll(() => state.sends.length).toBe(2);
     expect(state.sends[1].modelOverride).toBe(CLAUDE_MODEL);
-    await expect(chat.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 10_000 });
+    await expect(contextButton(chat)).toHaveAccessibleName(/, Codex, /, { timeout: 10_000 });
 
     await chat.getByRole("button", { name: "Retry", exact: true }).click();
     await expect.poll(() => state.sends.length).toBe(3);

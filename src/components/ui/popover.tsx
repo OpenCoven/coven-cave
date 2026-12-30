@@ -214,6 +214,12 @@ export function usePopoverInitialFocus(open: boolean, panelSelector: string) {
   }, [open, panelSelector]);
 }
 
+/** Focuses a choice menu's current choice, or its first row when none is. */
+export function focusChosenRow(panel: Element | null) {
+  panel?.querySelector<HTMLElement>('[aria-checked="true"]:not(:disabled)')?.focus();
+  if (panel && !panel.contains(document.activeElement)) panel.querySelector<HTMLElement>("button:not(:disabled)")?.focus();
+}
+
 /**
  * While `active`, Escape presses collapse this inline layer (an in-popover
  * form or drill-in view) instead of closing the whole popover — the same

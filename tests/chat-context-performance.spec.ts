@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { contextButton, openContext } from "./fixtures/composer-context";
 import { now, setup, openThread, filterByFamiliar, switchComposeProject } from "./chat-context-fixture";
 
 test("composer project drafts stay isolated across familiar filtering", async ({ page }) => {
@@ -8,14 +9,14 @@ test("composer project drafts stay isolated across familiar filtering", async ({
   const main = page.getByTestId("chat-main");
   const composer = main.getByRole("textbox", { name: "Message", exact: true });
   await composer.fill("Alpha draft remains Alpha");
-  await main.getByRole("button", { name: /^Project:/ }).click();
+  await openContext(page, main, "Project");
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
-  await main.getByRole("button", { name: /^Project:/ }).click();
+  await openContext(page, main, "Project");
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context beta" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("");
   await composer.fill("Beta stays separate");
-  await main.getByRole("button", { name: /^Project:/ }).click();
+  await openContext(page, main, "Project");
   await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
   await expect(composer).toHaveValue("Alpha draft remains Alpha");
   await filterByFamiliar(page, "All familiars");
@@ -277,7 +278,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
   try {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
+    await expect(contextButton(main)).toContainText("Cody workspace");
     await composer.fill("Send from an untagged draft");
     await composer.press("Enter");
     await expect.poll(() => sent).toEqual([true]);
@@ -285,7 +286,7 @@ test("late session recency cannot assign a project to an untagged send or its pr
     releaseSessions();
     await expect(page.locator(".cnav__thread-main").filter({ hasText: "Context thread B" }).first()).toBeVisible();
     await expect(composer).toHaveValue("Untagged follow-up");
-    await expect(main.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
+    await expect(contextButton(main)).toContainText("Cody workspace");
     releaseSend();
     await expect.poll(() => page.evaluate(() => location.hash)).toBe("#chat-untagged");
     await expect(composer).toHaveValue("Untagged follow-up");
@@ -315,7 +316,7 @@ test("first send can choose an authorized project after the familiar workspace i
 
   try {
     const chat = page.getByTestId("chat-main");
-    await expect(chat.getByRole("button", { name: /^Project:/ })).toContainText("Cody workspace");
+    await expect(contextButton(chat)).toContainText("Cody workspace");
     const composer = chat.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Keep my first message");
     await composer.press("Enter");
@@ -390,10 +391,10 @@ for (const departure of ["project", "new-chat"] as const) {
       detail: { familiarId: "cody", projectRoot: "/context/alpha" },
     })));
     // New Chat awaits project/familiar admission before replacing its composer.
-    // The old composer can already show Alpha, so the chip alone cannot prove
+    // The old composer can already show Alpha, so the button alone cannot prove
     // the request finished. Begin the runtime-save scenario in the new instance.
     await expect.poll(() => priorComposer!.evaluate((element) => element.isConnected)).toBe(false);
-    await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context alpha/ })).toBeVisible();
+    await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Context alpha/);
     let releaseSave!: () => void;
     const saveGate = new Promise<void>((resolve) => { releaseSave = resolve; });
     let saves = 0;
@@ -413,7 +414,7 @@ for (const departure of ["project", "new-chat"] as const) {
     const main = page.getByTestId("chat-main");
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Origin message waiting for runtime");
-    await main.getByRole("button", { name: /Choose harness, current selection/ }).click();
+    await openContext(page, main, "Harness");
     await page.getByRole("menu", { name: "Harness", exact: true }).getByRole("menuitemradio", { name: "Codex", exact: true }).click();
     await expect.poll(() => saves).toBe(1);
     await page.keyboard.press("Escape");
@@ -428,7 +429,7 @@ for (const departure of ["project", "new-chat"] as const) {
     )).toContain("Origin message waiting for runtime");
     try {
       if (departure === "project") {
-        await main.getByRole("button", { name: /^Project:/ }).click();
+        await openContext(page, main, "Project");
         await page.locator(".cave-project-picker__row").filter({ hasText: "Context beta" }).first().locator(".ui-popover-item").click();
       } else {
         const oldComposer = await composer.elementHandle();
@@ -457,7 +458,7 @@ for (const departure of ["project", "new-chat"] as const) {
       await expect(composer).toHaveValue("Destination draft must survive");
       await expect.poll(() => page.evaluate(() => Object.values(localStorage).includes("Destination draft must survive"))).toBe(true);
       if (departure === "project") {
-        await main.getByRole("button", { name: /^Project:/ }).click();
+        await openContext(page, main, "Project");
         await page.locator(".cave-project-picker__row").filter({ hasText: "Context alpha" }).first().locator(".ui-popover-item").click();
         await expect(composer).toHaveValue("Origin message waiting for runtime");
       }

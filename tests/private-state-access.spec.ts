@@ -1,4 +1,5 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
+import { openContext } from "./fixtures/composer-context";
 import { columnFamiliar } from "./fixtures/chat-filter";
 import { completedFirstUsePayload } from "./fixtures/first-use";
 
@@ -470,11 +471,11 @@ test("@ references that can't be checked are sent as plain text, and the person 
 });
 
 test("changing the project again checks the restored references again (#7104)", async ({ page, isMobile }) => {
-  test.skip(isMobile, "the project chip is folded into the phone's menu");
+  test.skip(isMobile, "desktop only: a phone rests the message box after a send");
   const { chat, input, picker, sends } = await refusedWithFiles(page);
   await picker.selectOption("notes");
   await expect(input).toHaveValue(/compare these$/);
-  await chat.getByRole("button", { name: /^Project:/ }).click();
+  await openContext(page, chat, "Project");
   await page.getByRole("option", { name: /Blog/ }).or(page.getByRole("menuitem", { name: /Blog/ })).or(page.getByRole("menuitemradio", { name: /Blog/ })).first().click();
   await expect(chat.getByText("README.md isn’t in Blog", { exact: false })).toBeVisible();
   await chat.getByRole("button", { name: "Send message" }).click();

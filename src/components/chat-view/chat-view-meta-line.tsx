@@ -251,7 +251,7 @@ export function ComposerContextMeter({ usage, model }: { usage?: TurnUsage; mode
       <meter className="cave-composer-context-meter__track" aria-label={title} min={0} max={100} value={meter.percent}>
         {meter.percent}%
       </meter>
-      <span>{`Context ${meter.known ? "" : "≈"}${meter.percent}%`}</span>
+      <span><span className="cave-composer-context-meter__word">Context </span>{`${meter.known ? "" : "≈"}${meter.percent}%`}</span>
     </span>
   );
 }

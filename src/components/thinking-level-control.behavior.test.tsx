@@ -3,7 +3,6 @@ import { act, create } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import {
   ThinkingLevelControl,
-  ThinkingMeter,
   thinkingStopForKey,
   thinkingStops,
 } from "./thinking-level-control";
@@ -106,18 +105,4 @@ test("pressing and dragging across the track picks the stop under the pointer", 
   act(() => live.props.onPointerMove({ clientX: 120, currentTarget: target }));
   expect(change).not.toHaveBeenLastCalledWith("low");
   expect(target.setPointerCapture).toHaveBeenCalledWith(1);
-});
-
-test("the chip meter lights in proportion to the level, none at Auto", () => {
-  const lit = (value) => {
-    let meter;
-    act(() => { meter = create(<ThinkingMeter capability={claude} value={value} />); });
-    const count = meter.root.findAll((node) => node.props["data-lit"] === "").length;
-    act(() => meter.unmount());
-    return count;
-  };
-  expect(lit(undefined)).toBe(0);
-  expect(lit("low")).toBe(1);
-  expect(lit("high")).toBe(2);
-  expect(lit("max")).toBe(3);
 });

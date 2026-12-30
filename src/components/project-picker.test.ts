@@ -122,8 +122,8 @@ assert.match(contextPill, /export function ComposerContextPickers\(/, "picker si
 assert.match(contextPill, /const context = useComposerContextActions\(props\);/, "the pill wrapper still builds one shared context controller");
 assert.match(
   contextPill,
-  /aria-label=\{`Project: \$\{projectLabel\} — change project`\}[\s\S]*?<ProjectPickerPopover/,
-  "the project chip is a labelled control that opens the shared ProjectPickerPopover",
+  /<ProjectPickerPopover[\s\S]*?ariaLabel=\{`Project: \$\{selectedProjectLabel\}`\}[^\n]*onSelect=\{\(\) => setView\("project"\)\}/,
+  "the menu's project row opens the shared ProjectPickerPopover",
 );
 assert.match(
   actionsMenu,
@@ -136,8 +136,8 @@ assert.match(contextPill, /const canAddProject = Boolean\(config\.createProject 
 assert.match(contextPill, /onAddProject=\{context\.canAddProject \? context\.addFlow\.beginAddProject : undefined\}/, "composer pickers expose the add flow for the throwing creator");
 assert.match(
   contextPill,
-  /projectAccessLabel\(context\.selectedProject\.access\)/,
-  "the selected project chip visibly includes its effective access level",
+  /cave-context-button__access">\{projectAccessLabel\(selectedProject\.access\)\}/,
+  "the message box visibly includes its effective access level",
 );
 assert.match(
   actionsMenu,

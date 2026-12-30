@@ -128,21 +128,16 @@ assert.match(styles, /\.composer-actions__panel[\s\S]*overscroll-behavior: conta
 
 assert.match(
   context,
-  /export\s+type\s+ComposerContextView\s*=\s*\|?\s*null\s*\|\s*"project"\s*\|\s*"runtime"\s*\|\s*"model"\s*\|\s*"branch"\s*\|\s*"worktree"[\s\S]{0,240}?\|\s*"branch-list"/,
+  /export\s+type\s+ComposerContextView\s*=\s*\|?\s*null\s*\|\s*"menu"\s*\|\s*"project"\s*\|\s*"runtime"\s*\|\s*"model"\s*\|\s*"branch"\s*\|\s*"worktree"[\s\S]{0,240}?\|\s*"environment"/,
 );
 assert.match(context, /export\s+type\s+ComposerContextProps\s*=\s*\{/);
 assert.match(context, /export\s+function\s+useComposerContextActions/);
-assert.match(context, /export\s+function\s+ComposerContextChips/);
-assert.match(
-  context,
-  /className="cave-context-chip text-muted-foreground"/,
-  "the context controls use the muted text treatment",
-);
+assert.match(context, /export\s+function\s+ComposerContextMenu/);
+assert.match(context, /className="cave-context-button text-muted-foreground"/, "the context button uses the muted text treatment");
 assert.match(context, /export\s+function\s+ComposerContextPickers/);
 assert.match(context, /\{context\.hasGit \? \(/);
 assert.match(context, /modelLabel \?\? runtimeName,\s*\n\s*\]\.join\(" · "\);/);
-assert.match(context, /title=\{`Branch: \$\{context\.branch\} · \$\{context\.dirtyLabel\}[\s\S]*?name="ph:git-branch"/);
-assert.match(context, /name="ph:git-branch"[\s\S]*?>\s*\{context\.branch\}/);
+assert.match(context, /icon="ph:git-branch"[\s\S]*?hint=\{`\$\{context\.branch\}[^\n]*\n[\s\S]*?title=\{context\.dirtyLabel\}/);
 
 assert.match(linkedWork, /createSmartTaskFromChat/);
 assert.match(linkedWork, /TaskLinkPicker/);

@@ -1,50 +1,78 @@
-/* Quiet primary context; secondary controls only occupy space on request. */
-.cave-context-controls--minimal {
-  flex: 1;
-  flex-wrap: wrap;
-  overflow: visible;
-  gap: var(--space-1);
-}
-.cave-context-controls--minimal > .cave-context-chip {
-  flex: 0 1 auto;
-  max-width: 30%;
-}
-.cave-context-controls--minimal .cave-context-chip__chevron {
-  display: none;
-}
-.cave-context-controls--minimal > .cave-context-chip--options {
-  flex: none;
-  margin-inline-start: auto;
-  width: calc(var(--space-6) + var(--space-1));
-}
-.cave-context-controls__secondary {
+/* The message box's project and model button (#7312). Names shorten but never
+   vanish; the access level never shortens. */
+.cave-context-controls {
   display: flex;
-  flex: 1 0 100%;
-  flex-wrap: wrap;
-  align-items: center;
+  flex: 0 1 auto;
+  min-width: 0;
+}
+.cave-context-button {
+  min-width: 0;
+  max-width: 100%;
   gap: var(--space-1);
-  padding-block-start: var(--space-1);
-  border-block-start: 1px solid var(--border-hairline);
 }
-.cave-context-controls__secondary[hidden] { display: none; }
-/* The engaged phone composer reserves one line for context. Keep each name
-   intact and scroll the row; opening secondary controls may use another line. */
-@media (max-width: 767px) {
-  .cave-context-controls--minimal {
-    overflow-x: auto;
-    overflow-y: hidden;
-  }
-  .cave-context-controls--minimal:not(:has(.cave-context-controls__secondary:not([hidden]))) {
-    flex-wrap: nowrap;
-  }
-  .cave-context-controls--minimal > .cave-context-chip {
-    flex: 0 0 auto;
-    max-width: none;
-  }
+.cave-composer-panel .cave-context-button {
+  height: var(--composer-action-height);
+  -webkit-tap-highlight-color: transparent;
 }
+/* The phone's band clips what reaches past it. */
+.cave-composer-footer-band .cave-context-button:focus-visible { outline-offset: var(--ring-offset-inset); }
+.cave-context-button__mark {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  color: var(--text-muted);
+}
+.cave-context-button__project,
+.cave-context-button__model {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cave-context-button__project { min-width: var(--space-5); }
+/* The model gives way before the project does. */
+.cave-context-button__model { flex-shrink: 1000; min-width: var(--space-12); }
+.cave-context-button__access { flex: none; color: var(--text-muted); }
+.cave-context-button__access::before { content: "·"; margin-inline-end: var(--space-1); }
+.cave-context-button__mark.cave-runtime-chip__logo { margin-inline-start: var(--space-2); }
+.cave-context-button__caret { flex: none; color: var(--text-muted); }
+
+/* Long names stay inside the menu and shorten there. */
+.cave-context-menu .composer-plus__item-label { flex: none; }
+.cave-context-menu .composer-plus__hint {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 18rem;
+  overflow: hidden;
+  text-align: end;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* "Create task" rides the same row. As the row narrows, words fold away first:
+   Create task's, the meter's, then the model. Names and tooltips stay, and a
+   filling context always shows. Below 34rem the row wraps
+   (cave-chat/transcript.css). */
+.cave-composer-submit-row > .cave-chat-linked-context { flex: none; }
+.cave-composer-submit-row .cave-chat-linked-chip--create-task { min-height: var(--space-6); }
 @media (pointer: coarse) {
-  .cave-context-controls--minimal > .cave-context-chip--options {
-    width: var(--touch-target);
-    min-height: var(--touch-target);
-  }
+  .cave-composer-submit-row .cave-chat-linked-chip--create-task { min-height: var(--touch-target); min-width: var(--touch-target); justify-content: center; }
+}
+@container chat-controls (max-width: 56rem) {
+  .cave-composer-submit-row:has(.cave-composer-context-meter) .cave-chat-linked-chip__label { display: none; }
+}
+@container chat-controls (max-width: 48rem) {
+  .cave-composer-context-meter__word { display: none; }
+}
+@container chat-controls (max-width: 44rem) {
+  .cave-composer-submit-row .cave-chat-linked-chip__label,
+  .cave-context-button__model { display: none; }
+}
+@container chat-controls (max-width: 40rem) {
+  .cave-composer-context-meter[data-level="ok"] { display: none; }
+}
+/* A filling context stays in view and needs the room, so that row wraps sooner. */
+@container chat-controls (max-width: 38rem) {
+  .cave-chat-linear .cave-composer-control-row:has(.cave-composer-context-meter:not([data-level="ok"])) { display: flex; flex-wrap: wrap; }
+  .cave-composer-control-row:has(.cave-composer-context-meter:not([data-level="ok"])) .cave-composer-submit-row { margin-inline-start: auto; }
 }

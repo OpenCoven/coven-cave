@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from "@playwright/test";
+import { contextButton, contextMenu, contextRow, openContextMenu } from "../fixtures/composer-context";
 import { installCompletedFirstUse } from "../fixtures/first-use";
 
 // Phone chat layout contracts from the interface review (#5527). Each one was
@@ -381,16 +382,16 @@ test("while typing, the composer is two lines and the transcript keeps half the 
   }
   expect(input.width, "the message field keeps a usable width").toBeGreaterThanOrEqual(200);
 
-  // The chips keep room for their names instead of truncating to "Cho…".
-  const labels = await composer.locator(".cave-composer-footer-band .cave-context-chip").evaluateAll((chips) =>
-    chips.flatMap((chip) =>
+  // The button keeps room for its names instead of truncating to "Cho…".
+  const labels = await composer.locator(".cave-composer-footer-band .cave-context-button").evaluateAll((buttons) =>
+    buttons.flatMap((chip) =>
       [...chip.querySelectorAll("span")]
         .filter((span) => span.textContent?.trim() && !span.querySelector("span"))
         .map((span) => ({ text: span.textContent!.trim(), clipped: span.scrollWidth > span.clientWidth + 1 })),
     ),
   );
-  expect(labels.length, "the chips' labels were measured").toBeGreaterThanOrEqual(2);
-  expect(labels.filter((label) => label.clipped).map((label) => label.text), "no chip label is truncated").toEqual([]);
+  expect(labels.length, "the button's names were measured").toBeGreaterThanOrEqual(2);
+  expect(labels.filter((label) => label.clipped).map((label) => label.text), "no name is truncated").toEqual([]);
 });
 
 test("the Latest pill stays clear of the composer however tall the draft grows", async ({ page }) => {
@@ -428,7 +429,31 @@ test("the Latest pill stays clear of the composer however tall the draft grows",
   }
 });
 
-test("phone composer options expand and return focus without losing the draft", async ({ page }) => {
+for (const draft of ["", "Keep this draft"]) {
+  test(`tapping the project and model button, then a row, opens its choices with ${draft ? "a draft" : "an empty message box"}`, async ({ page }) => {
+    await openThread(page);
+    const main = page.getByTestId("chat-main");
+    const input = main.getByRole("textbox", { name: "Message", exact: true });
+    await input.tap();
+    if (draft) await input.fill(draft);
+    await contextButton(main).tap();
+    await contextRow(page, "Harness").tap();
+    const menu = page.getByRole("menu", { name: "Harness", exact: true });
+    await expect(menu).toBeInViewport({ ratio: 1 });
+    // Long enough for the message box to have come to rest, had it wrongly begun to.
+    await page.waitForTimeout(300);
+    await expect(contextButton(main)).toBeVisible();
+    const button = (await contextButton(main).boundingBox())!;
+    const box = (await menu.boundingBox())!;
+    expect(Math.min(Math.abs(button.y - box.y - box.height), Math.abs(box.y - button.y - button.height)), "the menu hangs from its button").toBeLessThan(24);
+    await page.keyboard.press("Escape");
+    await expect(menu).toBeHidden();
+    await expect(contextButton(main)).toBeFocused();
+    await expect(input).toHaveValue(draft);
+  });
+}
+
+test("the phone project and model menu returns focus without losing the draft", async ({ page }) => {
   await page.route("**/api/chat/model-state**", (route) => route.fulfill({ json: {
     ok: true,
     state: {
@@ -445,23 +470,19 @@ test("phone composer options expand and return focus without losing the draft", 
   const main = page.getByTestId("chat-main");
   const draft = main.getByRole("textbox", { name: "Message", exact: true });
   await draft.fill("Keep this draft while tuning options");
-  const options = main.getByRole("button", { name: "More composer options", exact: true });
-  await options.click();
-  const thinking = main.getByRole("button", { name: /change thinking/ });
-  await expect(thinking).toBeInViewport();
-  await thinking.click();
-  // Thinking opens as a slider in its own panel, above the composer options.
+  await openContextMenu(page, main);
+  await expect(contextMenu(page)).toBeInViewport({ ratio: 1 });
+  for (const row of await contextMenu(page).getByRole("menuitem").all()) {
+    expect(Math.round((await row.boundingBox())!.height), "each row is easy to tap").toBeGreaterThanOrEqual(44);
+  }
+  await contextRow(page, "Thinking").click();
+  // Thinking opens as a slider in its own panel, on the same button.
   const panel = page.getByRole("dialog", { name: "Thinking", exact: true });
   await expect(panel).toBeInViewport({ ratio: 1 });
   await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeFocused();
-  // Escape closes the panel alone: the options stay open behind it.
   await page.keyboard.press("Escape");
   await expect(panel).toBeHidden();
-  await expect(thinking).toBeVisible();
-  await expect(thinking).toBeFocused();
-  await page.keyboard.press("Escape");
-  await expect(thinking).toBeHidden();
-  await expect(options).toBeFocused();
-  await expect(options).toBeInViewport();
+  await expect(contextButton(main)).toBeFocused();
+  await expect(contextButton(main)).toBeInViewport();
   await expect(draft).toHaveValue("Keep this draft while tuning options");
 });

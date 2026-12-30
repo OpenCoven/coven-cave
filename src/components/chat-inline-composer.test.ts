@@ -76,7 +76,7 @@ test("the dashboard places the composer between hero and bands", () => {
 });
 
 test("the dashboard never builds its own composer", () => {
-  for (const forbidden of ["<textarea", "usePromptEnhance", "ComposerContextChips", "EnhanceStrip"]) {
+  for (const forbidden of ["<textarea", "usePromptEnhance", "ComposerContextMenu", "EnhanceStrip"]) {
     assert.ok(
       !dashboard.includes(forbidden),
       `the dashboard must not rebuild composer internals (${forbidden}) — it receives ChatView's`,

@@ -52,6 +52,10 @@ export type ComposerLinkedWorkActionsProps = {
   itemSemantic?: PopoverItemSemantic;
 };
 
+// Chats a task is being made for. The row can be drawn anew meanwhile, and a
+// second press must not make a second task.
+const creatingFor = new Set<string>();
+
 /** Shared linked-work controller: the mark-done / link / create-task flows
  *  behind BOTH presentations (the composer menu's rows and the footer band's
  *  chip strip), so the two surfaces can't drift apart. */
@@ -134,7 +138,8 @@ function useLinkedWorkController({
   };
 
   const createTaskFromConversation = async () => {
-    if (!handoff || !sessionId || creatingTask) return;
+    if (!handoff || !sessionId || creatingTask || creatingFor.has(sessionId)) return;
+    creatingFor.add(sessionId);
     setCreatingTask(true);
     try {
       const result = await createSmartTaskFromChat({ sessionId, context: handoff });
@@ -154,6 +159,7 @@ function useLinkedWorkController({
         err instanceof Error && err.message ? err.message.replace(/\.$/, "") : "check your connection";
       announce(`Couldn't create a task from this chat — ${reason}.`, "assertive");
     } finally {
+      creatingFor.delete(sessionId);
       setCreatingTask(false);
     }
   };
@@ -373,6 +379,7 @@ export function LinkedContextRow({
   onLinkedContextChange,
   handoff,
   sessionSettled = false,
+  createOnly = false,
 }: {
   linkedContext: ChatLinkedContext | null;
   onOpenTask?: (cardId: string) => void;
@@ -385,6 +392,9 @@ export function LinkedContextRow({
    *  one-click "Mark done" on linked tasks (cave-32ks phase 3): finished
    *  familiar work is the moment the card can flip without leaving chat. */
   sessionSettled?: boolean;
+  /** In the one control row: "Create task" alone. Linking a task that already
+   *  exists is in Tools (#7312). */
+  createOnly?: boolean;
 }) {
   const openChatLink = useChatLink();
   const {
@@ -460,10 +470,29 @@ export function LinkedContextRow({
           </Popover>
         </span>
       ) : null}
-      {/* The link chip is hidden until the band is hovered, yet keeps its
-          width. It sits before "Create task" so that reserved width never
-          pushes the visible button off the Send button's edge. */}
-      {canLink ? (
+      {canLink && handoff ? (
+        <button
+          type="button"
+          onClick={(event) => {
+            // The new task draws this row again below the controls. Focus goes
+            // with it, unless the person has moved on.
+            const panel = event.currentTarget.closest(".cave-composer-panel");
+            void createTaskFromConversation().then(() => requestAnimationFrame(() => {
+              if (document.activeElement === document.body) panel?.querySelector<HTMLElement>(".cave-chat-linked-context button")?.focus();
+            }));
+          }}
+          disabled={creatingTask}
+          title="Create a task from this conversation — auto-fills title, subtasks, priority, due date, and links"
+          aria-label="Create a task from this conversation"
+          className="cave-chat-linked-chip cave-chat-linked-chip--create-task focus-ring inline-flex items-center gap-1 border border-dashed border-[color-mix(in_oklch,var(--accent-presence)_45%,transparent)] bg-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--accent-presence)] hover:bg-[color-mix(in_oklch,var(--accent-presence)_9%,transparent)] hover:text-[var(--text-primary)] disabled:opacity-60"
+        >
+          <Icon name="ph:kanban" width={11} className="shrink-0 text-[var(--accent-presence)]" />
+          <span className="cave-chat-linked-chip__label">{creatingTask ? "Creating…" : "Create task"}</span>
+        </button>
+      ) : null}
+      {/* Hidden until the band is hovered, yet it keeps its width, so it comes
+          last: no gap shows between the chips. */}
+      {canLink && !createOnly ? (
         <span className="relative inline-flex">
           <button
             type="button"
@@ -484,19 +513,6 @@ export function LinkedContextRow({
             />
           ) : null}
         </span>
-      ) : null}
-      {canLink && handoff ? (
-        <button
-          type="button"
-          onClick={() => void createTaskFromConversation()}
-          disabled={creatingTask}
-          title="Create a task from this conversation — auto-fills title, subtasks, priority, due date, and links"
-          aria-label="Create a task from this conversation"
-          className="cave-chat-linked-chip cave-chat-linked-chip--create-task focus-ring inline-flex items-center gap-1 border border-dashed border-[color-mix(in_oklch,var(--accent-presence)_45%,transparent)] bg-transparent text-[var(--text-muted)] transition-colors hover:border-[var(--accent-presence)] hover:bg-[color-mix(in_oklch,var(--accent-presence)_9%,transparent)] hover:text-[var(--text-primary)] disabled:opacity-60"
-        >
-          <Icon name="ph:kanban" width={11} className="shrink-0 text-[var(--accent-presence)]" />
-          {creatingTask ? "Creating…" : "Create task"}
-        </button>
       ) : null}
       {github.map((item) => {
         const compactLabel = compactGitHubContextLabel(item);

@@ -28,23 +28,15 @@ const css = readFileSync(new URL("../styles/composer-runtime-chip.css", import.m
 const contextPill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 const actionsMenu = readFileSync(new URL("./composer-actions-menu.tsx", import.meta.url), "utf8");
 
-// ── Split grammar (#5896): Runtime and Model are separate chips ─────────────
-assert.match(
-  contextPill,
-  /aria-label=\{`Choose harness, current selection \$\{context\.runtimeName\}`\}/,
-  "the runtime chip is a separately labelled control",
-);
-assert.match(
-  contextPill,
-  /Selected model: \$\{modelLabel\} — change model/,
-  "the model chip is a separately labelled control",
-);
+// ── Harness and model are separate menu rows (#5896, #7312) ─────────────
+assert.match(contextPill, /label="Harness"[^\n]*ariaLabel=\{`Harness: \$\{runtimeName\}`\}/, "the harness is a separately labelled row");
+assert.match(contextPill, /label="Model"[\s\S]{0,60}?hint=\{modelLabel\}/, "the model is a separately labelled row");
 // #5954: the composer shows the model SELECTED for the next message, which can
 // differ from the model the last run reported (header identity, Last run).
 assert.match(
   contextPill,
-  /Selected for the next message: \$\{modelLabel\}/,
-  "the model chip says it is the selection for the next message",
+  /is still selected for the next message but is no longer listed by this harness/,
+  "a model the harness stopped listing is named as the selection for the next message",
 );
 // Before model-state answers, a chat on its own saved runtime must not borrow
 // the familiar's current one (cody rebound to Claude, chat still on Codex).
@@ -74,8 +66,8 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /<RuntimeLogo runtime=\{context\.config\.runtime\} size=\{13\} neutral=\{props\.neutralRuntimeIcon\} \/>/,
-  "the runtime chip receives the actual runtime id for the shared RuntimeLogo",
+  /<RuntimeLogo runtime=\{props\.runtime\} size=\{13\} neutral=\{props\.neutralRuntimeIcon\} \/>/,
+  "the button receives the actual runtime id for the shared RuntimeLogo",
 );
 assert.match(
   contextPill,
@@ -84,16 +76,11 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /const context = useComposerContextActions\(props\);[\s\S]*?<ComposerRuntimePopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : runtimeRef\}[\s\S]*?<ComposerModelPopover[\s\S]*?anchorRef=\{modelMenuRequested \? modelMenuFromRef : modelRef\}[\s\S]*?onPickModel=\{context\.config\.onPickModel\}/,
-  "each chip anchors its own popover from the same context controller",
+  /const anchorRef = requested \? requestedFromRef : buttonRef;[\s\S]*?<ComposerContextPickers view=\{view\} onViewChange=\{setView\} anchorRef=\{anchorRef\} context=\{context\} \/>/,
+  "every picker opens on the one button, or by the control that asked while the button is folded away",
 );
 // A runtime pick is not a complete switch until a model is chosen (cave-bfwk):
 // the runtime menu closes and the model menu opens on the model chip.
-assert.match(
-  contextPill,
-  /<ComposerRuntimePopover[\s\S]*?onPickRuntime=\{\(runtime\) => \{\s*\n\s*context\.config\.onPickRuntime\(runtime\);[\s\S]*?setMenu\("model"\);/,
-  "a runtime pick from the chip chains into the Model menu",
-);
 assert.match(
   contextPill,
   /export function ComposerContextPickers[\s\S]*?<ComposerRuntimePopover[\s\S]*?onPickRuntime=\{\(runtime\) => \{\s*\n\s*context\.config\.onPickRuntime\(runtime\);[\s\S]*?onViewChange\("model"\);/,
@@ -114,7 +101,7 @@ assert.match(
 assert.match(
   contextPill,
   /const speed = props\.speed \?\? null;[\s\S]*?const tuning = thinking\s*\n[\s\S]*?: speed\s*\n[\s\S]*?: null;/,
-  "the chip shows when the model reports thinking, speed or both, and not otherwise",
+  "the row shows when the model reports thinking, speed or both, and not otherwise",
 );
 assert.match(
   chip,
@@ -123,8 +110,8 @@ assert.match(
 );
 assert.match(
   contextPill,
-  /name: `Thinking: \$\{controlValueLabel\(thinking, thinkingValue\)\}[^\n]*— change thinking\$\{speed \? " and speed" : ""\}`,\s*\n\s*title: `Thinking: [^\n]*\$\{controlDeliveryNote\(thinking\)\}/,
-  "the chip is labelled with both values and names how thinking is delivered",
+  /label: speedLabel \? "Thinking and speed" : "Thinking",\s*\n\s*value: \[controlValueLabel\(thinking, thinkingValue\), speedLabel\][^\n]*\n\s*title: controlDeliveryNote\(thinking\),/,
+  "the row gives both values and names how thinking is delivered",
 );
 assert.match(
   contextPill,
@@ -138,12 +125,12 @@ assert.match(
 );
 assert.match(
   chatView,
-  /<ComposerContextChips[\s\S]*?modelCapabilities=\{modelCapabilities\}\s*\n\s*modelControls=\{modelControls\}\s*\n\s*onModelControlChange=\{handleModelControlChange\}/,
+  /<ComposerContextMenu[\s\S]*?modelCapabilities=\{modelCapabilities\}\s*\n\s*modelControls=\{modelControls\}\s*\n\s*onModelControlChange=\{handleModelControlChange\}/,
   "chat threads the live capability report and typed controls into the chips",
 );
 assert.match(
   chatView,
-  /<ComposerContextChips[\s\S]*?speed=\{chatSpeed\.speed\}\s*\n\s*speedValue=\{chatSpeed\.value\}\s*\n\s*onSpeedChange=\{chatSpeed\.choose\}/,
+  /<ComposerContextMenu[\s\S]*?speed=\{chatSpeed\.speed\}\s*\n\s*speedValue=\{chatSpeed\.value\}\s*\n\s*onSpeedChange=\{chatSpeed\.choose\}/,
   "chat gives the chip this chat's own speed",
 );
 assert.match(
@@ -184,7 +171,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const chatContextControls = \([\s\S]*?<ComposerContextChips[\s\S]*?runtime=\{modelHarness\}[\s\S]*?onPickRuntime=\{handleSelectRuntime\}[\s\S]*?onPickModel=\{handleSelectModel\}/,
+  /const chatContextControls = \([\s\S]*?<ComposerContextMenu[\s\S]*?runtime=\{modelHarness\}[\s\S]*?onPickRuntime=\{handleSelectRuntime\}[\s\S]*?onPickModel=\{handleSelectModel\}/,
   "chatContextControls is constructed once with live runtime/model state; new chat (inlineComposer) mounts it in the footer cluster, active chat inline on the title row (plus a mobile-only strip)",
 );
 
@@ -286,7 +273,6 @@ assert.match(logo, /fill="currentColor"[\s\S]{0,80}?aria-hidden/, "brand SVGs in
 
 // ── Tokens only; the mark reads as presence ──────────────────────────────────
 assert.match(css, /\.cave-runtime-chip__logo \{[\s\S]*?color: var\(--accent-presence\);/, "the runtime mark uses the presence accent token");
-assert.match(css, /\.cave-context-chip--control \.cave-context-chip__lead \{[\s\S]*?color: var\(--accent-presence\);/, "control chip marks share the presence accent");
 assert.doesNotMatch(css, /#[0-9a-fA-F]{3,8}\b/, "chip styles stay on semantic tokens — no hardcoded hex");
 
 assert.match(
@@ -299,10 +285,9 @@ assert.match(
   /\{\s*value: "",\s*label: "Harness default"/,
   "the empty model entry is labeled as the durable runtime-default clear action",
 );
-assert.match(contextPill, /<span className="cave-context-chip__text">\{context\.runtimeName\}<\/span>/, "the visible runtime chip includes the runtime name");
-assert.match(contextPill, /<span className="cave-context-chip__text">\{modelLabel\}<\/span>/, "the visible model chip includes the model");
+assert.match(contextPill, /<span className="cave-context-button__model">\{modelLabel\}<\/span>/, "the button shows the model");
 assert.match(chip, /return modelValue \|\| null/, "exact model IDs are never shortened to a path segment or alias");
 
 console.log("composer-runtime-chip.test.ts: ok");
 
-assert.match(contextPill, /Selected model: \$\{modelLabel\} \(not reported yet\)/, "an unreported default stays explicit for assistive technology");
+assert.match(contextPill, /`Model: \$\{modelLabel\}\$\{context\.modelReported \? "" : " \(not reported yet\)"\}`/, "an unreported default stays explicit for assistive technology");

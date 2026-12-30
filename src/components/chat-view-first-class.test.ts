@@ -179,24 +179,22 @@ assert.doesNotMatch(source, /<ComposerPlusMenu/, "legacy plus-menu composition s
 // adaptively — footer for new chats (inlineComposer), header for active chats.
 // This avoids duplicated picker state while the control row stays context-free.
 assert.equal(
-  source.match(/<ComposerContextChips/g)?.length,
+  source.match(/<ComposerContextMenu/g)?.length,
   1,
-  "ComposerContextChips is constructed exactly once (as chatContextControls)",
+  "ComposerContextMenu is constructed exactly once (as chatContextControls)",
 );
 assert.match(
   source,
-  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextChips/,
-  "chatContextControls wraps the single ComposerContextChips construction",
+  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextMenu/,
+  "chatContextControls wraps the single ComposerContextMenu construction",
 );
-// cave-zfmqm: the footer band is the ONE home for the context controls, for
-// new and active chats alike. The old `inlineComposer` gate paired with a copy
-// in the session header; that copy is gone, so the gate would now strand an
-// active chat with no picker at all.
+// cave-zfmqm: an active chat has no other project or model control, so this must
+// not be gated on `inlineComposer`.
 assert.match(
   source,
-  /cave-composer-footer-band__cluster[\s\S]{0,200}\{chatContextControls\}/,
-  "the footer band cluster carries chatContextControls for every composable chat",
-)
+  /className="cave-composer-utility-row">[\s\S]*?\{!composerOnEdge && !offlineReadOnly \? chatContextControls : null\}[\s\S]*?className="cave-composer-footer-band">\s*\{composerOnEdge && !offlineReadOnly \? chatContextControls : null\}/,
+  "the project and model button is in the control row, and on the line below the message on phones, for new and active chats alike (#7312)",
+);
 // The session header carries NO context controls (cave-zfmqm) — neither the
 // inline title-row copy nor the `.cave-chat-header-context` strip beneath it.
 // Both are asserted absent so a half-removal, or a quiet reintroduction of the

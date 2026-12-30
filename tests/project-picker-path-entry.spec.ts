@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openContext } from "./fixtures/composer-context";
 
 const HOME = "/home/cave";
 const PASTED_PATH = "/tmp/pasted-project";
@@ -118,9 +119,7 @@ test("the project folder picker accepts pasted paths and preserves invalid draft
   });
 
   await page.goto("/?mode=chat");
-  await page
-    .getByRole("button", { name: /^Project: .*change project$/ })
-    .click();
+  await openContext(page, page, "Project");
   await page.getByText("Add project…", { exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Choose a project folder" });

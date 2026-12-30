@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page, type Route } from "@playwright/test";
+import { contextButton } from "./fixtures/composer-context";
 import { runtimeModelInventoryScope } from "../src/lib/runtime-models";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
@@ -227,12 +228,8 @@ async function openChat(page: Page, engageComposer = false) {
   await expect(draft).toBeVisible({ timeout: 45_000 });
   if (engageComposer) await draft.focus();
   await expect(chat.getByText("I found the failing login path.")).toBeVisible({ timeout: 45_000 });
-  await expect(chat.getByRole("button", { name: /^Project: E2E Project · Full/ })).toBeVisible({
-    timeout: 45_000,
-  });
-  await expect(chat.getByRole("button", { name: `Selected model: ${INITIAL_MODEL} — change model`, exact: true })).toBeVisible({
-    timeout: 45_000,
-  });
+  await expect(contextButton(chat)).toHaveAccessibleName(/^Project and model: E2E Project · Full, /, { timeout: 45_000 });
+  await expect(contextButton(chat)).toContainText(INITIAL_MODEL, { timeout: 45_000 });
   await expect(chat.locator(".cave-composer-task-tab")).toHaveAccessibleName("Open linked task: Fix the login regression");
   await expect(chat.locator(".cave-composer-task-tab")).toBeVisible({
     timeout: 45_000,

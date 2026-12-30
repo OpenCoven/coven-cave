@@ -166,31 +166,3 @@
     transition: none;
   }
 }
-
-/* Chip glyph: three rising bars, lit by how much of the scale is in use. */
-.thinking-meter {
-  display: inline-flex;
-  align-items: flex-end;
-  gap: 1.5px;
-  width: 13px;
-  height: 11px;
-}
-
-.thinking-meter__bar {
-  flex: 1 1 0;
-  border-radius: 1px;
-  background: color-mix(in oklch, currentColor 30%, transparent);
-  transition: background-color var(--duration-fast) var(--ease-standard);
-}
-
-.thinking-meter__bar:nth-child(1) { height: 45%; }
-.thinking-meter__bar:nth-child(2) { height: 72%; }
-.thinking-meter__bar:nth-child(3) { height: 100%; }
-
-.thinking-meter__bar[data-lit] {
-  background: currentColor;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .thinking-meter__bar { transition: none; }
-}

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton } from "./fixtures/composer-context";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
@@ -77,7 +78,7 @@ async function openMovedChat(page: Page, { existing = true } = {}) {
   await expect(composer).toBeVisible({ timeout: 45_000 });
   const notice = chat.getByRole("region", { name: "Model changed" });
   await expect(notice.getByRole("status")).toHaveText(MESSAGE);
-  return { chat, composer, notice, sends, saves, modelChip: chat.getByRole("button", { name: /change model/ }) };
+  return { chat, composer, notice, sends, saves, modelChip: contextButton(chat) };
 }
 
 test("the chat says which model it moved to, and the message goes through", async ({ page }, testInfo) => {
@@ -105,6 +106,23 @@ test("the chat says which model it moved to, and the message goes through", asyn
   expect(sends).toHaveLength(1);
   expect(sends[0].modelOverride ?? null).toBeNull();
   expect(saves).toEqual([]);
+});
+
+test("turning a phone doesn't open the model menu again", async ({ page }) => {
+  const { chat, notice } = await openMovedChat(page);
+  await notice.getByRole("button", { name: "Change model", exact: true }).click();
+  const menu = page.getByRole("menu", { name: "Model", exact: true });
+  await expect(menu).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  const { width, height } = page.viewportSize()!;
+  // Across the phone width and back, which draws the button in its other place.
+  for (const next of [width < 768 ? 1000 : 700, width]) {
+    await page.setViewportSize({ width: next, height });
+    await expect(chat.locator(next < 768 ? ".cave-composer-footer-band .cave-context-button" : ".cave-composer-control-row .cave-context-button")).toBeAttached();
+    await expect(contextButton(chat).or(chat.locator('.cave-context-button[aria-expanded="false"]')).first()).toHaveAttribute("aria-expanded", "false");
+    await expect(menu).toHaveCount(0);
+  }
 });
 
 test("Change model opens the model menu, and a pick clears the notice", async ({ page }, testInfo) => {

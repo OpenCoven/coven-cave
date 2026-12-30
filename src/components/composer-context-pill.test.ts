@@ -4,27 +4,25 @@ import { readFile } from "node:fs/promises";
 
 const source = await readFile(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 
-assert.match(source, /showProject\?: boolean;/, "callers can suppress a redundant project chip");
+// #7312: one button carries the project, access level and model.
+const menu = source.slice(source.indexOf("export function ComposerContextMenu("));
+assert.equal(menu.match(/<Button\b/g)?.length, 1, "the message box shows one context button");
 assert.match(
-  source,
-  /const showProject = props\.showProject \?\? true;/,
-  "existing chat composers keep the project chip by default",
+  menu,
+  /aria-label=\{`Project and model: \$\{selectedProjectLabel\}, \$\{runtimeName\}, \$\{modelLabel\}`\}/,
+  "its name gives the project with its access level, the harness and the model",
 );
-assert.match(
-  source,
-  /\{showProject \? \([\s\S]*aria-label=\{`Project:/,
-  "the project trigger is omitted only when explicitly disabled",
-);
-assert.match(
-  source,
-  /\{showProject \? \([\s\S]*<ProjectPickerPopover/,
-  "the project popover is omitted with its trigger",
+assert.match(menu, /className="cave-context-button__access">\{projectAccessLabel\(selectedProject\.access\)\}/, "the access level stays in view");
+assert.deepEqual(
+  [...menu.matchAll(/onSelect=\{\(\) => setView\("([a-z]+)"\)\}/g)].map((match) => match[1]),
+  ["project", "runtime", "model", "tuning", "worktree", "environment"],
+  "every choice the old chips had is a row of the menu",
 );
 
 // #6772: aria-description is a draft attribute that VoiceOver and older NVDA
 // and JAWS support unevenly. The saved-model warning is visually hidden text
-// the model chip points at with aria-describedby.
-assert.doesNotMatch(source, /aria-description=/, "the composer chips do not rely on draft aria-description");
+// the button points at with aria-describedby.
+assert.doesNotMatch(source, /aria-description=/, "the message box does not rely on draft aria-description");
 assert.match(
   source,
   /const modelWarningId = useId\(\);/,
@@ -33,7 +31,7 @@ assert.match(
 assert.match(
   source,
   /aria-describedby=\{modelWarning \? modelWarningId : undefined\}/,
-  "the model chip is described by the warning only while the saved model is missing",
+  "the button is described by the warning only while the saved model is missing",
 );
 assert.match(
   source,

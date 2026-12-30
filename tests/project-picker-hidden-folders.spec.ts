@@ -1,4 +1,5 @@
 import { expect, test } from "@playwright/test";
+import { openContext } from "./fixtures/composer-context";
 
 const HOME = "/home/cave";
 
@@ -102,7 +103,7 @@ test("the project folder picker hides dot folders until the reveal toggle is pre
   });
 
   await page.goto("/?mode=chat");
-  await page.getByRole("button", { name: /^Project: .*change project$/ }).click();
+  await openContext(page, page, "Project");
   await page.getByText("Add project…", { exact: true }).click();
 
   const dialog = page.getByRole("dialog", { name: "Choose a project folder" });

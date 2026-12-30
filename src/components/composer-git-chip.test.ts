@@ -9,13 +9,13 @@ const chatView = [
   readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const summary = readFileSync(new URL("../lib/use-changes-summary.ts", import.meta.url), "utf8");
-const css = readFileSync(new URL("../styles/cave-composer.css", import.meta.url), "utf8");
+const css = readFileSync(new URL("../styles/composer-context-controls.css", import.meta.url), "utf8");
 const pill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
 
 // ── The chat composer carries git context from the chat's active root ───────
-// The 2026-07-22 split (cave-g21f) puts branch/PR/change actions on the
-// branch chip's GitBranchMenuPopover (via branchPopoverExtras);
-// ComposerContextPickers keeps the actions-menu flow on the same wiring.
+// The message box's Branch row opens the Environment popover, whose own Branch
+// row opens GitBranchMenuPopover (#7312). The actions menu keeps its flow on the
+// same wiring through ComposerContextPickers.
 assert.match(
   chatView,
   /<ComposerActionsMenu[\s\S]*?context=\{\{[\s\S]*?projectRoot: activeProjectRoot,[\s\S]*?onOpenUrl,[\s\S]*?\}\}/,
@@ -41,8 +41,8 @@ assert.match(
 );
 assert.match(
   pill,
-  /const context = useComposerContextActions\(props\);[\s\S]*?<GitBranchMenuPopover[\s\S]*?\{\.\.\.branchPopoverExtras\(context\)\}/,
-  "the chips mount the branch menu with the PR/changes extras on the chip anchor",
+  /<GitBranchMenuPopover[\s\S]*?\{\.\.\.branchPopoverExtras\(context\)\}[\s\S]*?const context = useComposerContextActions\(props\);[\s\S]*?<ComposerContextPickers view=\{view\}/,
+  "the message box opens the shared branch menu, with its PR and changes rows",
 );
 assert.match(
   pill,
@@ -50,15 +50,11 @@ assert.match(
   "the pill keeps the Git-changes drill-through",
 );
 // ── Worktree is a separate chip; branch label no longer folds it in ──────────
-assert.match(
-  pill,
-  /aria-label=\{`Worktree: \$\{context\.worktree\} — open worktree actions`\}/,
-  "the worktree chip carries its own dedicated accessible name",
-);
+assert.match(pill, /ariaLabel=\{`Worktree: \$\{context\.worktree\}`\}/, "the worktree has its own menu row");
 assert.doesNotMatch(
   pill,
-  /name="ph:git-branch"[\s\S]{0,400}?context\.worktree/,
-  "worktree no longer appears inside the branch chip's text content",
+  /icon="ph:git-branch"[\s\S]{0,300}?context\.worktree/,
+  "worktree no longer appears inside the branch row",
 );
 
 assert.match(
@@ -91,16 +87,11 @@ assert.match(
 // ── Long branch names ellipsize instead of blowing up the control row ───────
 assert.match(
   css,
-  /\.cave-context-chip__text \{[\s\S]*?text-overflow: ellipsis;/,
-  "branch/worktree labels truncate with an ellipsis",
+  /\.cave-context-menu \.composer-plus__hint \{[\s\S]*?text-overflow: ellipsis;/,
+  "branch and worktree names shorten with an ellipsis",
 );
 
 // ── The branch segment is a menu: switch branches / create a worktree ───────
-assert.match(
-  pill,
-  /aria-haspopup="dialog"\s*aria-expanded=\{menu === "branch"\}\s*aria-label=\{\x60Branch:/,
-  "the live branch segment exposes its dialog state and label",
-);
 assert.match(
   chip,
   /ariaLabel = "Switch branch"[\s\S]*?menuLabel = "Branches"[\s\S]*?<Popover[\s\S]*?ariaLabel=\{ariaLabel\}[\s\S]*?<PopoverBody role="menu" ariaLabel=\{menuLabel\}>[\s\S]*?<PopoverLabel>\{ariaLabel\}<\/PopoverLabel>/,

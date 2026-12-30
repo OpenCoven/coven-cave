@@ -63,9 +63,6 @@ type Props = {
   onOpenChange: (open: boolean) => void;
   anchorRef: RefObject<HTMLElement | null>;
   placement?: "bottom-start" | "top-start";
-  /** True when the chip was activated by keyboard (Enter / Space): focus moves
-   *  to the first row. Pointer opening leaves focus on the chip. */
-  openedWithKeyboard?: boolean;
   /** The conversation's recorded execution runtime ("local:<cwd>" |
    *  "ssh:<host>:<cwd>") — NOT the model harness. */
   executionRuntime?: string | null;
@@ -102,7 +99,6 @@ export function ComposerEnvironmentPopover({
   onOpenChange,
   anchorRef,
   placement = "top-start",
-  openedWithKeyboard = false,
   executionRuntime,
   summary,
   pr,
@@ -112,7 +108,7 @@ export function ComposerEnvironmentPopover({
   onOpenBranchMenu,
   onReload,
 }: Props) {
-  usePopoverInitialFocus(open && openedWithKeyboard, `.${COMPOSER_ENVIRONMENT_PANEL_CLASS}`);
+  usePopoverInitialFocus(open, `.${COMPOSER_ENVIRONMENT_PANEL_CLASS}`);
 
   const { totals, count, branch, worktree, loaded, notARepo } = summary;
   const envLabel = environmentLabel(executionRuntime);
