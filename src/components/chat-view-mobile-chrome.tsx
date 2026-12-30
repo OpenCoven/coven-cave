@@ -155,11 +155,9 @@ export function MobileChatActionStrip({
   autoSelected,
   autoRunning,
   busy,
-  canRetry,
   canAttach,
   hasSession,
   onAuto,
-  onRetry,
   onSummarize,
   onAttach,
   onVoice,
@@ -167,11 +165,9 @@ export function MobileChatActionStrip({
   autoSelected: boolean;
   autoRunning: boolean;
   busy: boolean;
-  canRetry: boolean;
   canAttach: boolean;
   hasSession: boolean;
   onAuto: () => void;
-  onRetry: () => void;
   onSummarize: () => void;
   onAttach: () => void;
   onVoice: () => void;
@@ -190,10 +186,6 @@ export function MobileChatActionStrip({
       >
         <Icon name="ph:magic-wand-fill" width={13} aria-hidden />
         Auto
-      </button>
-      <button type="button" onClick={onRetry} disabled={!canRetry || busy} className="cave-mobile-action-chip">
-        <Icon name="ph:arrow-clockwise" width={13} aria-hidden />
-        Retry
       </button>
       <button type="button" onClick={onSummarize} disabled={busy} className="cave-mobile-action-chip">
         <Icon name="ph:magnifying-glass" width={13} aria-hidden />

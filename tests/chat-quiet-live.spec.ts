@@ -23,13 +23,14 @@ test("a running reply has one Stop button, and one short hint in the message box
   await expect(stop).toHaveCount(1);
   await expect(stop).toHaveText("Stop");
   if (test.info().project.name !== "desktop") expect((await stop.boundingBox())!.height, "easy to tap").toBeGreaterThanOrEqual(44);
-  // The keyboard's row of actions adds no second Stop. A desktop browser can't
+  // The keyboard's row of actions adds no second Stop or Retry. A desktop browser can't
   // raise the keyboard, so set what it sets.
   if (test.info().project.name !== "desktop") {
     const chat = main.locator(".cave-chat-linear");
     await chat.evaluate((section) => section.setAttribute("data-keyboard-open", "true"));
     await expect(chat.locator(".cave-mobile-action-strip")).toBeVisible();
     await expect(stop).toHaveCount(1);
+    await expect(chat.locator(".cave-mobile-action-strip").getByRole("button", { name: "Retry" })).toHaveCount(0);
     await chat.evaluate((section) => section.removeAttribute("data-keyboard-open"));
   }
   await expect(main.getByText(/esc to cancel|esc · stop/i)).toHaveCount(0);

@@ -39,8 +39,8 @@ assert.match(
 
 assert.match(
   source,
-  /<div className="cave-mobile-action-strip"[\s\S]*Auto[\s\S]*Retry[\s\S]*Summarize[\s\S]*Attach/s,
-  "Mobile composer should provide thumb-friendly Auto, retry, summarize, and attach actions",
+  /<div className="cave-mobile-action-strip"[\s\S]*Auto[\s\S]*Summarize[\s\S]*Attach/s,
+  "Mobile composer should provide thumb-friendly Auto, summarize, and attach actions",
 );
 assert.doesNotMatch(
   source,
