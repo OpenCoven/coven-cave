@@ -25,7 +25,7 @@ import type {
 } from "@/lib/command-controls";
 import type { ModelControlValues } from "@/lib/model-control-capabilities";
 import { usageSummary, type TurnUsage } from "@/lib/usage-format";
-import { fmtDuration } from "@/components/chat-view-tool-blocks";
+import { formatReplyDuration } from "@/lib/chat-session-context";
 
 /** Your own files: the reader says "Your attachment" (#7073). */
 export const USER_ATTACHMENT_ORIGIN: AttachmentOrigin = { kind: "you" };
@@ -521,7 +521,7 @@ export function metaLineSegments(args: {
     if (runtime) segs.push({ dir: runtime });
   } else {
     if (runtime) segs.push({ dir: runtime });
-    const dur = fmtDuration(args.durationMs);
+    const dur = formatReplyDuration(args.durationMs);
     if (dur) segs.push(dur);
     const usage = usageSummary(args.usage, args.costUsd);
     if (usage) segs.push(usage);
@@ -543,7 +543,7 @@ export function turnMetaPeekTitle(turn: Turn): string | null {
   parts.push(model ?? "Model not reported");
   const runtime = formatRuntime(turn.responseMetadata?.runtime ?? null);
   if (runtime) parts.push(runtime.title);
-  const dur = fmtDuration(turn.durationMs);
+  const dur = formatReplyDuration(turn.durationMs);
   if (dur) parts.push(dur);
   const usage = usageSummary(turn.usage, turn.costUsd);
   if (usage) parts.push(usage);

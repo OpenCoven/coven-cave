@@ -54,7 +54,7 @@ assert.match(
 );
 assert.match(
   source,
-  /function MetaLine[\s\S]*className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*role="status"[^>]*aria-live="polite"/,
+  /function MetaLine[\s\S]*className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*role="status"[^>]*aria-live=/,
   "…and the meta text is the live region that announces it",
 );
 
@@ -599,7 +599,7 @@ assert.match(
 // "… · 7s · 12.4k tok · $0.08" — and stays silent when there is no usage.
 assert.match(
   source,
-  /const dur = fmtDuration\(args\.durationMs\);\s*\n\s*if \(dur\) segs\.push\(dur\);[\s\S]{0,300}?const usage = usageSummary\(args\.usage, args\.costUsd\);\s*\n\s*if \(usage\) segs\.push\(usage\);/,
+  /const dur = formatReplyDuration\(args\.durationMs\);\s*\n\s*if \(dur\) segs\.push\(dur\);[\s\S]{0,300}?const usage = usageSummary\(args\.usage, args\.costUsd\);\s*\n\s*if \(usage\) segs\.push\(usage\);/,
   "MetaLine's complete state appends the usage summary after the duration in the same dot-separated format (CHAT-D12-02)",
 );
 
@@ -617,32 +617,20 @@ assert.match(
 
 // ── CHAT-D12-01: consolidate simultaneous streaming status signals ──
 
-// (a) While the turn has neither visible text nor streamed reasoning, the
-// generic ThinkingIndicator owns the status. As soon as reasoning arrives,
-// its inline disclosure becomes the live surface instead, avoiding duplicate
-// thinking chrome. One shared flag gates both the chip and the fallback.
+// (a) The reply's own row is the one live status from the first moment, so no
+// second "Thinking" line or lifecycle chip runs beside it (#7312). Settled
+// chips stay load-bearing: a failed turn (pending: false) always shows the
+// Failed chip that anchors the Retry pill (#416/#420).
 assert.match(
   source,
-  /const indicatorVisible = Boolean\(turn\.pending\) && !visible && !reasoning && !reasoningBlocks\?\.length;/,
-  "TurnRow reserves the generic indicator for pending turns without visible text, legacy reasoning or structured summaries (CHAT-D12-01)",
+  /\{turnStatus !== "complete" && !turn\.pending && \(/,
+  "The lifecycle chip waits until the turn settles (CHAT-D12-01)",
 );
+assert.doesNotMatch(source, /ThinkingIndicator|ui-thinking/, "A waiting reply has no second status line");
 assert.match(
   source,
-  /\{turnStatus !== "complete" && !indicatorVisible && !turn\.pending && \(/,
-  "Lifecycle chip is suppressed while the unified response status or ThinkingIndicator is visible (CHAT-D12-01)",
-);
-assert.match(
-  source,
-  /\{indicatorVisible \? \(\s*\n\s*<ThinkingIndicator label="Thinking" startedAt=\{turn\.createdAt \? new Date\(turn\.createdAt\)\.getTime\(\) : undefined\} \/>/,
-  "ThinkingIndicator renders off the same flag that suppresses the chip (CHAT-D12-01)",
-);
-// Settled chips stay load-bearing: the suppression must key off pending, so a
-// failed turn (pending: false) always shows the Failed chip that anchors the
-// Retry pill (#416/#420).
-assert.doesNotMatch(
-  source,
-  /const indicatorVisible =[^\n]*turn\.error/,
-  "Indicator-visibility flag must not involve turn.error — settled Failed chips always render (CHAT-D12-01)",
+  /aria-live=\{state === "streaming" \? "off" : "polite"\}/,
+  "The header leaves a running reply's announcements to the reply",
 );
 
 // (b) The synthetic "Receiving response" progress row settles at the first

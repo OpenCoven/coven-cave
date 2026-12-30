@@ -37,7 +37,7 @@ const RAW_INTERVAL_ALLOWLIST = new Map([
   ["components/update-available.tsx", "6-hour recheck cadence; a hidden-tab skip would defer updates for days"],
   ["components/familiar-x-section.tsx", "attempt-scoped X OAuth completion poll; the user is necessarily in ANOTHER window authorizing, so this is the one poll that must keep running while our tab is hidden — it is bounded by the attempt deadline and cancelled on unmount"],
   ["lib/use-pausable-poll.ts", "the shared hook's own interval (it self-guards via document.hidden and clears while hidden)"],
-  ["components/ui/beautiful/LoadingState.tsx", "elapsed-time ticker on the vendored Beautiful UI loader, same shape as ui/thinking-indicator.tsx; counts tenths of a second and issues no request"],
+  ["components/ui/beautiful/LoadingState.tsx", "elapsed-time ticker on the vendored Beautiful UI loader; counts tenths of a second and issues no request"],
   ["components/ui/beautiful/atoms.tsx", "word-reveal timer for the vendored StreamText atom; it advances an index through a local string and issues no request, and it already resolves the whole string immediately under prefers-reduced-motion"],
 ]);
 

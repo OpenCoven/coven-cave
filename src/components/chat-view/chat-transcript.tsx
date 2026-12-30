@@ -37,7 +37,6 @@ import { FamiliarIcon } from "@/components/familiar-icon";
 import { StreamingTurnResponse } from "@/components/streaming-turn-response";
 import { FamiliarInlineCard } from "@/components/familiar-inline-card";
 import { Button } from "@/components/ui/button";
-import { ThinkingIndicator } from "@/components/ui/thinking-indicator";
 import { UserChatAvatar } from "@/components/user-chat-avatar";
 import { useUserProfile, userDisplayName } from "@/lib/user-profile";
 import { formatChatRecency, formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
@@ -625,13 +624,6 @@ export function TurnRowImpl({
     authoredResults,
     verifiedResults: verificationEvidenceFromTools(turn.tools),
   });
-  // CHAT-D12-01: while this turn's own live indicator is showing (pending, no
-  // visible text yet), a Queued/Connecting/Writing chip in the same meta row
-  // duplicates it — suppress the chip until text flows or the turn settles.
-  // Settled chips never hit this (pending is false by then), so the Failed
-  // chip that anchors the Retry pill (#416/#420) always renders.
-  const indicatorVisible = Boolean(turn.pending) && !visible && !reasoning && !reasoningBlocks?.length;
-
   const bubbleSegments: MessageBubbleSegment[] | undefined = segmentTurn(
     presentedProjection.visible,
     turn.tools,
@@ -749,7 +741,7 @@ export function TurnRowImpl({
     />
   );
   const reasoningContent =
-    (!timeline && reasoningBlocks?.length) || reasoning || indicatorVisible
+    (!timeline && reasoningBlocks?.length) || reasoning
       ? (
           <div data-main-chat-reasoning={true}>
             {!timeline ? reasoningBlocks?.map(renderReasoning) : null}
@@ -761,9 +753,6 @@ export function TurnRowImpl({
                 durationMs={turn.durationMs}
                 pending={pending}
               />
-            ) : null}
-            {indicatorVisible ? (
-              <ThinkingIndicator label="Thinking" startedAt={turn.createdAt ? new Date(turn.createdAt).getTime() : undefined} />
             ) : null}
           </div>
         )
@@ -1013,7 +1002,7 @@ export function TurnRowImpl({
           {showEmptySuccessfulFallback ? (
             <div className={`cave-linear-turn-meta${turn.pending ? " cave-linear-turn-meta--streaming" : ""}`}>
               {authorName}
-              {turnStatus !== "complete" && !indicatorVisible && !turn.pending && (
+              {turnStatus !== "complete" && !turn.pending && (
                 <span className={`cave-turn-status cave-turn-status--${turnStatus}`}>
                   {lifecycleLabel(turnStatus)}
                 </span>

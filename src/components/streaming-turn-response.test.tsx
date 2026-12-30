@@ -942,6 +942,12 @@ describe("StreamingTurnResponse", () => {
       "streaming-turn-current__phase",
     );
 
+    // Nothing has been called yet, so the row doesn't claim a tool.
+    const waiting = await render(
+      response({ familiarName: "Sage", model: model({ status: "working", activity: [], currentActivity: null }) }),
+    );
+    expect(textContent(waiting.root)).toContain("Sage · Thinking");
+
     const answering = await render(
       response({ familiarName: "Echo", model: model({ status: "answering" }) }),
     );

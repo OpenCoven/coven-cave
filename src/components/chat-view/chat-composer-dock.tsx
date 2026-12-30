@@ -820,13 +820,11 @@ export function ChatComposerDock({
               autoSelected={autoModeSelected}
               autoRunning={autoMissionActive}
               busy={busy}
-              canStop={canStop}
               canRetry={Boolean(lastFailedSend)}
               canAttach={attachments.length < MAX_CHAT_ATTACHMENTS}
               hasSession={Boolean(sessionId)}
               onAuto={onToggleMobileAutoMode}
               onRetry={onRetryLastSend}
-              onStop={cancelSend}
               onSummarize={onSummarizeSession}
               onAttach={() => fileInputRef.current?.click()}
               onVoice={() => void openVoiceCall()}

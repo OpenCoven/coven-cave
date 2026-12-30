@@ -62,7 +62,6 @@
     "Tabs": "src/components/ui/tabs.tsx",
     "TextArea": "src/components/ui/text-area.tsx",
     "TextInput": "src/components/ui/text-input.tsx",
-    "ThinkingIndicator": "src/components/ui/thinking-indicator.tsx",
     "UndoToast": "src/components/ui/undo-toast.tsx",
     "ViewHeader": "src/components/ui/view-header.tsx"
   }

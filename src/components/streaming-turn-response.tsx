@@ -9,7 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Button } from "@/components/ui/button";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import type { TurnResultState } from "@/lib/chat-result-markers";
-import { formatContextDuration } from "@/lib/chat-session-context";
+import { formatContextDuration, formatReplyDuration } from "@/lib/chat-session-context";
 import { responseRunDetails, type RunDetails } from "@/lib/chat-run-details";
 import { Icon, type IconName } from "@/lib/icon";
 import type { StreamingTurnViewModel } from "@/lib/streaming-turn-view-model";
@@ -202,12 +202,10 @@ export function StreamingTurnResponse({
   const elapsedMs = live && Number.isFinite(startedAtMs)
     ? Math.max(0, now - startedAtMs)
     : durationMs;
-  // The header totals a chat in the same words, so one reply reads the same in
-  // both places. A finished reply never took "0s".
-  const elapsedLabel = formatContextDuration(!live && elapsedMs ? Math.max(1_000, elapsedMs) : elapsedMs);
+  const elapsedLabel = live ? formatContextDuration(elapsedMs) : formatReplyDuration(elapsedMs);
   const statusLabel =
     model.status === "working"
-      ? "Using tools"
+      ? hasToolActivity ? "Using tools" : "Thinking"
       : model.status === "answering"
         ? "Responding"
         : model.status === "complete"
