@@ -59,7 +59,8 @@ test("launcher uses source tabs and one paged tile deck", () => {
     "sources switch in one compact tab row",
   );
   assert.match(bands, /aria-selected=\{active\}/, "the active source is exposed accessibly");
-  assert.match(bands, /className="cave-sf__deck"[\s\S]{0,80}role="tabpanel"/, "only one source deck renders at a time");
+  assert.match(bands, /className="cave-sf__deck"[\s\S]{0,80}role=\{choosesSource \? "tabpanel" : "group"\}/, "only one source deck renders at a time");
+  assert.match(bands, /const choosesSource = bands\.length > 1;[\s\S]*?\{choosesSource \? <div className="cave-sf__sources"/, "one source needs no switch (#7312)");
   assert.match(bands, /const START_FROM_PAGE_SIZE = 4;/, "each page is capped to four tiles");
   assert.match(bands, /pageItems = items\.slice\(pageStart, pageStart \+ START_FROM_PAGE_SIZE\)/, "the deck paginates instead of scrolling");
   assert.match(bands, /aria-label="Previous start-from page"/, "the deck has explicit previous-page navigation");
