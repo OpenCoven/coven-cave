@@ -408,6 +408,32 @@ stays reachable in ≤2 interactions.
   secondary rails start closed; opening is one action (toolbar, overflow, or
   ⌘K) and the state persists per the surface's conventions.
 
+### Chat at rest
+
+Chat is the screen people look at longest, so it holds these rules most
+strictly (#7312). `tests/chat-quiet-*.spec.ts` checks them on desktop and
+phones; a new Chat state adds a spec there.
+
+- **Say each state once.** One place shows that a familiar is working, with one
+  Stop. One place shows that a reply failed, with one Retry.
+- **Success is quiet.** A finished chat or tool call has no badge, and the word
+  stays for screen readers. A reply says how long it took, once. Running, failed
+  and waiting are shown.
+- **Neighbouring tool calls share one surface**, with a hairline between them.
+  Each keeps its own row, so nothing moves when the next one arrives.
+- **Cards share one surface.** Tool calls, tables, files, questions, saved
+  results and Run details use `--bg-raised`, a hairline and `--radius-card`.
+- **Name only what was recorded.** A tool call names the familiar its reply
+  recorded and the time Cave saw it start, or leaves them out.
+- **An open card is one surface.** Its parts are separated by space and a
+  hairline, not by boxes inside the card.
+- **No choice, no control.** A switch with one option, or a filter with nothing
+  to filter, is not drawn.
+- **Finding a skill or a connector opens over the chat.** The draft stays, and
+  choosing one adds text to it. Only Send sends.
+- **Say what is missing and what to do.** "Sign in before a familiar can use
+  it" beside a Sign in button, never an empty list that hides a failure.
+
 ## 9. Shipping checklist for a new surface
 
 1. Tokens only — no hardcoded colors, radii, or font sizes; verify in dark
