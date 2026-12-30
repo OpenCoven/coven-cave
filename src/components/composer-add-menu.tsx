@@ -198,7 +198,13 @@ export function ComposerAddMenu({
     onPickSkill: (skill: SkillOption) => void;
   };
   /** The connectors this chat's runtime has. */
-  connectors?: { harnessId: string };
+  connectors?: {
+    harnessId: string;
+    /** Start a message with this connector's name. */
+    onUse: (title: string) => void;
+    /** Find, connect or sign in, over the chat. */
+    onFind: () => void;
+  };
   legacy?: AddMenuLegacySection;
   /** Surface-specific rows appended below the legacy group (chat: Model &
    *  tuning, Branch, Response options). */
@@ -389,7 +395,9 @@ export function ComposerAddMenu({
               hint={!server.enabled ? "Off" : server.signIn === "needed" ? "Sign in" : undefined}
               onSelect={() => {
                 onClose();
-                openFamiliarConnectors();
+                // One that can't be used yet opens where it can be fixed.
+                if (server.enabled && server.signIn !== "needed") connectors.onUse(resolveMarketplaceLogo(server.name, server.name).title);
+                else connectors.onFind();
               }}
             />
           ))}
@@ -403,11 +411,11 @@ export function ComposerAddMenu({
           )}
           <PopoverSeparator />
           <AddMenuRow
-            icon="ph:plus"
-            label="Add a connector"
+            icon="ph:magnifying-glass"
+            label="Find a connector…"
             onSelect={() => {
               onClose();
-              openFamiliarConnectors({ add: true });
+              connectors.onFind();
             }}
           />
           <AddMenuRow
