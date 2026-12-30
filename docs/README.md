@@ -48,6 +48,7 @@ A document in `docs/` proper should be one somebody keeps current.
 - [`model-catalog-pipeline.md`](model-catalog-pipeline.md) — the declarative source, generator, and validation workflow for harness model catalogs and context metadata
 - [`first-run-setup-diagnostics.md`](first-run-setup-diagnostics.md) — server-classified failure codes for the first-run bootstrap
 - [`navigation-history.md`](navigation-history.md): what Back and Forward do, and how to add a page, tab or overlay to them
+- [`browser.md`](browser.md): how the built-in Browser works, what a web page may do in it, and how to test it
 - [`settings-persistence.md`](settings-persistence.md) — why the desktop shell cannot use origin-keyed browser storage as its authoritative store
 - [`windows-startup-diagnostics.md`](windows-startup-diagnostics.md) — per-port relaunch, native failure reporting and retained private startup evidence
 - [`windows-window-placement.md`](windows-window-placement.md) — fitted and persisted main-window geometry, Quick Chat placement, title-bar/tray appearance, recovery and outstanding Windows acceptance

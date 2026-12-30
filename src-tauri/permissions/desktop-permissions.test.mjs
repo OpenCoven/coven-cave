@@ -335,7 +335,6 @@ test("packaged sidecar loopback origins can use browser commands and main-webvie
   assertCapabilityDoesNotGrant(loopbackBrowserCapability, [
     "default",
     "allow-browser-report-title",
-    "allow-browser-report-scroll",
     "allow-browser-report-user-navigation",
     "allow-shell-open",
     "allow-sidecar-startup-status",
@@ -442,13 +441,11 @@ test("native browser children can report metadata but cannot control browser lay
     browserChildReportingCapability.permissions,
     [
       "allow-browser-report-title",
-      "allow-browser-report-scroll",
       "allow-browser-report-user-navigation",
     ],
   );
   for (const [permission, command] of [
     ["allow-browser-report-title", "browser_report_title"],
-    ["allow-browser-report-scroll", "browser_report_scroll"],
     ["allow-browser-report-user-navigation", "browser_report_user_navigation"],
   ]) {
     assert.equal(
@@ -499,7 +496,6 @@ test("native browser children can report metadata but cannot control browser lay
   assert.match(browserCommandsRust, /pub fn browser_report_title\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}starts_with\(BROWSER_LABEL_PREFIX\)/);
   assert.match(browserEventsRust, /title\.trim\(\)\.chars\(\)\.take\(512\)/, "untrusted child titles must be bounded");
   assert.match(browserCommandsRust, /pub fn browser_report_title[\s\S]{0,900}caller\.url\(\)[\s\S]{0,300}emit_title\(/, "the address comes from the web view, never from the page");
-  assert.match(browserCommandsRust, /pub fn browser_report_scroll\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}scroll_y\.is_finite\(\)/);
   assert.match(
     browserCommandsRust,
     /pub fn browser_report_user_navigation\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}starts_with\(BROWSER_LABEL_PREFIX\)[\s\S]{0,1000}event_tracker_for_label\(lifecycle\.inner\(\), &native_label\)/,

@@ -341,7 +341,6 @@ pub fn run() {
             browser::browser_commands::browser_reload,
             browser::browser_commands::browser_report_user_navigation,
             browser::browser_commands::browser_report_title,
-            browser::browser_commands::browser_report_scroll,
             shell_open,
             open_tailscale_app,
             open_x_oauth_url,

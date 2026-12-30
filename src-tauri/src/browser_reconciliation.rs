@@ -16,13 +16,6 @@ struct BrowserPageLoadEvent {
     sequence: u64,
 }
 
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BrowserScrollEvent {
-    pub(super) label: String,
-    pub(super) scroll_y: f64,
-}
-
 #[derive(Debug)]
 enum EnsureBrowserError {
     WebView2EnvironmentCallbackTimedOut,
@@ -54,7 +47,6 @@ fn ensure_browser(
     w: f64,
     h: f64,
     url: &str,
-    read_only_url: Option<&str>,
 ) -> Result<bool, EnsureBrowserError> {
     if !is_registered_main_window(app, &owner.window_label) {
         return Err(format!("owner window '{}' was retired", owner.window_label).into());
@@ -73,11 +65,8 @@ fn ensure_browser(
         offscreen_browser_position(f64::from(client.width), f64::from(client.height), w, h)?;
 
     let parsed_url = Url::parse(url).map_err(|e| e.to_string())?;
-    let read_only_target = read_only_url.and_then(|raw| Url::parse(raw).ok());
-    let initial_load_finished = Arc::new(AtomicBool::new(false));
     let client_label = owner.client_label.clone();
     let owner_window_for_load = owner_window.clone();
-    let load_finished_for_event = Arc::clone(&initial_load_finished);
     let tracker_for_load = Arc::clone(&event_tracker);
     let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed_url))
         // Tauri defaults child WebViews to focused. A cold tab would therefore
@@ -113,7 +102,6 @@ fn ensure_browser(
                 },
             );
             if matches!(payload.event(), PageLoadEvent::Finished) {
-                load_finished_for_event.store(true, Ordering::SeqCst);
                 let label_json = serde_json::to_string(&client_label)
                     .unwrap_or_else(|_| "null".to_string());
 
@@ -126,41 +114,6 @@ fn ensure_browser(
                       try {{
 	                        if (!window.__CAVE_BROWSER_INSTALLED__) {{
 	                          window.__CAVE_BROWSER_INSTALLED__ = true;
-	                          var lastScrollY = -1;
-	                          var lastScrollSentAt = 0;
-	                          var scrollTimer = 0;
-	                          var SCROLL_THROTTLE_MS = 120;
-	                          var flushScroll = function() {{
-	                            try {{
-	                              scrollTimer = 0;
-	                              var scrollY = Math.max(
-	                                window.scrollY || 0,
-	                                document.documentElement ? document.documentElement.scrollTop || 0 : 0,
-	                                document.body ? document.body.scrollTop || 0 : 0
-	                              );
-	                              if (Math.abs(scrollY - lastScrollY) < 8) return;
-	                              lastScrollY = scrollY;
-	                              lastScrollSentAt = Date.now();
-	                              if (window.__TAURI_INTERNALS__) {{
-	                                window.__TAURI_INTERNALS__.invoke("browser_report_scroll", {{
-	                                  scrollY: scrollY
-	                                }}).catch(function(){{}});
-	                              }}
-	                            }} catch (_) {{}}
-	                          }};
-	                          window.addEventListener("scroll", function() {{
-	                            var now = Date.now();
-	                            var remaining = SCROLL_THROTTLE_MS - (now - lastScrollSentAt);
-	                            if (remaining <= 0) {{
-	                              if (scrollTimer) {{
-	                                window.clearTimeout(scrollTimer);
-	                                scrollTimer = 0;
-	                              }}
-	                              flushScroll();
-	                            }} else if (!scrollTimer) {{
-	                              scrollTimer = window.setTimeout(flushScroll, remaining);
-	                            }}
-	                          }}, {{ passive: true }});
 	                          var reportUserNavigation = function(targetUrl, allowQueryChange) {{
 	                            try {{
 	                              if (window.__TAURI_INTERNALS__) {{
@@ -287,8 +240,6 @@ fn ensure_browser(
         },
     );
 
-    let target_without_fragment = read_only_target.as_ref().map(url_without_fragment);
-    let load_finished_for_navigation = Arc::clone(&initial_load_finished);
     let tracker_for_navigation = Arc::clone(&event_tracker);
     let app_for_navigation = app.clone();
     let owner_for_navigation = owner.clone();
@@ -308,13 +259,7 @@ fn ensure_browser(
         if let Ok(mut tracker) = tracker_for_navigation.lock() {
             tracker.observe_navigation(next_url);
         }
-        let Some(target_without_fragment) = target_without_fragment.as_ref() else {
-            return true;
-        };
-        if !load_finished_for_navigation.load(Ordering::SeqCst) {
-            return true;
-        }
-        url_without_fragment(next_url) == target_without_fragment.as_str()
+        true
     });
 
     // Many pages set their title after they load. An empty one only means the
@@ -677,7 +622,6 @@ fn reconcile_browser(
                 bounds.w,
                 bounds.h,
                 &navigation.url,
-                navigation.read_only_url.as_deref(),
             )
             .map_err(|error| match error {
                 EnsureBrowserError::WebView2EnvironmentCallbackTimedOut => {

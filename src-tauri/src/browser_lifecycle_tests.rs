@@ -62,7 +62,6 @@ fn removing_a_main_window_retires_only_its_browser_lifecycle_state() {
         &primary,
         40,
         "https://primary.example".to_string(),
-        None,
         bounds(40),
     ));
     assert!(record_navigation_intent(
@@ -70,7 +69,6 @@ fn removing_a_main_window_retires_only_its_browser_lifecycle_state() {
         &secondary,
         90,
         "https://secondary.example".to_string(),
-        None,
         bounds(90),
     ));
     assert!(advance_scope_barrier(
@@ -124,7 +122,6 @@ fn navigate(lifecycle: &mut BrowserLifecycleInner, sequence: u64, url: &str) -> 
         LABEL,
         sequence,
         url.to_string(),
-        None,
         bounds(sequence),
     )
 }

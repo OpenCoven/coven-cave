@@ -64,7 +64,6 @@ pub fn browser_navigate(
     y: f64,
     w: f64,
     h: f64,
-    read_only_url: Option<String>,
     sequence: u64,
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
@@ -74,12 +73,9 @@ pub fn browser_navigate(
         emit_refused(&app, &identity.owner_label, &identity.client_label, reason);
         return Ok(());
     }
-    if let Some(read_only_url) = read_only_url.as_deref() {
-        Url::parse(read_only_url).map_err(|e| e.to_string())?;
-    }
     let bounds = BrowserBoundsIntent::checked(sequence, x, y, w, h)?;
     apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
-        record_navigation_intent(inner, native_label, sequence, url, read_only_url, bounds)
+        record_navigation_intent(inner, native_label, sequence, url, bounds)
     })
 }
 
@@ -254,33 +250,5 @@ pub fn browser_report_title(
     let owner = browser_owner(lifecycle.inner(), &native_label)?;
     let sequence = event_sequence_for_label_url(lifecycle.inner(), &native_label, &url);
     emit_title(&app, &owner, title, &url, sequence);
-    Ok(())
-}
-
-#[tauri::command]
-pub fn browser_report_scroll(
-    app: AppHandle,
-    lifecycle: State<'_, BrowserLifecycleState>,
-    caller: tauri::Webview,
-    scroll_y: f64,
-) -> Result<(), String> {
-    let native_label = caller.label().to_string();
-    if !native_label.starts_with(BROWSER_LABEL_PREFIX) {
-        return Err("browser scroll reports require a browser child webview".to_string());
-    }
-    if !scroll_y.is_finite() {
-        return Err("browser scroll position must be finite".to_string());
-    }
-    let owner = browser_owner(lifecycle.inner(), &native_label)?;
-    let owner_window = app
-        .get_window(&owner.window_label)
-        .ok_or_else(|| format!("owner window '{}' is unavailable", owner.window_label))?;
-    let _ = owner_window.emit(
-        "browser:scroll",
-        BrowserScrollEvent {
-            label: owner.client_label,
-            scroll_y: scroll_y.clamp(0.0, 1_000_000_000.0),
-        },
-    );
     Ok(())
 }

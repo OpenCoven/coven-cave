@@ -119,11 +119,6 @@ description = "Allows child browser webviews to report their document title via 
 commands.allow = ["browser_report_title"]
 
 [[permission]]
-identifier = "allow-browser-report-scroll"
-description = "Allows child browser webviews to report scroll position via Rust."
-commands.allow = ["browser_report_scroll"]
-
-[[permission]]
 identifier = "allow-browser-report-user-navigation"
 description = "Allows child browser webviews to mark a pending same-context user navigation for event ordering."
 commands.allow = ["browser_report_user_navigation"]

@@ -118,7 +118,7 @@ pub(crate) fn retire_window_resources(app: &AppHandle, window_label: &str) {
 
 use browser_reconciliation::{
     ensure_browser_controller, event_sequence_for_label_url, event_tracker_for_label,
-    schedule_browser_reconcile, schedule_scope_reconcile, BrowserScrollEvent, BrowserTitleEvent,
+    schedule_browser_reconcile, schedule_scope_reconcile, BrowserTitleEvent,
     EnvironmentCallbackTimeoutAction, EnvironmentCallbackTimeoutRetryState,
 };
 
@@ -155,12 +155,6 @@ fn native_browser_scope_prefix(window_label: &str, client_prefix: &str) -> Strin
         "{}{resource_prefix}",
         native_browser_owner_prefix(window_label)
     )
-}
-
-fn url_without_fragment(url: &Url) -> String {
-    let mut normalized = url.clone();
-    normalized.set_fragment(None);
-    normalized.to_string()
 }
 
 #[cfg(test)]

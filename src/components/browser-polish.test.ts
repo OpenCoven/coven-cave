@@ -182,7 +182,7 @@ const navigateCommand = rustBrowser.match(/^pub fn browser_navigate[(][\s\S]*?^}
 const applyIntent = rustBrowser.match(/^fn apply_browser_intent[(][\s\S]*?^}/m)?.[0] ?? "";
 assert.match(
   navigateCommand,
-  /apply_browser_intent\(app, lifecycle, identity, \|inner, native_label\| \{\s*record_navigation_intent\(inner, native_label, sequence, url, read_only_url, bounds\)/,
+  /apply_browser_intent\(app, lifecycle, identity, \|inner, native_label\| \{\s*record_navigation_intent\(inner, native_label, sequence, url, bounds\)/,
   "navigation records the requested state through the shared intent helper",
 );
 assert.match(
