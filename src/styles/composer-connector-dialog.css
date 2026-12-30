@@ -1,0 +1,47 @@
+/* Connectors, over the chat (imported by composer-connector-dialog.tsx). */
+
+.composer-connectors,
+.composer-connectors > section {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--space-2);
+}
+.composer-connectors { justify-items: stretch; gap: var(--space-4); }
+.composer-connectors :is(p, h3) { margin: 0; }
+.composer-connectors__heading { color: var(--text-muted); font-size: var(--text-xs); font-weight: 600; }
+.composer-connectors__list { display: grid; width: 100%; margin: 0; padding: 0; list-style: none; }
+.composer-connectors__row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-2);
+}
+.composer-connectors__row + .composer-connectors__row { border-block-start: 1px solid var(--border-hairline); }
+.composer-connectors__about { display: grid; min-width: 0; overflow-wrap: anywhere; }
+.composer-connectors__name { color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; }
+.composer-connectors__quiet { color: var(--text-muted); font-size: var(--text-xs); }
+.composer-connectors__note { color: var(--text-secondary); font-size: var(--text-sm); }
+.composer-connectors__problem { color: var(--danger-text); font-size: var(--text-xs); }
+
+/* Brand marks are drawn for a light ground, so they sit on a light plate in
+   either mode, as they do on the Connectors tab. */
+:is(.composer-connectors, .connector-dialog__summary) .marketplace-logo {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: var(--space-8);
+  height: var(--space-8);
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-raised);
+  color: var(--text-secondary);
+}
+:is(.composer-connectors, .connector-dialog__summary) .marketplace-logo[data-marketplace-logo-kind="brand"] { background: oklch(0.97 0.003 240); }
+:is(.composer-connectors, .connector-dialog__summary) .marketplace-logo__brand { width: 60%; height: 60%; object-fit: contain; }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .composer-connectors button,
+  .composer-connectors__own { min-height: var(--touch-target); }
+}

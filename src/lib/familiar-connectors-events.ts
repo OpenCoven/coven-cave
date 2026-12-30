@@ -1,8 +1,8 @@
 /** Window event that asks the Familiar page to open Connectors. */
 export const FAMILIAR_OPEN_CONNECTORS_EVENT = "cave:familiar-open-connectors";
 
-/** What to do once it opens: connect one from the directory, or a new one. */
-export type ConnectorsRequest = { connect?: string; add?: boolean };
+/** What to do once it opens: connect one from the directory. */
+export type ConnectorsRequest = { connect?: string };
 
 // The Familiar page is lazy, so the request waits here for it to mount, as a
 // Projects handoff does. The tab and the section each take their own part. A
@@ -26,7 +26,7 @@ export function consumeConnectorsRequest(): ConnectorsRequest | null {
 export function openFamiliarConnectors(value: ConnectorsRequest = {}): void {
   if (typeof window === "undefined") return;
   tabPending = Date.now();
-  request = value.connect || value.add ? { value, at: tabPending } : null;
+  request = value.connect ? { value, at: tabPending } : null;
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "familiar" } }));
   window.setTimeout(() => window.dispatchEvent(new CustomEvent(FAMILIAR_OPEN_CONNECTORS_EVENT)), 0);
 }

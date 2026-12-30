@@ -12,7 +12,7 @@ import "@/styles/cave-composer.css";
 // Save as template). The old four stacked sections (Context / Linked Work /
 // Improve / Response) fold into this one compact root menu.
 
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import {
   ComposerContextPickers,
   useComposerContextActions,
@@ -41,6 +41,9 @@ import { Icon } from "@/lib/icon";
 import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import type { SkillOption } from "@/lib/slash-skill";
 import type { EnhanceIntent } from "@/lib/prompt-enhancer";
+
+// Loaded when a person asks for it: a resting message box doesn't need it.
+const ComposerConnectorDialog = lazy(() => import("@/components/composer-connector-dialog").then((module) => ({ default: module.ComposerConnectorDialog })));
 
 export type ComposerImproveActions = {
   dictation?: {
@@ -82,6 +85,8 @@ export type ComposerActionsMenuProps = {
   };
   /** Skills flyout; picking inserts `/skill <id> ` into the composer. */
   skills?: { onPickSkill: (skill: SkillOption) => void };
+  /** Start a message with a connector's name. */
+  onUseConnector?: (title: string) => void;
   disabled?: boolean;
   /** The docked chat composer presents the same menu as an edge-mounted Tools control. */
   triggerVariant?: "icon" | "tools";
@@ -96,6 +101,7 @@ export function ComposerActionsMenu({
   response,
   attach,
   skills,
+  onUseConnector,
   disabled,
   triggerVariant = "icon",
   phoneActions,
@@ -103,6 +109,9 @@ export function ComposerActionsMenu({
   const [open, setOpen] = useState(false);
   const [contextView, setContextView] = useState<ComposerContextView>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [connectorsOpen, setConnectorsOpen] = useState(false);
+  const connectorRuntime = onUseConnector ? contextProps.runtime : undefined;
+  const startWithConnector = (title: string) => onUseConnector?.(title);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const context = useComposerContextActions(contextProps);
   usePopoverInitialFocus(open, ".composer-actions__panel");
@@ -205,7 +214,7 @@ export function ComposerActionsMenu({
               ),
             }}
             skills={skills}
-            connectors={contextProps.runtime ? { harnessId: contextProps.runtime } : undefined}
+            connectors={connectorRuntime ? { harnessId: connectorRuntime, onUse: startWithConnector, onFind: () => setConnectorsOpen(true) } : undefined}
             legacy={{
               dictation: improve.dictation,
               promptSnippets: improve.promptSnippets,
@@ -267,6 +276,12 @@ export function ComposerActionsMenu({
         anchorRef={triggerRef}
         context={context}
       />
+
+      {connectorsOpen && connectorRuntime ? (
+        <Suspense fallback={null}>
+          <ComposerConnectorDialog harnessId={connectorRuntime} runtimeLabel={context.runtimeName ?? connectorRuntime} onClose={() => setConnectorsOpen(false)} onUse={startWithConnector} />
+        </Suspense>
+      ) : null}
 
       {connectOpen && (
         <ConnectHostDialog

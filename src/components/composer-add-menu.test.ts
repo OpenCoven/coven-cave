@@ -84,8 +84,8 @@ assert.match(
 );
 assert.match(
   menu,
-  /label="Add a connector"[\s\S]*?openFamiliarConnectors\(\{ add: true \}\)[\s\S]*?label="Manage connectors"[\s\S]*?openFamiliarConnectors\(\)/,
-  "both connector actions open Familiar › Connectors",
+  /label="Find a connector…"[\s\S]*?connectors\.onFind\(\)[\s\S]*?label="Manage connectors"[\s\S]*?openFamiliarConnectors\(\)/,
+  "finding a connector stays over the chat; managing them opens Familiar › Connectors (#7312)",
 );
 assert.match(menu, /No skills installed yet\./, "skills flyout has an empty state");
 assert.match(menu, /Nothing connected yet\./, "connectors flyout has an empty state");
