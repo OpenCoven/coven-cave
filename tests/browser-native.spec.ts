@@ -513,3 +513,54 @@ test("a refused redirect says why, and a tab opened for it closes", async ({ pag
   await expect(address).toHaveValue("https://one.test/start");
   await expect(why).toBeVisible();
 });
+
+test("a screen reader hears what every Browser control does", async ({ page }) => {
+  const { native, address, showing, openTabs } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await openTabs();
+  const pane = page.locator(".browser-pane");
+
+  await expect(page.getByLabel("Browser controls")).toMatchAriaSnapshot(`
+    - button "Back" [disabled]
+    - textbox "Address bar"
+    - button "Reload"
+    - button "2 open tabs" [expanded]
+    - button "More Browser actions"
+  `);
+  await expect(page.getByRole("tablist", { name: "Open tabs" })).toMatchAriaSnapshot(`
+    - tablist "Open tabs":
+      - tab "Title of /start" [selected]
+      - tab "two.test"
+  `);
+  const unnamed = await pane.locator("button, input, [role=tab], [role=button]").evaluateAll((controls) => controls
+    .filter((control) => (control as HTMLElement).offsetParent !== null)
+    .filter((control) => !(control.getAttribute("aria-label") || control.textContent?.trim() || (control as HTMLInputElement).labels?.length))
+    .map((control) => control.outerHTML.slice(0, 120)));
+  expect(unnamed, "every control has a name").toEqual([]);
+
+  // Loading and failing are announced, not only drawn.
+  await page.keyboard.press("Escape");
+  await native.outcome("https://missing.test/", "not-found");
+  await address.fill("https://missing.test/");
+  await address.press("Enter");
+  await expect(page.getByRole("alert").filter({ hasText: "Couldn't find missing.test" })).toBeVisible();
+});
+
+test("the loading line stays still for people who ask for less motion", async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(showing("Title of /start")).toBeVisible();
+  await native.outcome("https://slow.test/", "never answers");
+  await address.fill("https://slow.test/");
+  await address.press("Enter");
+  const bar = page.locator(".browser-toolbar[data-loading]");
+  await expect(bar).toBeVisible();
+  const line = () => bar.evaluate((node) => getComputedStyle(node, "::after").animationName);
+  expect(await line()).toBe("browser-loading");
+
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  expect(await line()).toBe("none");
+  const moving = await page.locator(".browser-pane").evaluate((pane) => document.getAnimations()
+    .filter((animation) => pane.contains((animation.effect as KeyframeEffect | null)?.target ?? null) && animation.playState === "running").length);
+  expect(moving, "nothing in the Browser moves").toBe(0);
+});
