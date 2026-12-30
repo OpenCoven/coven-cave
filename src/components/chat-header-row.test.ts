@@ -104,7 +104,7 @@ assert.doesNotMatch(
 );
 assert.match(
   source,
-  /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live="polite"/,
+  /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live=/,
   "the live region is narrowed to the meta text span that actually changes",
 );
 // The session header carries NO context controls (cave-zfmqm) — neither the

@@ -426,8 +426,8 @@ const JOURNEYS: Record<JourneyName, { prepare?: (run: Run) => Promise<void>; run
       await send(run, "Now a long answer, please.");
       await expect(chatMain(page).locator(".cave-bubble-assistant").last().getByText("word5", { exact: false })).toBeVisible({ timeout: 30_000 });
       const stopped = await run.mark("stop-to-idle");
-      await run.step(() => chatMain(page).getByRole("button", { name: "Cancel response", exact: true }).click());
-      await expect(chatMain(page).getByRole("button", { name: "Cancel response", exact: true })).toBeHidden({ timeout: 30_000 });
+      await run.step(() => chatMain(page).getByRole("button", { name: "Stop response", exact: true }).click());
+      await expect(chatMain(page).getByRole("button", { name: "Stop response", exact: true })).toBeHidden({ timeout: 30_000 });
       await stopped();
       await expect(composer(page)).toBeEditable();
     },

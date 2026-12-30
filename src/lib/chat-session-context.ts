@@ -68,6 +68,12 @@ export function formatContextDuration(ms?: number): string | null {
   return `${hours}h ${String(mins % 60).padStart(2, "0")}m`;
 }
 
+/** How long a finished reply took. Its row and the header share these words, so
+ *  it reads the same in both. A reply that took any time never says "0s". */
+export function formatReplyDuration(ms?: number): string | null {
+  return formatContextDuration(ms ? Math.max(1_000, ms) : ms);
+}
+
 function positiveMs(value: number | undefined): number {
   return value != null && Number.isFinite(value) && value > 0 ? value : 0;
 }

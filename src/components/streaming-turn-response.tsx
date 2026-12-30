@@ -9,6 +9,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "re
 import { Button } from "@/components/ui/button";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import type { TurnResultState } from "@/lib/chat-result-markers";
+import { formatContextDuration, formatReplyDuration } from "@/lib/chat-session-context";
 import { responseRunDetails, type RunDetails } from "@/lib/chat-run-details";
 import { Icon, type IconName } from "@/lib/icon";
 import type { StreamingTurnViewModel } from "@/lib/streaming-turn-view-model";
@@ -130,19 +131,6 @@ function TurnRunDisclosure({
   );
 }
 
-function formatDuration(durationMs?: number, roundNonzeroUp = false): string | null {
-  if (durationMs === undefined || !Number.isFinite(durationMs)) return null;
-  const totalSeconds = Math.max(
-    0,
-    roundNonzeroUp && durationMs > 0
-      ? Math.ceil(durationMs / 1_000)
-      : Math.floor(durationMs / 1_000),
-  );
-  const minutes = Math.floor(totalSeconds / 60);
-  const seconds = totalSeconds % 60;
-  return `${minutes}:${String(seconds).padStart(2, "0")}`;
-}
-
 function transientPreambleFrom(text: string): string | null {
   const candidate = text.trim();
   if (!candidate || candidate.length > 120 || candidate.includes("\n")) return null;
@@ -214,10 +202,10 @@ export function StreamingTurnResponse({
   const elapsedMs = live && Number.isFinite(startedAtMs)
     ? Math.max(0, now - startedAtMs)
     : durationMs;
-  const elapsedLabel = formatDuration(elapsedMs, !live);
+  const elapsedLabel = live ? formatContextDuration(elapsedMs) : formatReplyDuration(elapsedMs);
   const statusLabel =
     model.status === "working"
-      ? "Using tools"
+      ? hasToolActivity ? "Using tools" : "Thinking"
       : model.status === "answering"
         ? "Responding"
         : model.status === "complete"

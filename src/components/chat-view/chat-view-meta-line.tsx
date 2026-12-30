@@ -18,7 +18,6 @@ import {
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { SETTLE_MIN_RUN_MS, shouldFlare } from "@/lib/flare-cooldown";
 import { chatSessionStateFromLifecycle } from "@/lib/chat-session-status";
-import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon } from "@/lib/icon";
 import { Button } from "@/components/ui/button";
 import { EmptyState } from "@/components/ui/empty-state";
@@ -228,20 +227,6 @@ export function MetaLineStartDaemon() {
   );
 }
 
-export function MetaLineElapsed({ since }: { since: string }) {
-  const start = new Date(since).getTime();
-  const [elapsed, setElapsed] = useState(() => Math.max(0, Math.floor((Date.now() - start) / 1000)));
-  useEffect(() => {
-    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
-  }, [start]);
-  useVisibleInterval(() => {
-    setElapsed(Math.max(0, Math.floor((Date.now() - start) / 1000)));
-  }, 1000, true);
-  return (
-    <span aria-hidden="true" className="cave-chat-meta-line__elapsed">{` · ${elapsed}s`}</span>
-  );
-}
-
 export function ComposerContextMeter({ usage, model }: { usage?: TurnUsage; model?: string }) {
   const meter = computeContextMeter(usage, model);
   if (!meter) return null;
@@ -267,7 +252,6 @@ export function MetaLine({
   linkedContext,
   busy,
   lifecycle,
-  pendingSince,
   error,
   daemonRunning,
   durationMs,
@@ -290,8 +274,6 @@ export function MetaLine({
   linkedContext: ChatLinkedContext | null;
   busy: boolean;
   lifecycle: ChatTurnLifecycle | null;
-  /** createdAt of the in-flight assistant turn — start of the elapsed ticker. */
-  pendingSince?: string | null;
   error: boolean;
   daemonRunning: boolean | undefined;
   durationMs: number | undefined;
@@ -358,6 +340,8 @@ export function MetaLine({
       </div>
     );
   }
+  // The transcript is aria-busy while a reply is written, so a screen reader may
+  // skip the reply's own status. This one sits outside it and says it started.
   return (
     <div className={`cave-chat-meta-line cave-chat-meta-line--${state}${settleFlare ? " cave-chat-meta-line--reward" : ""}`} data-lifecycle={state}>
       <span className="cave-chat-header-avatar" aria-hidden="true">
@@ -421,8 +405,6 @@ export function MetaLine({
             ))}
             {state === "complete" ? <UsagePlanChip usagePlan={usagePlan} /> : null}
           </span>
-          {state === "streaming" && pendingSince ? <MetaLineElapsed since={pendingSince} /> : null}
-          {state === "streaming" ? " · esc to cancel" : null}
         </span>
         {state === "offline" ? <MetaLineStartDaemon /> : null}
         {children}

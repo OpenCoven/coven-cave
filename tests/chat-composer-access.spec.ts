@@ -382,7 +382,7 @@ test("a stop phrase cancels a streaming response while an attachment is still re
   const draft = chat.locator(".cave-composer-input");
   await draft.fill("Start the response.");
   await chat.getByRole("button", { name: "Send message", exact: true }).click();
-  await expect(chat.getByRole("button", { name: "Cancel response", exact: true })).toBeVisible();
+  await expect(chat.getByRole("button", { name: "Stop response", exact: true })).toBeVisible();
   await chat.locator('input[type="file"]').setInputFiles({ name: "slow.txt", mimeType: "text/plain", buffer: Buffer.from("Slow evidence") });
   await expect(chat.getByRole("status").filter({ hasText: "Reading attachments…" })).toBeVisible();
   await draft.fill("stop");
@@ -419,7 +419,7 @@ test("queued follow-ups can be removed and reordered before automatic delivery",
   await draft.fill("Start the first response.");
   await send.click();
   await expect.poll(() => sends.length).toBe(1);
-  const stop = chat.getByRole("button", { name: "Cancel response", exact: true });
+  const stop = chat.getByRole("button", { name: "Stop response", exact: true });
   await expect(stop).toHaveAttribute("data-variant", "destructive");
   await expect(stop).toHaveAttribute("aria-keyshortcuts", "Escape");
   for (const prompt of ["Follow-up A", "Follow-up B", "Discard this follow-up"]) {

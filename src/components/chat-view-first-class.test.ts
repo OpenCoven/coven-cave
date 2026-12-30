@@ -100,7 +100,7 @@ assert.match(
 
 assert.match(
   source,
-  /aria-label="Cancel response"\s+aria-keyshortcuts="Escape"\s*>\s*esc · stop/,
+  /aria-label="Stop response"\s+aria-keyshortcuts="Escape"\s*>\s*Stop/,
   "Stop exposes its accessible name and keyboard shortcut",
 );
 

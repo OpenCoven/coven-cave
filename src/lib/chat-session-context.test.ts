@@ -9,6 +9,7 @@ import {
   chatContextStats,
   chatRunTotals,
   formatContextDuration,
+  formatReplyDuration,
 } from "./chat-session-context.ts";
 
 test("detail cards count every call and elapsed time", () => {
@@ -105,4 +106,8 @@ test("duration reads in the row's compact grammar", () => {
   assert.equal(formatContextDuration(38_000), "38s");
   assert.equal(formatContextDuration(252_000), "4m 12s");
   assert.equal(formatContextDuration(3_780_000), "1h 03m");
+  // A reply that took any time never says "0s".
+  assert.equal(formatReplyDuration(200), "1s");
+  assert.equal(formatReplyDuration(65_000), "1m 05s");
+  assert.equal(formatReplyDuration(0), null);
 });

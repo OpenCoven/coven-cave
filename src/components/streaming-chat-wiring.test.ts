@@ -68,21 +68,7 @@ assert.match(
   /const streamingFlowOps = pending \? sliceFlowOpsBlocks\(presentedProjection\.visible\) : null;/,
   "flow-ops blocks are sliced from the same buffered projection",
 );
-assert.match(
-  main,
-  /cancelSend\?: \(\) => void/,
-  "the latest transcript handlers expose the existing stop path",
-);
-assert.match(
-  main,
-  /transcriptHandlersRef\.current\.cancelSend = cancelSend/,
-  "the latest handler ref is refreshed with cancelSend",
-);
-assert.match(
-  main,
-  /onStop=\{pending \? \(\) => handlersRef\.current\.cancelSend\?\.\(\) : undefined\}/,
-  "live Main Chat routes Stop through the latest cancelSend handler",
-);
+assert.doesNotMatch(main, /onStop=\{pending/, "the message box has the one Stop button, so a running reply adds no second one (#7312)");
 assert.match(
   main,
   /abortRef\.current\?\.abort\(\);\s*announce\("Response stopped\.", "polite"\);/,

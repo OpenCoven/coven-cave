@@ -965,12 +965,6 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   display: inline;
 }
 
-/* CHAT-D3-06: ticking elapsed inside the streaming meta line. Tabular digits
-   keep the line from jittering as the counter advances each second. */
-.cave-chat-meta-line__elapsed {
-  font-variant-numeric: tabular-nums;
-}
-
 /* The runtime renders as a working directory: a folder glyph + the cwd
    (home-relative, left-truncated in JS so the repo name survives). The glyph
    sits flush with its baseline so the segment reads as one token. */
