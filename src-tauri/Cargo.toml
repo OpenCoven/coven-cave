@@ -129,6 +129,10 @@ keyring = { version = "3", default-features = false, features = ["apple-native"]
 gtk = "0.18"
 keyring = { version = "3", default-features = false, features = ["linux-native"] }
 
+# The mock runtime, for tests that need real window and web view lookups.
+[dev-dependencies]
+tauri = { version = "2.12.5", features = ["test"] }
+
 # Unix lifecycle tests hard-kill exact owned process groups. Keep libc
 # test-only on Linux while reusing the macOS runtime dependency above.
 [target.'cfg(unix)'.dev-dependencies]

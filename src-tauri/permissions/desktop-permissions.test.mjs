@@ -389,10 +389,30 @@ test("secondary main-window authority is granted only to exact native-registered
   }
 });
 
+test("a main window is never looked up in a way an open Browser tab breaks", () => {
+  // Tauri's `get_webview_window` and `webview_windows` skip a window that holds
+  // a second view, so only the single-view auxiliary windows may use them (#7313).
+  const sources = new URL("../src/", import.meta.url);
+  const unsafe = readdirSync(sources)
+    .filter((name) => name.endsWith(".rs"))
+    .flatMap((name) => readFileSync(new URL(name, sources), "utf8")
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("//"))
+      .filter((line) => /\.(get_webview_window|webview_windows)\(/.test(line))
+      .map((line) => `${name}: ${line.trim()}`));
+  assert.deepEqual(unsafe.sort(), [
+    // Runs once, while the window is being built and before it can hold a page.
+    'main_window.rs: let window = app.get_webview_window(label).ok_or("main window is missing")?;',
+    "sidecar_startup.rs: let Some(window) = app.get_webview_window(label) else {",
+    "window_geometry.rs: if let Some(window) = app.get_webview_window(CHAT_WINDOW_LABEL) {",
+    "window_geometry.rs: if let Some(window) = app.get_webview_window(QUICK_CHAT_WINDOW_LABEL) {",
+  ]);
+});
+
 test("Windows sidecar startup status reaches every managed main window", () => {
   assert.match(
     sidecarStartupRust,
-    /publish_sidecar_startup_status[\s\S]{0,700}main_webview_windows\(app\)[\s\S]{0,500}window\.emit\(SIDECAR_STARTUP_EVENT, status\.clone\(\)\)/,
+    /publish_sidecar_startup_status[\s\S]{0,700}main_webviews\(app\)[\s\S]{0,500}webview\.emit\(SIDECAR_STARTUP_EVENT, status\.clone\(\)\)/,
     "startup and retry progress must be published to every registered managed-main window",
   );
   assert.doesNotMatch(

@@ -142,7 +142,7 @@ async fn open_chat_window(
 /// and brings them back the moment the panel (or its hover-peek) opens.
 #[cfg(desktop)]
 #[tauri::command]
-fn set_traffic_lights_visible(window: tauri::WebviewWindow, visible: bool) {
+fn set_traffic_lights_visible(window: tauri::Window, visible: bool) {
     #[cfg(target_os = "macos")]
     {
         let win = window.clone();
@@ -815,14 +815,14 @@ pub fn run() {
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open_inbox" => {
                         focus_main_window(app);
-                        if let Some(window) = preferred_main_window(app) {
-                            let _ = window.emit("tray:open-inbox", ());
+                        if let Some(webview) = preferred_main_webview(app) {
+                            let _ = webview.emit("tray:open-inbox", ());
                         }
                     }
                     "new_reminder" => {
                         focus_main_window(app);
-                        if let Some(window) = preferred_main_window(app) {
-                            let _ = window.emit("tray:new-reminder", ());
+                        if let Some(webview) = preferred_main_webview(app) {
+                            let _ = webview.emit("tray:new-reminder", ());
                         }
                     }
                     "quick_chat" => show_quick_chat_from_main(app),
@@ -949,7 +949,7 @@ pub fn run() {
                 // another main window is still open must leave the sidecar and
                 // supervisor running for the windows that remain; the final
                 // close stops them and hands off to the background daemon.
-                if main_webview_windows(window.app_handle()).is_empty() {
+                if main_webviews(window.app_handle()).is_empty() {
                     // Before the stop, never after: the supervisor polls every
                     // couple of seconds, and a flag set afterwards races it
                     // into respawning the sidecar we are deliberately killing.

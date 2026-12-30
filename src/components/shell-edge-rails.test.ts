@@ -399,7 +399,7 @@ assert.match(
 );
 assert.match(
   tauriSetup,
-  /fn set_traffic_lights_visible\(window: tauri::WebviewWindow, visible: bool\)/,
+  /fn set_traffic_lights_visible\(window: tauri::Window, visible: bool\)/,
   "the desktop runtime exposes the native traffic-light visibility command",
 );
 assert.match(

@@ -2,7 +2,7 @@ use std::collections::{BTreeMap, BTreeSet};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
 
-use tauri::{AppHandle, Manager, WebviewWindow};
+use tauri::{AppHandle, Manager, Runtime, Webview};
 
 pub(super) const PRIMARY_MAIN_WINDOW_LABEL: &str = "main";
 const SECONDARY_MAIN_WINDOW_PREFIX: &str = "main-";
@@ -216,43 +216,91 @@ pub(super) fn registered_main_window_generation(app: &AppHandle, label: &str) ->
     app.state::<MainWindowRegistry>().generation(label)
 }
 
-pub(super) fn main_webview_windows(app: &AppHandle) -> Vec<WebviewWindow> {
+/// Cave's own view in every live main window, in label order.
+///
+/// Do not look these up with `get_webview_window` or `webview_windows`. Tauri
+/// calls a window a "webview window" only while it holds a single view, so both
+/// stop finding a main window as soon as a Browser tab opens inside it (#7313).
+pub(super) fn main_webviews<R: Runtime>(app: &AppHandle<R>) -> Vec<Webview<R>> {
     let registry = app.state::<MainWindowRegistry>();
-    let mut windows = app
-        .webview_windows()
+    let mut webviews = app
+        .webviews()
         .into_values()
-        .filter(|window| registry.is_registered(window.label()))
+        .filter(|webview| registry.is_registered(webview.label()))
         .collect::<Vec<_>>();
-    windows.sort_by(|left, right| left.label().cmp(right.label()));
-    windows
+    webviews.sort_by(|left, right| left.label().cmp(right.label()));
+    webviews
 }
 
-pub(super) fn preferred_main_window(app: &AppHandle) -> Option<WebviewWindow> {
-    let windows = main_webview_windows(app);
-    if let Some(window) = windows
+pub(super) fn preferred_main_webview<R: Runtime>(app: &AppHandle<R>) -> Option<Webview<R>> {
+    let webviews = main_webviews(app);
+    if let Some(webview) = webviews
         .iter()
-        .find(|window| window.is_focused().unwrap_or(false))
+        .find(|webview| webview.window().is_focused().unwrap_or(false))
     {
         app.state::<MainWindowRegistry>()
-            .note_focused(window.label());
-        return Some(window.clone());
+            .note_focused(webview.label());
+        return Some(webview.clone());
     }
 
-    let live_labels = windows
+    let live_labels = webviews
         .iter()
-        .map(|window| window.label().to_string())
+        .map(|webview| webview.label().to_string())
         .collect::<BTreeSet<_>>();
     let preferred = app
         .state::<MainWindowRegistry>()
         .preferred_label(&live_labels)?;
-    windows
+    webviews
         .into_iter()
-        .find(|window| window.label() == preferred)
+        .find(|webview| webview.label() == preferred)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    use tauri::test::{mock_builder, mock_context, noop_assets, MockRuntime};
+    use tauri::{
+        webview::WebviewBuilder, LogicalPosition, LogicalSize, WebviewUrl,
+        WebviewWindowBuilder,
+    };
+
+    /// A main window as Cave creates it, with one Browser tab open inside it.
+    fn app_with_browser_tab_open() -> tauri::App<MockRuntime> {
+        let app = mock_builder()
+            .manage(MainWindowRegistry::default())
+            .build(mock_context(noop_assets()))
+            .expect("mock app");
+        WebviewWindowBuilder::new(&app, "main", WebviewUrl::default())
+            .build()
+            .expect("main window");
+        app.state::<MainWindowRegistry>()
+            .register("main")
+            .expect("register primary");
+        app.get_window("main")
+            .expect("main window")
+            .add_child(
+                WebviewBuilder::new("cave-browser-window-main--main-tab-1", WebviewUrl::default()),
+                LogicalPosition::new(0.0, 0.0),
+                LogicalSize::new(100.0, 100.0),
+            )
+            .expect("browser tab");
+        app
+    }
+
+    #[test]
+    fn an_open_browser_tab_does_not_hide_its_main_window() {
+        let app = app_with_browser_tab_open();
+        let labels = main_webviews(app.handle())
+            .iter()
+            .map(|webview| webview.label().to_string())
+            .collect::<Vec<_>>();
+        assert_eq!(labels, ["main"], "Cave's own view is found, and the page is not");
+        assert_eq!(
+            preferred_main_webview(app.handle()).map(|webview| webview.label().to_string()),
+            Some("main".to_string()),
+            "the tray and recovery still have a window to use"
+        );
+    }
 
     #[test]
     fn main_window_labels_are_narrow_and_explicit() {

@@ -742,7 +742,7 @@ pub(super) fn schedule_browser_reconcile(
                     let error = error.to_string();
                     log::warn!("browser lifecycle reconciliation failed for {label}: {error}");
                     if let Ok(owner) = browser_owner(&state, &label) {
-                        if let Some(target) = app.get_webview_window(&owner.window_label) {
+                        if let Some(target) = app.get_window(&owner.window_label) {
                             let _ = target.emit(
                                 "browser:lifecycle-error",
                                 BrowserLifecycleErrorEvent {
