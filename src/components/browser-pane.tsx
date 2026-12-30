@@ -135,7 +135,6 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [tabs, setTabs] = useState<BrowserTab[]>(() => loadPinnedTabs().map((tab) => (
     tab.kind === "home" ? tab : { ...tab, url: liveBrowserTabUrl(`${NATIVE_BROWSER_LABEL_PREFIX}${label}-tab-${tab.id}`) ?? tab.url }
   )));
-  useEffect(() => savePinnedTabs(tabs), [tabs]);
   const [storedActiveTabId, setStoredActiveTabId, preferencesHydrated] = useSurfacePreference(surfacePreferenceSpecs.browser.activeTabId);
   const [storedAddress, setStoredAddress] = useSurfacePreference(surfacePreferenceSpecs.browser.address);
   const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? HOME_TAB.id);
@@ -144,6 +143,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [notice, setNotice] = useState<string | null>(null);
   const [addressBar, setAddressBar] = useState<string>(HOME_URL);
   const transientNavigationUrlRef = useRef<string | null>(null);
+  // Save every move, except a link opened for one visit: that tab is saved
+  // as it was before it.
+  const savedTabsRef = useRef(tabs);
+  useEffect(() => {
+    savedTabsRef.current = tabs.map((tab) => tab.url !== transientNavigationUrlRef.current ? tab
+      : savedTabsRef.current.find((saved) => saved.id === tab.id) ?? tab);
+    savePinnedTabs(savedTabsRef.current);
+  }, [tabs]);
   const selectActiveTab = useCallback((id: string) => {
     setActiveTabId(id);
     setStoredActiveTabId(id);
