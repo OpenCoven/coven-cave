@@ -108,3 +108,30 @@ test("a refused move keeps the page and its address", async ({ page }) => {
   await expect(page.getByRole("status").filter({ hasText: "That link opens an app or a file" })).toBeVisible();
   await expect(address).toHaveValue("https://one.test/start");
 });
+
+test("the address follows a page you went back to", async ({ page }) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/next" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  await tab("two.test").click();
+  await expect(address).toHaveValue("https://two.test/next");
+  await expect(tab("Title of /next")).toBeVisible();
+  await page.getByRole("button", { name: "Go back", exact: true }).click();
+  await expect(address).toHaveValue("https://one.test/start");
+  await native.pageMoved(`${TAB}one`, "https://one.test/article");
+  await expect(address).toHaveValue("https://one.test/article");
+});
+
+test("a link opened for one visit stays unsaved through a redirect and a tab switch", async ({ page }) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/next" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("cave.browser.pinnedTabs.v1") ?? "[]").map((entry: { url: string }) => entry.url));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:open-url-in-browser", { detail: { url: "https://visit.test/once" } })));
+  await expect(tab("Title of /once")).toBeVisible();
+  const { sequence } = (await native.calls("browser_navigate")).at(-1)!.args;
+  for (const phase of ["started", "finished"]) await native.emit("browser:page-load", { label: `${TAB}one`, url: "https://www.visit.test/once", phase, sequence });
+  await expect(address).toHaveValue("https://www.visit.test/once");
+  await tab("two.test").click();
+  await expect(address).toHaveValue("https://two.test/next");
+  await expect(tab("Title of /next")).toBeVisible();
+  expect(await saved()).toEqual(["https://one.test/start", "https://two.test/next"]);
+});

@@ -37,6 +37,8 @@ pub(super) struct BrowserEventTracker {
     active_sequence: u64,
     active_url: Option<String>,
     active_completed: bool,
+    /// The page on screen. While another one loads, that is still the old one.
+    shown_url: Option<String>,
     pub(super) sequence_by_url: HashMap<String, u64>,
 }
 
@@ -150,6 +152,7 @@ impl BrowserEventTracker {
     /// it, the page moved itself, for example with a script. That is a new
     /// generation, so the address follows it instead of showing the old one.
     fn start_page(&mut self, url: &Url) -> u64 {
+        self.shown_url = Some(Self::normalized_url(url.as_str()));
         let known = self.observe_navigation(url);
         if self.pending.is_some() || (known != 0 && known == self.active_sequence) {
             return known;
@@ -158,9 +161,22 @@ impl BrowserEventTracker {
         self.activate(sequence, Self::normalized_url(url.as_str()))
     }
 
+    /// While a page loads, the web view already names it although the old one is
+    /// still on screen and running. The old one must not speak for it, or it
+    /// could show itself under another site's address.
+    fn is_from_page_on_screen(&self, url: &Url) -> bool {
+        self.shown_url
+            .as_deref()
+            .and_then(|shown| Url::parse(shown).ok())
+            .is_some_and(|shown| shown.origin() == url.origin())
+    }
+
     /// A live page reported its title or a move within itself. The address is
     /// read from the web view, so it is always the one on screen.
     pub(super) fn sequence_for_report(&mut self, url: &Url) -> u64 {
+        if !self.is_from_page_on_screen(url) {
+            return 0;
+        }
         let normalized = Self::normalized_url(url.as_str());
         let same_site = self
             .active_url
@@ -169,7 +185,8 @@ impl BrowserEventTracker {
             .is_some_and(|active| active.origin() == url.origin());
         if self.pending.is_none() && same_site {
             self.remember_sequence(normalized.clone(), self.active_sequence);
-            self.active_url = Some(normalized);
+            self.active_url = Some(normalized.clone());
+            self.shown_url = Some(normalized);
             return self.active_sequence;
         }
         self.sequence_by_url.get(&normalized).copied().unwrap_or(0)
@@ -179,7 +196,8 @@ impl BrowserEventTracker {
     /// page, so only the page on screen counts.
     pub(super) fn sequence_for_title(&self, url: &Url) -> Option<u64> {
         let on_screen = self.active_url.as_deref() == Some(&Self::normalized_url(url.as_str()));
-        (on_screen && self.pending.is_none()).then_some(self.active_sequence)
+        (on_screen && self.pending.is_none() && self.is_from_page_on_screen(url))
+            .then_some(self.active_sequence)
     }
 
     /// Cave's request was refused, so the page that was there stays current.

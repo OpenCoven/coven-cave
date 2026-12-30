@@ -419,6 +419,27 @@ fn a_page_that_moves_itself_becomes_the_current_page() {
 }
 
 #[test]
+fn a_page_cannot_speak_for_a_site_that_has_not_arrived() {
+    let mut tracker = BrowserEventTracker::default();
+    let here = Url::parse("https://hostile.example/").expect("page URL");
+    let bank = Url::parse("https://bank.example/").expect("other site URL");
+    tracker.expect_navigation(10, here.as_str());
+    assert_eq!(tracker.sequence_for_event(&here, true, true), 10);
+
+    // The page announces a move to another site and starts it. Until that site
+    // answers, the web view names it while this page is still on screen.
+    tracker.begin_user_navigation(&bank, false);
+    assert_eq!(tracker.observe_navigation(&bank), 11);
+    assert_eq!(tracker.sequence_for_title(&bank), None);
+    assert_eq!(tracker.sequence_for_report(&bank), 0);
+
+    // Once it is on screen it speaks for itself.
+    assert_eq!(tracker.sequence_for_event(&bank, true, false), 11);
+    assert_eq!(tracker.sequence_for_title(&bank), Some(11));
+    assert_eq!(tracker.sequence_for_report(&bank), 11);
+}
+
+#[test]
 fn a_page_cannot_speak_over_a_load_cave_asked_for() {
     let mut tracker = BrowserEventTracker::default();
     let old = Url::parse("https://example.com/old").expect("old URL");
