@@ -241,8 +241,8 @@
    horizontal-only, and the header pins while the wrapper scrolls. */
 .cave-md .cave-table-scroll {
   border: 1px solid var(--border-hairline);
-  border-radius: 10px;
-  background: color-mix(in oklch, var(--bg-panel) 40%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
 }
 .cave-md table {
   width: 100%;
