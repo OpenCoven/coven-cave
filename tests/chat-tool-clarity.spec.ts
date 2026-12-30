@@ -197,8 +197,11 @@ test("a connected tool's reply reads as its sentence, on the closed row and firs
   const result = card.getByRole("region", { name: "Result" });
   await expect(result.getByText("Completion summary received.", { exact: true })).toBeVisible();
   const request = card.getByRole("region", { name: "Request" });
-  expect((await result.boundingBox())!.y).toBeLessThan((await request.boundingBox())!.y);
   await expect(request.getByRole("button", { name: "https://example.com/a" })).toBeVisible();
+  // Both are measured in one step: an opened card scrolls the chat a frame later.
+  const [resultTop, requestTop] = await card.evaluate((node) =>
+    ["Result", "Request"].map((name) => node.querySelector(`section[aria-label="${name}"]`)!.getBoundingClientRect().top));
+  expect(resultTop).toBeLessThan(requestTop!);
   await expect(card.locator(".cave-code-wrap")).toHaveCount(0);
   await expect(card.getByText("withheld", { exact: false })).toHaveCount(0);
   await card.getByRole("button", { name: "Raw", exact: true }).click();

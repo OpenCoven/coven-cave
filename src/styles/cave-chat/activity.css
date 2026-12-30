@@ -174,8 +174,8 @@
    when, stays with the disclosure (#5765). */
 .streaming-turn-activity {
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-panel) 26%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
 }
 .streaming-turn-activity > .ui-disclosure__header > .ui-disclosure__trigger,
 .streaming-turn-activity .cave-work-line > .ui-disclosure__header > .ui-disclosure__trigger {
@@ -424,8 +424,8 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 }
 
 /* A call's outcome. Live states and failures carry a tint; a finished,
-   successful call is static metadata and reads as muted text (§8: a badge
-   means live state). The label is always a word, never only a colour. */
+   successful call is a muted tick (§8: a badge means live state), and its
+   word stays for screen readers. Every other state shows its word. */
 .cave-tool-status {
   display: inline-flex;
   align-items: center;
@@ -533,14 +533,26 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
   --tool-accent: var(--text-muted);
   min-width: 0;
   border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-control);
-  background: color-mix(in oklch, var(--bg-raised) 46%, transparent);
+  border-radius: var(--radius-card);
+  background: var(--bg-raised);
   padding: var(--space-1) var(--space-2);
   transition: background var(--duration-fast) var(--ease-standard);
 }
 
 .cave-tool-block[data-expanded="true"] {
   padding-bottom: var(--space-2);
+}
+
+/* Calls made one after another share one surface, a hairline between each. */
+[data-joins-above] > .cave-tool-block {
+  border-start-start-radius: 0;
+  border-start-end-radius: 0;
+}
+
+[data-joins-below] > .cave-tool-block {
+  border-block-end-width: 0;
+  border-end-start-radius: 0;
+  border-end-end-radius: 0;
 }
 
 .cave-work-line .cave-tool-block {
