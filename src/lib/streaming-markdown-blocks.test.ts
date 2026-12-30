@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { partitionStreamingMarkdown, type StreamingContentBlock } from "./streaming-markdown-blocks.ts";
+import { joinNumberedLists, partitionStreamingMarkdown, type StreamingContentBlock } from "./streaming-markdown-blocks.ts";
 
 function flattenPairs(blocks: StreamingContentBlock[]): Array<[string, string]> {
   const pairs: Array<[string, string]> = [];
@@ -862,4 +862,27 @@ test("table parsing honors escaped terminal pipe parity", () => {
     source: "After",
     renderMode: "markdown",
   });
+});
+
+test("numbered steps that only blank lines separate are one list, as in the finished reply", () => {
+  const source = "1. Open.\n\n2. Read.\n\n\n3. Clo";
+  const { committedBlocks, activeBlock } = partitionStreamingMarkdown(source, { turnId: "t", settled: false });
+  const [list, ...rest] = joinNumberedLists([...committedBlocks, activeBlock!]);
+  assert.equal(rest.length, 0);
+  assert.equal(list.kind, "list");
+  if (list.kind !== "list") return;
+  assert.equal(list.id, "t:0-list", "the list keeps its id as steps arrive");
+  assert.deepEqual(list.committedItems.map((item) => item.source), ["1. Open.\n", "2. Read.\n"]);
+  assert.equal(list.activeItem?.source, "3. Clo");
+  assert.equal(list.source, source);
+  assert.equal(new Set([...list.committedItems, list.activeItem!].map((item) => item.id)).size, 3);
+});
+
+test("text, code or bullets between numbered steps keep the lists apart", () => {
+  for (const middle of ["Then:\n\n", "```js\nx\n```\n\n", "- a\n\n"]) {
+    const source = `1. Open.\n\n${middle}2. Read.\n\n`;
+    const joined = joinNumberedLists(partitionStreamingMarkdown(source, { turnId: "t", settled: false }).committedBlocks);
+    assert.equal(joined.filter((block) => block.kind === "list" && block.ordered).length, 2, middle);
+    assert.equal(joined.map((block) => block.source).join(""), source);
+  }
 });
