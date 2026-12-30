@@ -17,6 +17,12 @@ function redactSignedUrls(text: string): string {
   });
 }
 
+/** JSON without what re-serializing it may respell: spacing, numbers,
+ * slashes and escaped or non-ASCII characters. A redaction label or a dropped key still differs. */
+function jsonShape(text: string): string {
+  return text.replace(/\\u[\da-f]{4}|\\?\/|[^\x21-\x7e]|[\de.+-]/gi, "");
+}
+
 /** One complete display unit selected by an adapter's native schema. This
  * policy is server-owned; fields within the payload cannot opt into disclosure.
  * Unknown classifications and incomplete units default to metadata only.
@@ -40,9 +46,11 @@ export function projectDisplayText(value: unknown, policy?: { classification: Di
       .replace(/\b[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}\b/gi, "[redacted email]")
       .replace(/\b\d{3}-\d{2}-\d{4}\b/g, "[redacted identifier]")
       .replace(/(?:\+\d{1,3}[ .-]?)?(?:\(\d{3}\)|\b\d{3})[ .-]\d{3}[ .-]\d{4}\b/g, "[redacted phone]");
-    // Keep formatting for ordinary tool JSON. Inspection uses the normalized
-    // form too, so escaped JSON cannot conceal an email or signed URL.
-    return signedUrls !== value || opaque || filtered !== redacted || containsSecretText(value) ? filtered : value;
+    // Keep formatting for ordinary tool JSON, but only when nothing else
+    // changed. The redactor replaces what it cannot inspect and drops repeated
+    // keys, so returning the original then would show what it hid.
+    return signedUrls !== value || opaque || filtered !== redacted || jsonShape(value) !== jsonShape(redacted) || containsSecretText(value)
+      ? filtered : value;
   } catch { return undefined; }
 }
 

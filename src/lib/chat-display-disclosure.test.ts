@@ -40,6 +40,24 @@ assert.equal(projectDisplayText("safe.ts", { classification: "tool-output", comp
 assert.doesNotMatch(projectDisplayText('Read /file?sig=RELATIVE_SIGNED_SENTINEL', { classification: "tool-output", complete: true })!, /RELATIVE_SIGNED/);
 assert.doesNotMatch(projectDisplayText(JSON.stringify({ text: "Safe", _meta: "PRIVATE_META_SENTINEL", signature: "SIGNATURE_SENTINEL", encrypted_content: "OPAQUE_SENTINEL" }), { classification: "tool-output", complete: true })!, /PRIVATE_META|SIGNATURE_SENTINEL|OPAQUE_SENTINEL/);
 assert.doesNotMatch(projectDisplayText('{"email":"person\\u0040example.com"}', { classification: "tool-input", complete: true })!, /person|example.com/);
+// The redactor's answer stands: the original never comes back because its
+// spacing looked worth keeping (#6064).
+const wholeOutput = { classification: "tool-output" as const, complete: true };
+const opaqueLeaf = "OPAQUE_LEAF_SENTINEL";
+for (const depth of [1, 64, 65, 1024]) {
+  for (const key of ["_meta", "signature", "encrypted_content"]) {
+    const raw = '{"nested":'.repeat(depth) + JSON.stringify({ [key]: opaqueLeaf }) + "}".repeat(depth);
+    assert.ok(!projectDisplayText(raw, wholeOutput)?.includes(opaqueLeaf), `${key} at depth ${depth} stays hidden`);
+  }
+}
+assert.ok(!projectDisplayText(JSON.stringify([...Array.from({ length: 4100 }, () => "safe"), { _meta: opaqueLeaf }]), wholeOutput)?.includes(opaqueLeaf),
+  "a list too long to inspect stays hidden");
+assert.ok(!projectDisplayText('{"note":"password=REPEATED_KEY_SENTINEL","note":"safe"}', wholeOutput)?.includes("REPEATED_KEY_SENTINEL"),
+  "a value that a repeated key replaced stays hidden");
+// Ordinary JSON keeps its own spacing, number spelling and escapes.
+for (const ordinary of ['{\n  "path": "safe.ts",\n  "size": 1.0\n}', '{"id": 12345678901234567890, "name": "caf\\u00e9"}', '{"id": 12345678901234567890, "url": "a\\/b"}', "[1e3, -2.50]"]) {
+  assert.equal(projectDisplayText(ordinary, wholeOutput), ordinary);
+}
 assert.notEqual(projectDisplayId(projectDisplayId(privateId)), projectDisplayId(privateId), "native callers cannot collide with the reserved hash namespace");
 assert.notEqual(projectDisplayId("token=first"), projectDisplayId("token=second"), "redaction cannot merge different native calls");
 const parallel = new ToolCallTracker();
