@@ -59,6 +59,7 @@ export async function installNativeBrowser(page: Page) {
             const label = `cave-browser-${String(args.label)}`;
             const [url, sequence] = [String(args.url), Number(args.sequence)];
             const outcome = outcomes.get(url) ?? "opens";
+            sequences.set(label, sequence); // A failed request counts too.
             if (outcome === "opens") setTimeout(() => load(label, url, sequence), 20);
             else if (outcome !== "never answers") setTimeout(() => emit("browser:failed", { label, url, reason: outcome, sequence }), 20);
           }

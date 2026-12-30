@@ -29,7 +29,10 @@ import {
   type BrowserNavigationRequest,
   type ExpectedBrowserNavigation,
 } from "@/lib/browser-navigation-queue";
-import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabTitle, liveBrowserTabUrl, setLiveBrowserTabTitle, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
+import {
+  browserTabVisit, closeAfterDownload, endBrowserTabVisit, followLiveBrowserTabs, forgetLiveBrowserTab,
+  liveBrowserTabTitle, liveBrowserTabUrl, setBrowserTabVisit, setLiveBrowserTabTitle, setLiveBrowserTabUrl,
+} from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
 import { BrowserBar, type BrowserBarHandle } from "./browser-bar";
 import { askAboutPageDraft } from "./browser-share";
@@ -95,7 +98,7 @@ function tabPagesFor(label: string): Record<string, TabPages> {
   pagesByPane.set(label, known);
   return known;
 }
-type BrowserDownload = { url: string; name: string; path: string | null; step: "started" | "saved" | "failed" };
+type BrowserDownload = { label: string; url: string; name: string; path: string | null; step: "started" | "saved" | "failed" };
 /** How long a site may stay silent before the Browser says it is waiting. */
 const SLOW_PAGE_MS = 10_000;
 const pageKey = (tabId: string, pages: TabPages) => `${tabId}:${pages.stack[pages.idx].id}`;
@@ -160,15 +163,19 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // A download outlives the page it came from, so it has its own line.
   const [download, setDownload] = useState<BrowserDownload | null>(null);
   const [addressBar, setAddressBar] = useState<string>("");
-  const transientNavigationUrlRef = useRef<string | null>(null);
+  // A link was opened for one visit before the saved tab came back.
+  const visitedFirstRef = useRef(false);
   // Save every move, except a link opened for one visit: that tab is saved
   // as it was before it.
-  const savedTabsRef = useRef(tabs);
+  const savedTabsRef = useRef<BrowserTab[] | null>(null);
+  savedTabsRef.current ??= loadPinnedTabs();
+  const isVisit = useCallback((tabId: string, url: string) => browserTabVisit(`${NATIVE_BROWSER_LABEL_PREFIX}${label}-tab-${tabId}`) === url, [label]);
   useEffect(() => {
-    savedTabsRef.current = tabs.map((tab) => tab.url !== transientNavigationUrlRef.current ? tab
-      : savedTabsRef.current.find((saved) => saved.id === tab.id) ?? tab);
+    const before = savedTabsRef.current ?? [];
+    savedTabsRef.current = tabs.map((tab) => !isVisit(tab.id, tab.url) ? tab
+      : before.find((saved) => saved.id === tab.id) ?? tab);
     savePinnedTabs(savedTabsRef.current);
-  }, [tabs]);
+  }, [tabs, isVisit]);
   const selectActiveTab = useCallback((id: string) => {
     setActiveTabId(id);
     setStoredActiveTabId(id);
@@ -177,6 +184,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setAddressBar(url);
     setStoredAddress(url);
   }, [setStoredAddress]);
+  // A visit shows its own address, but the tab reopens where it was before.
+  const showAddress = useCallback((tabId: string, url: string) => {
+    if (!isVisit(tabId, url)) return commitAddress(url);
+    setAddressBar(url);
+    const before = savedTabsRef.current?.find((saved) => saved.id === tabId);
+    if (before) setStoredAddress(before.url);
+  }, [commitAddress, isVisit, setStoredAddress]);
 
   // Which tab is on screen isn't settled until this has run.
   const [restored, setRestored] = useState(false);
@@ -188,7 +202,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     // A queued cross-surface URL may be consumed while the registry is still
     // hydrating. It is an explicit one-visit destination, so never replace it
     // with the saved return tab/address on that first hydrated render.
-    if (transientNavigationUrlRef.current || returnedToPageRef.current) return;
+    if (visitedFirstRef.current || returnedToPageRef.current) return;
     const live = liveBrowserTabUrl(`${nativeTabLabelPrefix()}${storedActiveTabId}`);
     const restored = resolveRestoredBrowserNavigation(tabs, storedActiveTabId, live ?? storedAddress);
     setActiveTabId(restored.activeTabId);
@@ -214,6 +228,9 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // A link opened here from another page is already one step.
   const requestedLoadRef = useRef(false);
   const returnedToPageRef = useRef(false);
+  const pageOpenedRef = useRef(new Set<string>());
+  // Why a tab's last move was refused. WebKit then reports a load that stopped.
+  const refusedRef = useRef<Record<string, keyof typeof BROWSER_REFUSALS>>({});
   const acceptedNavigationIdRef = useRef<number | null>(null);
   const pendingNavigationRef = useRef<BrowserNavigationRequest | null>(null);
   const acknowledgePendingNavigation = useCallback((request: BrowserNavigationRequest) => {
@@ -316,11 +333,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
 
     // Only the page on screen may open a tab: a hidden one has nobody clicking.
     void bridge.listen<{ label: string; url: string }>("browser:new-tab", (e) => {
-      if (e.payload.label === `${nativeTabLabelPrefix()}${activeTabId}`) openTabRef.current(e.payload.url);
+      if (e.payload.label !== `${nativeTabLabelPrefix()}${activeTabId}`) return;
+      pageOpenedRef.current.add(openTabRef.current(e.payload.url));
     }).then((fn) => { if (cancelled) fn(); else unlistenNewTab = fn; });
 
-    void bridge.listen<BrowserDownload & { label: string }>("browser:download", (e) => {
-      if (e.payload.label.startsWith(nativeTabLabelPrefix())) setDownload(e.payload);
+    void bridge.listen<BrowserDownload>("browser:download", (e) => {
+      if (!e.payload.label.startsWith(nativeTabLabelPrefix())) return;
+      delete refusedRef.current[e.payload.label.slice(nativeTabLabelPrefix().length)];
+      setDownload(e.payload);
     }).then((fn) => { if (cancelled) fn(); else unlistenDownload = fn; });
 
     void bridge.listen<{ label: string; url: string | null; reason: BrowserFailureReason | "stopped"; sequence: number }>("browser:failed", (e) => {
@@ -339,8 +359,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         setNotice(null);
       }
       if (reason === "stopped") {
-        // A tab opened only to fetch a file has no page to show.
-        if (!shown) closeTabRef.current(tabId, true);
+        const refusal = refusedRef.current[tabId];
+        delete refusedRef.current[tabId];
+        // A tab a page opened for a file, or for an address the Browser
+        // refuses, has nothing to show.
+        if (!shown && (!refusal || pageOpenedRef.current.has(tabId))) closeTabRef.current(tabId, true);
+        if (refusal && tabId === activeTabId) setNotice(BROWSER_REFUSALS[refusal]);
         if (!shown || shown === tab.url) return;
         setTabs((prev) => prev.map((t) => t.id === tabId ? { ...t, url: shown } : t));
         if (tabId === activeTabId) commitAddress(shown);
@@ -355,6 +379,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     }).then((fn) => { if (cancelled) fn(); else unlistenFailed = fn; });
 
     void bridge.listen<{ label: string; reason: keyof typeof BROWSER_REFUSALS }>("browser:refused", (e) => {
+      if (e.payload.label.startsWith(nativeTabLabelPrefix())) refusedRef.current[e.payload.label.slice(nativeTabLabelPrefix().length)] = e.payload.reason;
       if (e.payload.label !== `${nativeTabLabelPrefix()}${activeTabId}`) return;
       setLoading(false);
       setWaiting(false);
@@ -388,17 +413,22 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         } else {
           delete expectedPageLoadRef.current[tabId];
         }
+        // A redirect is still the same visit. Any other page is a step further.
+        if (browserTabVisit(evLabel)) {
+          if (sequence > 0 && sequence === expected?.sequence) setBrowserTabVisit(evLabel, evUrl);
+          else endBrowserTabVisit(evLabel);
+        }
         // The page is already here. Recording that first keeps the navigation
         // effect from asking for it a second time.
         setLiveBrowserTabUrl(evLabel, evUrl);
+        delete refusedRef.current[tabId];
         clearFailure(tabId);
         setTabs((prev) => prev.map((t) => t.id === tabId && t.url !== evUrl ? { ...t, url: evUrl, title: "" } : t));
         if (tabId === activeTabId) {
           setLoading(phase === "started");
           setWaiting(false);
           if (phase === "started") setNotice(null);
-          if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
-          else commitAddress(evUrl);
+          showAddress(tabId, evUrl);
         }
         if (phase !== "started") {
           // Push to per-tab history — but a back/forward re-navigation lands on
@@ -446,14 +476,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         if (title) setLiveBrowserTabTitle(evLabel, title);
         setTabs((prev) => prev.map((t) => t.id === tabId && (t.url !== evUrl || t.title !== title) ? { ...t, url: evUrl, title } : t));
         if (tabId === activeTabId) {
-          if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
-          else commitAddress(evUrl);
+          showAddress(tabId, evUrl);
         }
       },
     ).then((fn) => { if (cancelled) fn(); else unlistenTitle = fn; });
 
     return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); unlistenFailed?.(); unlistenNewTab?.(); unlistenDownload?.(); };
-  }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress, clearFailure]);
+  }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress, showAddress, clearFailure]);
 
   // ── Sync active tab webview bounds ────────────────────────────────
   // The native Tauri child webview is an OS-level overlay rendered ABOVE
@@ -687,35 +716,40 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         setWaiting(false);
         failPageRef.current(activeTab.id, activeTab.url, "other");
       });
-      if (transientNavigationUrlRef.current === activeTab.url) setAddressBar(activeTab.url);
-      else commitAddress(activeTab.url);
+      showAddress(activeTab.id, activeTab.url);
     }, 80);
     return () => {
       cancelled = true;
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, bridge, nativeBrowserAvailable, activeTab?.url, activeTab?.id, Boolean(failure), attempt, acknowledgePendingNavigation, commitAddress]);
+  }, [active, bridge, nativeBrowserAvailable, activeTab?.url, activeTab?.id, Boolean(failure), attempt, acknowledgePendingNavigation, showAddress]);
 
   // ── Tab actions ───────────────────────────────────────────────────
   const switchTab = useCallback((id: string, availableTabs = tabs) => {
     const tab = availableTabs.find((candidate) => candidate.id === id);
     if (!tab) return;
-    transientNavigationUrlRef.current = null;
     setNotice(null);
     // An empty tab left behind is only clutter.
     setTabs((all) => all.filter((candidate) => candidate.url || candidate.id === id));
     selectActiveTab(id);
-    commitAddress(tab.url);
+    showAddress(id, tab.url);
     historyRef.current[id] ??= { stack: [tabPage(tab.url)], idx: 0 };
     movePageRef.current(pageKey(id, historyRef.current[id]));
     setLoading(false);
     setWaiting(false);
-  }, [tabs, selectActiveTab, commitAddress]);
+  }, [tabs, selectActiveTab, showAddress]);
 
-  const closeNativeTab = (id: string) => {
+  const closeNativeTab = (id: string, afterDownload = false) => {
+    pageOpenedRef.current.delete(id);
+    delete refusedRef.current[id];
     forgetLiveBrowserTab(`${nativeTabLabelPrefix()}${id}`);
-    void bridge?.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
+    endBrowserTabVisit(`${nativeTabLabelPrefix()}${id}`);
+    const close = () => void bridge?.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
+    if (afterDownload) return closeAfterDownload(`${nativeTabLabelPrefix()}${id}`, close);
+    close();
+    // Nothing is left to say when this tab's file is done.
+    setDownload((shown) => shown?.step === "started" && shown.label === `${nativeTabLabelPrefix()}${id}` ? null : shown);
   };
 
   /** Beside the tab it came from. */
@@ -725,6 +759,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     next.splice(tabs.findIndex((tab) => tab.id === activeTabId) + 1, 0, { id, url, title: "", pinned: true, kind: "pinned" });
     setTabs(next);
     switchTab(id, next);
+    return id;
   };
   const openTabRef = useRef(openTab);
   openTabRef.current = openTab;
@@ -743,7 +778,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (index < 0) return;
     const remaining = tabs.filter((tab) => tab.id !== id);
     const next = remaining.length ? remaining : [{ ...HOME_TAB, id: crypto.randomUUID() }];
-    closeNativeTab(id);
+    closeNativeTab(id, returnToOpener);
     setTabs(next);
     clearFailure(id);
     delete historyRef.current[id];
@@ -764,6 +799,15 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     } else setAttempt((count) => count + 1); // It never opened, so ask for it again.
   };
 
+  /**
+   * Wait for this page, and ignore others until it arrives. Not if the tab is
+   * already on it: nothing would arrive, and the next link would be ignored.
+   */
+  const expectPage = (tabId: string, url: string) => {
+    if (liveBrowserTabUrl(`${nativeTabLabelPrefix()}${tabId}`) === url) return;
+    expectedPageLoadRef.current[tabId] = createExpectedBrowserNavigation(url);
+  };
+
   // ── Per-tab navigation ────────────────────────────────────────────
   const navigateTo = (raw: string, persist = true) => {
     const next = normalizeBrowserUrl(raw);
@@ -780,19 +824,20 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       return true;
     }
     clearFailure(activeTabId);
-    if (persist) transientNavigationUrlRef.current = null;
-    expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
+    const nativeLabel = `${nativeTabLabelPrefix()}${activeTabId}`;
+    if (persist) endBrowserTabVisit(nativeLabel);
+    else {
+      setBrowserTabVisit(nativeLabel, next);
+      visitedFirstRef.current = true;
+    }
+    expectPage(activeTabId, next);
     const nextTabs = tabs.map((t) =>
       t.id === activeTabId ? { ...t, url: next, title: "",
         ...(persist ? { pinned: true, kind: "pinned" as const } :
           !persist && t.kind === "home" ? { kind: "transient" as const } : {}) } : t,
     );
     setTabs(nextTabs);
-    if (persist) commitAddress(next);
-    else {
-      transientNavigationUrlRef.current = next;
-      setAddressBar(next);
-    }
+    showAddress(activeTabId, next);
 
     if (!bridge || unavailable) {
       const h = historyRef.current[activeTabId] ?? { stack: [tabPage(activeUrl)], idx: 0 };
@@ -849,11 +894,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     pages.idx = idx;
     pageKeyRef.current = key;
     clearFailure(tabId);
-    transientNavigationUrlRef.current = null;
-    expectedPageLoadRef.current[tabId] = createExpectedBrowserNavigation(url);
+    if (!isVisit(tabId, url)) endBrowserTabVisit(`${nativeTabLabelPrefix()}${tabId}`);
+    expectPage(tabId, url);
     setTabs((t) => t.map((tab) => tab.id === tabId ? { ...tab, url } : tab));
     if (tabId !== activeTabId) selectActiveTab(tabId);
-    commitAddress(url);
+    showAddress(tabId, url);
   };
   // The arrows beside the address move through this tab. They follow the
   // history when its next step is that page, so both pairs agree.
@@ -902,9 +947,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const pages = historyRef.current[tabId] ?? { stack: [tabPage(from)], idx: 0 };
     historyRef.current[tabId] = pages;
     const [before, after] = [new URL(from), new URL(to)];
+    const visit = `${nativeTabLabelPrefix()}${tabId}`;
     if (before.origin + before.pathname === after.origin + after.pathname) {
+      if (isVisit(tabId, from)) setBrowserTabVisit(visit, to);
       pages.stack[pages.idx].url = to;
-    } else if (pages.stack[pages.idx - 1]?.url === to) {
+      return;
+    }
+    endBrowserTabVisit(visit);
+    if (pages.stack[pages.idx - 1]?.url === to) {
       // The page's own Back button.
       pages.idx -= 1;
       if (tabId !== activeTabId) return;

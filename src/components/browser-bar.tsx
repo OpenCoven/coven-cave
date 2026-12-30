@@ -98,19 +98,28 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
     onOpen(next);
   };
 
+  const tabRows = () => Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+  /** Close a tab from the keyboard, and keep the focus in the list. */
+  const closeRow = (at: number) => {
+    const rows = tabRows();
+    const id = rows[at]?.dataset.tabId;
+    (rows[at + 1] ?? rows[at - 1] ?? inputRef.current)?.focus();
+    if (id) onCloseTab(id);
+  };
+
   const moveInTabs = (event: KeyboardEvent<HTMLElement>) => {
-    const rows = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+    const rows = tabRows();
     const current = rows.indexOf(event.target as HTMLElement);
     if (event.key === "Escape") {
       event.preventDefault();
       event.stopPropagation();
+      inputRef.current?.focus(); // Taking the focus opens the tabs, so close them after.
       close();
-      inputRef.current?.focus();
     } else if (event.key === "ArrowDown") {
       event.preventDefault();
       if (!open) setOpen(true);
       requestAnimationFrame(() => {
-        const next = Array.from(listRef.current?.querySelectorAll<HTMLElement>('[role="tab"]') ?? []);
+        const next = tabRows();
         next[Math.min(current + 1, next.length - 1)]?.focus();
       });
     } else if (event.key === "ArrowUp" && current >= 0) {
@@ -121,9 +130,7 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
       rows[event.key === "Home" ? 0 : rows.length - 1]?.focus();
     } else if (current >= 0 && (event.key === "Delete" || event.key === "Backspace")) {
       event.preventDefault();
-      const id = rows[current].dataset.tabId;
-      (rows[current + 1] ?? rows[current - 1] ?? inputRef.current)?.focus();
-      if (id) onCloseTab(id);
+      closeRow(current);
     }
   };
 
@@ -191,7 +198,8 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
                     <span className="browser-site-title">{title}</span>
                     {tab.url && <span className="browser-site-host" aria-hidden>{browserHost(tab.url)}</span>}
                   </Button>
-                  <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`} onClick={() => onCloseTab(tab.id)} />
+                  <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`}
+                    onClick={(event) => (event.detail === 0 ? closeRow(index) : onCloseTab(tab.id))} />
                 </div>
               );
             })}
