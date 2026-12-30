@@ -13,6 +13,7 @@
 //
 // The rail's own derivation is unit-tested in lib/reader-outline.test.ts —
 // these pin that the surface renders it, and renders it once.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
@@ -20,7 +21,7 @@ import { readFileSync } from "node:fs";
 const reader = readFileSync(new URL("./message-reader.tsx", import.meta.url), "utf8");
 const bubble = readFileSync(new URL("./message-bubble.tsx", import.meta.url), "utf8");
 const chatView = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const css = readFileSync(new URL("../styles/cave-chat/reader.css", import.meta.url), "utf8");

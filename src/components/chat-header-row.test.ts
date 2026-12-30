@@ -1,18 +1,14 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { toolArgDetail, toolArgSummary } from "../lib/tool-arg-summary.ts";
 import { toolInputAsDiff } from "../lib/tool-input-diff.ts";
 
 const source = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
 ].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 const styles = ["cave-md", "cave-md/code", "cave-composer", "chat-list", "calendar", "cave-chat", "cave-chat/activity", "cave-chat/transcript"]
