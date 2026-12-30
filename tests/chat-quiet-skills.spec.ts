@@ -45,6 +45,7 @@ test("add a skill and use it without leaving the chat (#7312)", async ({ page })
   await expect(page).toHaveURL(/quiet-chat/);
   // Typing carries on in the message, and the chat already knows the new skill.
   await expect(box).toBeFocused();
+  await expect.poll(() => box.evaluate((element: HTMLTextAreaElement) => element.selectionStart)).toBe("/skill release-notes ".length);
   await box.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.value.length, element.value.length));
   await page.keyboard.type(" only");
   await expect(box).toHaveValue("/skill release-notes since v0.5.28 only");
