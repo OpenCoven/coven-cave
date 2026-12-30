@@ -290,7 +290,18 @@ fn ensure_browser(
     let target_without_fragment = read_only_target.as_ref().map(url_without_fragment);
     let load_finished_for_navigation = Arc::clone(&initial_load_finished);
     let tracker_for_navigation = Arc::clone(&event_tracker);
+    let app_for_navigation = app.clone();
+    let owner_for_navigation = owner.clone();
     let builder = builder.on_navigation(move |next_url| {
+        if let Some(reason) = refuse_from_page(next_url, crate::pty::trusted_main_port()) {
+            emit_refused(
+                &app_for_navigation,
+                &owner_for_navigation.window_label,
+                &owner_for_navigation.client_label,
+                reason,
+            );
+            return false;
+        }
         if let Ok(mut tracker) = tracker_for_navigation.lock() {
             tracker.observe_navigation(next_url);
         }

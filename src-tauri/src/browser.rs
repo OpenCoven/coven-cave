@@ -22,6 +22,7 @@
 //
 // Events:
 //   browser:page-load { label, url, phase: "started" | "finished" }
+//   browser:refused { label, reason: "cave" | "not-web" }
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -41,6 +42,8 @@ const OFFSCREEN_Y: f64 = -10000.0;
 const USER_NAVIGATION_MARKER_TTL: Duration = Duration::from_secs(2);
 const MAX_TRACKED_BROWSER_URLS: usize = 64;
 
+#[path = "browser_address.rs"]
+mod browser_address;
 #[path = "browser_bounds.rs"]
 mod browser_bounds;
 #[path = "browser_commands.rs"]
@@ -54,6 +57,7 @@ mod browser_reconciliation;
 #[path = "browser_state.rs"]
 mod browser_state;
 
+use browser_address::{emit_refused, refuse_from_page, refuse_requested};
 use browser_bounds::{
     browser_bounds_within_client, offscreen_browser_creation_bounds, offscreen_browser_position,
     BrowserBounds,

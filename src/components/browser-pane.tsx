@@ -32,10 +32,12 @@ import {
 import { navigationHistory } from "@/lib/surface-history";
 import { TabFavicon } from "./browser-tab-favicon";
 import {
+  BROWSER_REFUSALS,
   DOCS_URL,
   HOME_URL,
   HOME_TAB,
   browserTabTitle,
+  isCaveAddress,
   loadPinnedTabs,
   loadRailPinned,
   normalizeBrowserUrl,
@@ -134,6 +136,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? HOME_TAB.id);
   const [tabTitles, setTabTitles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
+  // One line under the bar about the page on screen. It goes when the page does.
+  const [notice, setNotice] = useState<string | null>(null);
   const [addressBar, setAddressBar] = useState<string>(HOME_URL);
   const transientNavigationUrlRef = useRef<string | null>(null);
   const selectActiveTab = useCallback((id: string) => {
@@ -275,6 +279,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     let cancelled = false;
     let unlistenLoad: (() => void) | null = null;
     let unlistenTitle: (() => void) | null = null;
+    let unlistenRefused: (() => void) | null = null;
+
+    void bridge.listen<{ label: string; reason: keyof typeof BROWSER_REFUSALS }>("browser:refused", (e) => {
+      if (e.payload.label !== `${nativeTabLabelPrefix()}${activeTabId}`) return;
+      setLoading(false);
+      setNotice(BROWSER_REFUSALS[e.payload.reason]);
+    }).then((fn) => { if (cancelled) fn(); else unlistenRefused = fn; });
 
     void bridge.listen<{ label: string; url: string; phase: string; sequence: number }>(
       "browser:page-load",
@@ -299,7 +310,10 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           delete expectedPageLoadRef.current[tabId];
         }
         if (phase === "started") {
-          if (tabId === activeTabId) setLoading(true);
+          if (tabId === activeTabId) {
+            setLoading(true);
+            setNotice(null);
+          }
         } else {
           if (tabId === activeTabId) {
             setLoading(false);
@@ -355,7 +369,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       },
     ).then((fn) => { if (cancelled) fn(); else unlistenTitle = fn; });
 
-    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); };
+    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); };
   }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress]);
 
   // ── Sync active tab webview bounds ────────────────────────────────
@@ -590,6 +604,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const tab = availableTabs.find((candidate) => candidate.id === id);
     if (!tab) return;
     transientNavigationUrlRef.current = null;
+    setNotice(null);
     selectActiveTab(id);
     commitAddress(tab.url);
     historyRef.current[id] ??= { stack: [tabPage(tab.url)], idx: 0 };
@@ -634,6 +649,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // ── Per-tab navigation ────────────────────────────────────────────
   const navigateTo = (raw: string, persist = true) => {
     const next = normalizeBrowserUrl(raw);
+    if (isCaveAddress(next)) {
+      setAddressBar(activeUrl);
+      setNotice(BROWSER_REFUSALS.cave);
+      return false;
+    }
+    setNotice(null);
     if (persist) transientNavigationUrlRef.current = null;
     expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
     const nextTabs = tabs.map((t) =>
@@ -658,6 +679,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (persist && updatedActiveTab) {
       savePinnedTabs(nextTabs);
     }
+    return true;
   };
 
   useImperativeHandle(handleRef, () => ({ navigateTo }), [navigateTo]);
@@ -674,7 +696,10 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       acceptedNavigationIdRef.current = navigationRequest.id;
       pendingNavigationRef.current = navigationRequest;
       requestedLoadRef.current = true;
-      navigateTo(navigationRequest.url, false);
+      if (!navigateTo(navigationRequest.url, false)) {
+        requestedLoadRef.current = false;
+        acknowledgePendingNavigation(navigationRequest);
+      }
     }
     if (platform !== "unknown" && (!nativeBrowserAvailable || unavailable)) {
       acknowledgePendingNavigation(navigationRequest);
@@ -852,6 +877,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           ))}
         </div>
       </header>
+      <div role="status">
+        {notice && (
+          <div className="browser-notice">
+            <span>{notice}</span>
+            <IconButton size="xs" icon="ph:x" aria-label="Dismiss message" onClick={() => setNotice(null)} />
+          </div>
+        )}
+      </div>
       <div className="browser-page-body">
         <aside className="browser-sites" data-open={railPinned} aria-label="Sites">
           <Button ref={sitesToggle} variant="ghost" className="browser-sites-toggle" aria-label={railPinned ? "Hide sites" : "Show sites"}
