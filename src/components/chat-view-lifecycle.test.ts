@@ -472,8 +472,14 @@ assert.match(
 
 assert.match(
   source,
-  /onRegenerate=\{!readOnly && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
+  /onRegenerate=\{!readOnly && !cardRetries && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
   "Writable assistant turns get the Regenerate affordance via the gated helper (CHAT-D6-02)",
+);
+
+assert.match(
+  source,
+  /const cardRetries = failureCardShown && Boolean\(t\.error\) && t\.id === latestAssistantId;/,
+  "Only the failed reply the open failure card explains gives up its own Retry (#7312)",
 );
 
 assert.match(

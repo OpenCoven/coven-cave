@@ -2640,6 +2640,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onPage={pageTranscript}
             familiar={familiar}
             busy={busy}
+            failureCardShown={error !== null && lastFailedSend !== null}
             readOnly={offlineReadOnly}
             saved={sessionId !== null}
             foundTurnId={foundTurnId}
