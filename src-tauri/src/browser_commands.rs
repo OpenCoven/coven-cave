@@ -249,6 +249,9 @@ pub fn browser_report_title(
     let url = caller.url().map_err(|error| error.to_string())?;
     let owner = browser_owner(lifecycle.inner(), &native_label)?;
     let sequence = event_sequence_for_label_url(lifecycle.inner(), &native_label, &url);
-    emit_title(&app, &owner, title, &url, sequence);
+    // Zero means the page on screen isn't the one the web view names.
+    if sequence != 0 {
+        emit_title(&app, &owner, title, &url, sequence);
+    }
     Ok(())
 }

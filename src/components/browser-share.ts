@@ -1,8 +1,15 @@
 /** Longest copied text put into a message. */
 export const COPIED_TEXT_LIMIT = 8_000;
 
+/**
+ * Characters that show nothing but could carry a message past the person, or
+ * reorder what they read. Joiners and emoji marks stay: real writing needs one
+ * at a time, so only a run of them goes.
+ */
+const HIDDEN = /[\u{E0000}-\u{E0FFF}\u00AD\u061C\u115F\u1160\u180E\u200B\u200E\u200F\u202A-\u202E\u2060-\u206F\u3164\uFEFF\uFFA0\uFFF9-\uFFFB]|[\u200C\u200D\uFE00-\uFE0F]{3,}/gu;
+
 /** One plain line: no breaks, and nothing invisible that could disguise it. */
-const oneLine = (text: string) => text.replace(/\p{Cf}/gu, "").replace(/[\p{Cc}\s]+/gu, " ").trim();
+const oneLine = (text: string) => text.replace(HIDDEN, "").replace(/\p{Cf}/gu, "").replace(/[\p{Cc}\s]+/gu, " ").trim();
 
 /** The page's address without a name and password in it. */
 function shareableAddress(raw: string): string {
@@ -29,7 +36,8 @@ export const pageAsSource = (page: { url: string; title: string }, host: string)
 export function askAboutPageDraft(page: { url: string; title: string }, copied?: string): string {
   const title = plainTitle(page.title).replace(/[“”"]/g, "'");
   const about = `About this page${title && title !== page.url ? `: “${title}”` : ""}\n${shareableAddress(page.url)}\n\n`;
-  const text = copied?.replace(/\r\n?/g, "\n").trim();
+  const text = copied?.replace(/\r\n?|[\v\f\u0085\u2028\u2029]/g, "\n")
+    .replace(HIDDEN, "").replace(/[^\P{Cc}\n\t]/gu, "").trim();
   if (!text) return about;
   const cut = text.length > COPIED_TEXT_LIMIT;
   const quote = text.slice(0, COPIED_TEXT_LIMIT).split("\n").map((line) => `> ${line}`).join("\n");
