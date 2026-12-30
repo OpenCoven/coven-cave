@@ -90,7 +90,9 @@ test("what the runtime didn't report is named in the header, the run summary and
 
   const details = chat.locator("[data-turn-run-details]").first();
   const trigger = details.locator("button.ui-disclosure__trigger");
-  await expect(trigger).toHaveAccessibleName("Run details claude 2.1.288 · not confirmed: model");
+  // One disclosure per reply (#6588): the activity count leads the same facts.
+  await expect(trigger).toHaveAccessibleName("Run details 2 activity updates · claude 2.1.288 · not confirmed: model");
+  await expect(chat.locator(".streaming-turn-response > .ui-disclosure, [data-main-chat-supplementary-content] > .ui-disclosure")).toHaveCount(1);
   await trigger.click();
   await expect(details.locator("dd", { hasText: "anthropic/claude-fable-5-1 · not confirmed by the runtime · familiar default" })).toBeVisible();
 

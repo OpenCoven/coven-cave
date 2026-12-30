@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 // Live reachability preview on the iOS connect screen: as the user edits the
 // address, a debounced, single-flight, credential-free probe reports
@@ -9,7 +10,7 @@ import { readFile } from "node:fs/promises";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const view = await read("apps/ios/CovenCave/CovenCave/Views/ConnectionView.swift");
-const model = await read("apps/ios/CovenCave/CovenCave/State/AppModel.swift");
+const model = readIosAppModelSource();
 
 // --- Debounce + cancel-on-edit lifecycle ---------------------------------------
 assert.match(

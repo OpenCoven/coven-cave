@@ -16,7 +16,7 @@ const app = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
 
 // --- Network supervision: real connectivity changes trigger a background recover
 assert.match(model, /import Network/, "AppModel should watch iOS network reachability");
-assert.match(model, /private let connectionMonitor = NWPathMonitor\(\)/, "AppModel should own an NWPathMonitor");
+assert.match(model, /(?:private )?let connectionMonitor = NWPathMonitor\(\)/, "AppModel should own an NWPathMonitor");
 assert.match(model, /func startConnectionSupervisor\(\)/, "AppModel should expose a connection supervisor starter");
 assert.match(
   model,
@@ -83,12 +83,12 @@ assert.match(
 );
 assert.match(
   model,
-  /private func resetHostScopedStateForNewConnection\(\) \{[\s\S]*?familiars = \[\][\s\S]*?sessionsLoaded = false[\s\S]*?tasksLoaded = false[\s\S]*?remindersLoaded = false[\s\S]*?projectsLoaded = false/,
+  /(?:private )?func resetHostScopedStateForNewConnection\(\) \{[\s\S]*?familiars = \[\][\s\S]*?sessionsLoaded = false[\s\S]*?tasksLoaded = false[\s\S]*?remindersLoaded = false[\s\S]*?projectsLoaded = false/,
   "new-host reset should drop loaded-surface flags so .checking shows the connection flow instead of stale data",
 );
 assert.match(
   model,
-  /private func resetHostScopedStateForNewConnection\(\) \{[\s\S]*?familiarsError = nil[\s\S]*?familiarsLoaded = false/,
+  /(?:private )?func resetHostScopedStateForNewConnection\(\) \{[\s\S]*?familiarsError = nil[\s\S]*?familiarsLoaded = false/,
   "new-host reset should clear familiar loaded state alongside the roster",
 );
 assert.match(

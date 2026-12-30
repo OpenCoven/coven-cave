@@ -1,10 +1,15 @@
 // @ts-nocheck
 // Chats pick a persisted project, and that project owns the runtime root.
 // Task chats honor the task's assigned project before any older stored cwd.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readChatViewSource(),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 const boardView = readFileSync(new URL("./board-view.tsx", import.meta.url), "utf8");
 const boardInspector = readFileSync(new URL("./board-inspector.tsx", import.meta.url), "utf8");

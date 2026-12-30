@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (rel) => readFile(new URL(`../${rel}`, import.meta.url), "utf8");
 const iosRoot = "apps/ios/CovenCave/CovenCave";
 
-const model = await read(`${iosRoot}/State/AppModel.swift`);
+const model = readIosAppModelSource();
 const chat = await read(`${iosRoot}/Views/ChatView.swift`);
 const tasks = await read(`${iosRoot}/Views/TasksView.swift`);
 

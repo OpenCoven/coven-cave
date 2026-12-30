@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
+import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const base = "apps/ios/CovenCave/CovenCave";
@@ -8,7 +9,7 @@ const [refresh, info, app, model, root, connect, coordinator] = await Promise.al
   read(`${base}/State/ConnectionBackgroundRefresh.swift`),
   read(`${base}/Info.plist`),
   read(`${base}/CovenCaveApp.swift`),
-  read(`${base}/State/AppModel.swift`),
+  Promise.resolve(readIosAppModelSource()),
   read(`${base}/Views/RootView.swift`),
   read(`${base}/Views/ConnectionView.swift`),
   read(`${base}/State/ConnectionRefreshCoordinator.swift`),

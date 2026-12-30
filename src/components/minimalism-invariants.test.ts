@@ -63,12 +63,26 @@ for (const file of walk(SRC)) {
   //    parent host `<host>.tsx` that wraps it).
   const applies = /(?:className|class)=[^>\n]*reveal-on-hover/.test(src);
   if (applies && !src.includes("reveal-scope")) {
-    const parentHost = `${path.dirname(file)}.tsx`;
+    const dir = path.dirname(file);
+    const parentHost = `${dir}.tsx`;
     let parentHasScope = false;
     try {
       parentHasScope = readFileSync(parentHost, "utf8").includes("reveal-scope");
     } catch {
       parentHasScope = false;
+    }
+    if (!parentHasScope) {
+      try {
+        for (const entry of readdirSync(dir)) {
+          if (!entry.endsWith(".tsx")) continue;
+          if (readFileSync(path.join(dir, entry), "utf8").includes("reveal-scope")) {
+            parentHasScope = true;
+            break;
+          }
+        }
+      } catch {
+        parentHasScope = false;
+      }
     }
     if (!parentHasScope) offendersScope.push(rel);
   }

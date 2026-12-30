@@ -13,7 +13,10 @@ import { fileURLToPath } from "node:url";
 const read = (relativePath: string) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
-const source = read("./chat-view.tsx");
+const source = [
+  read("./chat-view.tsx"),
+  read("./chat-view/chat-composer-dock.tsx"),
+].join("\n");
 const css = [
   "../styles/cave-composer.css",
   "../styles/cave-chat.css",

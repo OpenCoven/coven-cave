@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { GET } from "./route.ts";
 import { openRunBuffer, resetRunBuffersForTest } from "@/lib/server/chat-stream-buffer";
+import { readChatSendRouteSource } from "../send/chat-send-source.ts";
 
 // GET /api/chat/stream (cave-h40l): re-attach to a live chat run mid-turn.
 // Behavior: 400 without a key, 404 for unknown runs (client falls back to
@@ -75,7 +76,7 @@ test("a finished run drains its replay and closes immediately", async () => {
 // the detach-cap kill with the buffer's attach/detach hooks.
 const send = [
   readFileSync(new URL("../send/openclaw-chat-response.ts", import.meta.url), "utf8"),
-  readFileSync(new URL("../send/route.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
 ].join("\n");
 
 test("send route tees both harness stream paths through the run buffer", () => {

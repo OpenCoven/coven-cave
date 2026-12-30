@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -13,10 +14,7 @@ const componentSrc = readFileSync(
   new URL("./chat-archive-nudge.tsx", import.meta.url),
   "utf8",
 );
-const chatViewSrc = readFileSync(
-  new URL("./chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatViewSrc = readChatViewSource();
 const libSrc = readFileSync(
   new URL("../lib/chat-archive-nudge.ts", import.meta.url),
   "utf8",
@@ -104,8 +102,18 @@ assert.match(
 );
 assert.match(
   chatViewSrc,
-  /import \{[\s\S]*isChatArchiveNudgeDismissed,[\s\S]*markChatArchiveNudgeDismissed,[\s\S]*shouldShowChatArchiveNudge,[\s\S]*\} from "@\/lib\/chat-archive-nudge"/,
-  "chat-view imports all three nudge helpers from the lib",
+  /import \{[^}]*\bisChatArchiveNudgeDismissed\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports isChatArchiveNudgeDismissed from the lib",
+);
+assert.match(
+  chatViewSrc,
+  /import \{[^}]*\bmarkChatArchiveNudgeDismissed\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports markChatArchiveNudgeDismissed from the lib",
+);
+assert.match(
+  chatViewSrc,
+  /import \{[^}]*\bshouldShowChatArchiveNudge\b[^}]*\} from "@\/lib\/chat-archive-nudge"/,
+  "chat-view imports shouldShowChatArchiveNudge from the lib",
 );
 assert.match(
   chatViewSrc,
@@ -127,7 +135,7 @@ assert.match(
 // archive while keeping an unarchived chat open.
 assert.match(
   chatViewSrc,
-  /const setChatArchived = useCallback\(async \(archived: boolean\) => \{[\s\S]*\/api\/sessions\/\$\{encodeURIComponent\(sessionId\)\}[\s\S]*JSON\.stringify\(\{ archived \}\)[\s\S]*onSessionsChanged\?\.\(\)[\s\S]*if \(archived\)[\s\S]*onBack\?\.\(sessionId\)/,
+  /const setChatArchived = (?:useCallback\()?async \(archived: boolean\) => \{[\s\S]*\/api\/sessions\/\$\{encodeURIComponent\(sessionId\)\}[\s\S]*JSON\.stringify\(\{ archived \}\)[\s\S]*onSessionsChanged\?\.\(\)[\s\S]*if \(archived\)[\s\S]*onBack\?\.\(sessionId\)/,
   "the shared archive handler PATCHes the requested state and leaves only after archive",
 );
 assert.match(
@@ -142,7 +150,7 @@ assert.ok(
 );
 assert.match(
   chatViewSrc,
-  /<ChatArchiveNudge[\s\S]*?\/>\s*\) : null\}\s*\{inlineComposer \? null : showDockedComposer \? composerNode : null\}/,
+  /<ChatArchiveNudge[\s\S]*?\/>\s*\) : null\}\s*\{(?:dockedComposer|inlineComposer \? null : showDockedComposer \? composerNode : null)\}/,
   "archive guidance is adjacent to the composer",
 );
 assert.match(

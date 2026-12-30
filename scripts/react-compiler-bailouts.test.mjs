@@ -32,6 +32,15 @@ const ZERO_BAILOUT_FILES = [
   "src/components/chat-view/chat-view-meta-line.tsx",
   "src/components/chat-view/chat-view-activity.tsx",
   "src/components/chat-view/chat-transcript.tsx",
+  "src/components/chat-view/chat-header.tsx",
+  "src/components/chat-view/chat-composer-dock.tsx",
+  "src/components/chat-view/chat-overlays.tsx",
+  "src/components/chat-view/use-chat-transcript-scroll.ts",
+  "src/components/chat-view/use-chat-model-controls.ts",
+  "src/components/chat-view/use-chat-history.ts",
+  "src/components/chat-view/use-chat-find.ts",
+  "src/components/chat-view/use-chat-mentions.ts",
+  "src/components/chat-view/use-chat-project-context.ts",
 ];
 
 const NO_STALE_EXHAUSTIVE_DEPS_DISABLE_FILES = [

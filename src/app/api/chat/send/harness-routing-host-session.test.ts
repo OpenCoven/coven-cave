@@ -14,11 +14,10 @@ import {
   ToolCallTracker,
   toPersistedTools,
 } from "../../../../lib/chat-tool-events.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const modelHelpers = await readFile(

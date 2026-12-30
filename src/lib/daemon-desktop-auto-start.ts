@@ -65,8 +65,8 @@ export type DaemonAutoRestartOptions = {
  * mid-session. Without `options` the coordinator is exactly the one-shot it
  * has always been.
  *
- * "Once" counts starts that ran. An unanswered first check and a start the
- * server deferred both leave the boot start owed (#7281).
+ * "Once" counts starts that ran. An unanswered first check, a start the server
+ * deferred and one that timed out all leave the boot start owed (#7281).
  */
 export function createDaemonDesktopAutoStartCoordinator(
   start: () => void | Promise<WorkspaceDaemonStartOutcome>,
@@ -76,8 +76,9 @@ export function createDaemonDesktopAutoStartCoordinator(
   let firstStatus: DaemonStatusPollResult | null = null;
   let consumed = false;
   let hasRun = false;
-  // A deferred boot start never ran, so it is still owed (#7281). Later polls
-  // retry it on the liveness schedule until Coven runs or a start settles.
+  // A deferred boot start left no Coven running, so it is still owed (#7281).
+  // Later polls retry it on the liveness schedule until Coven runs or a start
+  // settles.
   let bootStartOwed = false;
   // One policy owns the schedule, the burst budget and its refill. See
   // src/lib/familiar-liveness.ts for why "N attempts then never" was wrong.
@@ -186,6 +187,9 @@ const AUTOMATIC_DEFERRAL_CODES: ReadonlySet<unknown> = new Set([
   "owner_unreachable",
   "address_in_use",
   "mutation_in_flight",
+  // A start that ran out of time was cleaned up, not refused for good: a slow
+  // computer can need longer than one deadline (#7281).
+  "readiness_timeout",
   "duplicate_after_timeout",
 ]);
 
@@ -217,8 +221,8 @@ export async function runWorkspaceDaemonStart(input: {
       // These codes mean someone else holds the daemon or its mutation: an
       // unconfirmed lifecycle owner, a process already bound to its address,
       // or the mutation owner running (or settling) another start (#6298).
-      // None is ours to displace, and retrying spends revive budget on a
-      // refusal that cannot change until that owner finishes or goes away.
+      // None is ours to displace. A start that timed out joins them. Each is
+      // left to a later poll instead of being shown as a failure.
       if (input.automatic && AUTOMATIC_DEFERRAL_CODES.has(payload.code)) {
         await input.refreshStatus();
         return "deferred";
