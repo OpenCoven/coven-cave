@@ -35,6 +35,8 @@ type Props = {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onNewTab: () => void;
+  /** Open a new chat with a message about this page, for the person to finish and send. */
+  onAsk: (withCopiedText: boolean) => void;
   onOpenExternal: () => void;
   onOpenDedicated?: () => void;
   /** Something was chosen, so the page takes the focus. */
@@ -47,7 +49,7 @@ type Props = {
  * page down: the page is a native layer, so anything drawn over it would be
  * hidden behind it.
  */
-export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onOpenExternal, onOpenDedicated, onChosen }: Props) {
+export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onAsk, onOpenExternal, onOpenDedicated, onChosen }: Props) {
   const keys = useKeySymbols();
   const trayId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -160,8 +162,10 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
             </Button>
           )}
         </form>
+        {address && <IconButton icon="ph:chat-circle-dots" aria-label="Ask a familiar about this page" title="Ask a familiar about this page" onClick={() => onAsk(false)} />}
         <OverflowMenu ariaLabel="More Browser actions">
           <PopoverItem icon="ph:plus" onSelect={onNewTab}>New tab</PopoverItem>
+          <PopoverItem icon="ph:clipboard-text" disabled={!address} onSelect={() => onAsk(true)}>Ask about copied text</PopoverItem>
           <PopoverItem icon="ph:arrow-square-out" disabled={!address} onSelect={onOpenExternal}>Open in your browser</PopoverItem>
           {onOpenDedicated && <PopoverItem icon="ph:arrows-out" disabled={!address} onSelect={onOpenDedicated}>Open in its own window</PopoverItem>}
         </OverflowMenu>

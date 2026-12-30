@@ -31,6 +31,8 @@ import {
 import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabTitle, liveBrowserTabUrl, setLiveBrowserTabTitle, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
 import { BrowserBar, type BrowserBarHandle } from "./browser-bar";
+import { askAboutPageDraft } from "./browser-share";
+import { requestAgentsNewChat } from "@/lib/agents-new-chat";
 import {
   BROWSER_REFUSALS,
   DOCS_URL,
@@ -931,6 +933,21 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     return level.unregister;
   }, []);
 
+  // Only ever a draft: nothing leaves until the person sends it.
+  const askAboutPage = async (withCopiedText: boolean) => {
+    setNotice(null);
+    let copied: string | undefined;
+    if (withCopiedText) {
+      try { copied = (await navigator.clipboard.readText()).trim(); } catch {
+        setNotice("Cave couldn't read the copied text. Ask about the page, then paste it into the message.");
+        return;
+      }
+      if (!copied) { setNotice("Copy some text on the page first."); return; }
+    }
+    const started = requestAgentsNewChat({ initialDraft: askAboutPageDraft({ url: activeUrl, title: activeTab.title }, copied) });
+    if (!started.ok) setNotice(started.error);
+  };
+
   // ⌘L and ⌘K both go to the one field. Capture, and only from inside the pane,
   // so Cave's own ⌘K palette stays available everywhere else.
   useEffect(() => {
@@ -964,6 +981,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         onCloseTab={closeTab}
         onNewTab={addTab}
         onChosen={() => pageRef.current?.focus({ preventScroll: true })}
+        onAsk={(withCopiedText) => void askAboutPage(withCopiedText)}
         onOpenExternal={openInSystemBrowser}
         onOpenDedicated={onOpenDedicated && (() => onOpenDedicated(activeUrl))}
       />

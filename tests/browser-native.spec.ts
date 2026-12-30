@@ -304,3 +304,32 @@ test("tab icons are drawn by Cave, so no one else learns which sites are open", 
   await expect(icons.first()).toHaveText("G");
   await expect(icons.last().locator("svg"), "a number says nothing, so it gets a globe").toBeVisible();
 });
+
+test("asking about a page opens a message the person finishes and sends", async ({ page }, testInfo) => {
+  const sent: string[] = [];
+  page.on("request", (request) => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/chat")) sent.push(request.url()); });
+  await page.addInitScript(() => {
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { readText: async () => (window as unknown as { copied?: string }).copied ?? "" } });
+  });
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Guide", status: "active" }] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "browser-project", name: "Workspace", root: "/tmp/browser-project", access: "write", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }] } }));
+  const { showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/moon", title: "Moon calendar" }]);
+  await expect(showing("Title of /moon")).toBeVisible();
+  const menu = async () => {
+    await page.getByRole("button", { name: "More Browser actions" }).click();
+    await page.getByRole("menuitem", { name: "Ask about copied text" }).click();
+  };
+  await menu();
+  await expect(page.getByText("Copy some text on the page first.")).toBeVisible();
+
+  await page.evaluate(() => { (window as unknown as { copied: string }).copied = "Full moon on Friday\nBring a coat"; });
+  await menu();
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  // Chat asks for a project when none is chosen, and holds the message until then.
+  await page.getByRole("button", { name: "Use Workspace" }).click({ timeout: 30_000 });
+  await expect(message).toHaveValue(/About this page: “Title of \/moon”\nhttps:\/\/one\.test\/moon\n[\s\S]*> Full moon on Friday\n> Bring a coat/, { timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: testInfo.outputPath("browser-ask.png") });
+  expect(sent.filter((url) => /send/.test(url)), "nothing is sent for them").toEqual([]);
+});
