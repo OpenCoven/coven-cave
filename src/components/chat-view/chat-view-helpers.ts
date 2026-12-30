@@ -118,6 +118,9 @@ export type ComposerResponseSpeed = CommandResponseSpeed;
 export type ChatSendOptions = {
   promptOverride?: string;
   parentTurnId?: string | null;
+  /** The failed attempt a Retry replaces: where it sat in the open chat, and
+   *  the reply's saved id if it has one, from which the server decides. */
+  retryOf?: { parentId: string | null; savedReplyId?: string };
   /** Explicit queue-time metadata. `undefined` keeps the direct-send default;
    *  `null` intentionally preserves that no session model was selected. */
   modelOverride?: string | null;

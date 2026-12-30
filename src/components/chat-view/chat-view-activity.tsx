@@ -184,6 +184,7 @@ export function RunActivityStrip({
   const issues = toolCounts.error + progress.filter((p) => p.status === "error").length;
   const { requested, unknown, rejected, cancelled } = toolCounts;
   const stopped = !live && turn?.lifecycle === "cancelled";
+  const failed = !live && (turn?.lifecycle === "failed" || Boolean(turn?.error));
   const notices = progress.filter((p) => p.status === "notice" && p.id !== STOPPED_STEP_ID).length;
   const calls = callCounts(tools.map((t) => t.status)).calls;
 
@@ -193,11 +194,11 @@ export function RunActivityStrip({
   } else if (live) {
     headline = step?.label ?? "Working…";
   } else {
-    headline = issues ? "Last run needs attention" : stopped ? "You stopped the last run" : "Last run";
+    headline = failed ? "Last run failed" : issues ? "Last run needs attention" : stopped ? "You stopped the last run" : "Last run";
   }
 
-  const showHeadline = live || issues > 0 || stopped || !totals;
-  const tint = live ? "is-live" : issues ? "is-issue" : stopped || notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
+  const showHeadline = live || failed || issues > 0 || stopped || !totals;
+  const tint = live ? "is-live" : failed || issues ? "is-issue" : stopped || notices || unknown || rejected || cancelled ? "is-notice" : "is-ok";
   return (
     <div className={`cave-run-activity ${tint}`}>
       <button
@@ -213,12 +214,12 @@ export function RunActivityStrip({
         title={live && runningTool && runningToolDetail ? `${runningTool.name}(${runningToolDetail})` : !live && totals ? totals.title : headline}
       >
         <Icon
-          name={live ? "ph:circle-dashed" : issues ? "ph:warning-circle" : stopped || notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
+          name={live ? "ph:circle-dashed" : failed || issues ? "ph:warning-circle" : stopped || notices || unknown || rejected || cancelled ? "ph:info" : "ph:check-circle"}
           width={13}
           className="cave-run-activity__icon"
           aria-hidden
         />
-        {showHeadline ? <span id={`${panelId}-headline`} className="cave-run-activity__headline">{headline}</span> : null}
+        {showHeadline ? <span id={`${panelId}-headline`} className={failed && totals ? "sr-only" : "cave-run-activity__headline"}>{headline}</span> : null}
         <span id={`${panelId}-counts`} className="cave-run-activity__counts">
           {!live && totals ? <span className="cave-run-activity__totals">{totals.line}</span> : null}
           {requested ? <span className="cave-tool-count">{requested} requested</span> : null}

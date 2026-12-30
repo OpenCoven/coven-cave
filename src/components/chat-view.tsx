@@ -54,7 +54,7 @@ import { addableFamiliars } from "@/lib/coven-promotion";
 import { canDropFamiliar, listenForFamiliarDrag, type FamiliarDragDetail } from "@/lib/familiar-drag";
 import { type TurnRefusal } from "@/lib/chat-refusal";
 import { buildReachNote, COVEN_UPDATE_SETTINGS_HREF, type AccessGrantTarget, modeRuledOutBy, planReadyFromTools, type AccessRefusalCode } from "@/lib/chat-access-escape";
-import { readLiveChatGeneration, type LiveChatGenerationMetadata, type Turn } from "@/lib/chat-turn-state";
+import { failedReplyId, readLiveChatGeneration, type LiveChatGenerationMetadata, type Turn } from "@/lib/chat-turn-state";
 import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
 import { groupTranscriptTurns } from "@/lib/chat-transcript-groups";
 import { type ChatHistoryState } from "@/lib/chat/history-load";
@@ -463,6 +463,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // re-expands its detail every time a *new* error fires (not just the first).
   const [debugError, setDebugError] = useState<{ seq: number; turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode } | null>(null);
   const debugErrorSeqRef = useRef(0);
+  // Some failures offer another way on instead of Retry.
+  const [cardHasRetry, setCardHasRetry] = useState(false);
   // The refused-model choice in progress on the error card (#7062).
   const [modelFixState, setModelFixState] = useState<"idle" | "saving" | "failed">("idle");
   const raiseDebugError = useCallback((ctx: { turnId?: string; code?: string; harness?: string; model?: string | null; localRefusal?: LocalCodexRefusalCode }) => {
@@ -1514,6 +1516,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const continuingRef = useRef(false);
   const switchingHarnessRef = useRef(false);
 
+  const failedTurnId = failedReplyId(activePath, debugError?.turnId, lastFailedSend?.text);
+  // The reply whose Retry is on the card above the message box instead.
+  const cardRetryTurnId = error !== null && cardHasRetry && failedTurnId ? failedTurnId : null;
+
   function getRecoveryActions() {
     return createChatRecoveryActions({
       familiar,
@@ -1524,6 +1530,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       scopedDraftKey,
       composerHostValue,
       lastFailedSend,
+      failedTurnId,
       grantableProject,
       grantUndo,
       accessActionBusy,
@@ -2126,7 +2133,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       turns={turns}
       turnsRef={turnsRef}
       activePath={activePath}
-      activeLeafId={activeLeafId}
       activePendingTurn={activePendingTurn}
       lastSettledAssistantTurn={lastSettledAssistantTurn}
       historyState={historyState}
@@ -2638,6 +2644,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
             onPage={pageTranscript}
             familiar={familiar}
             busy={busy}
+            cardRetryTurnId={cardRetryTurnId}
             readOnly={offlineReadOnly}
             saved={sessionId !== null}
             foundTurnId={foundTurnId}
@@ -2814,6 +2821,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
         onSendWithFittingRuntime={(target) => void sendWithFittingRuntime(target)}
         onSendWithFittingModel={sendWithFittingModel}
         onRetryFromErrorCard={retryFromErrorCard}
+        onErrorCardRetryShown={setCardHasRetry}
         onOpenDebug={openDebug}
         handleUseHarnessFix={handleUseHarnessFix}
         onLeaveChatForSettings={leaveChatForSettings}

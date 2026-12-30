@@ -34,7 +34,7 @@ test("card submission revalidates after the asynchronous runtime mutation bounda
 test("streamed questions use confirmed store identity without replacing display ancestry", () => {
   assert.match(source, /const assistantTurn: Turn = \{\s*id: assistantId,\s*persistedTurnId: null/);
   assert.match(source, /persistedTurnId: ev\.persistedTurnId \?\? t\.persistedTurnId/);
-  assert.match(source, /parentTurnId: turnsRef\.current\.find\(\(turn\) => turn\.id === opts\.parentTurnId\)\?\.persistedTurnId\s*\?\? opts\.parentTurnId/);
+  assert.match(source, /\.\.\.savedBranchParent\(turnsRef\.current, opts\?\.parentTurnId\)/);
   assert.match(source, /turnsRef\.current\.find\(\(turn\) => turn\.id === turnId\)\?\.persistedTurnId === null/);
   const rowStart = source.indexOf("const renderTurn = (");
   const rowEnd = source.indexOf("const rows = renderGroups.map", rowStart);
