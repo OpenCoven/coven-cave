@@ -74,6 +74,11 @@ assert.match(
 );
 assert.match(
   menu,
+  /label="Browse the Marketplace"[\s\S]*?openMarketplace\(\)/,
+  "the message box keeps its Marketplace link, which left the sidebar",
+);
+assert.match(
+  menu,
   /markSkillsTabPending\(\);[\s\S]*?cave:navigate-mode[\s\S]*?mode: "familiar"[\s\S]*?CHAT_OPEN_SKILLS_EVENT/,
   "the Skills-tab handoff latches before navigating, then fires the open event (mount-race safe)",
 );

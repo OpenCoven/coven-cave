@@ -28,7 +28,7 @@ import {
   type ProjectAccessLevel,
 } from "@/lib/project-access-levels";
 
-/** Route "Manage connectors" to the Marketplace surface. */
+/** Route "Browse the Marketplace" / "Manage connectors" to the Marketplace surface. */
 function openMarketplace() {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode: "marketplace" } }));
 }
@@ -382,6 +382,14 @@ export function ComposerAddMenu({
             onSelect={() => {
               onClose();
               openSkillsTab();
+            }}
+          />
+          <AddMenuRow
+            icon="ph:storefront"
+            label="Browse the Marketplace"
+            onSelect={() => {
+              onClose();
+              openMarketplace();
             }}
           />
         </PopoverSubmenu>

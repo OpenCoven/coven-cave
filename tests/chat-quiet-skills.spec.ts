@@ -26,6 +26,7 @@ test("add a skill and use it without leaving the chat (#7312)", async ({ page })
   const box = main.locator(".cave-composer-input").first();
   await box.fill("since v0.5.28");
   await skillsMenu(page);
+  await expect(page.getByRole("menuitem", { name: "Browse the Marketplace" })).toBeVisible();
   await page.getByRole("menuitem", { name: "Find a skill…" }).click();
 
   const dialog = page.getByRole("dialog", { name: "Find a skill" });
