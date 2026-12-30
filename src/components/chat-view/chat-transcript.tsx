@@ -62,6 +62,7 @@ import { ChatTurnTimeline } from "../chat-turn-timeline";
 import { chatActivityTimeline } from "@/lib/chat-activity-timeline";
 import { partitionStreamingMarkdown } from "@/lib/streaming-markdown-blocks";
 import { SettlingMarkdownBlock, StreamingMarkdownBlocks } from "../streaming-markdown-blocks";
+import { ToolCallerContext } from "@/components/chat-tool-card";
 import { toolInputAsDiff, toolTargetFile } from "@/lib/tool-input-diff";
 import {
   AttachmentList,
@@ -975,6 +976,7 @@ export function TurnRowImpl({
 
   return (
     <UiBlockStateScope key={turn.id}>
+    <ToolCallerContext.Provider value={familiar.display_name}>
     <div
       data-turn-id={turn.id}
       className={`cave-linear-turn cave-linear-turn--assistant${found ? " cave-turn-found" : ""}${foldFaded ? " cave-linear-turn--fold-faded" : ""}`}
@@ -1111,6 +1113,7 @@ export function TurnRowImpl({
         </div>
       </div>
     </div>
+    </ToolCallerContext.Provider>
     </UiBlockStateScope>
   );
 }

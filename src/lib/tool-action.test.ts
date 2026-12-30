@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { capLiveToolPayload, LIVE_TOOL_INPUT_CAP, PERSIST_INPUT_CAP, ToolCallTracker, toPersistedTools } from "./chat-tool-events.ts";
-import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolInputRecord, toolReportedBy } from "./tool-action.ts";
+import { APPROVAL_NOT_SHOWN, describeToolCall, displayToolPath, plainCommand, toolCalledBy, toolInputRecord, toolReportedBy } from "./tool-action.ts";
 import { diffStat } from "./tool-edit-stat.ts";
 import { capToolInput } from "./tool-input-cap.ts";
 import { toolInputAsDiff, toolTargetPath } from "./tool-input-diff.ts";
@@ -202,6 +202,13 @@ test("looking in on work already started does not count as starting more", () =>
   assert.equal(describeToolCall("invoke_subagent", "{}").kind, "agent");
   assert.equal(describeToolCall("browser_subagent", "{}").kind, "agent");
   assert.equal(describeToolCall("notebook_execution", "{}").kind, "run");
+});
+
+test("a card says which familiar made the call and when, as far as Cave knows (#7172)", () => {
+  assert.equal(toolCalledBy("Nova", "12.29 6:24 PM"), "Called by Nova, 12.29 6:24 PM.");
+  assert.equal(toolCalledBy("Nova", null), "Called by Nova.");
+  assert.equal(toolCalledBy(null, "12.29 6:24 PM"), "Called 12.29 6:24 PM.");
+  assert.equal(toolCalledBy(null, null), null);
 });
 
 test("a card says who reported the call in plain words (#7104)", () => {
