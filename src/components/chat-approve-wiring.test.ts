@@ -48,6 +48,7 @@ test("streamed questions use confirmed store identity without replacing display 
   assert.match(source, /g\.turns\.map\(\(turn\) => renderTurn\(turn, groupIndex, previousTurn\(turn\)\)\)/);
   const route = [
     readFileSync(new URL("../app/api/chat/send/route.ts", import.meta.url), "utf8"),
+    readFileSync(new URL("../app/api/chat/send/chat-send-post-turn.ts", import.meta.url), "utf8"),
     readFileSync(new URL("../app/api/chat/send/openclaw-chat-response.ts", import.meta.url), "utf8"),
   ].join("\n");
   assert.equal((route.match(/await saveConversation\(conv\);\s*persistedTurnId = assistantTurnId;/g) ?? []).length, 3);

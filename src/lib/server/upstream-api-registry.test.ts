@@ -77,7 +77,7 @@ const CALL_BOUNDARIES: Record<string, { args: string[]; reason: string }> = {
   "src/lib/passkey-client.ts": { args: ["url"], reason: "browser passkey challenge/credential requests to Cave" },
   "src/lib/tool-output-fetch.ts": { args: ["url"], reason: "same-origin-only Cave conversation tool-output route" },
   "src/lib/github-tasks-cache.ts": { args: ["input", "endpoint"], reason: "browser cache for Cave GitHub task routes, not GitHub's API" },
-  "src/app/api/chat/send/route.ts": { args: ["hermesResponsesUrl(hermesApi)"], reason: "separate Hermes runtime stream contract, outside the original scoped provider matrix; no shared-ledger acceptance claimed" },
+  "src/app/api/chat/send/chat-send-attempt.ts": { args: ["hermesResponsesUrl(hermesApi)"], reason: "separate Hermes runtime stream contract, outside the original scoped provider matrix; no shared-ledger acceptance claimed" },
   "src/lib/surface-warmup-registry.ts": { args: ["url"], reason: "browser warmup of Cave API resources" },
   "src/lib/authed-image.ts": { args: ["src"], reason: "browser sidecar-authenticated Cave image reads" },
   "src/lib/use-projects-cache.ts": { args: ["url"], reason: "browser projects reads from Cave" },

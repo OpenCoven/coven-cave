@@ -382,6 +382,7 @@ test("an archive from before shared rooms leaves the live room store alone (#670
 test("the send route binds the payload and re-checks group authority at every spawn (#6700)", async () => {
   const route = [
     await readFile(new URL("../send/route.ts", import.meta.url), "utf8"),
+    await readFile(new URL("../send/chat-send-attempt.ts", import.meta.url), "utf8"),
     await readFile(new URL("../send/openclaw-chat-response.ts", import.meta.url), "utf8"),
   ].join("\n");
   assert.match(route,

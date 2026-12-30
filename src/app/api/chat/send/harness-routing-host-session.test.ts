@@ -19,6 +19,8 @@ const chatRoute = [
   await readFile(new URL("./route.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const modelHelpers = await readFile(
