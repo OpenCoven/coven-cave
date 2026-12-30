@@ -15,6 +15,7 @@ import {
   SHADOWED_MANIFEST_SUFFIX,
 } from "./adapter-conflict-heal.ts";
 import { ensureAdapterManifestScaffold } from "./adapter-manifest-scaffold.ts";
+import { readChatSendRouteSource } from "../../app/api/chat/send/chat-send-source.ts";
 
 const CLI_ERROR =
   "Error: external harness adapter `copilot` in /home/test/.coven/adapters/copilot.json conflicts with a built-in harness";
@@ -179,16 +180,7 @@ test("adapter scaffolding preserves a user-managed non-file manifest path", asyn
 // stderr and heal+retry; every scaffold site must route through the shared
 // writer, which refuses to resurrect a quarantined manifest.
 test("chat send route wires conflict detection and heal-retry", async () => {
-  const source = [
-    await readFileFs(
-      path.join(process.cwd(), "src/app/api/chat/send/route.ts"),
-      "utf8",
-    ),
-    await readFileFs(
-      path.join(process.cwd(), "src/app/api/chat/send/chat-send-attempt.ts"),
-      "utf8",
-    ),
-  ].join("\n");
+  const source = readChatSendRouteSource();
   assert.match(source, /detectBuiltinAdapterConflict\(text\)/);
   assert.match(source, /healBuiltinShadowedManifest\(conflict\)/);
   assert.match(source, /adapterConflict && !sshRuntime/);

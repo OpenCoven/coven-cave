@@ -15,7 +15,7 @@ vi.mock("@/components/ui/confirm-dialog", () => ({
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: () => {} }) }));
 vi.mock("@/lib/icon", () => ({ Icon: ({ name }) => <i data-icon={name} /> }));
 
-import { UnrestrictedBanner, useUnrestrictedAccess } from "./chat-unrestricted";
+import { UnrestrictedBanner, useUnrestrictedAccess, withUnrestrictedOption } from "./chat-unrestricted";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 const chat = { familiarId: "nova", familiarName: "Nova", harness: "agy", projectRoot: "/work/cave", host: "local", sessionId: "one", draftKey: "draft", allowed: true, ready: true };
@@ -124,4 +124,26 @@ test("the banner stays up, says what it means, and leads back to Build", async (
   expect(end).toHaveBeenCalledOnce();
   await act(async () => { renderer.update(<UnrestrictedBanner familiarName="Nova" busy onEnd={end} />); });
   expect(textContent(renderer.root)).toContain("You can send your next message when this reply finishes.");
+});
+
+test("the Access menu shows it only where it's offered, and any other pick turns it off", () => {
+  const picked: string[] = [];
+  const access = { id: "access", label: "Access", value: "full", options: [{ value: "read", label: "Explore" }, { value: "full", label: "Build" }], onChange: (value: string) => picked.push(value) };
+  const other = { ...access, id: "model" };
+  const state = { active: true, offered: true, request: () => picked.push("ask"), clear: () => picked.push("off") };
+  const [on, untouched] = withUnrestrictedOption([access, other], state, false);
+  expect(untouched).toBe(other);
+  expect(on.value).toBe("unrestricted");
+  on.onChange("unrestricted");
+  on.onChange("full");
+  expect(picked).toEqual(["ask", "off", "full"]);
+
+  const [busy] = withUnrestrictedOption([access], state, true);
+  expect(busy.options.at(-1)).toMatchObject({ value: "unrestricted", disabled: true });
+  busy.onChange("unrestricted");
+  expect(picked).toEqual(["ask", "off", "full"]);
+
+  const [hidden] = withUnrestrictedOption([access], { ...state, active: false, offered: false }, false);
+  expect(hidden.value).toBe("full");
+  expect(hidden.options.map((option) => option.value)).toEqual(["read", "full"]);
 });

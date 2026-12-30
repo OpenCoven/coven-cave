@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -7,7 +8,7 @@ const read = (relativePath: string) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
 const source = [
-  read("./chat-view.tsx"),
+  readChatViewSource(),
   read("./chat-view/chat-composer-dock.tsx"),
 ].join("\n");
 const css = read("../styles/cave-composer.css");
@@ -16,7 +17,7 @@ const activityCss = read("../styles/cave-chat/activity.css");
 
 assert.match(
   source,
-  /const composerResponseSections:[\s\S]*?id:\s*"access"[\s\S]*?label:\s*"Access"[\s\S]*?value:\s*unrestricted\.active \? "unrestricted" : effectivePermissionMode[\s\S]*?value:\s*"read",\s*label:\s*"Explore · read only"[\s\S]*?value:\s*"full",\s*label:\s*"Build · full access"[\s\S]*?setPermissionMode\(value\);\s*setChatAccess\(null\);/,
+  /const composerResponseSections:[\s\S]*?id:\s*"access"[\s\S]*?label:\s*"Access"[\s\S]*?value:\s*effectivePermissionMode[\s\S]*?value:\s*"read",\s*label:\s*"Explore · read only"[\s\S]*?value:\s*"full",\s*label:\s*"Build · full access"[\s\S]*?setPermissionMode\(value\);\s*setChatAccess\(null\);/,
   "the functional access modes live in the low-profile Response options surface; the menu shows this chat's access and a pick sets the shared default and ends the chat's in-place override (#6445)",
 );
 assert.doesNotMatch(source, /cave-composer-mode-switch|cave-composer-mode-option/, "access mode should not consume the composer command rail");

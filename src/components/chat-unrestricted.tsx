@@ -1,5 +1,6 @@
 "use client";
 
+import type { ComposerOptionSection } from "@/components/composer-options-menu";
 import "@/styles/chat-unrestricted.css";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { AccessRow } from "@/components/chat-access-bar";
@@ -83,6 +84,27 @@ export function useUnrestrictedAccess({ familiarId, familiarName, harness, proje
       if (active) minted.current = { sessionId: newSessionId, context };
     },
   };
+}
+
+/** Adds Unrestricted to the Access menu. Picking anything else turns it off. */
+export function withUnrestrictedOption(
+  sections: ComposerOptionSection[],
+  { active, offered, request, clear }: Pick<ReturnType<typeof useUnrestrictedAccess>, "active" | "offered" | "request" | "clear">,
+  busy: boolean,
+): ComposerOptionSection[] {
+  return sections.map((section) => section.id !== "access" ? section : {
+    ...section,
+    value: active ? "unrestricted" : section.value,
+    options: [...section.options, ...(offered ? [{ value: "unrestricted", label: "Unrestricted (YOLO)", disabled: busy }] : [])],
+    onChange: (value: string) => {
+      if (value === "unrestricted") {
+        if (!busy) request();
+        return;
+      }
+      clear();
+      section.onChange(value);
+    },
+  });
 }
 
 /** Stays above the message box for as long as Unrestricted is on. */

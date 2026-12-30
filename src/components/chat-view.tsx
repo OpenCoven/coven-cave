@@ -3,15 +3,11 @@
 import { ChatLinkContext } from "./chat-link-context";
 
 import "@/styles/empty-workspace.css";
-import {
-  KEYBOARD_OPEN_THRESHOLD_PX,
-  visibleModelId,
-} from "./chat-view-mobile-chrome";
+import { KEYBOARD_OPEN_THRESHOLD_PX } from "./chat-view-mobile-chrome";
 import {
   ToolProjectRootContext,
 } from "./chat-view-tool-blocks";
 import { createProjectsRetryCarry, type ProjectsRetryRoute } from "@/lib/chat-projects-retry";
-import { runAutoReflectionIfMissing } from "@/lib/auto-thread-reflection";
 import { useFirstUse } from "@/components/first-use-provider";
 
 import "@/styles/cave-chat.css";
@@ -20,14 +16,8 @@ import "@/styles/cave-composer.css";
 
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useReducer, useRef, useState } from "react";
 import dynamic from "next/dynamic";
-import type { Familiar, SessionOrigin, SessionRow } from "@/lib/types";
-import type { FeedbackContext } from "@/lib/message-feedback";
-import { matchesStopPhrase, readStopPhrase } from "@/lib/stop-phrase";
-import {
-  CodeReadingContext,
-  FileLinkResolverContext,
-  type CodeReading,
-} from "@/components/message-bubble";
+import type { SessionRow } from "@/lib/types";
+import { CodeReadingContext, FileLinkResolverContext } from "@/components/message-bubble";
 // Lazy so the inspector's markup AND its stylesheet code-split out of the home
 // first load (#3264) — nobody pays ~15 KB of CSS for a panel they have not
 // opened. `ssr: false` is honest about it: the panel only ever exists after a
@@ -57,94 +47,22 @@ const ProjectSetupModal = dynamic(
   () => import("@/components/project-setup-modal").then((m) => m.ProjectSetupModal),
   { ssr: false },
 );
-import type { CodeReadingTarget } from "@/components/code-reading-inspector";
-import type { InspectorPin } from "@/lib/code-reading";
-import {
-  DEFAULT_CODE_READING_PIN,
-  readCodeReadingPin,
-  writeCodeReadingPin,
-} from "@/lib/code-reading-pref";
-import { resolveFileRefTarget, type FileRef } from "@/lib/file-ref";
 import { useFlowBuilderBridge } from "@/components/workflow-builder/flow-builder-bridge";
-import { filesInProject, useChatProjectFileIndex } from "@/lib/use-chat-project-file-index";
 import { ChatActivityMap } from "@/components/chat-run-rail";
-import {
-  CHAT_OPEN_COVEN_EVENT,
-  markCovenGroupPending,
-  markCovenTabPending,
-} from "@/lib/chat-tab-events";
 import { openFamiliarProjects } from "@/lib/familiar-projects-events";
-import { addableFamiliars, promoteSessionToCoven } from "@/lib/coven-promotion";
-import {
-  canDropFamiliar,
-  readFamiliarDrag,
-  listenForFamiliarDrag,
-  type FamiliarDragDetail,
-} from "@/lib/familiar-drag";
-import { loadGroups, saveGroups } from "@/lib/group-chat";
-import { isLiveSnapshotActive } from "@/lib/live-chat-snapshot";
-import { subscribeChatAccessInvalidation } from "@/lib/chat-access-invalidation";
+import { addableFamiliars } from "@/lib/coven-promotion";
+import { canDropFamiliar, listenForFamiliarDrag, type FamiliarDragDetail } from "@/lib/familiar-drag";
 import { type TurnRefusal } from "@/lib/chat-refusal";
-import {
-  buildReachNote,
-  COVEN_UPDATE_SETTINGS_HREF,
-  type AccessBlockerFix,
-  type AccessGrantTarget,
-  modeRuledOutBy,
-  parseChatBuildAccess,
-  planReadyFromTools,
-  readChatAccessOverride,
-  writeChatAccessOverride,
-  type AccessRefusalCode,
-  type ChatBuildAccess,
-  type ChatGrantUndo,
-} from "@/lib/chat-access-escape";
-import { parseChatSpeed } from "@/lib/chat-speed";
-import { useChatSpeed } from "@/lib/use-chat-speed";
-import { invalidateConversation } from "@/lib/conversation-cache";
-import { deleteOfflineCacheEntry } from "@/lib/offline-cache";
-import {
-  advanceLiveChatGeneration,
-  clearLiveChatGeneration,
-  readLiveChatGeneration,
-  recordLiveChatGeneration,
-  forgetFailedSendModel,
-  retryTurnModelRequest,
-  subscribeLiveChatGeneration,
-  type LiveChatGenerationMetadata,
-  type LiveChatGenerationSnapshot,
-  type Turn,
-} from "@/lib/chat-turn-state";
+import { buildReachNote, COVEN_UPDATE_SETTINGS_HREF, type AccessGrantTarget, modeRuledOutBy, planReadyFromTools, type AccessRefusalCode } from "@/lib/chat-access-escape";
+import { readLiveChatGeneration, type LiveChatGenerationMetadata, type Turn } from "@/lib/chat-turn-state";
 import { chatErrorCode, modelRefusalFix } from "@/lib/chat-error-copy";
 import { groupTranscriptTurns } from "@/lib/chat-transcript-groups";
-import { startChatHistoryLoad, type ChatHistoryState } from "@/lib/chat/history-load";
-import { chatHistorySources } from "@/lib/chat/history-sources";
-import {
-  chatTranscriptWindow,
-  chatTranscriptWindowForTurn,
-  pageChatTranscriptWindow,
-} from "@/lib/chat-transcript-window";
-import {
-  forgetReadingPlace,
-  readReadingPlace,
-  resolveReadingTurn,
-  saveReadingPlace,
-  type ReadingPlace,
-} from "@/lib/chat-reading-place";
+import { type ChatHistoryState } from "@/lib/chat/history-load";
 import { generateChatTitle } from "@/lib/chat-title-generation";
 import { defaultChatTitleForSession } from "@/lib/cave-chat-titles";
-import { bindChatAccess, chooseChatAccess, readChatAccess, subscribeChatAccess, readChatComposerPrefs, writeChatComposerPrefs } from "@/lib/chat-composer-prefs";
 import { shouldShowDockedComposer } from "@/lib/chat-composer-visibility";
-import { observeScrollRelease, useCoalescedScrollPin } from "@/lib/use-stick-to-bottom";
 import { isFlowSession, useFlowDiscussion } from "@/lib/flow-discussion";
-import { newSessionDefaultsMatch } from "@/lib/chat-new-session-defaults";
-import { defaultFamiliarProject } from "@/lib/cave-projects-types";
-import { useFamiliarProjectPreferences } from "@/lib/use-familiar-project-preferences";
-import { buildQuotedPrompt, buildReplySnippet, type ReplyTarget } from "@/lib/chat-reply";
-import {
-  applyChatPromptEnhancement,
-  prepareChatPromptEnhancement,
-} from "@/lib/chat-prompt-enhance";
+import { type ReplyTarget } from "@/lib/chat-reply";
 import { Icon } from "@/lib/icon";
 import { useSurfacePreference } from "@/lib/surface-preferences";
 import { surfacePreferenceSpecs } from "@/lib/surface-preference-specs";
@@ -154,43 +72,27 @@ import {
   initialPromptHandoffClaimed,
 } from "@/lib/initial-prompt-handoff";
 import { type HarnessAuthFailure } from "@/lib/harness-failure";
-import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
+import { type LocalCodexRefusalCode } from "@/lib/local-codex";
 import { ErrorState } from "@/components/ui/error-state";
 import { useKeySymbols } from "@/lib/platform-keys";
 import { useIsMobile, useIsPhone, useVisualViewport } from "@/lib/use-viewport";
-import { openChatWindow } from "@/lib/chat-window";
 import { useTauriPlatform } from "@/lib/tauri-platform";
 import { ChatEmptyState } from "@/components/chat-empty-state";
 import { ChatNewDashboard } from "@/components/chat-new-dashboard";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { useToolMilestones } from "@/lib/use-tool-milestones";
-import type { SessionRemovalReason } from "@/lib/chat-session-removal";
 import {
   isChatArchiveNudgeDismissed,
   markChatArchiveNudgeDismissed,
 } from "@/lib/chat-archive-nudge";
 import type { ChatLinkedContext } from "@/lib/chat-linked-context";
 import { openExternalUrl } from "@/lib/open-external";
-import {
-  MAX_CHAT_ATTACHMENTS,
-  type ChatAttachment,
-} from "@/lib/chat-attachments";
-import {
-  FILE_MENTION_RESULT_LIMIT,
-  fileMentionToken,
-  filterFileMentions,
-  MAX_FILE_MENTIONS,
-} from "@/lib/file-mention";
+import { type ChatAttachment } from "@/lib/chat-attachments";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
-import { useUnrestrictedAccess } from "@/components/chat-unrestricted";
-import { harnessHasUnrestricted } from "@/lib/chat-unrestricted";
 import { FloatingNotice } from "@/components/ui/floating-notice";
 import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
-import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
-import { isOmnigentHostOptionId } from "@/lib/omnigent/ids";
-import type { ComposerOptionSection } from "@/components/composer-options-menu";
-import { planningPrompt } from "@/components/home/home-destinations";
+import { LOCAL_HOST_ID } from "@/lib/chat-hosts";
 import {
   buildSkillPrompt,
   skillCarryOverText,
@@ -200,28 +102,14 @@ import {
   promptInsertion,
   type PromptOption,
 } from "@/lib/slash-prompt";
-import {
-  modelForRuntimeSwitch,
-} from "@/lib/runtime-models";
-import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
-import { canonicalHarnessId } from "@/lib/harness-adapters";
-import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { clearChatDebugState, consumePendingDebugOpen, publishChatDebugState } from "@/lib/chat-debug-store";
-import {
-  discardVoiceSessionIfEmpty,
-  startVoiceConversation,
-  voiceChatStartErrorMessage,
-} from "@/lib/voice/start-voice-chat";
+import { discardVoiceSessionIfEmpty } from "@/lib/voice/start-voice-chat";
 import { useDictation } from "@/lib/voice/use-dictation";
-import { readUserProfileSnapshot, useUserProfile, userDisplayName } from "@/lib/user-profile";
-import { type ChatUsagePlanSnapshot } from "@/lib/chat-usage-plan";
 import {
   responseMetadataModel,
 } from "@/lib/chat-response-metadata";
 import type { StreamEvent } from "@/lib/stream-events";
-import { type ApproveSubmissionResult } from "@/components/chat-approve-card";
 import {
-  chatTurnVisibleText,
   extractChatRenderedText,
 } from "@/lib/chat-rendered-text";
 import {
@@ -236,52 +124,22 @@ import {
   type AutoMissionRecord,
 } from "@/lib/auto-mission-state";
 import {
-  APPROVE_MISSION_MESSAGE,
-  DENY_MISSION_MESSAGE,
-} from "@/lib/auto-mission-approval";
-import {
-  emitChatAttentionClear,
-  emitChatAttentionSettlement,
-} from "@/lib/chat-attention-events";
-import {
   createAdoptedAttentionSettlementRegistry,
   createChatAttentionAdoptionTracker,
   createExternallySettledGenerationRegistry,
 } from "@/lib/chat-attention-lifecycle";
-import {
-  chatAttentionProjectionScopeKey,
-} from "@/lib/chat-attention-projection";
 import { HandoffDeliveryContext, type HandoffDeliveryContextValue } from "@/lib/handoff-delivery-context";
-import { chatFileTarget, type ChatFileTarget } from "@/lib/chat-file-target";
 import { UiBlockHostContext, type UiBlockHost } from "@/components/chat-ui-block";
-import {
-  NO_PROJECT_ID,
-  resolveChatProjectSelection,
-} from "@/lib/chat-projects";
-import {
-  normalizeCommandControls,
-  type CommandPermissionMode,
-  type InitialCommandControls,
-} from "@/lib/command-controls";
-import {
-  carryModelControlValues,
-  cleanModelControlValues,
-  type ModelControlCapability,
-  type ModelControlFamily,
-  type ModelControlValues,
-} from "@/lib/model-control-capabilities";
-import { useProjects } from "@/lib/use-projects";
+import { resolveChatProjectSelection } from "@/lib/chat-projects";
+import { normalizeCommandControls, type CommandPermissionMode } from "@/lib/command-controls";
+import { cleanModelControlValues } from "@/lib/model-control-capabilities";
 import { canAutofocusElement } from "@/lib/use-focus-trap";
 import { useAutogrowTextarea } from "@/lib/use-autogrow-textarea";
-import { focusTextareaAfterEdit, handlePlaceholderTab } from "@/lib/prompt-placeholders";
+import { focusTextareaAfterEdit } from "@/lib/prompt-placeholders";
 import { recordPromptRecent } from "@/lib/prompt-prefs";
-import { LEGACY_HOME_DRAFT_KEY, chatComposerDraftKey, initialComposerDraftDecision, readComposerDraft, useComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
-import { useAddProjectFlow } from "@/components/project-picker";
-import { projectSetupCandidateRoot, projectSetupDismissKey } from "@/lib/project-setup-offer";
+import { LEGACY_HOME_DRAFT_KEY, initialComposerDraftDecision, readComposerDraft, writeComposerDraft } from "@/lib/use-composer-draft";
 import { ChatThreadSpine } from "@/components/chat-thread-instruments";
 import { purgeRetiredChatPreferences } from "@/lib/retired-chat-preferences";
-import { findTranscriptHits } from "@/lib/transcript-find";
-import type { ChatModelState } from "@/lib/chat-model-state";
 import { useComposerHistory } from "@/lib/use-composer-history";
 import { useAttachmentStaging } from "@/lib/use-attachment-staging";
 import { useInlineSlashMenus } from "@/lib/use-inline-slash-menus";
@@ -292,51 +150,12 @@ import {
   type ChatStreamClientHealth,
   type ChatStreamHealthAction,
 } from "@/lib/chat-stream-health";
-import {
-  buildReflectTranscript,
-  buildThreadReflectPrompt,
-  advanceReviewCheckpoint,
-  shouldAutoReviewThread,
-  type ReviewCheckpoint,
-  type ThreadSelfReport,
-} from "@/lib/thread-self-report";
-import { streamFamiliarText } from "@/lib/familiar-stream";
-import { usePromptEnhance } from "@/lib/use-prompt-enhance";
+import { buildReflectTranscript, advanceReviewCheckpoint, shouldAutoReviewThread, type ReviewCheckpoint, type ThreadSelfReport } from "@/lib/thread-self-report";
 import { preloadMarkdownPreview } from "@/lib/markdown-preview";
 import { type CreationRefreshState } from "@/lib/chat-creation-refresh";
-import { startSpan } from "@/lib/perf/marks";
-import type { ChatSessionPromotionRequest } from "@/lib/chat-router-promotion";
-import { markStartupSettled } from "@/lib/startup-gate";
-import { sharedJsonFetch } from "@/lib/shared-json-fetch";
 import { createPointerPressTracker, type PointerPressTracker } from "@/lib/pointer-press";
 
-import {
-  ACCESS_FOCUS_RETURN_MS,
-  APPROVAL_RELOAD_REQUIRED,
-  CHAT_ATTACHMENT_ACCEPT,
-  COMPOSER_DRAFT_WRITE_DELAY_MS,
-  COMPOSER_HISTORY_KEY,
-  COMPOSER_MAX_HEIGHT,
-  DEFAULT_CHAT_COMPOSER_DRAFT_KEY,
-  RETRY_SETTLE_LIMIT_MS,
-  THREAD_OPEN_SPAN,
-  USAGE_PLAN_REUSE_MS,
-  isLiveGenerationPending,
-  isTurnReplyable,
-  listNames,
-  ownWords,
-  runWithCatch,
-  runWithFinally,
-  shouldKeepLiveNewChatState,
-  type ChatSendControls,
-  type ChatSendOptions,
-  type ChatViewHandle,
-  type ComposerResponseSpeed,
-  type ComposerThinkingEffort,
-  type FailedSend,
-  type LiveStreamGeneration,
-  type QueuedChatMessage,
-} from "./chat-view/chat-view-helpers";
+import { ACCESS_FOCUS_RETURN_MS, CHAT_ATTACHMENT_ACCEPT, COMPOSER_HISTORY_KEY, COMPOSER_MAX_HEIGHT, DEFAULT_CHAT_COMPOSER_DRAFT_KEY, RETRY_SETTLE_LIMIT_MS, ownWords, type ChatSendControls, type ChatSendOptions, type ChatViewHandle, type FailedSend, type LiveStreamGeneration, type QueuedChatMessage } from "./chat-view/chat-view-helpers";
 export { DEFAULT_CHAT_COMPOSER_DRAFT_KEY, type ChatViewHandle };
 import {
   ChatHistoryNotice,
@@ -357,6 +176,16 @@ import { createChatRecoveryActions } from "./chat-view/chat-recovery-actions";
 import { ChatHeader } from "./chat-view/chat-header";
 import { ChatComposerDock } from "./chat-view/chat-composer-dock";
 import { ChatErrorAndOverlays } from "./chat-view/chat-overlays";
+import type { ChatViewProps } from "./chat-view/chat-view-types";
+import { useChatProjectContext } from "./chat-view/use-chat-project-context";
+import { useUnrestrictedAccess, withUnrestrictedOption } from "@/components/chat-unrestricted";
+import { harnessHasUnrestricted } from "@/lib/chat-unrestricted";
+import { useChatTranscriptScroll } from "./chat-view/use-chat-transcript-scroll";
+import { useChatModelState } from "./chat-view/use-chat-model-controls";
+import { useChatHistory } from "./chat-view/use-chat-history";
+import { useChatFind } from "./chat-view/use-chat-find";
+import { useChatMentions } from "./chat-view/use-chat-mentions";
+import { createChatTurnActions } from "./chat-view/chat-turn-actions";
 
 // Chat history commonly arrives before syntax highlighting is needed. Warm the
 // lightweight browser-only serializer while that request is in flight so
@@ -371,121 +200,7 @@ preloadMarkdownPreview();
 const externallySettledChatAttentionControllers = createExternallySettledGenerationRegistry();
 const adoptedPendingAttentionSettlementOwners = createAdoptedAttentionSettlementRegistry();
 
-type Props = {
-  familiar: Familiar;
-  sessionId: string | null;
-  /** Opaque identity restored only for the original refused blank compose. */
-  retryComposeId?: string;
-  initialRetryRuntimeHost?: string | null;
-  projectsRetryPassive?: boolean;
-  session?: SessionRow | null;
-  projectRoot?: string;
-  /** Prompt handed off from the home composer. Auto-sent once on mount so the
-   *  send runs through this view's streaming path instead of a detached fetch. */
-  initialPrompt?: string;
-  /** A reviewed onboarding starter, preserved as editable text without dispatch. */
-  initialDraft?: string;
-  /** Explicit task-card model forwarded through a native Board handoff. */
-  initialModelOverride?: string;
-  /** Task work can reserve its conversation id before mounting the bridge.
-   * Allow that one first prompt to send into the reserved, otherwise-empty
-   * conversation instead of treating it as a resumed thread. */
-  autoSendInitialPrompt?: boolean;
-  taskTitle?: string;
-  /** Stable id for THIS handoff, for callers that can remount the view while
-   * `initialPrompt` is still set. The auto-send guard is otherwise an instance
-   * ref, so a remount re-arms it and sends the prompt twice — which is what the
-   * Task Work cockpit did every time its pane-set-keyed Group remounted to show
-   * the code rail (cave-6une3). Supplying this moves the latch out of the
-   * instance and into `initial-prompt-handoff`, keyed by this id. */
-  initialPromptHandoffId?: string | null;
-  /** The Board reserved this Cave conversation id before any native harness
-   * session exists, so the first send must not pass it as a resume token. */
-  startNewConversation?: boolean;
-  /** Files handed off from the home composer alongside `initialPrompt`; included
-   *  in the auto-sent first message. */
-  initialAttachments?: ChatAttachment[];
-  initialControls?: InitialCommandControls;
-  /** Provenance for a newly-created conversation (e.g. "eval" for eval-discuss
-   *  threads). Persisted on the conversation so it can be surfaced/hidden by origin. */
-  origin?: SessionOrigin;
-  /** When set (with a changing nonce), opens the in-thread find on this query —
-   *  used by the ⌘K Conversations result to jump to the matched message. */
-  openFindQuery?: string;
-  openFindNonce?: number;
-  /** Voice new-chat: fire-once nonce; opens the voice call overlay for the
-   *  freshly routed session (Home call button / pre-session promotion). */
-  openVoiceNonce?: number;
-  /** The session id `openVoiceNonce` was armed for. The nonce effect only
-   *  consumes the request when this matches the live `sessionId` — guards
-   *  against a late pre-session mint landing after the user has already
-   *  switched this view to a different session. */
-  openVoiceSessionId?: string;
-  daemonRunning?: boolean;
-  /** Workspace's current sidebar familiar filter — the scope its
-   *  `/api/sessions/list` request is actually loaded under (null means "all
-   *  familiars"). This is the list scope that can prove a session's absence,
-   *  which can differ from this chat's own `familiar`/`session.familiarId`
-   *  (a split pane showing a different familiar, or a caller that mounts
-   *  ChatView outside Workspace's sidebar entirely). Left undefined by
-   *  callers that don't track a list scope; Workspace's own attention-clear
-   *  handler always re-derives and overrides the authoritative scope itself,
-   *  so this is best-effort provenance on the emitted event, not the sole
-   *  source of truth. */
-  activeFamiliarId?: string | null;
-  /** Roster used to promote this chat into a coven from the familiar rail. */
-  familiars?: Familiar[];
-  /** Workspace-owned session list; the starting page's "Continue" row reads it
-   *  so no extra fetch rides on every new chat. */
-  sessions?: SessionRow[];
-  composerDraftKey?: string;
-  composeInstance?: number;
-  /** Freeze new-chat execution context before awaiting its first session id. */
-  onComposeStarted?: () => void;
-  onSessionStarted?: (request: ChatSessionPromotionRequest) => void;
-  /** Pre-session voice call: ChatView created a conversation for the call;
-   *  the router promotes it and re-enters via openVoiceNonce. */
-  onVoiceSessionCreated?: (sessionId: string) => void;
-  /** An auto-created call session was discarded (empty, hung up) while the
-   *  view was still parked on it — the router returns the view to a fresh
-   *  compose state instead of leaving the user composing into a deleted
-   *  session. Not called when the user had already switched away. Passed the
-   *  discarded session's id so the router can re-check it's still the one
-   *  showing before navigating (cave-rl980 Task 4 final review) — the discard
-   *  itself is async, and the user may have switched threads or familiars
-   *  while it was in flight. */
-  onVoiceSessionDiscarded?: (sessionId: string) => void;
-  onSessionsChanged?: () => void;
-  onSessionsDeleted: (sessionIds: readonly string[]) => void;
-  /** Fires exactly when THIS view's own session is confirmed removed —
-   *  archived, deleted, or a discarded empty voice/pre-session — immediately
-   *  before onBack/onVoiceSessionDiscarded navigates away. Unlike
-   *  onSessionsChanged/onSessionsDeleted (which also fire for unrelated
-   *  refreshes), a consumer can treat this as an unambiguous removal signal
-   *  for the exact session named, with no need to infer it from call order. */
-  onSessionRemoved?: (sessionId: string, reason: SessionRemovalReason) => void;
-  /** Passed the session this back navigation is for — the removal call sites
-   *  below always pass their own (non-null) sessionId; the two "Back to
-   *  sessions" render buttons pass whatever is currently shown. ChatRouter
-   *  only actually navigates when it's still displaying that exact session
-   *  (cave-rl980 Task 4 final review): setChatArchived/deleteChat
-   *  are async, and by the time the request settles the user may have
-   *  already switched to a different thread or familiar, whose view must
-   *  never be clobbered by a now-irrelevant completion. */
-  onBack?: (sessionId: string | null) => void;
-  onSlashCommand?: (command: string, args: string) => boolean;
-  onOpenOnboarding?: () => void;
-  /** Reverse navigation for a chat that's linked to a board task — clicking
-   *  the Task chip in the context strip routes back to the board with the
-   *  card focused. The link is bidirectional; this is the chat→task side. */
-  onOpenTask?: (cardId: string) => void;
-  onOpenUrl?: (url: string) => void;
-  onOpenPreview?: (url: string) => void;
-  onProjectRootChange?: (
-    projectRoot: string | null,
-    runtimeHost: string | null,
-  ) => void;
-};
+type Props = ChatViewProps;
 
 const projectsRetryCarry = createProjectsRetryCarry<{
   failed: FailedSend;
@@ -588,138 +303,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     if (consumePendingDebugOpen()) setDebugModalOpen(true);
     return () => window.removeEventListener("cave:debug-open", onDebugOpen);
   }, []);
-
-  const reflectOnThread = useCallback(async () => {
-    if (!sessionId || reflecting || !reflectTranscript) return;
-    setReflecting(true);
-    setReflectError(null);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        // Generate the reflection client-side via the chat bridge — the daemon has
-        // no LLM endpoint. Run it ephemerally (embed the transcript instead of
-        // resuming the session) so it never appends a turn to the user's thread.
-        const prompt = buildThreadReflectPrompt({ sessionId, transcript: reflectTranscript });
-        const { text, error, sessionId: reviewSessionId } = await streamFamiliarText({
-          familiarId: familiar.id,
-          prompt,
-          origin: "enhance",
-        });
-        if (error) {
-          setReflectError(error);
-          return;
-        }
-        const res = await fetch(`/api/familiars/${encodeURIComponent(familiar.id)}/self-report`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            sessionId,
-            trigger: "manual",
-            threadTitle: session?.title ?? familiar.display_name,
-            payload: text,
-            // The ephemeral review run files itself away once the report lands
-            // (unless the report raised a CTA) — see the self-report route.
-            ...(reviewSessionId ? { reviewSessionId } : {}),
-          }),
-        });
-        const json = await res.json() as
-          | { ok: true; report: ThreadSelfReport; archivedAt?: string }
-          | { ok: false; error?: string };
-        if (!json.ok) {
-          setReflectError(json.error ?? "reflection failed");
-          return;
-        }
-        setThreadSignalReport(json.report);
-        // Chat settings can auto-archive a thread once its reflection lands
-        // (archiveOnReflection); refresh the list so the row moves immediately.
-        if (json.archivedAt) onSessionsChanged?.();
-      }, (err) => {
-        setReflectError(err instanceof Error ? err.message : "reflection failed");
-      }),
-      () => {
-        setReflecting(false);
-      },
-    );
-  }, [familiar.display_name, familiar.id, onSessionsChanged, reflectTranscript, reflecting, session?.title, sessionId]);
-
-  const autoReflectOnThread = useCallback(async (targetSessionId: string) => {
-    if (!familiar.autoSelfReport || !reflectTranscript) return;
-    await runWithCatch(async () => {
-      await runAutoReflectionIfMissing(familiar.id, targetSessionId, async () => {
-        const prompt = buildThreadReflectPrompt({ sessionId: targetSessionId, transcript: reflectTranscript });
-        const { text, error, sessionId: reviewSessionId } = await streamFamiliarText({
-          familiarId: familiar.id,
-          prompt,
-          origin: "enhance",
-        });
-        if (error || !text.trim()) return;
-        const res = await fetch(`/api/familiars/${encodeURIComponent(familiar.id)}/self-report`, {
-          method: "POST",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            sessionId: targetSessionId,
-            trigger: "auto",
-            threadTitle: session?.title ?? familiar.display_name,
-            payload: text,
-            ...(reviewSessionId ? { reviewSessionId } : {}),
-          }),
-        });
-        const json = await res.json().catch(() => null) as
-          | { ok: true; report: ThreadSelfReport; archivedAt?: string }
-          | { ok: false; error?: string }
-          | null;
-        if (json?.ok) {
-          setThreadSignalReport(json.report);
-          if (json.archivedAt) onSessionsChanged?.();
-        }
-      });
-    }, () => {
-      /* Auto self-report is best-effort and intentionally silent. */
-    });
-  }, [familiar.autoSelfReport, familiar.display_name, familiar.id, onSessionsChanged, reflectTranscript, session?.title]);
-
-  useEffect(() => {
-    const status = session?.status?.toLowerCase();
-    const terminal = Boolean(
-      session?.archived_at ||
-      status === "closed" ||
-      status === "completed" ||
-      status === "complete" ||
-      status === "done" ||
-      status === "stopped",
-    );
-    const settledAssistantTurns = turns.filter(
-      (turn) => turn.role === "assistant" && !turn.pending && !turn.error,
-    ).length;
-    const eligible = shouldAutoReviewThread({
-      settledAssistantTurns,
-      terminal,
-      busy,
-    });
-    // The first painted view of a thread is its baseline (#5637): opening a
-    // mature chat is not the thread reaching its checkpoint.
-    const { next, reached: reachedReviewCheckpoint } = advanceReviewCheckpoint(
-      autoSelfReportEligibilityRef.current,
-      {
-        sessionId,
-        eligible,
-        historyPainted: historyState === "loaded" || historyState === "revalidating" || historyState === "offline",
-      },
-    );
-    autoSelfReportEligibilityRef.current = next;
-    if (!sessionId || !reachedReviewCheckpoint || !familiar.autoSelfReport) return;
-    if (autoSelfReportSessionsRef.current.has(sessionId)) return;
-    autoSelfReportSessionsRef.current.add(sessionId);
-    void autoReflectOnThread(sessionId);
-  }, [
-    autoReflectOnThread,
-    busy,
-    familiar.autoSelfReport,
-    historyState,
-    session?.archived_at,
-    session?.status,
-    sessionId,
-    turns,
-  ]);
 
   useEffect(() => {
     setThreadSignalReport(null);
@@ -840,232 +423,31 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       ? false
       : isChatArchiveNudgeDismissed(sessionId ?? "", window.localStorage),
   );
-  const [modelState, setModelState] = useState<ChatModelState | null>(null);
-  const [modelCapabilities, setModelCapabilities] = useState<readonly ModelControlCapability[]>([]);
-  const [modelControls, setModelControls] = useState<ModelControlValues>({});
-  const chatSpeed = useChatSpeed(familiar.id, sessionId);
-  const { report: reportChatSpeed } = chatSpeed;
-  // Picks made before a model or harness switch, re-applied (to the nearest
-  // offered level) once the new model's capability report arrives.
-  const carriedModelControlsRef = useRef<ModelControlValues | null>(null);
-  const latestModelControlsRef = useRef<ModelControlValues>({});
-  useEffect(() => {
-    latestModelControlsRef.current = modelControls;
-  }, [modelControls]);
-  // Send paths need the model selection synchronously. React state alone can
-  // still expose the previous render between a picker action and its PATCH.
-  const modelStateRef = useRef<ChatModelState | null>(null);
-  const modelStateRequestRef = useRef(0);
-  const modelSelectionRevisionRef = useRef(0);
-  const modelMutationQueueRef = useRef(createModelSelectionMutationQueue());
-  const pendingModelOverrideRef = useRef<string | undefined>(undefined);
-  const [pendingModelOverrideState, setPendingModelOverrideState] = useState<string | undefined>(undefined);
-  const setPendingModelOverride = useCallback((next: string | undefined) => {
-    pendingModelOverrideRef.current = next;
-    setPendingModelOverrideState(next);
-  }, []);
-  const pendingModelScopeRef = useRef<"next-message" | "session" | "runtime-default" | undefined>(undefined);
-  const runtimeMutationRef = useRef<Promise<boolean> | null>(null);
-  useEffect(() => {
-    setPendingModelOverride(undefined);
-    pendingModelScopeRef.current = undefined;
-    runtimeMutationRef.current = null;
-  }, [familiar.id, sessionId, setPendingModelOverride]);
-  const [usagePlan, setUsagePlan] = useState<ChatUsagePlanSnapshot | null>(null);
   // "Save as default" (Chat.dc.html 2b): pins the current project so a
   // brand-new chat stops inferring it from the most recent chat. Project only —
   // An explicit draft choice takes precedence over this familiar’s saved default.
-  const { defaultId, setDefault } = useFamiliarProjectPreferences(familiar.id);
-
-  const [thinkingEffort, setThinkingEffort] = useState<ComposerThinkingEffort>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).thinkingEffort);
-  const [responseSpeed, setResponseSpeed] = useState<ComposerResponseSpeed>(() => readChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage).responseSpeed);
-  const [permissionMode, setPermissionMode] = useState<CommandPermissionMode>(() => {
-    const reviewed = !sessionId ? initialControls?.permissionMode : undefined;
-    return reviewed === "read" || reviewed === "full" ? reviewed : readChatAccess(typeof window === "undefined" ? null : window.localStorage, sessionId);
-  });
-  // Per-chat Access chosen from an in-place action (#6445). The composer's
-  // Access menu stays the shared default; these override it for one chat, so
-  // leaving Explore here never widens access in every other chat.
-  const [draftAccessOverride, setDraftAccessOverride] = useState<CommandPermissionMode | null>(null);
-  const [storedAccessOverride, setStoredAccessOverride] = useState<{ sessionId: string; mode: CommandPermissionMode } | null>(null);
-  const chatAccessOverride = sessionId
-    ? (storedAccessOverride?.sessionId === sessionId ? storedAccessOverride.mode : null)
-    : draftAccessOverride;
-  const effectivePermissionMode: CommandPermissionMode = chatAccessOverride ?? permissionMode;
-  /** The server's view of Build for this chat (null = not reported; the send route decides). */
-  const [buildAccess, setBuildAccess] = useState<ChatBuildAccess | null>(null);
-  /** The last refusal Chat can answer with an access action. */
-  // `refusal` is what the runtime refused and why, when it said (#7104).
-  // `fix` is a way on the server named, such as updating Coven (#7104).
-  const [accessRefusal, setAccessRefusal] = useState<{ code: AccessRefusalCode; requested: CommandPermissionMode; refusal?: TurnRefusal | null; fix?: AccessBlockerFix | null; ruledOut: readonly CommandPermissionMode[] } | null>(null);
-  /** Modes this runtime refused in this project, so neither is offered in a circle (#7104). */
-  const ruledOutModesRef = useRef<{ scope: string; modes: CommandPermissionMode[] }>({ scope: "", modes: [] });
-  /** A grant made from Chat that Undo can restore. */
-  const [grantUndo, setGrantUndo] = useState<ChatGrantUndo | null>(null);
-  const [accessActionBusy, setAccessActionBusy] = useState(false);
-  /** A draft chat's access, carried onto the session its first turn mints. */
-  const pendingDraftAccessRef = useRef<CommandPermissionMode | null>(null);
-  /** This chat's Access before a grant from Chat switched it to Build; Undo restores it. */
-  const priorChatAccessRef = useRef<CommandPermissionMode | null>(null);
-  /** The session this draft's own turn just minted: the same chat, so its grant Undo stays. */
-  const grantUndoCarryRef = useRef<string | null>(null);
-  useEffect(() => {
-    if (sessionId || !initialControls?.permissionMode) setPermissionMode(bindChatAccess(window.localStorage, sessionId));
-    return subscribeChatAccess(sessionId, () => {
-      setPermissionMode(readChatAccess(window.localStorage, sessionId));
-      // A pick of the shared default (Access menu or the guide's access review)
-      // ends an unsent chat's in-place override, so a draft switched to Build
-      // never outlives a newer Read-only choice (#6445).
-      if (!sessionId) {
-        setDraftAccessOverride(null);
-        pendingDraftAccessRef.current = null;
-      }
-    });
-  }, [sessionId, initialControls?.permissionMode]);
-  useEffect(() => {
-    setAccessRefusal(null);
-    const carried = sessionId !== null && grantUndoCarryRef.current === sessionId;
-    grantUndoCarryRef.current = null;
-    if (!carried) setGrantUndo(null);
-    if (!sessionId) {
-      setDraftAccessOverride(null);
-      setStoredAccessOverride(null);
-      pendingDraftAccessRef.current = null;
-      return;
-    }
-    const stored = readChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, sessionId);
-    setStoredAccessOverride(stored ? { sessionId, mode: stored } : null);
-  }, [sessionId]);
-  // Composer Host chip: null = auto — the conversation's recorded host, else
-  // the familiar's own runtime binding. Only an explicit pick rides the send
-  // body (deliberately per-session, not a sticky global pref: a forgotten
-  // sticky remote host would silently run every new chat elsewhere).
-  const [runtimeHost, setRuntimeHost] = useState<string | null>(() => initialRetryRuntimeHost !== undefined ? initialRetryRuntimeHost : initialControls?.runtimeHost ?? null);
-  const sessionRuntimeHost = useMemo(() => {
-    const parsed = parseConversationRuntime(session?.runtime);
-    return parsed?.kind === "ssh" ? parsed.host : null;
-  }, [session?.runtime]);
-  const composerHostValue = runtimeHost ?? sessionRuntimeHost ?? LOCAL_HOST_ID;
-  const [projectIdDraft, setProjectIdDraft] = useState<string | null>(null);
-  const [promotedDraftSessionId, setPromotedDraftSessionId] = useState<string | null>(null);
-  const draftTarget = JSON.stringify([familiar.id, sessionId, projectRoot ?? null]);
-  const [previousDraftTarget, setPreviousDraftTarget] = useState(draftTarget);
-  if (previousDraftTarget !== draftTarget) {
-    setPreviousDraftTarget(draftTarget);
-    if (!sessionId || promotedDraftSessionId !== sessionId) {
-      setProjectIdDraft(null);
-      setRuntimeHost(null);
-    }
-  }
-  // Resolve the execution root before assigning draft ownership. Project IDs
-  // and picker defaults must not create a second slot for the same folder.
+  const currentSessionRef = useRef<string | null>(sessionId);
   const {
-    projects: scopedProjects,
-    loading: projectsLoading,
-    error: projectsError,
-    loadedSuccessfully: projectsLoadedSuccessfully,
-    createProject,
-    createProjectOrThrow,
-    confirmRoot,
-    reload: reloadProjects,
-  } = useProjects({ familiarId: familiar.id });
-  const projects = useMemo(
-    () => scopedProjects.filter((project) => project.access !== undefined),
-    [scopedProjects],
-  );
-  const projectSelection = useMemo(
-    () =>
-      resolveChatProjectSelection({
-        draftId: projectIdDraft,
-        hasSession: Boolean(sessionId),
-        sessionUsesWorkspace: session?.noProject,
-        sessionProjectRoot: session?.project_root,
-        fallbackProjectRoot: projectRoot,
-        taskProjectId: linkedContext?.task?.projectId,
-        taskCwd: linkedContext?.task?.cwd,
-        defaultProjectId: defaultId,
-        familiarId: familiar.id,
-        projects,
-      }),
-    [
-      defaultId,
-      familiar.id,
-      linkedContext?.task?.cwd,
-      linkedContext?.task?.projectId,
-      projectIdDraft,
-      projectRoot,
-      projects,
-      session?.noProject,
-      session?.project_root,
-      sessionId,
-    ],
-  );
-  // In-place registration for ad-hoc chat homes (spec 2026-07-24): compute
-  // before callbacks close over projectSelection fields.
-  const setupCandidateRoot = projectSetupCandidateRoot(projectSelection, projects);
-  const resolvedProjectId = projectSelection.projectId;
-  const selectedProject = projectSelection.project;
-  // Worktree roots remain distinct from their registered parent project.
-  const explicitNoProject = Boolean(sessionId && session?.noProject) && resolvedProjectId === NO_PROJECT_ID && !projectSelection.unregisteredRoot;
-  const activeProjectRoot = explicitNoProject ? "" : projectSelection.unregisteredRoot ?? selectedProject?.root ?? session?.project_root ?? projectRoot ?? "";
-  const freezeComposeContext = useCallback(() => {
-    // Keep the submitted context while the new session row is loading.
-    // Do not pin a worktree's parent ID: that would replace its execution root.
-    if (!sessionId && projectIdDraft === null && selectedProject && !projectSelection.unregisteredRoot) {
-      setProjectIdDraft(selectedProject.id);
-    }
-    onComposeStarted?.();
-  }, [sessionId, projectIdDraft, selectedProject, projectSelection.unregisteredRoot, onComposeStarted]);
-  const scopedDraftKey = useMemo(
-    () =>
-      chatComposerDraftKey(composerDraftKey, {
-        familiarId: familiar.id,
-        sessionId,
-        project: activeProjectRoot,
-        host: composerHostValue,
-      }),
-    [activeProjectRoot, composerDraftKey, composerHostValue, familiar.id, sessionId],
-  );
-  const retiredRailDraftKey = useMemo(
-    () =>
-      composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
-        ? chatComposerDraftKey(`cave:right-chat-composer-draft:v1:${familiar.id}`, {
-            familiarId: familiar.id,
-            sessionId,
-            project: activeProjectRoot,
-            host: composerHostValue,
-          })
-        : null,
-    [activeProjectRoot, composerDraftKey, composerHostValue, familiar.id, sessionId],
-  );
-  const { value: input, setValue: setInput, clearNow: clearDraft, transferTo: transferDraft } =
-    useComposerDraft(scopedDraftKey, COMPOSER_DRAFT_WRITE_DELAY_MS);
-  // Earlier versions stored new workspace drafts under an empty project root.
-  // Only the same actor, pane and host can recover one into its real workspace.
-  useEffect(() => {
-    if (sessionId || input || !selectedProject?.workspaceFamiliarIds?.includes(familiar.id) || !activeProjectRoot) return;
-    const previousKey = chatComposerDraftKey(composerDraftKey, { familiarId: familiar.id, sessionId: null, project: "", host: composerHostValue });
-    const previous = readComposerDraft(previousKey);
-    if (!previous || readComposerDraft(scopedDraftKey)) return;
-    writeComposerDraft(scopedDraftKey, previous);
-    if (readComposerDraft(scopedDraftKey) === previous) {
-      setInput(previous);
-      writeComposerDraft(previousKey, "");
-    }
-  }, [sessionId, input, selectedProject, familiar.id, activeProjectRoot, composerDraftKey, composerHostValue, scopedDraftKey, setInput]);
-  const currentDraftKeyRef = useRef(scopedDraftKey);
-  useLayoutEffect(() => {
-    currentDraftKeyRef.current = scopedDraftKey;
+    thinkingEffort, setThinkingEffort, responseSpeed, setResponseSpeed,
+    permissionMode, setPermissionMode, chatAccessOverride, effectivePermissionMode,
+    buildAccess, setBuildAccess, accessRefusal, setAccessRefusal, ruledOutModesRef,
+    grantUndo, setGrantUndo, accessActionBusy, setAccessActionBusy, priorChatAccessRef,
+    runtimeHost, setRuntimeHost, composerHostValue, projectIdDraft, setProjectIdDraft,
+    projects, projectsLoading, projectsError, projectsLoadedSuccessfully,
+    createProject, createProjectOrThrow, confirmRoot, reloadProjects, setupCandidateRoot,
+    resolvedProjectId, selectedProject, explicitNoProject, activeProjectRoot, freezeComposeContext,
+    scopedDraftKey, retiredRailDraftKey, input, setInput, clearDraft,
+    currentDraftKeyRef, promoteDraft, legacyDraft, setLegacyDraft,
+    legacyHomeDraft, setLegacyHomeDraft, defaultsAlreadySaved, saveNewSessionDefaults,
+    readingTarget, setReadingTarget, readingPin, changeReadingPin, codeReading,
+    projectLaunchReady, projectLaunchMessage, projectLaunchRef, requestProjectRoot,
+    overflowAddProject, projectSetupRoot, setProjectSetupRoot, setupBannerDismissed,
+    dismissSetupBanner, setChatAccess, adoptDraftAccess: adoptDraftAccessBase,
+  } = useChatProjectContext({
+    familiar, sessionId, session, projectRoot, initialRetryRuntimeHost,
+    initialControls, composerDraftKey, linkedContext, currentSessionRef,
+    onComposeStarted, onProjectRootChange,
   });
-  const promoteDraft = useCallback((newSessionId: string) => {
-    setPromotedDraftSessionId(newSessionId);
-    transferDraft(chatComposerDraftKey(composerDraftKey, {
-      familiarId: familiar.id, sessionId: newSessionId, project: "", host: "",
-    }));
-  }, [composerDraftKey, familiar.id, transferDraft]);
-  // Old drafts have no recorded recipient. Recover only on an explicit action.
-  const [legacyDraft, setLegacyDraft] = useState(() => readComposerDraft(composerDraftKey));
-  const [legacyHomeDraft, setLegacyHomeDraft] = useState(() => readComposerDraft(LEGACY_HOME_DRAFT_KEY));
   const autoMissionActive = isAutoMissionArmed(autoMission);
   const autoModeSelected = autoMissionActive || isAutoModeDraft(input);
   // CHAT-D11-04: Input history navigation (↑↓) — shared hook (use-composer-history);
@@ -1182,61 +564,9 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Project data is declared later with the rest of the composer context.
   // Keep the current fail-closed launch decision readable from the stable
   // voice callback without letting an older opener root leak into a mint.
-  const projectLaunchRef = useRef({
-    ready: false,
-    root: "",
-    message: "Choose a project this familiar can access before starting chat.",
-  });
   useEffect(() => {
     familiarIdRef.current = familiar.id;
   }, [familiar.id]);
-  // Voice call entry point: mid-session opens the overlay directly;
-  // pre-session (voice new-chat) creates the conversation first, then the
-  // router promotes it and re-enters through the openVoiceNonce effect.
-  const openVoiceCall = useCallback(async () => {
-    if (!firstUse.ensureIntroduction()) return;
-    const launch = projectLaunchRef.current;
-    if (!launch.ready) {
-      setError(launch.message);
-      setProjectRootRequired(true);
-      raiseDebugError({ code: "project_root_required" });
-      announce(launch.message, "assertive");
-      return;
-    }
-    if (sessionId) {
-      setVoiceCallOpen(true);
-      return;
-    }
-    // Pre-session only: a first send flips busy=true before its `session`
-    // event promotes sessionId (mid-session calls already returned above,
-    // so they stay available while busy). A phone click in that gap would
-    // mint a second, unrelated session — the null-guarded promotion effect
-    // would then swap this view onto it mid-stream, wiping the in-flight
-    // reply.
-    if (busy) return;
-    if (voiceCallPending) return;
-    freezeComposeContext();
-    setVoiceCallPending(true);
-    await runWithFinally(async () => {
-      const requestedFamiliarId = familiar.id;
-      const result = await startVoiceConversation(requestedFamiliarId, launch.root);
-      // The familiar may have changed while the mint was in flight. Promoting
-      // a session minted for the OLD familiar onto the view now showing a
-      // DIFFERENT one would silently swap them, so bail on both outcomes —
-      // don't promote, and don't announce a failure for a flow the user
-      // already left.
-      if (familiarIdRef.current !== requestedFamiliarId) return;
-      if (currentDraftKeyRef.current !== scopedDraftKey) return;
-      if (!result.ok) {
-        announce(voiceChatStartErrorMessage(result.error), "assertive");
-        return;
-      }
-      promoteDraft(result.sessionId);
-      onVoiceSessionCreated?.(result.sessionId);
-    }, () => {
-      setVoiceCallPending(false);
-    });
-  }, [firstUse, sessionId, busy, voiceCallPending, familiar.id, scopedDraftKey, announce, freezeComposeContext, onVoiceSessionCreated, promoteDraft, raiseDebugError, setVoiceCallOpen, setVoiceCallPending, setError, setProjectRootRequired]);
   // Composer dictation (voice new-chat): finals append to the draft for
   // review — never auto-sent. The mic hides when no ears engine exists.
   const dictation = useDictation(
@@ -1262,146 +592,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // only the explicit Delete commits (HeaderDeleteButton owns the armed state).
   const [deleting, setDeleting] = useState(false);
   const [archiving, setArchiving] = useState(false);
-  const currentNewSessionDefaults = {
-    projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId,
+  const adoptDraftAccess = (newSessionId: string) => {
+    unrestricted.adopt(newSessionId);
+    adoptDraftAccessBase(newSessionId, chatSpeed.adopt);
   };
-  const defaultsAlreadySaved = newSessionDefaultsMatch({ projectId: defaultFamiliarProject(projects, familiar.id, defaultId)?.id ?? null }, currentNewSessionDefaults);
-  const saveNewSessionDefaults = useCallback(() => {
-    const next = { projectId: resolvedProjectId === NO_PROJECT_ID ? null : resolvedProjectId };
-    setDefault(next.projectId);
-  }, [resolvedProjectId, setDefault]);
-
-  // ── Code reading (cave-f6mu9) ─────────────────────────────────────────────
-  // A code block in the transcript is a claim about a file; the inspector is
-  // where the reader checks it against the working tree and carries lines back
-  // into the reply. State lives here because the panel outlives the block that
-  // opened it — scrolling the transcript must not close what you're reading.
-  const [readingTarget, setReadingTarget] = useState<CodeReadingTarget | null>(null);
-  const [readingPin, setReadingPin] = useState<InspectorPin>(DEFAULT_CODE_READING_PIN);
-  // localStorage is unavailable during SSR, so the stored pin is adopted after
-  // mount rather than read during render (which would hydrate-mismatch).
-  useEffect(() => {
-    setReadingPin(readCodeReadingPin(familiar.id));
-  }, [familiar.id]);
-  const changeReadingPin = useCallback(
-    (pin: InspectorPin) => {
-      setReadingPin(pin);
-      writeCodeReadingPin(pin, familiar.id);
-    },
-    [familiar.id],
-  );
-  const codeReading = useMemo<CodeReading>(
-    () => ({
-      projectRoot: activeProjectRoot || null,
-      onRead: (request) =>
-        setReadingTarget({
-          ...request,
-          origin: {
-            sessionTitle: session?.title ?? null,
-            familiar: familiar.display_name,
-            messageIndex: null,
-          },
-        }),
-    }),
-    [activeProjectRoot, familiar.display_name, session?.title, setReadingTarget],
-  );
-
-  const projectLaunchReady = explicitNoProject || (
-    projectsLoadedSuccessfully &&
-    !projectsLoading &&
-    !projectsError &&
-    selectedProject?.access !== undefined &&
-    Boolean(activeProjectRoot));
-  const projectLaunchMessage = projectsLoading
-    ? "Checking project access…"
-    : projectsError
-      ? "Projects are unavailable. Retry before starting chat."
-      : !projectsLoadedSuccessfully
-        ? "Checking project access…"
-        : projects.length === 0
-          ? "Add a project this familiar can access before starting chat."
-          : "Choose a project this familiar can access before starting chat.";
-  useLayoutEffect(() => {
-    projectLaunchRef.current = {
-      ready: projectLaunchReady,
-      root: activeProjectRoot,
-      message: projectLaunchMessage,
-    };
-  });
-  // Only an accessible, current-scope project root may ride a request.
-  const requestProjectRoot = projectLaunchReady ? activeProjectRoot : "";
-  // Shared add-project flow for the overflow menu: register + grant in one
-  // click, then make the new project this chat's next-send selection.
-  const overflowAddProject = useAddProjectFlow({
-    familiarId: familiar?.id ?? null,
-    createProject,
-    createProjectOrThrow,
-    projects,
-    onAdded: (newProjectId) => {
-      setProjectIdDraft(newProjectId);
-      reloadProjects();
-    },
-  });
-  // In-place registration for ad-hoc chat homes (spec 2026-07-24): a chat
-  // running in an unregistered folder — not a project worktree, not a
-  // familiar workspace — can be promoted to a registered project without
-  // re-browsing to it. Pure eligibility lives in project-setup-offer.ts.
-  const [projectSetupRoot, setProjectSetupRoot] = useState<string | null>(null);
-  // Default dismissed until the per-root localStorage read says otherwise, so
-  // the banner never flashes for an already-dismissed folder.
-  const [setupBannerDismissed, setSetupBannerDismissed] = useState(true);
-  useEffect(() => {
-    if (!setupCandidateRoot) {
-      setSetupBannerDismissed(true);
-      return;
-    }
-    try {
-      setSetupBannerDismissed(
-        localStorage.getItem(projectSetupDismissKey(setupCandidateRoot)) === "1",
-      );
-    } catch {
-      setSetupBannerDismissed(true);
-    }
-  }, [setupCandidateRoot]);
-  const dismissSetupBanner = () => {
-    if (setupCandidateRoot) {
-      try {
-        localStorage.setItem(projectSetupDismissKey(setupCandidateRoot), "1");
-      } catch {
-        /* banner-only state — session dismissal still applies */
-      }
-    }
-    setSetupBannerDismissed(true);
-  };
-  useEffect(() => {
-    onProjectRootChange?.(
-      activeProjectRoot || null,
-      composerHostValue === LOCAL_HOST_ID ? null : composerHostValue,
-    );
-  }, [activeProjectRoot, composerHostValue, onProjectRootChange]);
-  const currentSessionRef = useRef<string | null>(sessionId);
-  /** Set this chat's Access; null returns it to the shared composer default (#6445). */
-  function setChatAccess(mode: CommandPermissionMode | null) {
-    const target = currentSessionRef.current ?? sessionId;
-    if (target) {
-      writeChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, target, mode);
-      setStoredAccessOverride(mode ? { sessionId: target, mode } : null);
-    }
-    if (!sessionId) {
-      setDraftAccessOverride(mode);
-      pendingDraftAccessRef.current = mode;
-    }
-  }
-  /** A draft chat's Access, and any grant Undo, follow it onto the session its first turn mints. */
-  function adoptDraftAccess(newSessionId: string) {
-    chatSpeed.adopt(newSessionId);
-    grantUndoCarryRef.current = newSessionId;
-    const mode = pendingDraftAccessRef.current;
-    if (!mode) return;
-    writeChatAccessOverride(typeof window === "undefined" ? null : window.localStorage, newSessionId, mode);
-    setStoredAccessOverride({ sessionId: newSessionId, mode });
-    pendingDraftAccessRef.current = null;
-  }
   const liveSessionIdRef = useRef<string | null>(null);
   const creationRefreshStateRef = useRef<CreationRefreshState>({ pendingRuns: {} });
   // Tracks which generation run currently owns the displayed view. Cleared on
@@ -1470,539 +664,50 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // animation kept re-arming the pin and yanked readers back per SSE chunk.
   // The ref mirrors the state so passive DOM listeners and rAF callbacks
   // read the live value without re-subscribing.
-  const [following, setFollowing] = useState(true);
-  const followingRef = useRef(true);
-  const [newResponseContent, setNewResponseContent] = useState(false);
-  const observedAssistantTurnIdRef = useRef<string | null>(null);
-  const observedAssistantSourceRef = useRef("");
-  // null follows the newest bounded window. Release freezes its start; paging
-  // replaces that window rather than accumulating the thread in the DOM.
-  const [transcriptWindowStart, setTranscriptWindowStart] = useState<number | null>(null);
-  const transcriptWindowStartRef = useRef<number | null>(null);
-  useLayoutEffect(() => {
-    transcriptWindowStartRef.current = transcriptWindowStart;
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
+  const {
+    following, followingRef, newResponseContent, transcriptWindowStart, foldOpen,
+    transcriptWindowStartRef, setTranscriptWindowStart, setFoldOpen, expandAnchorRef,
+    pageDirectionRef, returningPlaceRef, captureReleasedScrollAnchor, updateFollowing,
+    toggleFold, pageTranscript, schedulePin,
+  } = useChatTranscriptScroll({
+    sessionId, turns, activePath, groupedTurns, historyState,
+    scrollRef, threadRef, currentSessionRef, activePathRef, transcriptGroupCountRef, announce,
   });
-  // The closed fold still shows just the recent exchange. Opening it starts
-  // bounded browsing; it never lifts the mounting budget.
-  const [foldOpen, setFoldOpen] = useState(false);
-  const foldOpenRef = useRef(false);
-  useLayoutEffect(() => {
-    foldOpenRef.current = foldOpen;
+  const {
+    modelState, modelCapabilities, modelControls, setModelControls,
+    chatSpeed, modelStateRef, modelSelectionRevisionRef, modelMutationQueueRef,
+    pendingModelOverrideRef, pendingModelOverrideState, pendingModelScopeRef,
+    runtimeMutationRef, setPendingModelOverride, usagePlan,
+    refreshModelState, refreshUsagePlan, handleModelControlChange, handleSelectModel,
+    promotableModel, handlePromoteModelToDefault, handleSelectRuntime, modelHarness,
+    credentialMode, composerModelInventory, composerModelOptions,
+    composerModelValue, composerResponseSections: baseResponseSections, feedbackContext,
+  } = useChatModelState({
+    familiar, sessionId, session, turns, runtimeHost, composerHostValue,
+    thinkingEffort, responseSpeed, permissionMode, effectivePermissionMode,
+    buildAccess, setBuildAccess, setPermissionMode, setChatAccess, setLastFailedSend, announce,
   });
-  // Distance-from-bottom captured at the instant of expansion so the prepended
-  // older rows don't visually shove the viewport (restored in a layout effect).
-  const expandAnchorRef = useRef<number | null>(null);
-  const pageDirectionRef = useRef<-1 | 1 | null>(null);
-  const releasedScrollAnchorRef = useRef<{ turnId: string | null; node: HTMLElement | null; top: number } | null>(null);
-  // Where that anchor sat in the viewport and the branch, for leaving the chat (#6069).
-  const readingAnchorRef = useRef<{ turnId: string; index: number; offset: number } | null>(null);
-  const releasedAnchorFrameRef = useRef<number | null>(null);
-  // The reading place being returned to after a chat switch (#6069). It is held
-  // while late layout settles, until the person scrolls, presses or types.
-  const [returningPlace, setReturningPlace] = useState<ReadingPlace | null>(null);
-  const returningPlaceRef = useRef<{ place: ReadingPlace; turnId: string | null; framesLeft: number } | null>(null);
-  const holdReturningPlace = useCallback((): "missing" | "short" | "there" => {
-    const scroller = scrollRef.current;
-    const returning = returningPlaceRef.current;
-    if (!scroller || !returning?.turnId) return "missing";
-    const node = scroller.querySelector<HTMLElement>(`[data-turn-id="${CSS.escape(returning.turnId)}"]`);
-    if (!node) return "missing";
-    const drift = () => node.getBoundingClientRect().top - scroller.getBoundingClientRect().top - returning.place.offset;
-    const before = drift();
-    if (Math.abs(before) < 0.5) return "there";
-    scroller.scrollTop += before;
-    return Math.abs(drift()) < 1.5 ? "there" : "short";
-  }, []);
-  const captureReleasedScrollAnchor = useCallback(() => {
-    const scroller = scrollRef.current;
-    if (!scroller) {
-      releasedScrollAnchorRef.current = null;
-      return;
-    }
-    const viewport = scroller.getBoundingClientRect();
-    let candidate: HTMLElement | null = null;
-    for (const node of scroller.querySelectorAll<HTMLElement>("[data-turn-id]")) {
-      const rect = node.getBoundingClientRect();
-      if (rect.bottom > viewport.top + 1 && rect.top < viewport.bottom - 1) {
-        candidate = node;
-        break;
-      }
-    }
-    releasedScrollAnchorRef.current = candidate
-      ? { turnId: candidate.dataset.turnId ?? null, node: candidate, top: candidate.getBoundingClientRect().top }
-      : null;
-    const turnId = candidate?.dataset.turnId;
-    readingAnchorRef.current = candidate && turnId
-      ? {
-          turnId,
-          index: activePathRef.current.findIndex((turn) => turn.id === turnId),
-          offset: candidate.getBoundingClientRect().top - viewport.top,
-        }
-      : null;
-  }, []);
-  const restoreReleasedScrollAnchor = useCallback(() => {
-    if (followingRef.current) return;
-    if (releasedAnchorFrameRef.current !== null) return;
-    const restore = () => {
-      releasedAnchorFrameRef.current = null;
-      if (followingRef.current) return;
-      const returning = returningPlaceRef.current;
-      if (returning) {
-        // A message mounts before its text, so the page can be too short to
-        // reach the place. Its text can also land within one frame and match
-        // the last chat's height, which reports no resize: look again.
-        if (holdReturningPlace() === "short" && returning.framesLeft-- > 0) {
-          releasedAnchorFrameRef.current = requestAnimationFrame(restore);
-        }
-        return;
-      }
-      const scroller = scrollRef.current;
-      const anchor = releasedScrollAnchorRef.current;
-      if (!scroller || !anchor) {
-        captureReleasedScrollAnchor();
-        return;
-      }
-      const anchoredNode =
-        anchor.node?.isConnected
-          ? anchor.node
-          : Array.from(scroller.querySelectorAll<HTMLElement>("[data-turn-id]")).find(
-              (node) => node.dataset.turnId === anchor.turnId,
-            ) ?? null;
-      if (!anchoredNode) {
-        captureReleasedScrollAnchor();
-        return;
-      }
-      const delta = anchoredNode.getBoundingClientRect().top - anchor.top;
-      if (Math.abs(delta) >= 0.5) scroller.scrollTop += delta;
-      captureReleasedScrollAnchor();
-    };
-    releasedAnchorFrameRef.current = requestAnimationFrame(restore);
-  }, [captureReleasedScrollAnchor, holdReturningPlace]);
-  const updateFollowing = useCallback((next: boolean) => {
-    followingRef.current = next;
-    setFollowing(next);
-    returningPlaceRef.current = null;
-    if (next) {
-      setTranscriptWindowStart(null);
-      setNewResponseContent(false);
-      releasedScrollAnchorRef.current = null;
-      if (releasedAnchorFrameRef.current !== null) {
-        cancelAnimationFrame(releasedAnchorFrameRef.current);
-        releasedAnchorFrameRef.current = null;
-      }
-    } else {
-      setTranscriptWindowStart((start) => start ?? chatTranscriptWindow(transcriptGroupCountRef.current, null).start);
-    }
-    if (!next) {
-      captureReleasedScrollAnchor();
-    }
-  }, [captureReleasedScrollAnchor]);
-
-  // Restore before paint. Prefer a surviving overlapping turn; distance from
-  // bottom handles fold changes, and an edge handles pages without an anchor.
-  useLayoutEffect(() => {
-    const anchor = expandAnchorRef.current;
-    expandAnchorRef.current = null;
-    const direction = pageDirectionRef.current;
-    pageDirectionRef.current = null;
-    if (anchor == null) return;
-    const el = scrollRef.current;
-    if (el) {
-      const released = releasedScrollAnchorRef.current;
-      const node = released?.turnId
-        ? el.querySelector<HTMLElement>(`[data-turn-id="${CSS.escape(released.turnId)}"]`)
-        : null;
-      if (node && released) {
-        el.scrollTop += node.getBoundingClientRect().top - released.top;
-      } else if (direction !== null) {
-        el.scrollTop = direction === -1 ? el.scrollHeight : 0;
-      } else {
-        el.scrollTop = Math.max(0, el.scrollHeight - anchor);
-      }
-      captureReleasedScrollAnchor();
-    }
-  }, [captureReleasedScrollAnchor, transcriptWindowStart, foldOpen]);
-
-  // Release the follow-pin during browsing so a ResizeObserver cannot undo
-  // the restored anchor. Stable callbacks preserve TranscriptRows' memo.
-  const toggleFold = useCallback(() => {
-    updateFollowing(false);
-    const el = scrollRef.current;
-    expandAnchorRef.current = el ? el.scrollHeight - el.scrollTop : null;
-    captureReleasedScrollAnchor();
-    setTranscriptWindowStart(chatTranscriptWindow(transcriptGroupCountRef.current, null).start);
-    setFoldOpen(!foldOpenRef.current);
-  }, [captureReleasedScrollAnchor, updateFollowing]);
-
-  const pageTranscript = useCallback((direction: -1 | 1) => {
-    const count = transcriptGroupCountRef.current;
-    const current = chatTranscriptWindow(count, transcriptWindowStartRef.current);
-    const next = pageChatTranscriptWindow(count, current.start, direction);
-    if (next.start === current.start) return;
-    updateFollowing(false);
-    const el = scrollRef.current;
-    expandAnchorRef.current = el ? el.scrollHeight - el.scrollTop : null;
-    pageDirectionRef.current = direction;
-    captureReleasedScrollAnchor();
-    setTranscriptWindowStart(next.start);
-    announce(direction === -1 ? "Showing earlier turns." : "Showing newer turns.");
-  }, [announce, captureReleasedScrollAnchor, updateFollowing]);
+  // One confirmed chat on this computer, never a phone, task, plan, group,
+  // automation or remote chat (#7178). The server checks the same limits.
+  const unrestricted = useUnrestrictedAccess({
+    familiarId: familiar.id,
+    familiarName: familiar.display_name,
+    harness: modelHarness,
+    projectRoot: activeProjectRoot ?? null,
+    host: composerHostValue,
+    sessionId: sessionId ?? null,
+    draftKey: scopedDraftKey,
+    allowed: !taskArmed && !planSelected && !autoModeSelected && !flowBackedSession && !flowBuilder &&
+      composerHostValue === LOCAL_HOST_ID && (origin ?? "chat") === "chat" && (session?.origin ?? "chat") === "chat" &&
+      harnessHasUnrestricted(modelHarness),
+    ready: modelState !== null && projectLaunchReady,
+  });
+  const composerResponseSections = withUnrestrictedOption(baseResponseSections, unrestricted, busy);
 
   // `shouldApply` lets a caller (the effect below) veto the setState after the
   // await — a fetch that resolves after a thread switch must not overwrite the
   // new thread's model. Non-effect callers omit it and always apply.
-  const refreshModelState = useCallback(async (
-    shouldApply: () => boolean = () => true,
-    expectedSelectionRevisionArg?: number,
-  ): Promise<ChatModelState | null> => {
-    const expectedSelectionRevision = expectedSelectionRevisionArg ?? modelSelectionRevisionRef.current;
-    const requestId = ++modelStateRequestRef.current;
-    const params = new URLSearchParams({ familiarId: familiar.id });
-    if (sessionId) params.set("sessionId", sessionId);
-    const canApply = () =>
-      requestId === modelStateRequestRef.current &&
-      expectedSelectionRevision === modelSelectionRevisionRef.current &&
-      shouldApply();
-    let result: ChatModelState | null = null;
-    await runWithCatch(async () => {
-      const res = await fetch(`/api/chat/model-state?${params.toString()}`, { cache: "no-store" });
-      const json = (await res.json()) as {
-        ok?: boolean;
-        state?: ChatModelState;
-        controls?: ModelControlCapability[];
-        access?: unknown;
-      };
-      const next = json.ok && json.state ? json.state : null;
-      if (canApply()) {
-        modelStateRef.current = next;
-        setModelState(next);
-        setModelCapabilities(json.ok && Array.isArray(json.controls) ? json.controls : []);
-        reportChatSpeed(next ? parseChatSpeed(json) : undefined);
-        setBuildAccess(json.ok ? parseChatBuildAccess(json) : null);
-      }
-      result = next;
-    }, () => {
-      if (canApply()) {
-        modelStateRef.current = null;
-        setModelState(null);
-        setModelCapabilities([]);
-        reportChatSpeed(undefined);
-        setBuildAccess(null);
-      }
-      result = null;
-    });
-    return result;
-  }, [familiar.id, reportChatSpeed, sessionId]);
-
-  const resolvedUsageModel =
-    modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-      ? modelState.effectiveModel
-      : visibleModelId(session?.model ?? familiar.model ?? undefined, familiar.harness ?? undefined);
-
-  const refreshUsagePlan = useCallback(
-    async (modelOverride?: string | null, shouldApply: () => boolean = () => true): Promise<ChatUsagePlanSnapshot | null> => {
-      const params = new URLSearchParams({ familiarId: familiar.id });
-      if (sessionId) params.set("sessionId", sessionId);
-      const model = modelOverride ?? resolvedUsageModel;
-      if (model) params.set("model", model);
-      let result: ChatUsagePlanSnapshot | null = null;
-      await runWithCatch(async () => {
-        // A switch re-runs the effect below as familiar and session fields
-        // settle, with identical parameters; those join one request (#5668).
-        // An explicit refresh (a reply completed, with its confirmed model)
-        // always asks live.
-        const { data } = await sharedJsonFetch<{ ok?: boolean; snapshot?: ChatUsagePlanSnapshot }>(
-          `/api/chat/usage?${params.toString()}`,
-          { force: modelOverride !== undefined, freshMs: USAGE_PLAN_REUSE_MS },
-        );
-        const json = data ?? {};
-        const next = json.ok && json.snapshot ? json.snapshot : null;
-        if (shouldApply()) setUsagePlan(next);
-        result = next;
-      }, () => {
-        if (shouldApply()) setUsagePlan(null);
-        result = null;
-      });
-      return result;
-    },
-    [familiar.id, resolvedUsageModel, sessionId],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    // Gate the setState on !cancelled so a fetch resolving after a thread switch
-    // (refreshModelState is memoized on [familiar.id, sessionId]) can't overwrite
-    // the new thread's model with the previous one's.
-    void refreshModelState(() => !cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshModelState]);
-
-  // A model switch can change the available families or values. A pick the
-  // new report still offers stays; a Thinking level the new model lacks moves
-  // to its nearest level (never a costlier one on a tie) and says so; any
-  // other value is dropped. Nothing is substituted for a family left on Auto.
-  useEffect(() => {
-    const carried = carriedModelControlsRef.current;
-    if (carried && modelCapabilities.length > 0) {
-      carriedModelControlsRef.current = null;
-      const { values, moved } = carryModelControlValues(modelCapabilities, carried);
-      setModelControls(values);
-      const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
-      if (moved.reasoning && thinking) {
-        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
-        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
-      }
-      return;
-    }
-    setModelControls((current) => carryModelControlValues(modelCapabilities, current).values);
-  }, [announce, modelCapabilities]);
-
-  // The Thinking · Speed chips and the Tools → Response options sections edit
-  // the same selection: an explicit value per family, or nothing (Auto), which
-  // leaves the runtime and model on their own default.
-  const handleModelControlChange = useCallback(
-    (family: ModelControlFamily, value: string | null) => {
-      setModelControls((current) => {
-        const next = { ...current };
-        if (value) next[family] = value;
-        else delete next[family];
-        return next;
-      });
-    },
-    [],
-  );
-
-  useEffect(() => {
-    let cancelled = false;
-    void refreshUsagePlan(undefined, () => !cancelled);
-    return () => {
-      cancelled = true;
-    };
-  }, [refreshUsagePlan]);
-
-  useEffect(() => {
-    writeChatComposerPrefs(typeof window === "undefined" ? null : window.localStorage, { thinkingEffort, responseSpeed, permissionMode }, "automatic");
-  }, [thinkingEffort, responseSpeed, permissionMode]);
-
-  // Persist a model choice through the existing channels: session scope when a
-  // chat exists (writes the conversation's modelIntent), else familiar-default.
-  // No new persistence path — the picker reuses /api/chat/model-state.
-  const handleSelectModel = useCallback(
-    (modelId: string | null) => {
-      const selectionRevision = ++modelSelectionRevisionRef.current;
-      setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
-      const stagedModel = modelId ?? "";
-      setPendingModelOverride(stagedModel);
-      pendingModelScopeRef.current = modelId
-        ? sessionId ? "session" : "next-message"
-        : sessionId ? "runtime-default" : "next-message";
-      // A staged model switch invalidates every prior model's controls until
-      // the scoped capability response arrives; never render/send stale native values.
-      if (Object.keys(latestModelControlsRef.current).length > 0) {
-        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
-      }
-      setModelCapabilities([]);
-      setModelControls({});
-      reportChatSpeed(undefined);
-      const current = modelStateRef.current;
-      const optimistic: ChatModelState = {
-        familiarId: familiar.id,
-        harness: current?.harness ?? canonicalHarnessId(familiar.harness ?? "claude"),
-        runtime: current?.runtime ?? session?.runtime ?? null,
-        effectiveModel: stagedModel,
-        source: modelId ? (sessionId ? "session" : "familiar-default") : "runtime-default",
-        familiarDefaultModel: sessionId ? current?.familiarDefaultModel ?? null : stagedModel || null,
-        applicationState: "pending",
-        reason: modelId
-          ? "Applying the selected model."
-          : "Using the runtime's configured default model.",
-      };
-      modelStateRef.current = optimistic;
-      setModelState(optimistic);
-      void modelMutationQueueRef.current.enqueue(async () => {
-        const res = await fetch("/api/chat/model-state", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            familiarId: familiar.id,
-            sessionId: sessionId ?? undefined,
-            // Empty is the durable Runtime-default sentinel. Do not turn a
-            // clear into a missing field that can re-expose an old default.
-            model: modelId ?? "",
-            scope: sessionId ? "session" : "familiar-default",
-          }),
-        });
-        return (await res.json()) as { ok?: boolean; state?: ChatModelState };
-      }).then(async (json) => {
-        if (selectionRevision !== modelSelectionRevisionRef.current) return;
-        if (json.ok && json.state) {
-          modelStateRef.current = json.state;
-          setModelState(json.state);
-        }
-        if (selectionRevision === modelSelectionRevisionRef.current) {
-          setPendingModelOverride(undefined);
-          pendingModelScopeRef.current = undefined;
-        }
-        await refreshModelState(
-          () => selectionRevision === modelSelectionRevisionRef.current,
-          selectionRevision,
-        );
-      }).catch(async () => {
-        if (selectionRevision === modelSelectionRevisionRef.current) {
-          setPendingModelOverride(undefined);
-          pendingModelScopeRef.current = undefined;
-          await refreshModelState(
-            () => selectionRevision === modelSelectionRevisionRef.current,
-            selectionRevision,
-          );
-        }
-      });
-    },
-    [familiar.harness, familiar.id, refreshModelState, reportChatSpeed, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
-  );
-  // Switch the runtime from the composer chip. Familiar-level, like the home
-  // composer's selectRuntime (/api/config is the only channel that rebinds a
-  // harness) — and it applies from the next send only before a session exists.
-  // Existing conversations are pinned to their persisted harness by the send
-  // route, so a runtime picker must not claim to rebind an active session.
-  // cave-pkapw: inside a session, picking a model writes SESSION scope, so the
-  // familiar's own default is untouched and "use this for every new chat" has
-  // no path from here — you had to go to Home or the Familiar studio. This
-  // promotes the session's current model to that default using the SAME
-  // server-side mechanism a brand-new chat's pick already uses: PATCH with
-  // scope "familiar-default" and no sessionId. Deliberately not a new store —
-  // cave-x0k78 was closed because a second one would fight this config.
-  // `source: "session"` alone is NOT enough to offer promotion: the resolver
-  // reports it whenever a session intent exists, even when that intent already
-  // matches the familiar's default. Gating on it alone made the row a no-op in
-  // that case, and — worse — left it on screen after a successful promotion,
-  // because promoting does not clear the session intent. Compare against the
-  // familiar's stored default so the row appears only when it would change it.
-  const promotableModel =
-    modelState?.source === "session" &&
-    modelState.effectiveModel !== "unknown" &&
-    modelState.effectiveModel !== modelState.familiarDefaultModel
-      ? modelState.effectiveModel
-      : null;
-  const handlePromoteModelToDefault = useCallback(() => {
-    if (!promotableModel) return;
-    const selectionRevision = ++modelSelectionRevisionRef.current;
-    void modelMutationQueueRef.current.enqueue(async () => {
-      await fetch("/api/chat/model-state", {
-        method: "PATCH",
-        headers: { "content-type": "application/json" },
-        body: JSON.stringify({
-          familiarId: familiar.id,
-          model: promotableModel,
-          scope: "familiar-default",
-        }),
-      });
-    }).catch(() => undefined).finally(() => {
-      if (selectionRevision === modelSelectionRevisionRef.current) {
-        // Re-read either way: the chip must reflect what the server actually
-        // holds, not what we hoped it would.
-        void refreshModelState(
-          () => selectionRevision === modelSelectionRevisionRef.current,
-          selectionRevision,
-        );
-      }
-    });
-  }, [familiar.id, promotableModel, refreshModelState]);
-
-  // `keepFamiliar` moves only this chat: the familiar already uses `runtime`,
-  // and writing it again would clear the familiar's default model.
-  const handleSelectRuntime = useCallback(
-    (runtime: string, options?: { keepFamiliar?: boolean }) => {
-      const selectionRevision = ++modelSelectionRevisionRef.current;
-      // The saved failure belongs to the old runtime, as in handleUseHarnessFix.
-      setLastFailedSend((failed) => failed && forgetFailedSendModel(failed));
-      const nextModel = modelForRuntimeSwitch(runtime);
-      setPendingModelOverride(nextModel);
-      pendingModelScopeRef.current = "next-message";
-      // A runtime switch invalidates the previous runtime's controls before
-      // the async scoped capability refresh returns. The Thinking level is
-      // carried: every harness shares one scale of level names.
-      if (Object.keys(latestModelControlsRef.current).length > 0) {
-        carriedModelControlsRef.current = { ...latestModelControlsRef.current };
-      }
-      setModelCapabilities([]);
-      setModelControls({});
-      reportChatSpeed(undefined);
-      // Optimistic: the chip flips immediately; the refetch reconciles.
-      const current = modelStateRef.current;
-      const optimistic: ChatModelState = {
-        familiarId: familiar.id,
-        harness: runtime,
-        runtime: current?.runtime ?? session?.runtime ?? null,
-        effectiveModel: nextModel,
-        source: nextModel ? "familiar-default" : "runtime-default",
-        familiarDefaultModel: nextModel || null,
-        applicationState: "pending",
-        reason: nextModel
-          ? "Selected from the chat composer."
-          : "Using the runtime's configured default model.",
-      };
-      modelStateRef.current = optimistic;
-      setModelState(optimistic);
-      const runtimeMutation = modelMutationQueueRef.current.enqueue(async () => {
-        const res = options?.keepFamiliar ? null : await fetch("/api/config", {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({
-            familiars: {
-              [familiar.id]: {
-                harness: runtime,
-                model: nextModel,
-              },
-            },
-          }),
-        });
-        if (res && !res.ok) return false;
-        if (sessionId) {
-          const handoff = await fetch("/api/chat/model-state", {
-            method: "PATCH",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({
-              familiarId: familiar.id,
-              sessionId,
-              scope: "runtime-handoff",
-              runtime,
-            }),
-          });
-          if (!handoff.ok) return false;
-        }
-        // The roster's familiar.harness feeds the empty-state identity line
-        // (and anything else reading the familiars list) — refresh it now
-        // rather than waiting out the next natural reload.
-        if (res?.ok) window.dispatchEvent(new Event("cave:familiars-refresh"));
-        return true;
-      }).finally(async () => {
-        if (selectionRevision === modelSelectionRevisionRef.current) {
-          await refreshModelState(
-            () => selectionRevision === modelSelectionRevisionRef.current,
-            selectionRevision,
-          );
-        }
-      }).then(
-        (ok) => {
-          const saved = ok === true;
-          if (selectionRevision === modelSelectionRevisionRef.current) {
-            if (saved) {
-              setPendingModelOverride(undefined);
-              pendingModelScopeRef.current = undefined;
-            }
-          }
-          return saved;
-        },
-        () => false,
-      );
-      runtimeMutationRef.current = runtimeMutation;
-    },
-    [announce, familiar.id, refreshModelState, reportChatSpeed, session?.runtime, sessionId, setLastFailedSend, setPendingModelOverride],
-  );
-  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   // Focus return for an access action's own control (#6445). It runs in the
   // commit that removes that control, before the next paint or keystroke, so
   // an immediate paste or Enter lands in the composer. A one-frame check
@@ -2209,443 +914,36 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const skipSettleNotifyRef = useRef(0);
   const keys = useKeySymbols();
 
-  function adoptLiveGenerationMetadata(
-    live: LiveChatGenerationSnapshot,
-    targetSessionId: string,
-  ) {
-    currentStreamHealthRunIdRef.current = live.runId ?? live.streamHealth?.runId ?? null;
-    const restoredHealth = live.streamHealth ?? EMPTY_CHAT_STREAM_CLIENT_HEALTH;
-    applyStreamHealthAction({ type: "hydrate", health: restoredHealth });
-    stopKeysRef.current = {
-      runId: currentStreamHealthRunIdRef.current,
-      sessionId: targetSessionId,
-    };
-  }
-
-  function emitAttentionClear(
-    targetSessionId: string,
-    operationId: string,
-    clearWatermark?: string | null,
-  ) {
-    const knownSession = session?.id === targetSessionId
-      ? session
-      : sessions?.find((entry) => entry.id === targetSessionId) ?? null;
-    // The scope that can prove absence is Workspace's own current sidebar
-    // filter (the scope its session list is actually loaded under), not this
-    // chat's owning familiar — a split pane, or any session whose familiar
-    // differs from the active filter, would otherwise carry a scope that can
-    // never prove anything relative to the list actually being polled. Fall
-    // back to the session's own familiar only when the caller never learned
-    // the active scope at all (activeFamiliarId is undefined, not null).
-    const scopeFamiliarId = activeFamiliarId !== undefined
-      ? activeFamiliarId
-      : knownSession?.familiarId ?? familiar.id;
-    emitChatAttentionClear(targetSessionId, operationId, {
-      clearWatermark,
-      scopeKey: chatAttentionProjectionScopeKey(scopeFamiliarId),
-      baselineAttention: knownSession?.attention ?? null,
-    });
-  }
-
-  function attentionClearWatermarkForLiveGeneration(live: LiveChatGenerationSnapshot): string | null {
-    return live.clearWatermark ?? live.turns.find((turn) => turn.id === live.activeLeafId)?.createdAt ?? null;
-  }
-
-  function maybeEmitAdoptedPendingAttentionClear(
-    targetSessionId: string,
-    live: LiveChatGenerationSnapshot,
-  ) {
-    if (!isLiveGenerationPending(live) || !live.runId) return;
-    if (!adoptedPendingAttentionClearRef.current.shouldEmit(targetSessionId, live.runId)) return;
-    emitAttentionClear(targetSessionId, live.runId, attentionClearWatermarkForLiveGeneration(live));
-    adoptedPendingAttentionSettlementOwners.markAttentionCleared(live.controller, targetSessionId);
-  }
-
-  function persistLiveTurns(
-    nextTurns: Turn[],
-    nextActiveLeafId: string,
-    controllerArg?: AbortController | null,
-    targetSessionIdArg?: string | null,
-    metadata?: LiveChatGenerationMetadata,
-  ) {
-    const controller = controllerArg === undefined ? abortRef.current : controllerArg;
-    const liveSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
-    if (!liveSessionId || !controller) return;
-    const current = readLiveChatGeneration(liveSessionId);
-    if (metadata && current?.runId != null && current.runId !== metadata.runId) return;
-    recordLiveChatGeneration({
-      sessionId: liveSessionId,
-      controller,
-      turns: nextTurns,
-      activeLeafId: nextActiveLeafId,
-      updatedAt: Date.now(),
-      ...metadata,
-    });
-  }
-
-  function updateLiveTurns(
-    updater: (prev: Turn[]) => Turn[],
-    nextActiveLeafId: string,
-    controllerArg?: AbortController | null,
-    targetSessionIdArg?: string | null,
-    metadata?: LiveChatGenerationMetadata,
-  ) {
-    const controller = controllerArg === undefined ? abortRef.current : controllerArg;
-    const targetSessionId = targetSessionIdArg === undefined ? currentSessionRef.current : targetSessionIdArg;
-    // Registry-first (cave-0er): while a generation has a registry snapshot,
-    // the registry is the accumulating source of truth — it lives at module
-    // scope, so chunks keep landing even after this component instance
-    // unmounts (navigating to another surface). Routing accumulation through
-    // setTurns instead silently dropped every post-unmount update (React
-    // ignores setState on unmounted instances), freezing the snapshot and
-    // losing the response.
-    if (targetSessionId) {
-      const current = readLiveChatGeneration(targetSessionId);
-      if (metadata && current?.runId != null && current.runId !== metadata.runId) return;
-      const stored = advanceLiveChatGeneration(
-        targetSessionId,
-        updater,
-        nextActiveLeafId,
-        metadata,
-      );
-      if (stored) {
-        // Mirror synchronously into THIS view's state when it is showing the
-        // streaming session. Reusing the stored array means the microtask
-        // notification delivers the same reference — setTurns bails, no
-        // double render. A view on a different thread ignores the update; an
-        // unmounted view's setTurns is a harmless no-op (the registry
-        // already has the data and a remount adopts it).
-        if (targetSessionId === currentSessionRef.current) {
-          turnsRef.current = stored.turns;
-          setTurns(stored.turns);
-        }
-        return;
-      }
-      // Stream already settled / snapshot evicted: drop background updates
-      // aimed at a thread that is not on screen.
-      if (targetSessionId !== currentSessionRef.current) return;
-    }
-    // No registry snapshot (e.g. a brand-new chat before its "session" event
-    // assigns an id): plain component state, exactly as before.
-    setTurns((prev) => {
-      const next = updater(prev);
-      turnsRef.current = next;
-      persistLiveTurns(next, nextActiveLeafId, controller, targetSessionId, metadata);
-      return next;
-    });
-  }
-
-  useEffect(() => subscribeChatAccessInvalidation((change) => {
-    if (change.sessionId !== undefined && change.sessionId !== currentSessionRef.current) return;
-    transcriptResetRevisionRef.current += 1;
-    refetchOnSettleRef.current = null;
-    // Nothing live is left to keep, so Retry must load the saved chat (#7104).
-    liveSessionIdRef.current = null;
-    turnsRef.current = [];
-    setTurns([]);
-    setActiveLeafId("");
-    setLinkedContext(null);
-    setFlowTranscriptFallback(null);
-    setLastFailedSend(null);
-    projectsRetryCarry.drop();
-    abortRef.current?.abort();
-    abortRef.current = null;
-    streamOwnerRef.current = false;
-    currentStreamHealthRunIdRef.current = null;
-    setBusy(false);
-    setLastFailedSend(null);
-    if (currentSessionRef.current === null) {
-      setHistoryState("idle");
-      setError("Chat access changed. Check your project and sign-in before sending again.");
-    } else {
-      setHistoryState(change.reason === "policy" ? "error" : change.reason);
-      setError(change.reason === "denied" ? null : "Chat access changed. Reload history to check current access.");
-      announce("Chat access changed. History was cleared.");
-    }
-  }), [announce]);
-
-  useEffect(() => {
-    if (!sessionId) return;
-    return subscribeLiveChatGeneration(sessionId, (live) => {
-      const latest = readLiveChatGeneration(sessionId);
-      if (!live && latest) return;
-      if (live && latest && latest !== live) return;
-      const notificationRunId = live?.runId ?? live?.streamHealth?.runId ?? null;
-      if (
-        live &&
-        !latest &&
-        currentStreamHealthRunIdRef.current != null &&
-        notificationRunId != null &&
-        currentStreamHealthRunIdRef.current !== notificationRunId
-      ) {
-        return;
-      }
-      if (live && isLiveSnapshotActive(live, Date.now())) {
-        adoptLiveGenerationMetadata(live, sessionId);
-        maybeEmitAdoptedPendingAttentionClear(sessionId, live);
-        setTurns(live.turns);
-        turnsRef.current = live.turns;
-        setActiveLeafId(live.activeLeafId);
-        abortRef.current = live.controller;
-        setHistoryState("loaded");
-        setBusy(true);
-        // Adopted someone else's stream (this instance mounted mid-
-        // generation): reconcile from disk when it settles, because this
-        // view never sees the stream's "done" event and the optimistic
-        // snapshot lacks the persisted turn ids/usage.
-        if (!streamOwnerRef.current) refetchOnSettleRef.current = sessionId;
-        return;
-      }
-      abortRef.current = null;
-      setBusy(false);
-      if (!live && skipSettleNotifyRef.current > 0) {
-        skipSettleNotifyRef.current -= 1;
-        return;
-      }
-      // Settle (registry cleared) for a generation this view adopted but
-      // does not own: the server has now persisted the full exchange (or a
-      // cancel marker) — reload the conversation from disk so the completed
-      // response actually appears (cave-0er). The owner skips this: its own
-      // handleEvent already applied the final state.
-      if (!live && refetchOnSettleRef.current === sessionId && !streamOwnerRef.current) {
-        refetchOnSettleRef.current = null;
-        setHistoryRetryKey((k) => k + 1);
-      }
-    });
-  }, [sessionId]);
+  const { emitAttentionClear, persistLiveTurns, updateLiveTurns, chatGone } = useChatHistory({
+    familiar, sessionId, session, sessions, activeFamiliarId, flowBackedSession,
+    historyState, historyRetryKey, setHistoryRetryKey, setTurns, setActiveLeafId,
+    setHistoryState, setObservedRun, setBusy, setLinkedContext, setFlowTranscriptFallback,
+    setLastFailedSend, setError, setQueuedMessages, setTaskArmed, setPlanSelected,
+    turnsRef, currentSessionRef, liveSessionIdRef, transcriptResetRevisionRef,
+    earlierRunErrorVersionRef, displayedCreationRunIdRef, queuedMessagesRef, abortRef,
+    stopKeysRef, taskArmedRef, streamOwnerRef, currentStreamHealthRunIdRef,
+    adoptedPendingAttentionClearRef, refetchOnSettleRef, skipSettleNotifyRef,
+    onSessionsChangedRef, externallySettledChatAttentionControllers,
+    adoptedPendingAttentionSettlementOwners,
+    dropProjectsRetryCarry: () => projectsRetryCarry.drop(),
+    applyStreamHealthAction, releaseObservedQueue, onSessionsChanged, announce,
+  });
 
   // ── In-transcript find (CHAT-D9-04) ────────────────────────────────────
   // Turn-level find: case-insensitive substring over each turn's VISIBLE
   // text. `m` counts matching TURNS (honest scope — intra-turn highlighting
   // inside sanitized rendered HTML is deferred render-pipeline surgery).
-  const [findOpen, setFindOpen] = useState(false);
-  const [findQuery, setFindQuery] = useState("");
-  const [findDebouncedQuery, setFindDebouncedQuery] = useState("");
-  const [findActiveIdx, setFindActiveIdx] = useState(0);
-  const [findFocusNonce, setFindFocusNonce] = useState(0);
-  // Sticky across open/close and across sessions, the way an editor's find
-  // toggles behave — you set them because of how you search, not because of
-  // what you are searching.
-  const [findMatchCase, setFindMatchCase] = useState(false);
-  const [findWholeWord, setFindWholeWord] = useState(false);
-  // Turn id flashed with the cave-turn-found highlight after a jump.
-  const [foundTurnId, setFoundTurnId] = useState<string | null>(null);
-  const foundClearTimerRef = useRef<number | null>(null);
-  const foundFrameRef = useRef<number | null>(null);
-  const [pendingFindJump, setPendingFindJump] = useState<{ turnId: string; sessionId: string | null | undefined } | null>(null);
-  const lastJumpedQueryRef = useRef("");
-
-  const clearFoundHighlightTimer = useCallback(() => {
-    if (foundFrameRef.current !== null) {
-      window.cancelAnimationFrame(foundFrameRef.current);
-      foundFrameRef.current = null;
-    }
-    if (foundClearTimerRef.current !== null) {
-      window.clearTimeout(foundClearTimerRef.current);
-      foundClearTimerRef.current = null;
-    }
-  }, []);
-
-  // Debounce the query ~150ms so matching doesn't churn per keystroke.
-  useEffect(() => {
-    if (!findOpen) return;
-    const timer = window.setTimeout(() => setFindDebouncedQuery(findQuery), 150);
-    return () => window.clearTimeout(timer);
-  }, [findOpen, findQuery]);
-
-  // Recompute on (debounced) query change AND on turns change while open —
-  // a streaming chunk can create or grow a matching turn. The band lists every
-  // OCCURRENCE, so this is hit-level: two hits in one turn are two rows and
-  // two Next presses, which is what a reader scanning the list expects.
-  const findHits = useMemo(() => {
-    if (!findOpen) return [];
-    return findTranscriptHits(
-      activePath.map((t) => ({
-        id: t.id,
-        role: t.role,
-        // Match the exact prose projection used by the transcript, excluding
-        // reasoning and every non-visible control marker.
-        text: chatTurnVisibleText(t),
-      })),
-      findDebouncedQuery,
-      { matchCase: findMatchCase, wholeWord: findWholeWord },
-    );
-  }, [findOpen, findDebouncedQuery, findMatchCase, findWholeWord, activePath]);
-
-  // Keep the active pointer in bounds when the match set shrinks.
-  useEffect(() => {
-    setFindActiveIdx((i) => (findHits.length === 0 ? 0 : Math.min(i, findHits.length - 1)));
-  }, [findHits]);
-
-  const jumpToFindMatch = useCallback(
-    (idx: number, matches: readonly { turnId: string }[]) => {
-      const id = matches[idx]?.turnId;
-      if (!id) return;
-      const targetWindow = chatTranscriptWindowForTurn(groupedTurns, id, transcriptWindowStartRef.current);
-      if (!targetWindow) return;
-      setFindActiveIdx(idx);
-      // A find jump is explicit navigation away from the tail — release the
-      // stream follow-pin (CHAT-D10-01) so the next SSE chunk doesn't yank
-      // the reader back to the bottom.
-      if (followingRef.current) updateFollowing(false);
-      returningPlaceRef.current = null;
-      expandAnchorRef.current = null;
-      pageDirectionRef.current = null;
-      setFoldOpen(true);
-      setTranscriptWindowStart(targetWindow.start);
-      setPendingFindJump({ turnId: id, sessionId });
-    },
-    [groupedTurns, sessionId, updateFollowing],
-  );
-
-  // The selected bounded window must commit BEFORE resolving its DOM node.
-  // Opening find alone never expands or moves the transcript.
-  useLayoutEffect(() => {
-    if (!pendingFindJump) return;
-    setPendingFindJump(null);
-    if (pendingFindJump.sessionId !== sessionId) return;
-    const id = pendingFindJump.turnId;
-    const el = scrollRef.current?.querySelector<HTMLElement>(
-      `[data-turn-id="${CSS.escape(id)}"]`,
-    );
-    if (!el) return;
-    el.scrollIntoView({ block: "center", behavior: "auto" });
-    captureReleasedScrollAnchor();
-    clearFoundHighlightTimer();
-    setFoundTurnId(null);
-    foundFrameRef.current = requestAnimationFrame(() => {
-      setFoundTurnId(id);
-      foundFrameRef.current = null;
-    });
-    foundClearTimerRef.current = window.setTimeout(() => {
-      setFoundTurnId(null);
-      foundClearTimerRef.current = null;
-    }, 1500);
-  }, [pendingFindJump, sessionId, captureReleasedScrollAnchor, clearFoundHighlightTimer]);
-
-  useEffect(() => () => clearFoundHighlightTimer(), [clearFoundHighlightTimer]);
-
-  // A fresh (debounced) query jumps to its first matching turn. Guarded by
-  // ref so turns-driven recomputes (e.g. streaming) never re-trigger a jump.
-  // Toggling Match case / Whole word re-runs the search, so it must re-jump
-  // too — the key includes them, otherwise flipping a toggle leaves you parked
-  // on a hit that the new options no longer produce.
-  // Layout phase, not passive (#6173): the jump must commit its selected
-  // window before the browser delivers a scroll event queued against the old
-  // tail. A passive effect let that event land first and page the transcript
-  // back to the tail, so the first hit's turn was never mounted.
-  useLayoutEffect(() => {
-    if (!findOpen) return;
-    const key = [findMatchCase ? "c" : "", findWholeWord ? "w" : "", findDebouncedQuery].join("|");
-    if (key === lastJumpedQueryRef.current) return;
-    if (findHits.length > 0) {
-      lastJumpedQueryRef.current = key;
-      jumpToFindMatch(0, findHits);
-    } else {
-      lastJumpedQueryRef.current = "";
-      setFindActiveIdx(0);
-    }
-  }, [findOpen, findDebouncedQuery, findMatchCase, findWholeWord, findHits, jumpToFindMatch]);
-
-  // The band names who said each hit, so it needs the operator's display name
-  // the same way the transcript rows do.
-  const findOperatorName = userDisplayName(useUserProfile()?.profile);
-
-  const findNext = useCallback(() => {
-    if (findHits.length === 0) return;
-    jumpToFindMatch((findActiveIdx + 1) % findHits.length, findHits);
-  }, [findActiveIdx, findHits, jumpToFindMatch]);
-
-  const findPrev = useCallback(() => {
-    if (findHits.length === 0) return;
-    jumpToFindMatch((findActiveIdx - 1 + findHits.length) % findHits.length, findHits);
-  }, [findActiveIdx, findHits, jumpToFindMatch]);
-
-  const selectFindHit = useCallback(
-    (idx: number) => jumpToFindMatch(idx, findHits),
-    [findHits, jumpToFindMatch],
-  );
-
-  const openFind = useCallback(() => {
-    setFindOpen(true);
-    setFindFocusNonce((n) => n + 1);
-  }, []);
-
-  const closeFind = useCallback(() => {
-    setFindOpen(false);
-    setFindQuery("");
-    setFindDebouncedQuery("");
-    lastJumpedQueryRef.current = "";
-    setFindActiveIdx(0);
-    clearFoundHighlightTimer();
-    setFoundTurnId(null);
-    setPendingFindJump(null);
-    // Esc hands focus back to the composer.
-    inputRef.current?.focus();
-  }, [clearFoundHighlightTimer, setFindQuery]);
-
-  // Reset find when switching sessions — match indices are per-transcript.
-  useEffect(() => {
-    setFindOpen(false);
-    setFindQuery("");
-    setFindDebouncedQuery("");
-    lastJumpedQueryRef.current = "";
-    setFindActiveIdx(0);
-    clearFoundHighlightTimer();
-    setFoundTurnId(null);
-    setPendingFindJump(null);
-  }, [clearFoundHighlightTimer, sessionId]);
-
-  // Open in-thread find on a query handed in from a ⌘K Conversations hit. Keyed
-  // on the nonce so it fires once per request, and declared AFTER the session
-  // reset above so it wins when both run on the same session switch. The find
-  // effect then auto-scrolls to the first match once the transcript loads.
-  const openFindNonceRef = useRef(0);
-  useEffect(() => {
-    if (!openFindNonce || openFindNonce === openFindNonceRef.current) return;
-    openFindNonceRef.current = openFindNonce;
-    const q = (openFindQuery ?? "").trim();
-    if (!q) return;
-    setFindOpen(true);
-    setFindQuery(q);
-  }, [openFindNonce, openFindQuery]);
-
-  // Voice new-chat: open the call overlay when routed here with autoVoice.
-  // Nonce-keyed like the find effect above so it fires once per request; the
-  // sessionId guard covers the one-render gap while promotion lands, AND
-  // must match openVoiceSessionId — the session the nonce was armed for —
-  // so a pre-session mint that resolves late (after the user switched this
-  // view to a different session) can never auto-open the overlay there.
-  const openVoiceNonceRef = useRef(0);
-  useEffect(() => {
-    if (!openVoiceNonce || openVoiceNonce === openVoiceNonceRef.current) return;
-    if (!sessionId || sessionId !== openVoiceSessionId) return;
-    if (!firstUse.ensureIntroduction()) return;
-    if (!projectLaunchReady) return;
-    openVoiceNonceRef.current = openVoiceNonce;
-    voiceAutoCreatedRef.current = sessionId;
-    void openVoiceCall();
-  }, [firstUse, openVoiceCall, openVoiceNonce, projectLaunchReady, sessionId, openVoiceSessionId]);
-
-  // ⌘F/Ctrl+F is scoped to the chat section via this React keydown handler
-  // on the section root — NOT a window-level listener — so ChatList's ⌘F
-  // (session search) and browser-native find elsewhere keep working.
-  const onChatSectionKeyDown = useCallback(
-    (e: React.KeyboardEvent<HTMLElement>) => {
-      if ((e.metaKey || e.ctrlKey) && !e.altKey && !e.shiftKey && e.key.toLowerCase() === "f") {
-        e.preventDefault();
-        // Stop the event short of window so a co-mounted ChatList (its ⌘F
-        // session-search listener lives on window) can't steal focus while
-        // the user is finding inside this chat.
-        e.stopPropagation();
-        openFind();
-      }
-      if (e.key === "Escape" && expandedAvatarTurnIdRef.current) {
-        setExpandedAvatarTurnId(null);
-      }
-    },
-    [openFind, setExpandedAvatarTurnId],
-  );
+  const {
+    findOpen, findQuery, setFindQuery, findActiveIdx, findFocusNonce,
+    findMatchCase, setFindMatchCase, findWholeWord, setFindWholeWord, foundTurnId,
+    findHits, findOperatorName, findNext, findPrev, selectFindHit, openFind, closeFind,
+    onChatSectionKeyDown,
+  } = useChatFind({
+    sessionId, activePath, groupedTurns, openFindQuery, openFindNonce,
+    scrollRef, inputRef, followingRef, transcriptWindowStartRef, returningPlaceRef,
+    expandAnchorRef, pageDirectionRef, expandedAvatarTurnIdRef, setExpandedAvatarTurnId,
+    setFoldOpen, setTranscriptWindowStart, updateFollowing, captureReleasedScrollAnchor,
+  });
 
   // Track the iOS visual viewport so the composer dock can translate up
   // by the on-screen keyboard height. `100dvh` shrinks the layout for
@@ -2662,14 +960,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const canOpenChatWindow = composerDraftKey === DEFAULT_CHAT_COMPOSER_DRAFT_KEY
     && !session?.archived_at && session?.status !== "archived"
     && !isMobile && (tauriPlatform === "desktop" || tauriPlatform === "browser");
-  const openSessionInNewWindow = async () => {
-    if (!sessionId) return;
-    const opened = await openChatWindow({ familiarId: familiar.id, sessionId });
-    announce(
-      opened ? "Chat opened in a new window." : "Couldn't open a new Chat window. Try again.",
-      opened ? "polite" : "assertive",
-    );
-  };
   // #5546: set when the composer input takes focus, and kept while focus stays
   // anywhere in the composer dock (Tab to Send or a chip, a tap on Tools), so
   // the phone composer never collapses under the control being used.
@@ -2707,12 +997,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     typeof window !== "undefined" && vv.height > 0
       ? Math.max(0, window.innerHeight - vv.height - vv.offsetTop)
       : 0;
-  // Shared by the phone action strip and the Tools menu's phone actions.
-  const summarizeSession = () => {
-    setInput((current) => current.trim() ? current : "Summarize this session and call out decisions, blockers, and next actions.");
-    inputRef.current?.focus();
-  };
-
   // Inline slash menus (/command listbox + Skills group, /model, /skill,
   // /prompt pickers) — shared hook (use-inline-slash-menus). What a pick DOES
   // stays chat's: model picks append a system line + clear, skill picks send
@@ -2722,31 +1006,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // Before model-state answers, a chat stays on its own saved runtime rather
   // than borrowing the familiar's current one (#5954: cody rebound to Claude
   // while this chat still runs Codex).
-  const modelHarness = canonicalHarnessId(modelState?.harness ?? session?.harness ?? familiar.harness ?? "claude");
-  // Stable model menu for the composer chip (independent of the /model
-  // autocomplete below, which is null outside `/model <arg>` position).
-  const credentialScope = JSON.stringify([familiar.id, sessionId ?? null, modelHarness]);
-  const [credentialPick, setCredentialPick] = useState<{
-    scope: string;
-    mode: "api-key" | "runtime";
-  } | null>(null);
-  const credentialMode = credentialPick?.scope === credentialScope ? credentialPick.mode : undefined;
-  const lastCredentialRoute = turns.findLast((turn) => turn.responseMetadata?.inferenceRouteId)?.responseMetadata?.inferenceRouteId;
-  const savedMode = sessionId && modelState?.authentication?.sessionId === sessionId
-    ? modelState.authentication.mode
-    : undefined;
-  const inferredMode = lastCredentialRoute === `chat-key:${modelHarness}` ? "api-key"
-    : lastCredentialRoute === `native:pinned:${modelHarness}` ? "runtime" : "default";
-  const effectiveCredentialMode = credentialMode ?? savedMode ?? inferredMode;
-  const composerModelInventory = useRuntimeModelInventory(modelHarness ?? "claude", familiar.id, modelState?.runtime ?? session?.runtime, runtimeHost, effectiveCredentialMode === "api-key" ? "api-key" : "runtime");
-  const composerModelOptions = composerModelInventory.models;
-  const composerRuntimeOwnsDefault = composerModelInventory.defaultOwner === "runtime";
-  const composerModelValue =
-      pendingModelOverrideState !== undefined
-      ? pendingModelOverrideState
-      : modelState?.effectiveModel && modelState.effectiveModel !== "unknown"
-      ? modelState.effectiveModel
-      : "";
   const [modelMenuRequest, setModelMenuRequest] = useState<{ from: HTMLElement; menu?: "runtime" } | null>(null);
   const [composerCaret, setComposerCaret] = useState(0);
   const completeComposerText = useCallback((nextText: string, nextCaret: number) => {
@@ -2797,287 +1056,23 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [promptSnippetsOpen, setPromptSnippetsOpen] = useState(false);
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
-  // One confirmed chat on this computer, never a phone, task, plan, group,
-  // automation or remote chat (#7178). The server checks the same limits.
-  const unrestricted = useUnrestrictedAccess({
-    familiarId: familiar.id,
-    familiarName: familiar.display_name,
-    harness: modelHarness,
-    projectRoot: activeProjectRoot ?? null,
-    host: composerHostValue,
-    sessionId: sessionId ?? null,
-    draftKey: scopedDraftKey,
-    allowed: !taskArmed && !planSelected && !autoModeSelected && !flowBackedSession && !flowBuilder &&
-      composerHostValue === LOCAL_HOST_ID && (origin ?? "chat") === "chat" && (session?.origin ?? "chat") === "chat" &&
-      harnessHasUnrestricted(modelHarness),
-    ready: modelState !== null && projectLaunchReady,
-  });
-  const composerResponseSections: ComposerOptionSection[] = [
-    ...(modelHarness === "claude" || modelHarness === "codex" ? [{
-      id: "authentication",
-      label: "Authentication",
-      value: effectiveCredentialMode,
-      ...(effectiveCredentialMode === "api-key" ? {
-        note: `Manage ${modelHarness === "codex" ? "OPENAI_API_KEY" : "ANTHROPIC_API_KEY"} in this familiar’s Vault.`,
-      } : {}),
-      options: [
-        ...(effectiveCredentialMode === "default" ? [{ value: "default", label: "Familiar default", disabled: true }] : []),
-        { value: "runtime", label: "Runtime sign-in" },
-        { value: "api-key", label: modelHarness === "codex" ? "OpenAI API key" : "Anthropic API key", disabled: composerHostValue !== LOCAL_HOST_ID },
-      ],
-      onChange: (mode: string) => {
-        if (mode === "api-key" || mode === "runtime") setCredentialPick({ scope: credentialScope, mode });
-      },
-    }] : []),
-    {
-      id: "access",
-      label: "Access",
-      value: unrestricted.active ? "unrestricted" : effectivePermissionMode,
-      options: [
-        { value: "read", label: "Explore · read only" },
-        // The same capability report as the access bar: a Build this runtime
-        // refuses is shown, with its reason, but can't be chosen (#6445).
-        { value: "full", label: "Build · full access", disabled: buildAccess?.available === false },
-        ...(unrestricted.offered ? [{ value: "unrestricted", label: "Unrestricted (YOLO)", disabled: busy }] : []),
-      ],
-      ...(buildAccess?.available === false ? { note: `Build isn't available here: ${buildAccess.message}` } : {}),
-      onChange: (value: string) => {
-        if (value === "unrestricted") {
-          if (!busy) unrestricted.request();
-          return;
-        }
-        if (value !== "read" && value !== "full") return;
-        if (value === "full" && buildAccess?.available === false) return;
-        unrestricted.clear();
-        // The menu keeps its own meaning; a pick here also ends this chat's
-        // in-place override so the two never disagree (#6445).
-        chooseChatAccess(sessionId, value);
-        setPermissionMode(value);
-        setChatAccess(null);
-      },
-    },
-    ...(composerRuntimeOwnsDefault || composerModelOptions.length > 0 || composerModelInventory.loading
-      ? [{
-          id: "model",
-          label: `Model · ${inventoryProvenanceLabel(composerModelInventory.provenance, composerModelInventory.loading)}`,
-          value: composerModelValue,
-          showUnlistedValue: true,
-          options: [
-            ...(localCodexBackendInfo(modelHarness ?? "") ? [] : [{ value: "", label: "Harness default" }]),
-            ...composerModelOptions.map((m) => ({ value: m.id, label: m.label })),
-          ],
-          onChange: (id: string) => handleSelectModel(id || null),
-        }]
-      : []),
-    ...modelCapabilities.map((capability) => ({
-      id: `model-control-${capability.family}`,
-      label: `${capability.label} — ${capability.delivery === "prompt-only" ? "Prompt guidance" : "Native"}`,
-      value: modelControls[capability.family] ?? "",
-      options: [
-        { value: "", label: "Not set" },
-        ...capability.values.map((option) => ({ value: option.value, label: option.label })),
-      ],
-      onChange: (value: string) => setModelControls((current) => {
-        const next = { ...current };
-        if (value) next[capability.family] = value;
-        else delete next[capability.family];
-        return next;
-      }),
-    })),
-  ];
-
-  // Thumbs votes are stamped with what produced the response (user-requested)
-  // so the familiar analytics can aggregate per-model / per-runtime quality —
-  // see /api/feedback/message GET + message-feedback-rollup.ts.
-  const feedbackContext: FeedbackContext = (() => {
-    const effective = modelState?.effectiveModel;
-    const rawModel = session?.model ?? familiar.model ?? undefined;
-    const fallbackModel = visibleModelId(rawModel, familiar.harness ?? undefined) ?? undefined;
-    const model = effective && effective !== "unknown" ? effective : fallbackModel;
-    return {
-      familiarId: familiar.id,
-      model,
-      runtime: modelHarness,
-      ...(sessionId ? { sessionId } : {}),
-    };
-  })();
 
   // @-file mentions (CHAT-D1-04). Typing `@` opens a workspace-file picker
   // for the selected predetermined project. The file index is fetched once
   // per root from /api/project/files and fuzzy-filtered client-side. Mentions
   // stay disjoint from the slash menu because each requires its own boundary.
-  const mentionRoot = activeProjectRoot.trim();
-  const [mentionIdx, setMentionIdx] = useState(0);
-  // Esc hides the picker for the current input; any edit brings it back.
-  const [mentionDismissed, setMentionDismissed] = useState(false);
-  // Paths the user picked this draft — sent alongside the prompt so the
-  // server can hand the harness resolvable absolute paths.
-  const [mentionedFiles, setMentionedFiles] = useState<string[]>([]);
-  // The project those paths were found in. A path means nothing in another
-  // one, so a project change checks them again before Send can use them (#7104).
-  const [mentionsRoot, setMentionsRoot] = useState("");
-  const mentionsPending = mentionedFiles.length > 0 && Boolean(mentionRoot) && mentionsRoot !== mentionRoot;
-  const [mentionNotice, setMentionNotice] = useState<string | null>(null);
-  /** An unsent message came back to the message box: what to check (#7104). */
-  const [restoreNotice, setRestoreNotice] = useState<string | null>(null);
-  const mentionProjectName = selectedProject?.name ?? "this project";
-  useEffect(() => {
-    if (!mentionsPending) return;
-    let cancelled = false;
-    void filesInProject(mentionRoot, familiar.id, mentionedFiles).then((found) => {
-      if (cancelled) return;
-      const draft = inputRef.current?.value ?? "";
-      const lost = mentionedFiles.filter((path) => !found?.includes(path) && draft.includes(`@${path}`));
-      setMentionedFiles(found ?? []);
-      setMentionsRoot(mentionRoot);
-      const one = lost.length === 1;
-      setMentionNotice(!lost.length ? null : found
-        ? `${listNames(lost)} ${one ? "isn’t" : "aren’t"} in ${mentionProjectName}, so ${one ? "it" : "they"} will be sent as plain text.`
-        : `Couldn’t check ${listNames(lost)} in ${mentionProjectName}, so ${one ? "it" : "they"} will be sent as plain text. Pick ${one ? "it" : "them"} again with @ to attach ${one ? "it" : "them"}.`);
-    });
-    return () => { cancelled = true; };
-  }, [mentionsPending, mentionRoot, mentionedFiles, familiar.id, mentionProjectName]);
-  const clearDraftNotices = () => {
-    setMentionNotice(null);
-    setRestoreNotice(null);
-  };
-  // Prompt enhancement (cave-b6c2): shared model-backed hook — streams a real
-  // rewrite from this thread's familiar (no scripted fallback; failures keep
-  // the draft) and owns the race-safe apply/suggest/revert lifecycle.
-  const preparedPromptEnhancement = prepareChatPromptEnhancement(
-    input,
-    Boolean(activeProjectRoot),
-  );
-  const promptEnhancementCommandPrefix = preparedPromptEnhancement.commandPrefix;
-  const transformEnhancedPrompt = useCallback(
-    (enhanced: string) => applyChatPromptEnhancement(
-      { commandPrefix: promptEnhancementCommandPrefix },
-      enhanced,
-    ),
-    [promptEnhancementCommandPrefix],
-  );
-  const promptEnhance = usePromptEnhance({
-    draft: input,
-    sourceDraft: preparedPromptEnhancement.draft,
-    setDraft: setInput,
-    transformEnhanced: transformEnhancedPrompt,
-    familiarId: familiar.id,
-    mode: preparedPromptEnhancement.mode,
-    context: {
-      activeProject: activeProjectRoot
-        ? { name: selectedProject?.name ?? null, root: activeProjectRoot }
-        : null,
-      selectedFiles: [...mentionedFiles, ...attachments.map((attachment) => attachment.name)],
-      recentThreadTitle: session?.title ?? null,
-      modelScope: `${modelState?.source ?? "runtime-default"}:${composerModelValue}`,
-      recentMessages: turns
-        .filter((turn) => (turn.role === "user" || turn.role === "assistant") && !turn.pending && !turn.error)
-        .slice(-4)
-        .map((turn) => ({ id: turn.id, role: turn.role, text: turn.text })),
-      recentToolOutcomes: turns
-        .flatMap((turn) => turn.tools ?? [])
-        .filter((tool) => tool.status === "ok" || tool.status === "error")
-        .slice(-3)
-        // Names and outcomes only: a loaded tool result stays in its card (#6486).
-        .map((tool) => ({ id: tool.id, name: tool.name, status: tool.status })),
-      linkedTask: linkedContext?.task ?? null,
-    },
-    disabled: busy,
+  const {
+    mentionRoot, setMentionIdx, setMentionDismissed, mentionedFiles, setMentionedFiles, setMentionsRoot,
+    mentionsPending, mentionNotice, setMentionNotice, restoreNotice, setRestoreNotice,
+    clearDraftNotices, promptEnhance, mentionListboxId, activeMentionOptionRef,
+    mentionMatches, mentionOpen, mentionActiveIdx, mentionAriaOverrides,
+    fileLinkResolver, documentTarget, setDocumentTarget, selectMention, syncComposerCaret,
+  } = useChatMentions({
+    familiarId: familiar.id, session, projectRoot, activeProjectRoot,
+    selectedProjectName: selectedProject?.name ?? null, input, setInput,
+    composerCaret, setComposerCaret, inputRef, attachments, turns,
+    modelState, composerModelValue, linkedContext, busy,
   });
-  const mentionListboxId = useId();
-  const activeMentionOptionRef = useRef<HTMLButtonElement | null>(null);
-
-  const mentionToken = useMemo(
-    () => (mentionRoot ? fileMentionToken(input, composerCaret) : null),
-    [input, composerCaret, mentionRoot],
-  );
-  const mentionIndex = useChatProjectFileIndex(mentionToken ? mentionRoot : null, familiar.id);
-  const mentionMatches: string[] = useMemo(() => {
-    if (!mentionToken || mentionDismissed) return [];
-    if (!mentionIndex?.repo) return [];
-    return filterFileMentions(mentionIndex.files, mentionToken.query, FILE_MENTION_RESULT_LIMIT);
-  }, [mentionToken, mentionDismissed, mentionIndex]);
-  const mentionOpen = mentionMatches.length > 0;
-  const mentionActiveIdx = mentionOpen ? Math.min(mentionIdx, mentionMatches.length - 1) : 0;
-
-  // The mention picker shares the composer combobox with the slash menu but
-  // the two can never open together (`@` is mid-token, `/` first-token-only),
-  // so while the picker IS open these override the closed slash menu's ARIA
-  // wiring (later JSX attributes win; AriaAttributes keys are optional so the
-  // override spread typechecks).
-  const mentionAriaOverrides: React.AriaAttributes = mentionOpen
-    ? {
-        "aria-expanded": true,
-        "aria-controls": mentionListboxId,
-        "aria-activedescendant": `${mentionListboxId}-opt-${mentionActiveIdx}`,
-      }
-    : {};
-
-  // Transcript file-ref links: prose refs (`src/foo.ts:42`) only render as
-  // clickable when they resolve to a real file under the session's project
-  // root — a rendered link is a promise the click opens it in the code rail,
-  // so no root or an unindexed path keeps the ref as plain text. The index is
-  // fetched once per root (same /api/project/files the @-mention picker uses;
-  // the API's short-lived cache absorbs re-opens).
-  const transcriptFileRoot = session?.project_root ?? projectRoot ?? null;
-  const transcriptProjectIndex = useChatProjectFileIndex(transcriptFileRoot, familiar.id);
-  const fileRefIndex = useMemo(() => transcriptProjectIndex?.repo
-    ? { root: transcriptProjectIndex.root, files: new Set(transcriptProjectIndex.files) }
-    : null, [transcriptProjectIndex]);
-  const fileLinkResolver = useCallback(
-    (ref: FileRef) =>
-      fileRefIndex?.root === transcriptFileRoot &&
-      resolveFileRefTarget(ref, transcriptFileRoot, fileRefIndex.files) != null,
-    [fileRefIndex, transcriptFileRoot],
-  );
-
-  // A file named or changed in this chat opens here, not in the Code workspace
-  // (Val, 2026-08-20 for documents; #7104 for every file, since a released
-  // build has no Code workspace). The event is cancelable, so claiming it is
-  // what keeps every other surface on the Code route.
-  const [documentTarget, setDocumentTarget] = useState<ChatFileTarget | null>(null);
-  useEffect(() => {
-    const onOpenFile = (event: Event) => {
-      // A second transcript (the right-hand chat panel) listens too; the first
-      // to claim it wins, so two readers never stack over one click.
-      if (event.defaultPrevented) return;
-      const detail = (event as CustomEvent<{ path?: string; line?: number; view?: "changes" }>).detail;
-      const files = fileRefIndex?.root === transcriptFileRoot ? fileRefIndex?.files : null;
-      const target = typeof detail?.path === "string" ? chatFileTarget(detail.path, transcriptFileRoot, files) : null;
-      if (!target) return;
-      event.preventDefault();
-      setDocumentTarget({ ...target, view: detail.view, line: typeof detail.line === "number" ? detail.line : undefined });
-    };
-    window.addEventListener("cave:open-chat-file", onOpenFile as EventListener);
-    return () => {
-      window.removeEventListener("cave:open-chat-file", onOpenFile as EventListener);
-    };
-  }, [transcriptFileRoot, fileRefIndex]);
-
-  // Insert the picked path inline, replacing the `@query` token (Claude Code
-  // convention: `@src/foo.ts`), and record it for the send body.
-  const selectMention = (relPath: string) => {
-    if (!mentionToken) return;
-    const insert = `@${relPath} `;
-    const next = input.slice(0, mentionToken.start) + insert + input.slice(composerCaret);
-    const nextCaret = mentionToken.start + insert.length;
-    setInput(next);
-    setComposerCaret(nextCaret);
-    if (!mentionsPending) setMentionsRoot(mentionRoot);
-    setMentionedFiles((prev) =>
-      (prev.includes(relPath) ? prev : [...prev, relPath]).slice(0, MAX_FILE_MENTIONS),
-    );
-    requestAnimationFrame(() => {
-      const el = inputRef.current;
-      if (!el) return;
-      el.focus();
-      el.setSelectionRange(nextCaret, nextCaret);
-    });
-  };
-
-  const syncComposerCaret = (e: React.SyntheticEvent<HTMLTextAreaElement>) => {
-    setComposerCaret(e.currentTarget.selectionStart ?? e.currentTarget.value.length);
-  };
   // In-flight assistant turn drives the MetaLine's live state: its lifecycle
   // picks the phase wording and its createdAt anchors the elapsed ticker
   // (CHAT-D3-06).
@@ -3131,36 +1126,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
   }, [sessionId, projectRoot, familiar.harness, familiar.model, familiar.id]);
 
-  const activeAssistantResponse = useMemo(() => {
-    const turn = activePath.findLast((turn) => turn.role === "assistant");
-    return {
-      turnId: turn?.id ?? null,
-      source: turn
-        ? JSON.stringify(
-            extractChatRenderedText(turn.text, { pending: Boolean(turn.pending) }),
-          )
-        : "",
-    };
-  }, [activePath]);
-  const activeAssistantTurnId = activeAssistantResponse.turnId;
-  const activeAssistantSource = activeAssistantResponse.source;
-
-  useEffect(() => {
-    // Until a returning reader's place is back, what loads is not news.
-    if (returningPlaceRef.current && !returningPlaceRef.current.turnId) return;
-    const turnChanged = observedAssistantTurnIdRef.current !== activeAssistantTurnId;
-    const sourceChanged = observedAssistantSourceRef.current !== activeAssistantSource;
-    observedAssistantTurnIdRef.current = activeAssistantTurnId;
-    observedAssistantSourceRef.current = activeAssistantSource;
-
-    if (following) {
-      setNewResponseContent(false);
-      return;
-    }
-    if (activeAssistantTurnId !== null && (turnChanged || sourceChanged)) {
-      setNewResponseContent(true);
-    }
-  }, [activeAssistantSource, activeAssistantTurnId, following]);
 
   // The last settled assistant turn's first reply next-path. Typed task/action
   // suggestions are deliberately excluded: keyboard fill may only prepare
@@ -3209,316 +1174,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   }, [turns]);
 
   // Load history on attach; new chats open with a clean empty state
-  useEffect(() => {
-    const keepLiveSession = () =>
-      shouldKeepLiveNewChatState({
-        sessionId,
-        currentSessionId: currentSessionRef.current,
-        liveSessionId: liveSessionIdRef.current,
-        turnCount: turnsRef.current.length,
-      });
 
-    if (shouldKeepLiveNewChatState({
-      sessionId,
-      currentSessionId: currentSessionRef.current,
-      liveSessionId: liveSessionIdRef.current,
-      turnCount: turnsRef.current.length,
-    })) {
-      setHistoryState("loaded");
-      return;
-    }
-    setObservedRun(null);
-    const isThreadSwitch = currentSessionRef.current !== sessionId;
-    currentSessionRef.current = sessionId;
-    liveSessionIdRef.current = null;
-    // A queued follow-up belongs to the conversation that was visible when it
-    // was composed. Never let a thread switch dispatch it into another chat.
-    if (isThreadSwitch) {
-      earlierRunErrorVersionRef.current += 1;
-      // Clearing display ownership on any thread switch means an in-flight
-      // generation from the previous view can no longer adopt.
-      displayedCreationRunIdRef.current = null;
-      queuedMessagesRef.current = [];
-      setQueuedMessages([]);
-    }
-    // Reset the settle-refetch marker on every (re)load; the live-snapshot
-    // branches below re-arm it when there is actually an adopted or possibly-
-    // orphaned stream to reconcile. A marker left armed after a normal disk
-    // load would fire a spurious reload after the NEXT send settles.
-    refetchOnSettleRef.current = null;
-    // Thread switch: release streaming state owned by the PREVIOUS thread so its
-    // busy lock / Esc-cancel don't bleed onto this one. A background stream
-    // keeps running via its registry snapshot + controller; the live-snapshot
-    // branch below re-arms busy/abortRef if THIS thread is the one streaming.
-    setBusy(false);
-    abortRef.current = null;
-    stopKeysRef.current = { runId: null, sessionId: null };
-    setLinkedContext(null);
-    // An armed "Start a task" belongs to the thread it was armed on.
-    taskArmedRef.current = false;
-    setTaskArmed(false);
-    setPlanSelected(false);
-    setFlowTranscriptFallback(null);
-    if (!sessionId) {
-      setTurns([]);
-      setActiveLeafId("");
-      setHistoryState("idle");
-      return;
-    }
-    const live = readLiveChatGeneration(sessionId);
-    if (live && isLiveSnapshotActive(live, Date.now())) {
-      adoptLiveGenerationMetadata(live, sessionId);
-      maybeEmitAdoptedPendingAttentionClear(sessionId, live);
-      setTurns(live.turns);
-      turnsRef.current = live.turns;
-      setActiveLeafId(live.activeLeafId);
-      setFlowTranscriptFallback(null);
-      abortRef.current = live.controller;
-      setHistoryState("loaded");
-      setBusy(true);
-      // Adopting a stream this instance did not start (remount mid-
-      // generation): reconcile from disk when it settles — this view never
-      // sees the stream's "done" event (cave-0er).
-      if (!streamOwnerRef.current) refetchOnSettleRef.current = sessionId;
-      return;
-    }
-    if (live) {
-      // Stale/aborted snapshot whose cleanup never ran — evict it so neither
-      // this view nor the subscription re-adopts a dead "Streaming…" state,
-      // then fall through to loading the conversation from disk. The evict
-      // emits a null notification; swallow it (we are about to load from
-      // disk anyway). If the orphaned stream is in fact still running, its
-      // own clear on settle fires a SECOND notification — arm the settle
-      // refetch so the finished response gets picked up then (cave-0er).
-      skipSettleNotifyRef.current += 1;
-      clearLiveChatGeneration(sessionId);
-      if (!live.controller.signal.aborted) refetchOnSettleRef.current = sessionId;
-      // A still-pending snapshot (see isLiveGenerationPending above) had
-      // already optimistically cleared sidebar attention via
-      // emitChatAttentionClear when it was adopted. Evicting it here — dead
-      // orphan cleanup, not a real settlement — must not leave that
-      // projection "pending" forever (no owning generation is left to ever
-      // settle it). Settle it now as "failed": we cannot prove the human's
-      // request actually got a persisted reply, and fabricating "persisted"
-      // risks permanently hiding attention on a request that never got
-      // answered. Reconciling canonical sessions once afterward repaints the
-      // sidebar from disk truth (a genuinely still-running orphan stream's
-      // later settle must be a no-op against both the already-cleared
-      // operation and this one reload).
-      if (isLiveGenerationPending(live) && live.runId) {
-        externallySettledChatAttentionControllers.mark(live.controller, sessionId, live.runId);
-        emitChatAttentionSettlement(sessionId, live.runId, "failed");
-        onSessionsChangedRef.current?.();
-      }
-    }
-    const endThreadSpan = startSpan(THREAD_OPEN_SPAN);
-    return startChatHistoryLoad({
-      sessionId,
-      isThreadSwitch,
-      flowBackedSession,
-      sources: {
-        ...chatHistorySources,
-        subscribeInvalidation: (targetSessionId, invalidate) => subscribeChatAccessInvalidation((change) => {
-          if (change.sessionId === undefined || change.sessionId === targetSessionId) {
-            invalidate(change.reason);
-          }
-        }),
-      },
-      view: {
-        readTurns: () => turnsRef.current,
-        syncTurns: (next) => { turnsRef.current = next; },
-        readResetRevision: () => transcriptResetRevisionRef.current,
-        hasLiveGeneration: () => {
-          const live = readLiveChatGeneration(sessionId);
-          return Boolean(live && isLiveSnapshotActive(live, Date.now()));
-        },
-        keepLiveSession,
-        setTurns,
-        setActiveLeafId,
-        setState: setHistoryState,
-        setFollowingRun: (run) => setObservedRun(run ? { sessionId, runId: run.runId } : null),
-        hasQueuedReplyForRun: (id) => queuedMessagesRef.current.some(message => message.observedRunId === id),
-        onFollowedReply: releaseObservedQueue,
-        setContext: setLinkedContext,
-        setFallback: setFlowTranscriptFallback,
-        onPaint: () => {
-          endThreadSpan();
-          markStartupSettled();
-        },
-      },
-    });
-  }, [sessionId, historyRetryKey, flowBackedSession]);
-
-  // A 404 for a chat that is no longer in the list is a deleted (or moved)
-  // chat, not a transcript still to be written (#5583): say so, refresh the
-  // list so its row goes, and drop the transcript's encrypted offline copy.
-  // The open chat's `session` row is deliberately retained by the router after
-  // it leaves the list, so absence is read from the list itself.
-  const chatListed = Boolean(sessionId) && (sessions ?? []).some((entry) => entry.id === sessionId);
-  const chatGone = historyState === "missing" && Boolean(sessionId) && !chatListed && !flowBackedSession;
-  const goneChatHandledRef = useRef<string | null>(null);
-  useEffect(() => {
-    // Once per chat: onSessionsChanged need not be a stable identity, and a
-    // list refresh must not re-trigger this cleanup.
-    if (!chatGone || !sessionId || goneChatHandledRef.current === sessionId) return;
-    goneChatHandledRef.current = sessionId;
-    invalidateConversation(sessionId);
-    void deleteOfflineCacheEntry("conversation", sessionId);
-    onSessionsChanged?.();
-  }, [chatGone, sessionId, onSessionsChanged]);
-
-  const schedulePin = useCoalescedScrollPin(scrollRef, followingRef);
-
-  useEffect(() => {
-    schedulePin();
-  }, [turns, schedulePin]);
-
-  // CHAT-D10-04: turns mutations are not the only thing that moves the tail.
-  // MarkdownBlock (async mdToHtml), SyntaxBlock (async shiki swap), mermaid,
-  // and images all change transcript height AFTER the final turns-driven pin
-  // lands — without this observer the viewport is left sitting above the
-  // bottom while `following` is still true ("the chat scrolled up by
-  // itself"). While following, ANY size change of the thread (content
-  // growth) or the scroller (composer/window resize) re-pins through the
-  // same coalesced rAF. While released, late async layout above the viewport
-  // preserves the first visible turn's screen position, which stands in for
-  // native scroll anchoring in WKWebView.
-  useEffect(() => {
-    const scroller = scrollRef.current;
-    if (!scroller || typeof ResizeObserver === "undefined") return;
-    const ro = new ResizeObserver(() => {
-      if (followingRef.current) {
-        schedulePin();
-        return;
-      }
-      restoreReleasedScrollAnchor();
-    });
-    ro.observe(scroller);
-    const thread = threadRef.current;
-    if (thread) ro.observe(thread);
-    return () => ro.disconnect();
-  }, [restoreReleasedScrollAnchor, schedulePin]);
-
-  useEffect(() => () => {
-    if (releasedAnchorFrameRef.current !== null) {
-      cancelAnimationFrame(releasedAnchorFrameRef.current);
-      releasedAnchorFrameRef.current = null;
-    }
-  }, []);
-
-  // A freshly opened chat (or session switch) follows by default; the pin
-  // effect above then handles the initial scroll-to-bottom once history lands.
-  // Reset the page and fold too; switching never remounts ChatView or its stream.
-  useEffect(() => {
-    updateFollowing(true);
-    // The fold is per-thread: arriving in a new chat should land on its recent
-    // exchange, not inherit the last thread's expansion.
-    setFoldOpen(false);
-    expandAnchorRef.current = null;
-    pageDirectionRef.current = null;
-    releasedScrollAnchorRef.current = null;
-  }, [sessionId, updateFollowing]);
-
-  // Unless the person was reading further up when they left this chat (#6069).
-  useEffect(() => {
-    const place = readReadingPlace(sessionId);
-    setReturningPlace(place);
-    if (place) {
-      followingRef.current = false;
-      setFollowing(false);
-      setFoldOpen(place.foldOpen);
-      returningPlaceRef.current = { place, turnId: null, framesLeft: 120 };
-    }
-  }, [sessionId]);
-
-  // Leaving a chat saves the place, or clears it when following the newest
-  // message. A chat left before its place was back keeps the one it had. The
-  // anchor was measured while the old transcript was still on screen.
-  useEffect(() => {
-    if (!sessionId) return;
-    return () => {
-      const returning = returningPlaceRef.current;
-      if (returning && !returning.turnId) return;
-      const anchor = readingAnchorRef.current;
-      if (followingRef.current) forgetReadingPlace(sessionId);
-      else if (!returning && anchor) {
-        saveReadingPlace(sessionId, {
-          ...anchor,
-          foldOpen: foldOpenRef.current,
-          seenTurnId: observedAssistantTurnIdRef.current,
-          seenLength: observedAssistantSourceRef.current.length,
-        });
-      }
-    };
-  }, [sessionId]);
-
-  // Return to the saved place as soon as its message is loaded, before paint.
-  useLayoutEffect(() => {
-    const returning = returningPlaceRef.current;
-    if (!returning || returning.place !== returningPlace || returning.turnId || currentSessionRef.current !== sessionId) return;
-    const failed = historyState === "missing" || historyState === "denied" || historyState === "error";
-    const loaded = (historyState === "loaded" || historyState === "offline") && activePath.length > 0;
-    const turnId = resolveReadingTurn(returning.place, activePath, failed || loaded);
-    if (turnId === undefined) return;
-    const target = turnId ? chatTranscriptWindowForTurn(groupedTurns, turnId, transcriptWindowStart) : null;
-    if (!turnId || !target) {
-      updateFollowing(true);
-      schedulePin();
-      return;
-    }
-    if (target.start !== transcriptWindowStart) {
-      setTranscriptWindowStart(target.start);
-      return;
-    }
-    returning.turnId = turnId;
-    if (holdReturningPlace() === "missing") {
-      updateFollowing(true);
-      schedulePin();
-      return;
-    }
-    restoreReleasedScrollAnchor();
-    observedAssistantTurnIdRef.current = returning.place.seenTurnId;
-    observedAssistantSourceRef.current =
-      activeAssistantSource.length === returning.place.seenLength ? activeAssistantSource : "";
-  }, [activeAssistantSource, activePath, groupedTurns, historyState, holdReturningPlace, restoreReleasedScrollAnchor, returningPlace, schedulePin, sessionId, transcriptWindowStart, updateFollowing]);
-
-  // The person takes over with any input; the ordinary anchor holds from there.
-  useEffect(() => {
-    const takeOver = () => {
-      if (!returningPlaceRef.current?.turnId) return;
-      returningPlaceRef.current = null;
-      captureReleasedScrollAnchor();
-    };
-    const inputs = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
-    for (const input of inputs) window.addEventListener(input, takeOver, { capture: true, passive: true });
-    return () => { for (const input of inputs) window.removeEventListener(input, takeOver, { capture: true }); };
-  }, [captureReleasedScrollAnchor]);
-
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (el) return observeScrollRelease(el, followingRef, () => updateFollowing(false));
-  }, [updateFollowing]);
-
-  // Re-pin: only when the user actually returns to the true bottom (small
-  // epsilon). While following this is a no-op, so the pin's own scroll events
-  // can never count as user intent.
-  useEffect(() => {
-    const el = scrollRef.current;
-    if (!el) return;
-    const onScroll = () => {
-      if (followingRef.current) return;
-      if (returningPlaceRef.current) return;
-      captureReleasedScrollAnchor();
-      const gap = el.scrollHeight - el.scrollTop - el.clientHeight;
-      const mountedWindow = chatTranscriptWindow(
-        transcriptGroupCountRef.current,
-        transcriptWindowStartRef.current,
-      );
-      if (gap <= 4 && mountedWindow.end === transcriptGroupCountRef.current) updateFollowing(true);
-    };
-    el.addEventListener("scroll", onScroll, { passive: true });
-    return () => el.removeEventListener("scroll", onScroll);
-  }, [captureReleasedScrollAnchor, updateFollowing]);
 
   useEffect(() => {
     const composer = inputRef.current;
@@ -4042,336 +1698,53 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   // when the composer is empty, and always hand focus back to it.
   // When the edited turn is the LAST user turn on the active path, the next
   // send will branch from its parent (creating a sibling instead of a child).
-  function editTurnInComposer(turn: Turn) {
-    setInput((current) => (current.trim() ? current : turn.text));
-    const lastUser = [...activePath].reverse().find((t) => t.role === "user");
-    if (lastUser?.id === turn.id) setPendingBranchParent(turn.parentId ?? null);
-    inputRef.current?.focus();
-  }
-
-  // Reply to Chat: stage a turn as the quoted target for the next message. The
-  // quote rides INTO the outgoing prompt (buildQuotedPrompt) at send time so
-  // the model sees what's being replied to and it persists across reload — the
-  // composer just shows a dismissible chip until then. Assistant turns quote
-  // only the visible prose (not hidden reasoning); the draft is never touched.
-  function replyToTurn(turn: Turn, quote?: string) {
-    const author =
-      turn.role === "assistant"
-        ? familiar.display_name
-        : turn.role === "system"
-          ? "System"
-          // Read at call time: this closure reaches rows through a memo
-          // comparator that ignores callback identity, so a captured hook
-          // value could go stale (chat-view memo notes below).
-          : userDisplayName(readUserProfileSnapshot()?.profile);
-    const source = chatTurnVisibleText(turn);
-    // A quote is a passage the reader selected inside the Expand reader; with
-    // none, the whole turn is the subject, exactly as the Reply action means.
-    const snippet = buildReplySnippet(quote ?? source);
-    if (!snippet) return;
-    setReplyTarget({ turnId: turn.id, author, snippet });
-    inputRef.current?.focus();
-  }
-
-  /** Build the Reply action for a settled, non-empty turn (undefined hides it). */
-  function replyFor(turn: Turn): (() => void) | undefined {
-    return isTurnReplyable(turn) ? () => replyToTurn(turn) : undefined;
-  }
-
-  /** Ask about a passage selected in the Expand reader — the same quoted-reply
-   *  target the Reply action stages, narrowed to the selection. Gated like
-   *  Reply so it is absent wherever quoting the turn is. */
-  function askAboutFor(turn: Turn): ((quote: string) => void) | undefined {
-    return replyFor(turn) ? (quote: string) => replyToTurn(turn, quote) : undefined;
-  }
-
-  // CHAT-D6-02: regenerate. Re-sends the PRECEDING user turn (text +
-  // attachments) through the normal guarded sendRaw path as a new turn pair.
-  // Returns undefined (action hidden) while busy, on pending turns, on
-  // assistant turns with no preceding user turn (e.g. system-injected), and
-  // on assistant turns that are NOT the last on the active path (only the tip
-  // gets a regenerate button so earlier branches keep their settled answers).
-  /** The user turn that produced this answer: the nearest `user` turn before it
-   *  on the active path. Both the Regenerate action and the reader's "You asked"
-   *  card key off this, so it lives in one place — a second copy of the walk is
-   *  a second thing to get wrong when branching changes. */
-  function precedingUserTurn(turn: Turn): Turn | undefined {
-    const idx = activePath.findIndex((t) => t.id === turn.id);
-    if (idx < 0) return undefined;
-    for (let j = idx - 1; j >= 0; j -= 1) {
-      const candidate = activePath[j];
-      if (candidate && candidate.role === "user") return candidate;
-    }
-    return undefined;
-  }
-
-  /** What the reader echoes above the answer. Display only, so it is NOT gated
-   *  on being the tip or on `busy` the way rerunning is — every settled answer
-   *  had a prompt, and showing it is always honest. */
-  function readerPromptFor(turn: Turn): { text: string; createdAt?: string } | undefined {
-    if (turn.role !== "assistant" || turn.pending) return undefined;
-    const prevUser = precedingUserTurn(turn);
-    const text = prevUser?.text?.trim();
-    return text ? { text, createdAt: prevUser?.createdAt } : undefined;
-  }
-
-  /** Rerun this turn from an EDITED prompt. Same send path, attachments, model
-   *  request and controls as Regenerate — only the text differs — and the same
-   *  `parentTurnId`, so the new answer lands as a sibling rather than appending.
-   *  That is what the design means by "replaces the answer below".
-   *  Gated exactly as regenerateFor is: a rerun mutates the thread. */
-  function rerunWithFor(turn: Turn): ((prompt: string) => void) | undefined {
-    if (busy || turn.role !== "assistant" || turn.pending) return undefined;
-    if (activePath[activePath.length - 1]?.id !== turn.id) return undefined;
-    const prevUser = precedingUserTurn(turn);
-    if (!prevUser) return undefined;
-    const { attachments: prevAttachments, parentId } = prevUser;
-    return (prompt: string) => {
-      const next = prompt.trim();
-      if (!next) return;
-      void sendRaw(
-        next,
-        prevAttachments ?? [],
-        [],
-        { parentTurnId: parentId ?? null, ...retryTurnModelRequest(prevUser, turn, modelStateRef.current?.harness) },
-        {
-          thinkingEffort,
-          responseSpeed,
-          modelControls: prevUser.modelControls ?? {},
-          permissionMode: effectivePermissionMode,
-          runtimeHost: runtimeHost ?? undefined,
-        },
-      );
-    };
-  }
-
-  function regenerateFor(turn: Turn): (() => void) | undefined {
-    if (busy || turn.role !== "assistant" || turn.pending) return undefined;
-    if (activePath[activePath.length - 1]?.id !== turn.id) return undefined;
-    const prevUser = precedingUserTurn(turn);
-    if (!prevUser) return undefined;
-    const { text, attachments: prevAttachments, parentId } = prevUser;
-    if (!text.trim() && !prevAttachments?.length) return undefined;
-    // null parentId (root user turn) must be forwarded as null, not undefined,
-    // so the regenerated answer becomes a root sibling rather than appending.
-    return () => void sendRaw(
-      text,
-      prevAttachments ?? [],
-      [],
-      {
-        parentTurnId: parentId ?? null,
-        ...retryTurnModelRequest(prevUser, turn, modelStateRef.current?.harness),
-      },
-      {
-        thinkingEffort,
-        responseSpeed,
-        modelControls: prevUser.modelControls ?? {},
-        permissionMode: effectivePermissionMode,
-        runtimeHost: runtimeHost ?? undefined,
-      },
-    );
-  }
-
-  // Branch navigator: switch to a sibling turn and make its deepest descendant
-  // the new active leaf.
-  const switchBranch = (turnId: string, dir: -1 | 1) => getRecoveryActions().switchBranch(turnId, dir);
-
-  const send = async (override?: string) => {
-    if (historyState === "denied") {
-      announce("Restore chat access before sending.", "assertive");
-      return;
-    }
-    if (flowBackedSession) {
-      announce("Flow transcripts are read-only. Choose Discuss in Chat to continue.", "assertive");
-      return;
-    }
-    if (historyState === "offline") {
-      announce("Offline copies are read only. Reconnect before sending.", "assertive");
-      return;
-    }
-    const text = (override ?? input).trim();
-    if (!text && attachments.length === 0) return;
-    // Global stop phrases (cave-uf2x): while a task is running, typing any
-    // configured phrase is a command — halt the turn (same path as the Stop
-    // button) instead of leaving the draft stranded behind the busy bail.
-    if (busy && matchesStopPhrase(text, readStopPhrase())) {
-      cancelSend();
-      setInput("");
-      clearDraft();
-      return;
-    }
-    if (!firstUse.ensureIntroduction()) return;
-    const planning = planSelected && override === undefined;
-    // A queued message goes out later, when nobody may be watching.
-    if (unrestricted.active && (busy || abortRef.current)) {
-      announce("Unrestricted messages can’t be queued. Send this when the reply finishes.", "assertive");
-      return;
-    }
-    if (planning && isOmnigentHostOptionId(runtimeHost)) {
-      announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
-      return;
-    }
-    if (!planning && attachments.length === 0 && intentFromSlash(text)) {
-      // "Your message is back… then send it" is done with once it was sent.
-      clearDraftNotices();
-      return;
-    }
-    if (attachmentsReading || mentionsPending) return;
-    if (!projectLaunchReady) {
-      setError(projectLaunchMessage);
-      setProjectRootRequired(true);
-      raiseDebugError({ code: "project_root_required" });
-      announce(projectLaunchMessage, "assertive");
-      return;
-    }
-    updateFollowing(true);
-    schedulePin();
-    const outgoingAttachments = attachments.map(({ id: _id, ...attachment }) => attachment);
-    // Only mentions whose `@path` token survived editing ride along — a
-    // deleted reference must not silently re-enter the prompt.
-    const outgoingMentions = mentionedFiles
-      .filter((p) => text.includes(`@${p}`))
-      .slice(0, MAX_FILE_MENTIONS);
-    clearDraftNotices();
-    forgetRuledOutModes();
-    // CHAT-D11-04: Add to input history (the raw draft, without the quote
-    // prefix — ↑ recall should restore what the user typed, not the blockquote).
-    pushHistory(text);
-    // Reply to Chat: fold the quoted target into the outgoing prompt so the
-    // model sees it and it persists in the transcript; pass-through when unset.
-    const quotedText = buildQuotedPrompt(replyTarget, text);
-    const outgoingText = planning ? planningPrompt(quotedText) : quotedText;
-    // Branching: consume a pending branch parent set by editTurnInComposer.
-    // Read-and-clear atomically so it only applies to THIS send or queue item.
-    const branchParent = pendingBranchParent;
-    setPendingBranchParent(undefined);
-    // A queued follow-up must remain on the branch that was visible while it
-    // was composed. Branch navigation stays available during a live turn, so
-    // resolving activeLeafId later could otherwise attach it to a sibling.
-    const queueing = busy || abortRef.current;
-    const queuedParentTurnId = queueing
-      ? (branchParent !== undefined ? branchParent : (activeLeafId || null))
-      : undefined;
-    const sendOptions: ChatSendOptions = {
-      ...(queuedParentTurnId !== undefined
-        ? { parentTurnId: queuedParentTurnId }
-        : branchParent !== undefined
-          ? { parentTurnId: branchParent }
-          : {}),
-      // Queue-time metadata must not be re-read after a host, access, model,
-      // or project selection changes while the current turn is streaming.
-      projectRoot: requestProjectRoot,
-      ...(planning ? { draftText: quotedText } : {}),
-      ...(outgoingMentions.length ? { mentionedFilesRoot: mentionRoot } : {}),
-      modelOverride:
-        modelState?.source === "session" &&
-        modelState.effectiveModel &&
-        modelState.effectiveModel !== "unknown"
-          ? modelState.effectiveModel
-          : modelState?.source === "runtime-default" && !modelState.replacedModel
-            ? ""
-            : modelState?.source === "familiar-default" &&
-                modelState.applicationState === "pending" &&
-                modelState.effectiveModel &&
-                modelState.effectiveModel !== "unknown"
-              ? modelState.effectiveModel
-              : null,
-      ...(modelState?.source === "runtime-default" && !modelState.replacedModel
-        ? {
-            modelOverrideScope:
-              modelState.applicationState === "pending" && sessionId
-                ? "runtime-default" as const
-                : "next-message" as const,
-          }
-        : modelState?.source === "session"
-          ? { modelOverrideScope: "session" as const }
-          : modelState?.source === "familiar-default" &&
-              modelState.applicationState === "pending"
-            ? { modelOverrideScope: "next-message" as const }
-            : {}),
-    };
-    setReplyTarget(null);
-    setInput("");
-    // Clear the persisted draft synchronously. The debounced writer (250ms) is
-    // cancelled if ChatView unmounts right after a send (navigating to another
-    // surface), which would leave the pre-send text in storage to reappear as an
-    // unsent draft on return.
-    clearDraft();
-    clearAttachments();
-    setMentionedFiles([]);
-    // The enhance strip belongs to the draft just sent — reset it so it
-    // doesn't linger over the now-empty composer and let Revert repopulate
-    // the composer with the message the user already sent.
-    promptEnhance.reset();
-    if (queueing) {
-      enqueueMessage({
-        text: outgoingText,
-        attachments: outgoingAttachments,
-        mentionedFiles: outgoingMentions,
-        options: sendOptions,
-        controls: {
-          thinkingEffort,
-          responseSpeed,
-          modelControls,
-          permissionMode: planning ? "read" : effectivePermissionMode,
-          queuedRuntimeHost: runtimeHost,
-        },
-      });
-      return;
-    }
-    await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions,
-      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined,
-      false, undefined, unrestricted.active && modelHarness ? modelHarness : undefined);
-  };
-
-  // Latest-ref for the memoized transcript's per-row actions (cave-likl).
-  // Reassigned every render so TranscriptRows — which deliberately does NOT
-  // re-render on composer keystrokes — always invokes closures that read the
-  // CURRENT busy/turns/attachments state at call time. See TranscriptHandlers.
-  // Approve/deny for a `needs-approval` mission (cave-l9hsu): both send an
-  // inline answer through the ordinary send machinery — the same path a typed
-  // reply takes — so the familiar resumes in place. Approve is the go-ahead;
-  // deny keeps the mission armed and lets the familiar respond to the no.
-  const approveAutoMission = () => {
-    announce("Mission approved — resuming.", "polite");
-    void send(APPROVE_MISSION_MESSAGE);
-  };
-  const denyAutoMission = () => {
-    announce("Mission denied — resuming.", "polite");
-    void send(DENY_MISSION_MESSAGE);
-  };
-  function approvalUnavailableReason(turnId: string): string | undefined {
-    if (historyState !== "loaded") return "Reconnect and load this chat before sending answers.";
-    if (busy || abortRef.current) return "Wait for the current response before sending answers.";
-    if (activePath.at(-1)?.id !== turnId) return "This request is from an earlier turn. Reply in the composer instead.";
-    if (turnsRef.current.find((turn) => turn.id === turnId)?.persistedTurnId === null) {
-      return APPROVAL_RELOAD_REQUIRED;
-    }
-    if (!projectLaunchReady) return projectLaunchMessage;
-    if (isOmnigentHostOptionId(runtimeHost)) return "Choose a chat host before sending answers in this conversation.";
-    return undefined;
-  }
-  async function sendApprovalAnswers(turnId: string, text: string): Promise<ApproveSubmissionResult> {
-    const unavailable = approvalUnavailableReason(turnId);
-    if (unavailable) return { ok: false, error: unavailable };
-    if (!text.trim()) return { ok: false, error: "Choose an option or enter an answer before sending." };
-    const originSessionId = currentSessionRef.current;
-    let persisted = false;
-    updateFollowing(true);
-    schedulePin();
-    // Send only these answers, without consuming the draft, attachments,
-    // quote target, slash commands, or pending composer edit branch.
-    await sendRaw(text, [], [], { parentTurnId: turnId }, undefined, false, {
-      canSend: () =>
-        currentSessionRef.current === originSessionId &&
-        !transcriptHandlersRef.current.approvalUnavailableReason(turnId),
-      onPersisted: () => { persisted = true; },
-    });
-    return persisted
-      ? { ok: true }
-      : { ok: false, error: "Answers were not confirmed. Check the chat error and use Retry if available." };
-  }
+  const promotableFamiliars = useMemo(
+    () => addableFamiliars(familiars, familiar.id),
+    [familiar.id, familiars],
+  );
+  const promotableFamiliarIds = useMemo(
+    () => promotableFamiliars.map((candidate) => candidate.id),
+    [promotableFamiliars],
+  );
+  const [familiarDrag, setFamiliarDrag] = useState<FamiliarDragDetail | null>(null);
+  const [dropHover, setDropHover] = useState(false);
   const transcriptHandlersRef = useRef<TranscriptHandlers>(null as unknown as TranscriptHandlers);
+  const getTurnActions = () => createChatTurnActions({
+    familiar, familiars, sessionId, session, activePath, activeLeafId, turnsRef, currentSessionRef,
+    familiarIdRef, currentDraftKeyRef, scopedDraftKey, projectLaunchRef, inputRef, fileInputRef,
+    abortRef, modelStateRef, prefillUndoRef, transcriptHandlersRef, input, setInput, attachments,
+    attachmentsReading, mentionedFiles, mentionsPending, mentionRoot, mentionOpen, mentionMatches,
+    mentionActiveIdx, setMentionIdx, setMentionDismissed, setMentionedFiles, selectMention,
+    replyTarget, setReplyTarget, pendingBranchParent, setPendingBranchParent, busy, historyState,
+    flowBackedSession, planSelected, projectLaunchReady, projectLaunchMessage, requestProjectRoot,
+    resolvedProjectId, runtimeHost, modelState, thinkingEffort, responseSpeed, modelControls,
+    effectivePermissionMode, unrestrictedHarness: unrestricted.active ? modelHarness : undefined, recommendedNextPath, reflecting, setReflecting, setReflectError,
+    setThreadSignalReport, reflectTranscript, voiceCallPending, setVoiceCallOpen, setVoiceCallPending,
+    deleting, setDeleting, archiving, setArchiving, familiarDrag, setFamiliarDrag, setDropHover,
+    promotableFamiliarIds, setError, setProjectRootRequired,
+    firstUseEnsureIntroduction: firstUse.ensureIntroduction, announce, raiseDebugError,
+    updateFollowing, schedulePin, clearDraft, clearAttachments, clearDraftNotices,
+    forgetRuledOutModes, pushHistory, resetPromptEnhance: promptEnhance.reset, intentFromSlash,
+    cancelSend, enqueueMessage, sendRaw, handleMenuKey, handleArrowKey, freezeComposeContext,
+    promoteDraft, onVoiceSessionCreated, onSessionsChanged, onSessionsDeleted, onSessionRemoved, onBack,
+  });
+  const editTurnInComposer = (turn: Turn) => getTurnActions().editTurnInComposer(turn);
+  const reflectOnThread = () => getTurnActions().reflectOnThread();
+  const autoReflectOnThread = (targetSessionId: string) => getTurnActions().autoReflectOnThread(targetSessionId);
+  const openVoiceCall = () => getTurnActions().openVoiceCall();
+  const openSessionInNewWindow = () => getTurnActions().openSessionInNewWindow();
+  const summarizeSession = () => getTurnActions().summarizeSession();
+  const replyFor = (turn: Turn) => getTurnActions().replyFor(turn);
+  const askAboutFor = (turn: Turn) => getTurnActions().askAboutFor(turn);
+  const readerPromptFor = (turn: Turn) => getTurnActions().readerPromptFor(turn);
+  const rerunWithFor = (turn: Turn) => getTurnActions().rerunWithFor(turn);
+  const regenerateFor = (turn: Turn) => getTurnActions().regenerateFor(turn);
+  const switchBranch = (turnId: string, dir: -1 | 1) => getRecoveryActions().switchBranch(turnId, dir);
+  const send = (override?: string) => getTurnActions().send(override);
+  const approveAutoMission = () => getTurnActions().approveAutoMission();
+  const denyAutoMission = () => getTurnActions().denyAutoMission();
+  const approvalUnavailableReason = (turnId: string) => getTurnActions().approvalUnavailableReason(turnId);
+  const sendApprovalAnswers = (turnId: string, text: string) => getTurnActions().sendApprovalAnswers(turnId, text);
   const stableSendApprovalAnswers = (turnId: string, text: string) =>
     transcriptHandlersRef.current.sendApprovalAnswers(turnId, text);
   useLayoutEffect(() => {
@@ -4393,6 +1766,59 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     };
     transcriptHandlersRef.current.cancelSend = cancelSend;
   });
+
+  useEffect(() => {
+    const status = session?.status?.toLowerCase();
+    const terminal = Boolean(
+      session?.archived_at ||
+      status === "closed" ||
+      status === "completed" ||
+      status === "complete" ||
+      status === "done" ||
+      status === "stopped",
+    );
+    const settledAssistantTurns = turns.filter(
+      (turn) => turn.role === "assistant" && !turn.pending && !turn.error,
+    ).length;
+    const eligible = shouldAutoReviewThread({
+      settledAssistantTurns,
+      terminal,
+      busy,
+    });
+    const { next, reached: reachedReviewCheckpoint } = advanceReviewCheckpoint(
+      autoSelfReportEligibilityRef.current,
+      {
+        sessionId,
+        eligible,
+        historyPainted: historyState === "loaded" || historyState === "revalidating" || historyState === "offline",
+      },
+    );
+    autoSelfReportEligibilityRef.current = next;
+    if (!sessionId || !reachedReviewCheckpoint || !familiar.autoSelfReport) return;
+    if (autoSelfReportSessionsRef.current.has(sessionId)) return;
+    autoSelfReportSessionsRef.current.add(sessionId);
+    void autoReflectOnThread(sessionId);
+  }, [
+    autoReflectOnThread,
+    busy,
+    familiar.autoSelfReport,
+    historyState,
+    session?.archived_at,
+    session?.status,
+    sessionId,
+    turns,
+  ]);
+
+  const openVoiceNonceRef = useRef(0);
+  useEffect(() => {
+    if (!openVoiceNonce || openVoiceNonce === openVoiceNonceRef.current) return;
+    if (!sessionId || sessionId !== openVoiceSessionId) return;
+    if (!firstUse.ensureIntroduction()) return;
+    if (!projectLaunchReady) return;
+    openVoiceNonceRef.current = openVoiceNonce;
+    voiceAutoCreatedRef.current = sessionId;
+    void openVoiceCall();
+  }, [firstUse, openVoiceCall, openVoiceNonce, projectLaunchReady, sessionId, openVoiceSessionId]);
 
   // Auto-send a prompt handed off from the home composer. Deferred one
   // macrotask so it runs after strict-mode's mount-effect replay — sending
@@ -4499,10 +1925,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     taskArmedRef,
     onSessionsChangedRef,
     emitAttentionClear,
-    adoptDraftAccess: (newSessionId) => {
-      unrestricted.adopt(newSessionId);
-      adoptDraftAccess(newSessionId);
-    },
+    adoptDraftAccess,
     promoteDraft,
     onSessionStarted,
     onOpenOnboarding,
@@ -4552,104 +1975,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     metadata?: LiveChatGenerationMetadata,
   ) => getStreamEventController().upsertTurnProgress(id, event, targetSessionIdArg, metadata);
 
-  const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => {
-    // One undo after a coven:ui pre-fill restores the draft it replaced.
-    const prefillUndo = prefillUndoRef.current;
-    if (prefillUndo) {
-      if (e.currentTarget.value !== prefillUndo.after) {
-        prefillUndoRef.current = null;
-      } else if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && (e.key === "z" || e.key === "Z")) {
-        e.preventDefault();
-        prefillUndoRef.current = null;
-        setInput(prefillUndo.before);
-        const field = e.currentTarget;
-        requestAnimationFrame(() => field.setSelectionRange(field.value.length, field.value.length));
-        announce("Draft restored.");
-        return;
-      }
-    }
-    // ⌘⇧A opens the attach picker — the "+" menu's Attach-file shortcut.
-    if ((e.metaKey || e.ctrlKey) && e.shiftKey && (e.key === "a" || e.key === "A")) {
-      e.preventDefault();
-      if (attachments.length < MAX_CHAT_ATTACHMENTS) fileInputRef.current?.click();
-      return;
-    }
-    if (mentionOpen) {
-      if (e.key === "ArrowDown") {
-        e.preventDefault();
-        setMentionIdx((i) => Math.min(i + 1, mentionMatches.length - 1));
-        return;
-      }
-      if (e.key === "ArrowUp") {
-        e.preventDefault();
-        setMentionIdx((i) => Math.max(i - 1, 0));
-        return;
-      }
-      if (e.key === "Tab" || (e.key === "Enter" && !e.shiftKey)) {
-        e.preventDefault();
-        const file = mentionMatches[mentionActiveIdx];
-        if (file) selectMention(file);
-        return;
-      }
-      // Esc precedence: an open mention menu consumes Esc (dismiss) before
-      // the slash-menu and busy-cancel branches below (#402 ordering). The
-      // two menus never open together — `@` is mid-token, `/` first-token.
-      if (e.key === "Escape") {
-        e.preventDefault();
-        setMentionDismissed(true);
-        return;
-      }
-    }
-    // The inline slash menus (Esc-dismiss, ↑↓/Tab/Enter across all four
-    // pickers) — shared hook. Ordering is load-bearing: the @-mention branch
-    // above consumes Esc first (#402), and the busy-cancel branch below only
-    // sees Esc once no menu is open, so a dismissed menu never costs a
-    // live stream.
-    if (handleMenuKey(e)) return;
-    // Tab cycles {{placeholder}} tokens left in the draft (Shift+Tab
-    // reverses; Tab on a selected {{name|default}} accepts the default).
-    // After the menus — they own Tab-complete while open — and only when a
-    // token exists, so native focus-move survives (a11y).
-    if (handlePlaceholderTab(e, inputRef.current, setInput)) return;
-    // CHAT-D11-04: Input history navigation (↑↓), matching HomeComposer
-    if (handleArrowKey(e, input, setInput)) return;
-    // Recommended-next-path ghost fill: an EMPTY composer showing the
-    // recommendation as its placeholder accepts it with ⇥. Ordered after the
-    // menus and token branches — they keep owning Tab while open — and gated
-    // on the empty draft so native Tab focus-move survives the moment there's
-    // real text (a11y). Fill, never send: the draft stays editable.
-    //
-    // ← is deliberately NOT an accept key (cave-i66c). It was added on the
-    // reasoning that an empty textarea makes it inert, but "inert" is only true
-    // of the text buffer: ArrowLeft stays a live navigation key for screen
-    // readers and IME candidate lists, and preventDefault here eats it for
-    // them. It is also the one key a person presses expecting nothing to
-    // happen, so spending it to paste an assistant suggestion into their draft
-    // is a surprise with no undo affordance. Tab is the only accept.
-    if (
-      e.key === "Tab" &&
-      !e.shiftKey &&
-      input === "" &&
-      !busy &&
-      recommendedNextPath
-    ) {
-      e.preventDefault();
-      setInput(recommendedNextPath.prompt);
-      return;
-    }
-    // `isComposing` is true for the Enter that confirms an IME candidate
-    // (CJK/pinyin/kana). Treating that Enter as "send" fires a half-composed,
-    // garbled message and destroys the candidate selection, so let the IME keep it.
-    if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
-      e.preventDefault();
-      void send();
-      return;
-    }
-    if (e.key === "Escape" && busy) {
-      e.preventDefault();
-      cancelSend();
-    }
-  };
+  const onComposerKey = (e: React.KeyboardEvent<HTMLTextAreaElement>) => getTurnActions().onComposerKey(e);
 
   // Sync the selected project when switching sessions. Do NOT overwrite a
   // user-set draft just because the projects list was re-fetched (e.g. after a
@@ -4717,112 +2043,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     setArchiveNudgeDismissed(true);
   }, [sessionId]);
 
-  const setChatArchived = useCallback(async (archived: boolean) => {
-    if (!sessionId || archiving) return;
-    setArchiving(true);
-    setError(null);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        const res = await fetch(`/api/sessions/${encodeURIComponent(sessionId)}`, {
-          method: "PATCH",
-          headers: { "content-type": "application/json" },
-          body: JSON.stringify({ archived }),
-        });
-        const json = await res.json().catch(() => ({ ok: false }));
-        if (!res.ok || !json.ok) {
-          setError(json.error ?? "Nothing changed. Try again in a moment.");
-          raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
-          return;
-        }
-        announce(archived ? "Chat archived — it won't appear in the rail." : "Chat restored to the rail.");
-        onSessionsChanged?.();
-        // Leaving mirrors delete only for archive; unarchive keeps you in place.
-        if (archived) {
-          onSessionRemoved?.(sessionId, "archived");
-          onBack?.(sessionId);
-        }
-      }, (err) => {
-        setError(err instanceof Error ? err.message : "Nothing changed. Try again in a moment.");
-        raiseDebugError({ code: archived ? "chat_archive_failed" : "chat_restore_failed" });
-      }),
-      () => {
-        setArchiving(false);
-      },
-    );
-  }, [announce, archiving, onBack, onSessionRemoved, onSessionsChanged, raiseDebugError, sessionId, setError]);
+  const setChatArchived = (archived: boolean) => getTurnActions().setChatArchived(archived);
+  const deleteChat = () => getTurnActions().deleteChat();
 
-  const deleteChat = async () => {
-    if (!sessionId || deleting) return;
-    setDeleting(true);
-    setError(null);
-    await runWithFinally(
-      () => runWithCatch(async () => {
-        const res = await fetch(`/api/chat/conversation/${encodeURIComponent(sessionId)}`, { method: "DELETE" });
-        const json = await res.json().catch(() => ({ ok: false }));
-        if (!res.ok || !json.ok) {
-          setError(json.error ?? "Nothing was deleted. Try again in a moment.");
-          raiseDebugError({ code: "chat_delete_failed" });
-          return;
-        }
-        onSessionsDeleted([sessionId]);
-        onSessionRemoved?.(sessionId, "deleted");
-        onBack?.(sessionId);
-      }, (err) => {
-        setError(err instanceof Error ? err.message : "Nothing was deleted. Try again in a moment.");
-        raiseDebugError({ code: "chat_delete_failed" });
-      }),
-      () => {
-        setDeleting(false);
-      },
-    );
-  };
-
-  // Archive is delete's reversible sibling: the chat leaves every rail (rails
-  // are archive-free by default — chat-siderail-hide-archived) but the
-  // transcript survives, reachable via the chat list's "Show archived" toggle
-  // where the same menu item unarchives it back onto the rail.
-  // Rail drag-to-promote retains this callback for turning a solo chat into a coven.
-  const promotableFamiliars = useMemo(
-    () => addableFamiliars(familiars, familiar.id),
-    [familiar.id, familiars],
-  );
-  const promotableFamiliarIds = useMemo(
-    () => promotableFamiliars.map((candidate) => candidate.id),
-    [promotableFamiliars],
-  );
-
-  const promoteToCoven = useCallback(
-    (addedId: string) => {
-      const added = familiars.find((f) => f.id === addedId);
-      if (!added) return;
-      const { groups, group, carriedSession } = promoteSessionToCoven({
-        groups: loadGroups(),
-        host: { id: familiar.id, name: familiar.display_name },
-        added: [{ id: added.id, name: added.display_name }],
-        sessionId,
-        projectId: resolvedProjectId !== NO_PROJECT_ID ? resolvedProjectId : null,
-        now: new Date().toISOString(),
-        groupId: crypto.randomUUID(),
-      });
-      saveGroups(groups);
-      markCovenTabPending();
-      markCovenGroupPending(group.id);
-      window.dispatchEvent(new CustomEvent(CHAT_OPEN_COVEN_EVENT));
-      announce(
-        carriedSession
-          ? `Added ${added.display_name}. This conversation continues as ${familiar.display_name}'s thread in the coven.`
-          : `Started a coven with ${familiar.display_name} and ${added.display_name}.`,
-      );
-    },
-    [announce, familiar.display_name, familiar.id, familiars, resolvedProjectId, sessionId],
-  );
-
-  // Drag a familiar from the rail's switcher into this thread (cave-76yfq).
-  // The zone arms only for a familiar this thread can actually accept, so
-  // dragging the host over their own transcript shows nothing rather than a
-  // target that would reject the drop.
-  const [familiarDrag, setFamiliarDrag] = useState<FamiliarDragDetail | null>(null);
-  const [dropHover, setDropHover] = useState(false);
+  const promoteToCoven = (addedId: string) => getTurnActions().promoteToCoven(addedId);
 
   useEffect(() => {
     return listenForFamiliarDrag((detail) => {
@@ -4835,18 +2059,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     });
   }, [familiar.id, promotableFamiliarIds]);
 
-  const handleFamiliarDrop = useCallback(
-    (e: React.DragEvent) => {
-      e.preventDefault();
-      const dropped = readFamiliarDrag(e.dataTransfer) ?? familiarDrag?.id ?? null;
-      setFamiliarDrag(null);
-      setDropHover(false);
-      if (!dropped) return;
-      if (!canDropFamiliar({ draggedId: dropped, hostId: familiar.id, addableIds: promotableFamiliarIds })) return;
-      promoteToCoven(dropped);
-    },
-    [familiar.id, familiarDrag, promoteToCoven, promotableFamiliarIds, setDropHover],
-  );
+  const handleFamiliarDrop = (e: React.DragEvent) => getTurnActions().handleFamiliarDrop(e);
 
   useImperativeHandle(
     ref,

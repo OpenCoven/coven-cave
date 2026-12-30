@@ -482,6 +482,7 @@ assert.equal(
     assert.match(prompt, /without approval/);
     // Codex refused a file the person named, since only the folder limits were said.
     assert.match(prompt, /own message in this chat asks for a path outside them/);
+    assert.match(prompt, /never for Cave private state/);
     assert.match(prompt, /never modify Cave private state/);
     assert.ok(prompt.includes(repo));
     if (allowedProjectRoots.length) assert.ok(prompt.includes(outside + " (read-only)"));
