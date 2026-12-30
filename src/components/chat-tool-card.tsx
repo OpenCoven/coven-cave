@@ -89,10 +89,10 @@ function WebLink({ url }: { url: string }) {
   );
 }
 
-function PathText({ path, projectRoot }: { path: string; projectRoot: string | null }) {
+function PathText({ path, projectRoot, gone = false }: { path: string; projectRoot: string | null; gone?: boolean }) {
   // Inside the open project the start of every path is the same, so it goes.
   const shown = projectRoot && path.startsWith(`${projectRoot}/`) ? path.slice(projectRoot.length + 1) : path;
-  if (!opensAsFile(path, projectRoot)) return <span className="tool-card__mono" title={path}>{shown}</span>;
+  if (gone || !opensAsFile(path, projectRoot)) return <span className="tool-card__mono" title={path}>{shown}</span>;
   return (
     <button type="button" className="tool-card__link tool-card__mono focus-ring" title={`Open ${path}`} onClick={() => openToolFile(path, false, dispatchFileRefEvent)}>
       {shown}
@@ -340,10 +340,12 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
   // hidden. They stay in the block, which reads its language from them and
   // copies the whole patch.
   const files = diff ? toolCallPaths(tool.name, tool.input) : [];
-  const headerRows = files.length === 1 ? /^(?:--- .*\n)?\+\+\+ .*/.exec(diff!.text)?.[0].split("\n").length : undefined;
+  // An empty file's patch is only those rows, so there they stay.
+  const headerRows = files.length === 1 ? /^(?:--- .*\n)?\+\+\+ .*(?=\n)/.exec(diff!.text)?.[0].split("\n").length : undefined;
+  const deleted = Boolean(diff) && tool.status === "ok" && describeToolCall(tool.name, tool.input).kind === "delete";
   // A proposal still says so: its change was never made.
   const heading = files.length === 1
-    ? <>{tool.status === "ok" ? null : <><span>{diff!.title}</span>{" · "}</>}<PathText path={files[0]!} projectRoot={projectRoot} /></>
+    ? <>{tool.status === "ok" ? null : <><span>{diff!.title}</span>{" · "}</>}<PathText path={files[0]!} projectRoot={projectRoot} gone={deleted} /></>
     : diff?.title;
   const change = diff ? (
     <Section label={diff.title} title={heading}>

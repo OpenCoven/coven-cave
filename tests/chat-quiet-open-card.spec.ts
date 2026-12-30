@@ -25,3 +25,17 @@ test("an open call is one surface, and an edit names its file once (#7312)", asy
   await expect(code.locator(".cave-diff-add")).toHaveCount(1);
   await expect(code.getByText("4 lines")).toBeHidden();
 });
+
+test("an empty new file still shows its row, and a deleted file isn't a link (#7312)", async ({ page }) => {
+  const main = await openQuietChat(page, { turns: [userTurn(), replyTurn("Changed.", { tools: [
+    tool("w1", "Write", { file_path: "/tmp/moonlight/src/empty.ts", content: "" }, "The file was created."),
+    tool("d1", "file_change", { changes: [{ path: "/tmp/moonlight/src/old.ts", kind: "delete", diff: "const a = 1;\n" }] }, "completed"),
+  ] })] });
+  const [empty, deleted] = [main.locator(".cave-edit-card").nth(0), main.locator(".cave-edit-card").nth(1)];
+  await empty.locator("button.ui-disclosure__trigger").first().click();
+  await expect(empty.locator('.cave-line[data-line="1"]')).toBeVisible();
+  await deleted.locator("button.ui-disclosure__trigger").first().click();
+  const body = deleted.locator(":scope > .ui-disclosure__body");
+  await expect(body.getByText("src/old.ts", { exact: true })).toBeVisible();
+  await expect(body.getByRole("button", { name: "src/old.ts" })).toHaveCount(0);
+});
