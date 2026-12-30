@@ -1234,6 +1234,8 @@ export type MessageBubbleProps = {
   /** Shared assistant presentation. `content` remains the complete source for
    * copy, reader, feedback, reply, and settled actions. */
   assistantBody?: ReactNode;
+  /** Another line already says the response failed. */
+  hideErrorNote?: boolean;
   /** The supplied assistant body owns its own primary Copy action. */
   hideCopyAction?: boolean;
   /** The turn's tool events, forwarded to the reader's "How this was made"
@@ -1264,7 +1266,7 @@ export type MessageBubbleProps = {
   };
 };
 
-export function MessageBubble({ role, content, timestamp, showTimestamp = true, pending, isError, label, onEdit, onRegenerate, onReply, onOpenUrl, messageId, feedbackContext, segments, assistantBody, hideCopyAction = false, readerTools, readerDurationMs, onAskAbout, readerPrompt, onRerunWith, readerFamiliarId, collapsible = true, branchNav }: MessageBubbleProps) {
+export function MessageBubble({ role, content, timestamp, showTimestamp = true, pending, isError, label, onEdit, onRegenerate, onReply, onOpenUrl, messageId, feedbackContext, segments, assistantBody, hideErrorNote = false, hideCopyAction = false, readerTools, readerDurationMs, onAskAbout, readerPrompt, onRerunWith, readerFamiliarId, collapsible = true, branchNav }: MessageBubbleProps) {
   const [tsVisible, setTsVisible] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
@@ -1451,7 +1453,7 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
             </div>
           </div>
         )}
-        {isError && !pending ? (
+        {isError && !pending && !hideErrorNote ? (
           <div className="cave-response-error" role="alert">
             Response interrupted
           </div>

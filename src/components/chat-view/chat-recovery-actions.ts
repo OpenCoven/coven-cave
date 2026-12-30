@@ -58,6 +58,8 @@ export type ChatRecoveryActionsContext = {
   scopedDraftKey: string;
   composerHostValue: string;
   lastFailedSend: FailedSend | null;
+  /** The reply that failed, when the send got as far as having one. */
+  failedTurnId: string | undefined;
   grantableProject: CaveProject | null;
   grantUndo: ChatGrantUndo | null;
   accessActionBusy: boolean;
@@ -162,6 +164,7 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
     inputRef,
     keepFocusInChat,
     lastFailedSend,
+    failedTurnId,
     lastFailedSendRef,
     modelMutationQueueRef,
     modelSelectionRevisionRef,
@@ -215,6 +218,14 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
     };
   }
 
+  // A retry takes the failed attempt's place in the chat, as the reply's own
+  // Retry does. Without this the same message would be there twice (#7312).
+  function failedAttemptBranch(): Partial<ChatSendOptions> {
+    const reply = failedTurnId ? turnsRef.current.find((turn) => turn.id === failedTurnId) : undefined;
+    const asked = reply?.parentId ? turnsRef.current.find((turn) => turn.id === reply.parentId) : undefined;
+    return asked?.role === "user" ? { parentTurnId: asked.parentId ?? null } : {};
+  }
+
   function retryFailedSend(optionOverrides?: Partial<ChatSendOptions>, controlOverrides?: Partial<ChatSendControls>) {
     if (!lastFailedSend || busy) return;
     setError(null);
@@ -227,7 +238,7 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
       lastFailedSend.text,
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
-      optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
+      { ...failedAttemptBranch(), ...savedOptions, ...optionOverrides },
       controlOverrides
         ? { ...(lastFailedSend.controls ?? currentSendControls()), ...controlOverrides }
         : lastFailedSend.controls,

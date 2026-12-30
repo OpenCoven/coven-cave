@@ -3,7 +3,7 @@
 import "@/styles/chat-error-card.css";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AccessFixActions } from "@/components/chat-access-bar";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
@@ -98,6 +98,7 @@ export function ChatErrorStrip({
   modelFix,
   draftWaiting,
   onRetry,
+  onRetryShown,
   onOpenDebug,
   onOpenSetup,
   onUpdateRuntime,
@@ -176,6 +177,8 @@ export function ChatErrorStrip({
   /** The message box holds other text, which resending leaves alone. */
   draftWaiting?: boolean;
   onRetry: () => void;
+  /** Whether this card shows Retry, so the failed reply shows its own only when it doesn't. */
+  onRetryShown?: (shown: boolean) => void;
   onOpenDebug: () => void;
   onDismiss: () => void;
   /** When set, this failure was a 403 project-access denial: render a primary
@@ -328,6 +331,10 @@ export function ChatErrorStrip({
   const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
   const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
+  useLayoutEffect(() => {
+    onRetryShown?.(showRetry);
+    return () => onRetryShown?.(false);
+  }, [onRetryShown, showRetry]);
   const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
   // An outdated runtime Cave can update: its update is the way on (#7104).
   const outdatedRuntime = code === "runtime_outdated" ? (failedHarness ?? harnessId ?? null) : null;

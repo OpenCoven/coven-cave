@@ -415,7 +415,7 @@ const JOURNEYS: Record<JourneyName, { prepare?: (run: Run) => Promise<void>; run
       const { page } = run;
       await script(page, reply("journey-recover", { chunks: 10, error: true }));
       await send(run, "Try the risky change.");
-      const retry = chatMain(page).getByRole("button", { name: "Retry response", exact: true }).last();
+      const retry = chatMain(page).locator(".cave-chat-error-strip").getByRole("button", { name: "Retry", exact: true });
       await expect(retry).toBeVisible({ timeout: 30_000 });
       await script(page, reply("journey-recover", { chunks: 20, marker: "JOURNEY-RETRY-END" }));
       const retried = await run.mark("retry-to-reply");
