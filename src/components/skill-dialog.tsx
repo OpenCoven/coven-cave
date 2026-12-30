@@ -13,6 +13,7 @@ import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Modal } from "@/components/ui/modal";
 import { SearchInput } from "@/components/ui/search-input";
+import { refreshSkillLists } from "@/lib/composer-add-menu-data";
 import type { SkillDirectoryEntry, SkillDirectoryListResponse } from "@/lib/server/skills-directory";
 import type { SkillOption } from "@/lib/slash-skill";
 import "@/styles/skill-dialog.css";
@@ -74,9 +75,16 @@ export function SkillDialog({ onClose, onUse }: { onClose: () => void; onUse: (s
           : body.error === "npx unavailable" ? "Adding a skill needs Node.js, and Cave can’t find it. Install Node.js, then try again."
           : "It couldn’t be added. Check your connection, then try again." };
     } catch { /* the default says it */ }
+    if (result === "done") refreshSkillLists();
     setAdding((all) => ({ ...all, [key]: result }));
     announce(result === "done" ? `${entry.name} added.` : `${entry.name}: ${(result as { error: string }).error}`, result === "done" ? "polite" : "assertive");
   }, [announce]);
+
+  // Closing gives focus back to the menu button, so the message box takes it after.
+  const use = (entry: SkillDirectoryEntry) => {
+    onClose();
+    window.setTimeout(() => onUse({ id: entry.id, name: entry.name, description: entry.description }), 0);
+  };
 
   const searching = found?.query !== query.trim();
   const entries = found && "entries" in found ? found.entries : [];
@@ -112,7 +120,7 @@ export function SkillDialog({ onClose, onUse }: { onClose: () => void; onUse: (s
                         {typeof state === "object" ? <span className="skill-dialog__problem">{state.error}</span> : null}
                       </div>
                       {ready ? (
-                        <Button variant="secondary" size="sm" aria-label={`Use ${entry.name}`} onClick={() => { onClose(); onUse({ id: entry.id, name: entry.name, description: entry.description }); }}>Use</Button>
+                        <Button variant="secondary" size="sm" aria-label={`Use ${entry.name}`} onClick={() => use(entry)}>Use</Button>
                       ) : (
                         <Button variant="secondary" size="sm" loading={state === "working"} aria-label={`${typeof state === "object" ? "Try adding again:" : "Add"} ${entry.name}`} onClick={() => void add(entry)}>
                           {typeof state === "object" ? "Try again" : "Add"}

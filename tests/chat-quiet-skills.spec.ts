@@ -15,7 +15,7 @@ async function skillsMenu(page: Page) {
 
 test("add a skill and use it without leaving the chat (#7312)", async ({ page }) => {
   let installs = 0;
-  await page.route("**/api/skills/local", (route) => route.fulfill({ json: { ok: true, skills: [] } }));
+  await page.route("**/api/skills/local", (route) => route.fulfill({ json: { ok: true, skills: installs > 1 ? [{ id: "release-notes", name: "release-notes" }] : [] } }));
   await page.route("**/api/skills/directory?**", (route) => route.fulfill({ json: { ok: true, source: "live", fetchedAt: "", entries: [entry("release-notes")] } }));
   await page.route("**/api/skills/directory", (route) => route.fulfill({ json: { ok: true, source: "live", fetchedAt: "", entries: [] } }));
   await page.route("**/api/skills/directory/install", (route) => {
@@ -43,6 +43,26 @@ test("add a skill and use it without leaving the chat (#7312)", async ({ page })
   await expect(dialog).toHaveCount(0);
   await expect(box).toHaveValue("/skill release-notes since v0.5.28");
   await expect(page).toHaveURL(/quiet-chat/);
+  // Typing carries on in the message, and the chat already knows the new skill.
+  await expect(box).toBeFocused();
+  await box.evaluate((element: HTMLTextAreaElement) => element.setSelectionRange(element.value.length, element.value.length));
+  await page.keyboard.type(" only");
+  await expect(box).toHaveValue("/skill release-notes since v0.5.28 only");
+  await main.getByRole("button", { name: "Send message" }).click();
+  await page.waitForFunction(() => "quietFrame" in window);
+  await expect(page.getByText(/Unknown skill/)).toHaveCount(0);
+});
+
+test("a search with no matches doesn't blame the directory (#7312)", async ({ page }) => {
+  await page.route("**/api/skills/local", (route) => route.fulfill({ json: { ok: true, skills: [] } }));
+  await page.route("**/api/skills/directory**", (route) => route.fulfill({ json: { ok: true, source: "live", fetchedAt: "", entries: [] } }));
+  await openQuietChat(page);
+  await skillsMenu(page);
+  await page.getByRole("menuitem", { name: "Find a skill…" }).click();
+  const dialog = page.getByRole("dialog", { name: "Find a skill" });
+  await dialog.getByRole("searchbox", { name: "Search skills" }).fill("zzz");
+  await expect(dialog.getByText("No skill matches “zzz”.")).toBeVisible();
+  await expect(dialog.getByText(/didn’t answer/)).toHaveCount(0);
 });
 
 test("a list that couldn't load says so, and nothing made up is offered (#7312)", async ({ page }) => {

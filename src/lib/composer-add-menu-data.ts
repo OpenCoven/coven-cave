@@ -107,6 +107,16 @@ export function listFailed(url: string): boolean {
   return failedUrls.has(url);
 }
 
+/** A skill was added: every list of them is out of date. */
+export const SKILLS_REFRESH_EVENT = "cave:skills-refresh";
+
+/** Tells the mounted `/skill` pickers, and drops this menu's saved copy. */
+export function refreshSkillLists(): void {
+  const saved = listCache.get("/api/skills/local");
+  if (saved) saved.at = 0;
+  window.dispatchEvent(new CustomEvent(SKILLS_REFRESH_EVENT));
+}
+
 /** Test hook: reset the shared cache between cases. */
 export function resetComposerAddMenuCache(): void {
   listCache.clear();
