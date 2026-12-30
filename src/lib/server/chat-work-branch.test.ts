@@ -65,6 +65,10 @@ const sendRoute = [
     "utf8",
   ),
   readFileSync(
+    fileURLToPath(new URL("../../app/api/chat/send/chat-send-post-turn.ts", import.meta.url)),
+    "utf8",
+  ),
+  readFileSync(
     fileURLToPath(new URL("../../app/api/chat/send/openclaw-chat-response.ts", import.meta.url)),
     "utf8",
   ),
