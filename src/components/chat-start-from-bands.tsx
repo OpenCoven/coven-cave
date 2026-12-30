@@ -100,6 +100,8 @@ export function ChatStartFromBands({
   }, [page]);
 
   if (!activeBand) return null;
+  // One source is not a choice, so it is plain text, not a switch that does nothing (#7312).
+  const choosesSource = bands.length > 1;
 
   const setPage = (next: number, trigger: HTMLButtonElement) => {
     // At a boundary the focused button becomes disabled. Move focus after
@@ -117,9 +119,10 @@ export function ChatStartFromBands({
         <span className="cave-sf__head-label">{label}</span>
         <span className="cave-sf__head-rule" aria-hidden />
         {note && <span className="cave-sf__head-note">{note}</span>}
+        {choosesSource ? null : <span className="cave-sf__only-source">{activeBand.meta.label} {activeBand.meta.count}</span>}
       </div>
 
-      <div className="cave-sf__sources" role="tablist" aria-label="Start-from sources" data-kind={activeBand.meta.kind}>
+      {choosesSource ? <div className="cave-sf__sources" role="tablist" aria-label="Start-from sources" data-kind={activeBand.meta.kind}>
         {bands.map(({ meta }, index) => {
           const active = meta.kind === activeBand.meta.kind;
           return (
@@ -156,14 +159,15 @@ export function ChatStartFromBands({
             </button>
           );
         })}
-      </div>
+      </div> : null}
 
       <div className="cave-sf__deck-frame">
         <div
           className="cave-sf__deck"
-          role="tabpanel"
+          role={choosesSource ? "tabpanel" : "group"}
           id={`${tabsId}-panel`}
-          aria-labelledby={`${tabsId}-tab-${activeBand.meta.kind}`}
+          aria-labelledby={choosesSource ? `${tabsId}-tab-${activeBand.meta.kind}` : undefined}
+          aria-label={choosesSource ? undefined : activeBand.meta.label}
           data-kind={activeBand.meta.kind}
           // Column count follows the item count so a short deck fills the row
           // instead of leaving the remainder of a fixed 4-up grid empty. A
