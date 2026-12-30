@@ -337,6 +337,8 @@ fn ensure_browser(
         }
     });
 
+    let builder = with_new_tabs_and_downloads(builder, app, owner);
+
     // A fresh Windows environment performs another blocking
     // CreateCoreWebView2EnvironmentWithOptions wait inside WRY's nested message
     // pump. Reuse the already-running main environment so child creation only
@@ -360,6 +362,8 @@ fn ensure_browser(
     if let Some(webview) = app.get_webview(label) {
         #[cfg(target_os = "macos")]
         report_failures(&webview, owner, tracker_for_failures);
+        #[cfg(target_os = "macos")]
+        require_a_click_for_new_tabs(&webview);
         hide_webview(&webview)?;
         if !is_registered_main_window(app, &owner.window_label) {
             webview.close().map_err(|error| error.to_string())?;

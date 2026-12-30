@@ -53,7 +53,7 @@ export async function installNativeBrowser(page: Page) {
             listeners.set(event, (listeners.get(event) ?? new Set()).add(Number(args.handler)));
             return args.handler;
           }
-          if (!command.startsWith("browser_")) return null;
+          if (!command.startsWith("browser_") && command !== "shell_reveal_path") return null;
           calls.push({ command, args });
           if (command === "browser_navigate") {
             const label = `cave-browser-${String(args.label)}`;

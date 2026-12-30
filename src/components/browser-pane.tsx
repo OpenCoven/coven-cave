@@ -95,6 +95,7 @@ function tabPagesFor(label: string): Record<string, TabPages> {
   pagesByPane.set(label, known);
   return known;
 }
+type BrowserDownload = { url: string; name: string; path: string | null; step: "started" | "saved" | "failed" };
 /** How long a site may stay silent before the Browser says it is waiting. */
 const SLOW_PAGE_MS = 10_000;
 const pageKey = (tabId: string, pages: TabPages) => `${tabId}:${pages.stack[pages.idx].id}`;
@@ -158,6 +159,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   }), []);
   // One line under the bar about the page on screen. It goes when the page does.
   const [notice, setNotice] = useState<string | null>(null);
+  // A download outlives the page it came from, so it has its own line.
+  const [download, setDownload] = useState<BrowserDownload | null>(null);
   const [addressBar, setAddressBar] = useState<string>(HOME_URL);
   const transientNavigationUrlRef = useRef<string | null>(null);
   const selectActiveTab = useCallback((id: string) => {
@@ -241,6 +244,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     else openWindow();
   }
 
+  // The file is shown, never opened: a page chose it.
+  function showDownload(path: string) {
+    void bridge?.invoke("shell_reveal_path", { path }).then(() => setDownload(null))
+      .catch(() => { setDownload(null); setNotice("That file isn't there any more. It may have been moved or deleted."); });
+  }
+
   function tabLabel(tabId: string) {
     return `${label}-tab-${tabId}`;
   }
@@ -312,6 +321,17 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     let unlistenTitle: (() => void) | null = null;
     let unlistenRefused: (() => void) | null = null;
     let unlistenFailed: (() => void) | null = null;
+    let unlistenNewTab: (() => void) | null = null;
+    let unlistenDownload: (() => void) | null = null;
+
+    // Only the page on screen may open a tab: a hidden one has nobody clicking.
+    void bridge.listen<{ label: string; url: string }>("browser:new-tab", (e) => {
+      if (e.payload.label === `${nativeTabLabelPrefix()}${activeTabId}`) openTabRef.current(e.payload.url);
+    }).then((fn) => { if (cancelled) fn(); else unlistenNewTab = fn; });
+
+    void bridge.listen<BrowserDownload & { label: string }>("browser:download", (e) => {
+      if (e.payload.label.startsWith(nativeTabLabelPrefix())) setDownload(e.payload);
+    }).then((fn) => { if (cancelled) fn(); else unlistenDownload = fn; });
 
     void bridge.listen<{ label: string; url: string | null; reason: BrowserFailureReason | "stopped"; sequence: number }>("browser:failed", (e) => {
       const { label: evLabel, reason, sequence } = e.payload;
@@ -329,6 +349,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         setNotice(null);
       }
       if (reason === "stopped") {
+        // A tab opened only to fetch a file has no page to show.
+        if (!shown) closeTabRef.current(tabId, true);
         if (!shown || shown === tab.url) return;
         setTabs((prev) => prev.map((t) => t.id === tabId ? { ...t, url: shown } : t));
         if (tabId === activeTabId) commitAddress(shown);
@@ -440,7 +462,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       },
     ).then((fn) => { if (cancelled) fn(); else unlistenTitle = fn; });
 
-    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); unlistenFailed?.(); };
+    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); unlistenFailed?.(); unlistenNewTab?.(); unlistenDownload?.(); };
   }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress, clearFailure]);
 
   // ── Sync active tab webview bounds ────────────────────────────────
@@ -704,20 +726,27 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     void bridge?.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
   };
 
-  const addTab = () => {
+  /** Beside the tab it came from, or at the end. */
+  const openTab = (url: string, title = "", after = openTabs.findIndex((tab) => tab.id === activeTabId)) => {
     const id = crypto.randomUUID();
-    const next: BrowserTab[] = [...openTabs, { id, url: HOME_URL, title: HOME_TAB.title, pinned: true, kind: "pinned" }];
+    const next: BrowserTab[] = [...openTabs];
+    next.splice(after < 0 ? next.length : after + 1, 0, { id, url, title, pinned: true, kind: "pinned" });
     if (bridge && !openTabs.length) {
       closeNativeTab(HOME_TAB.id);
     }
     setTabs(next);
     switchTab(id, next);
+  };
+  const openTabRef = useRef(openTab);
+  openTabRef.current = openTab;
+
+  const addTab = () => {
+    openTab(HOME_URL, HOME_TAB.title, -1);
     addressInputRef.current?.focus();
     addressInputRef.current?.select();
   };
 
-  const removeTab = (id: string, e: React.MouseEvent) => {
-    e.stopPropagation();
+  const closeTab = (id: string, returnToOpener = false) => {
     const index = openTabs.findIndex((tab) => tab.id === id);
     if (index < 0) return;
     const remaining = openTabs.filter((tab) => tab.id !== id);
@@ -728,8 +757,10 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setTabs(next);
     delete historyRef.current[id];
     delete expectedPageLoadRef.current[id];
-    if (activeTabId === id) switchTab(next[Math.min(index, next.length - 1)].id, next);
+    if (activeTabId === id) switchTab(next[returnToOpener ? Math.max(index - 1, 0) : Math.min(index, next.length - 1)].id, next);
   };
+  const closeTabRef = useRef(closeTab);
+  closeTabRef.current = closeTab;
 
   const reloadPage = () => {
     setNotice(null);
@@ -1006,6 +1037,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
             <IconButton size="xs" icon="ph:x" aria-label="Dismiss message" onClick={() => setNotice(null)} />
           </div>
         )}
+        {download && (
+          <div className="browser-notice">
+            <span>{{ started: `Downloading ${download.name}`, saved: `Saved ${download.name}`, failed: `Couldn't download ${download.name || "the file"}` }[download.step]}</span>
+            {download.step === "saved" && download.path && <Button size="xs" variant="ghost" onClick={() => showDownload(download.path!)}>Show in folder</Button>}
+            {download.step === "failed" && /^https?:/.test(download.url) && <Button size="xs" variant="ghost" onClick={() => { setDownload(null); navigateTo(download.url); }}>Try again</Button>}
+            <IconButton size="xs" icon="ph:x" aria-label="Dismiss download message" onClick={() => setDownload(null)} />
+          </div>
+        )}
       </div>
       <div className="browser-page-body">
         <aside className="browser-sites" data-open={railPinned} aria-label="Sites">
@@ -1036,7 +1075,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
                   <Button variant="ghost" role="tab" id={`${sitesId}-tab-${tab.id}`} aria-controls={`${sitesId}-panel`} aria-label={title} aria-selected={isActive} tabIndex={isActive ? 0 : -1} title={tab.url} onClick={() => switchTab(tab.id)}>
                     <TabFavicon url={tab.url} title={title} size={16} /><span>{title}</span>
                   </Button>
-                  <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`} onClick={event => removeTab(tab.id, event)} />
+                  <IconButton size="xs" icon="ph:x" aria-label={`Close tab: ${title}`} onClick={() => closeTab(tab.id)} />
                 </div>
               );
             })}

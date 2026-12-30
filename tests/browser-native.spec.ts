@@ -162,3 +162,38 @@ test("a site that stays silent shows that the Browser is waiting", async ({ page
   await expect(bar).not.toHaveAttribute("data-loading", "true");
   await expect(page.getByRole("status").filter({ hasText: "Still waiting" })).toHaveCount(0);
 });
+
+test("a link that asks for a new tab opens beside its page", async ({ page }) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  // Nobody is clicking in a tab that isn't on screen.
+  await native.emit("browser:new-tab", { label: `${TAB}two`, url: "https://ads.test/" });
+  await native.emit("browser:new-tab", { label: `${TAB}one`, url: "https://one.test/linked" });
+  await expect(tab("Title of /linked")).toHaveAttribute("aria-selected", "true");
+  await expect(address).toHaveValue("https://one.test/linked");
+  await expect(page.getByRole("tablist", { name: "Open tabs" }).getByRole("tab")).toHaveText(["Title of /start", "Title of /linked", "two.test"]);
+
+  // One that turns out to be a file closes, and its page is back.
+  await native.outcome("https://one.test/report", "stopped");
+  await native.emit("browser:new-tab", { label: await page.locator(".browser-site[data-active=true]").getAttribute("data-tab-id").then((id) => `${TAB}${id}`), url: "https://one.test/report" });
+  await expect(page.getByRole("tab")).toHaveCount(3);
+  await expect(tab("Title of /linked")).toHaveAttribute("aria-selected", "true");
+});
+
+test("a download says where it went and can be shown in its folder", async ({ page }) => {
+  const { native, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  const file = { label: `${TAB}one`, url: "https://one.test/report.pdf", name: "report.pdf", path: "/Users/someone/Downloads/report.pdf" };
+  await native.emit("browser:download", { ...file, step: "started" });
+  const status = page.getByRole("status").filter({ hasText: "report.pdf" });
+  await expect(status).toContainText("Downloading report.pdf");
+  await native.emit("browser:download", { ...file, step: "saved" });
+  await expect(status).toContainText("Saved report.pdf");
+  await status.getByRole("button", { name: "Show in folder" }).click();
+  await expect(status).toBeHidden();
+  expect((await native.calls("shell_reveal_path")).map((call) => call.args)).toEqual([{ path: file.path }]);
+
+  await native.emit("browser:download", { ...file, step: "failed" });
+  await expect(status).toContainText("Couldn't download report.pdf");
+  await expect(status.getByRole("button", { name: "Try again" })).toBeVisible();
+});

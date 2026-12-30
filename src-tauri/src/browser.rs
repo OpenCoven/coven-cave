@@ -23,6 +23,8 @@
 // Events:
 //   browser:page-load { label, url, phase: "started" | "finished" }
 //   browser:refused { label, reason: "cave" | "not-web" }
+//   browser:new-tab { label, url }
+//   browser:download { label, url, name, path, step: "started" | "saved" | "failed" }
 //   browser:failed { label, url, reason, sequence } (reasons: browser_failures.rs)
 
 use serde::Serialize;
@@ -53,6 +55,8 @@ pub(crate) mod browser_commands;
 mod browser_events;
 #[path = "browser_failures.rs"]
 mod browser_failures;
+#[path = "browser_leaving.rs"]
+mod browser_leaving;
 #[path = "browser_native.rs"]
 mod browser_native;
 #[path = "browser_reconciliation.rs"]
@@ -72,6 +76,9 @@ pub(crate) use browser_failures::page_process_ended;
 use browser_failures::{emit_failed, BrowserFailure};
 #[cfg(target_os = "macos")]
 use browser_failures::{prepare_failure_reports, report_failures, stop_failure_reports};
+#[cfg(target_os = "macos")]
+use browser_leaving::require_a_click_for_new_tabs;
+use browser_leaving::with_new_tabs_and_downloads;
 use browser_native::{hide_webview, show_webview_at};
 pub use browser_state::BrowserLifecycleState;
 use browser_state::{
