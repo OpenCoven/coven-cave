@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/reply-attribution.css";
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { TextArea } from "@/components/ui/text-area";
 import { Button } from "@/components/ui/button";
@@ -27,8 +27,10 @@ export async function describeReply(result: ReplyCheck & { textDigest?: string }
 
 type Proposal = { id: string; prompt: string };
 type Props = { sessionId: string; turnId: string; text: string };
+/** Opened from the reply's More menu, so the first check needs no second press. */
+type ViewProps = Props & { checkOnOpen?: boolean };
 
-export function ReplyAttribution({ sessionId, turnId, text }: Props) {
+export function ReplyAttribution({ sessionId, turnId, text, checkOnOpen = false }: ViewProps) {
   const { announce } = useAnnouncer();
   const [check, setCheck] = useState<(Props & { description: string; citation?: string; pending?: Proposal }) | null>(null);
   const [sending, setSending] = useState(false);
@@ -55,6 +57,11 @@ export function ReplyAttribution({ sessionId, turnId, text }: Props) {
     } catch { /* No answer: the check failed, which says nothing about the author. */ }
     setCheck({ sessionId, turnId, text, description, citation, pending });
   }
+  useEffect(() => {
+    if (checkOnOpen) void inspect();
+    // Opening is the request; a later change of text offers the button again.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   async function send(prompt: string, decision?: "approve" | "decline") {
     if (inFlight.current || !current?.citation || !prompt.trim()) return;
     inFlight.current = true;
