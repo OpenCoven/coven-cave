@@ -12,6 +12,11 @@ import type { TauriBrowserBridge } from "./browser-native-bridge";
 const live = new Map<string, string>();
 /** What that page is called, so its tab can be named again without a load. */
 const titles = new Map<string, string>();
+/**
+ * Tabs showing a link that was opened for one visit, and where it led. Such a
+ * tab stays saved as it was before the visit.
+ */
+const visits = new Map<string, string>();
 let following: Promise<unknown> | null = null;
 
 export const liveBrowserTabUrl = (label: string): string | undefined => live.get(label);
@@ -26,6 +31,17 @@ export const liveBrowserTabTitle = (label: string): string | undefined => titles
 
 export function setLiveBrowserTabTitle(label: string, title: string): void {
   titles.set(label, title);
+}
+
+export const browserTabVisit = (label: string): string | undefined => visits.get(label);
+
+export function setBrowserTabVisit(label: string, url: string): void {
+  visits.set(label, url);
+}
+
+/** The person moved on, so this is the tab's own page now. */
+export function endBrowserTabVisit(label: string): void {
+  visits.delete(label);
 }
 
 /** The tab was closed, or its page is gone. */
