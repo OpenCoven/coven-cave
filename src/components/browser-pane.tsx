@@ -20,6 +20,7 @@ import {
   nodeContainsNativeWebviewCover,
   nativeBrowserBounds,
   recordBrowserReconcile,
+  pageRectBesideNotices,
   surfaceIsCovered,
 } from "@/lib/browser-native-overlay";
 import {
@@ -175,10 +176,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setStoredAddress(url);
   }, [setStoredAddress]);
 
+  // Which tab is on screen isn't settled until this has run.
+  const [restored, setRestored] = useState(false);
   // Pinned tabs remain their own browser-specific persistence. The registry
   // only restores which tab was active and its latest committed URL.
   useEffect(() => {
     if (!preferencesHydrated) return;
+    setRestored(true);
     // A queued cross-surface URL may be consumed while the registry is still
     // hydrating. It is an explicit one-visit destination, so never replace it
     // with the saved return tab/address on that first hydrated render.
@@ -484,7 +488,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const reconcile = () => {
       if (document.visibilityState !== "visible") return;
       const startedAt = performance.now();
-      const rect = surface.getBoundingClientRect();
+      const rect = pageRectBesideNotices(surface.getBoundingClientRect());
       // Hide every webview when the panel is collapsed, the tab is new, the
       // page failed and Cave says why in its place,
       // OR a DOM overlay (onboarding, a modal, the palette…) renders above
@@ -651,7 +655,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const timer = setTimeout(() => {
       const surface = surfaceRef.current;
       if (!surface) return;
-      const rect = surface.getBoundingClientRect();
+      const rect = pageRectBesideNotices(surface.getBoundingClientRect());
       if (rect.width <= 1 || rect.height <= 1) return;
       setLoading(true);
       setWaiting(true);
@@ -805,6 +809,9 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // without waiting on a slow or wedged WebView2 navigation.
   useEffect(() => {
     if (!active || !navigationRequest) return;
+    // The saved tab is about to come back: wait, or the link would open in one
+    // tab with another on screen.
+    if (preferencesHydrated && !restored) return;
     if (acceptedNavigationIdRef.current !== navigationRequest.id) {
       acceptedNavigationIdRef.current = navigationRequest.id;
       pendingNavigationRef.current = navigationRequest;
@@ -819,7 +826,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     }
     // navigateTo intentionally uses the current render's active tab state.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, navigationRequest?.id, navigationRequest?.url, platform, nativeBrowserAvailable, unavailable, acknowledgePendingNavigation]);
+  }, [active, preferencesHydrated, restored, navigationRequest?.id, navigationRequest?.url, platform, nativeBrowserAvailable, unavailable, acknowledgePendingNavigation]);
 
   const h = historyRef.current[activeTabId];
   const canBack = Boolean(h && h.idx > 0);

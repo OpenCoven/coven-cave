@@ -1,5 +1,6 @@
 export const NATIVE_WEBVIEW_COVER_SELECTOR =
   '[role="dialog"], [aria-modal="true"], [role="menu"], [role="listbox"], [data-native-webview-cover="true"]';
+const FLOATING_NOTICES = ".shell-notice-overlay .workspace-notice-surface";
 export const BROWSER_RECONCILE_INTERVAL_MS = 100;
 export const BROWSER_MOTION_WINDOW_MS = 400;
 export const WEBVIEW_OFFSCREEN = -10000;
@@ -46,15 +47,35 @@ export function nativeBrowserBounds(
   };
 }
 
+const NOTICE_GAP = 8;
+const SMALLEST_PAGE = 200;
+
+/**
+ * Where the page can show without covering a floating notice. The page ends
+ * above a notice at its foot and starts below one at its head. When too little
+ * would be left, this is the whole rectangle, and `surfaceIsCovered` hides it.
+ */
+export function pageRectBesideNotices(rect: DOMRect, documentRef: Document = document): Pick<DOMRect, "left" | "top" | "right" | "bottom" | "width" | "height"> {
+  let { top, bottom } = rect;
+  for (const notice of documentRef.querySelectorAll(FLOATING_NOTICES)) {
+    const box = notice.getBoundingClientRect();
+    if (!box.width || !box.height || box.left >= rect.right || box.right <= rect.left || box.top >= bottom || box.bottom <= top) continue;
+    if (box.top + box.bottom > rect.top + rect.bottom) bottom = box.top - NOTICE_GAP;
+    else top = box.bottom + NOTICE_GAP;
+  }
+  const { left, right, width } = rect;
+  return bottom - top < SMALLEST_PAGE ? { left, right, width, top: rect.top, bottom: rect.bottom, height: rect.height } : { left, right, width, top, bottom, height: bottom - top };
+}
+
 /** Native webviews paint above DOM: yield whenever a dialog or real overlay covers the target. */
-export function surfaceIsCovered(surface: HTMLElement, rect: DOMRect, documentRef: Document = document): boolean {
+export function surfaceIsCovered(surface: HTMLElement, rect: Pick<DOMRect, "left" | "top" | "right" | "bottom" | "width" | "height">, documentRef: Document = document): boolean {
   const overlays = documentRef.querySelectorAll(NATIVE_WEBVIEW_COVER_SELECTOR);
   for (const overlay of overlays) {
     if (overlay.getClientRects().length > 0) return true;
   }
   // Floating shell notices can cross the top middle of a native viewport
   // without touching any of the sampled points. Only yield the panes they cover.
-  for (const notice of documentRef.querySelectorAll(".shell-notice-overlay .workspace-notice-surface")) {
+  for (const notice of documentRef.querySelectorAll(FLOATING_NOTICES)) {
     const box = notice.getBoundingClientRect();
     if (box.width && box.height && box.left < rect.right && box.right > rect.left && box.top < rect.bottom && box.bottom > rect.top) return true;
   }

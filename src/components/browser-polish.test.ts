@@ -36,7 +36,7 @@ assert.match(browserResponsiveStyles, /@container browser-page[\s\S]*min-height:
 // stuck white webview was the reported bug).
 assert.match(
   nativeOverlay,
-  /function surfaceIsCovered\(surface: HTMLElement, rect: DOMRect, documentRef: Document = document\): boolean/,
+  /function surfaceIsCovered\(surface: HTMLElement, rect: Pick<DOMRect, [^>]+>, documentRef: Document = document\): boolean/,
   "pane has an occlusion detector for the native overlay",
 );
 assert.match(
