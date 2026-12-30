@@ -103,23 +103,30 @@ export function useInlineSlashMenus(opts: {
   }, [activeInvocation, commandTokenActive]);
   const slashSuggestions: SlashCommand[] = slashDismissed ? [] : slashMatches;
 
-  // Skills for the inline `/skill` / `/skills` picker — fetched once from the
-  // local skill scan (Coven skills + ~/.claude/skills).
+  // Skills for the inline `/skill` / `/skills` picker, from the local skill scan
+  // (Coven skills + ~/.claude/skills). Read again when one is added.
   const [skills, setSkills] = useState<SkillOption[]>([]);
   useEffect(() => {
     let alive = true;
+    // Shared across remounts (a familiar switch remounts the composer) (#5663).
+    const load = (force = false) => {
+      sharedJsonFetch<{ ok?: boolean; skills?: unknown }>("/api/skills/local", { force })
+        .then(({ data: j }) => {
+          if (alive && j?.ok && Array.isArray(j.skills)) setSkills(j.skills as SkillOption[]);
+        })
+        .catch(() => {
+          /* offline → no inline skill picker (the command menu still works) */
+        });
+    };
     // Not needed until it is on screen: wait out app load (#5649).
-    whenStartupSettled()
-      // Shared across remounts (a familiar switch remounts the composer) (#5663).
-      .then(() => (alive ? sharedJsonFetch<{ ok?: boolean; skills?: unknown }>("/api/skills/local") : Promise.reject(new Error("unmounted"))))
-      .then(({ data: j }) => {
-        if (alive && j?.ok && Array.isArray(j.skills)) setSkills(j.skills as SkillOption[]);
-      })
-      .catch(() => {
-        /* offline → no inline skill picker (the command menu still works) */
-      });
+    void whenStartupSettled().then(() => {
+      if (alive) load();
+    });
+    const refresh = () => load(true);
+    window.addEventListener("cave:skills-refresh", refresh);
     return () => {
       alive = false;
+      window.removeEventListener("cave:skills-refresh", refresh);
     };
   }, []);
   // Prompt templates for the `/prompt` / `/prompts` picker. Seeded with the

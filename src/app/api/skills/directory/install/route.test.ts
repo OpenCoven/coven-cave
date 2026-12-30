@@ -6,7 +6,7 @@ const route = readFileSync(new URL("./route.ts", import.meta.url), "utf8");
 
 assert.match(route, /rejectNonLocalRequest\(req\)/, "remote skill installation is local-origin gated");
 assert.match(route, /readJsonBody<InstallBody>\(req, MAX_BODY_BYTES\)/, "invalid JSON is handled before install work");
-assert.match(route, /matchDirectoryEntry\(id, directory\.entries, source\)/, "install resolves the request against the directory entry");
+assert.match(route, /findDirectoryEntryToInstall\(id, source\)/, "install resolves the request against the directory entry");
 assert.match(route, /entry\.installed \|\| entry\.local\?\.installed/, "already-installed skills short-circuit without running npx");
 assert.match(route, /resolveNpxLaunchCommand\(\)/, "installer resolves the Windows npx shim before spawning");
 assert.match(route, /execFileAsync\(launch\.command, \[\.\.\.launch\.fixedArgs, \.\.\.args\]/, "installer uses execFile argv arrays, not shell command strings");

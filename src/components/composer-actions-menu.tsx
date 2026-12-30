@@ -43,6 +43,7 @@ import type { SkillOption } from "@/lib/slash-skill";
 import type { EnhanceIntent } from "@/lib/prompt-enhancer";
 
 // Loaded when a person asks for it: a resting message box doesn't need it.
+const SkillDialog = lazy(() => import("@/components/skill-dialog").then((module) => ({ default: module.SkillDialog })));
 const ComposerConnectorDialog = lazy(() => import("@/components/composer-connector-dialog").then((module) => ({ default: module.ComposerConnectorDialog })));
 
 export type ComposerImproveActions = {
@@ -109,6 +110,7 @@ export function ComposerActionsMenu({
   const [open, setOpen] = useState(false);
   const [contextView, setContextView] = useState<ComposerContextView>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [findSkillOpen, setFindSkillOpen] = useState(false);
   const [connectorsOpen, setConnectorsOpen] = useState(false);
   const connectorRuntime = onUseConnector ? contextProps.runtime : undefined;
   const startWithConnector = (title: string) => onUseConnector?.(title);
@@ -213,7 +215,7 @@ export function ComposerActionsMenu({
                 />
               ),
             }}
-            skills={skills}
+            skills={skills ? { ...skills, onFindSkill: () => setFindSkillOpen(true) } : undefined}
             connectors={connectorRuntime ? { harnessId: connectorRuntime, onUse: startWithConnector, onFind: () => setConnectorsOpen(true) } : undefined}
             legacy={{
               dictation: improve.dictation,
@@ -277,6 +279,7 @@ export function ComposerActionsMenu({
         context={context}
       />
 
+      {findSkillOpen && skills ? <Suspense fallback={null}><SkillDialog onClose={() => setFindSkillOpen(false)} onUse={skills.onPickSkill} /></Suspense> : null}
       {connectorsOpen && connectorRuntime ? (
         <Suspense fallback={null}>
           <ComposerConnectorDialog harnessId={connectorRuntime} runtimeLabel={context.runtimeName ?? connectorRuntime} onClose={() => setConnectorsOpen(false)} onUse={startWithConnector} />

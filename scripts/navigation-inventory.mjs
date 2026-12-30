@@ -319,6 +319,7 @@ export const CONTROLS = {
   "settings-section-tabs": { tabs: { "level:settings:tab:*": 1 } },
   "settings-shell": { filter: { "level:settings:search": 1 } },
   "shortcuts-sheet": { overlay: { "level:overlay:shortcuts": 1 } },
+  "skill-dialog": { filter: { typed: 1 }, overlay: { dialog: 1 } },
   "skill-run-activity": { overlay: { dialog: 1 } },
   "speak-bubble": { toggle: { action: 1 } },
   "stitch-intake": { toggle: { field: 2 }, filter: { field: 2 } },
