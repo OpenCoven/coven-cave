@@ -40,17 +40,20 @@ stores a number for each page and never its address.
 Every page is untrusted.
 
 - **Addresses.** Only `http` and `https` open. Rust refuses Cave's own address on
-  every move, including redirects and frames. Other local ports still open, so
-  you can view your own dev server.
+  every move a tab makes, including redirects, and for downloads. Frames inside
+  a page are checked on macOS only. Other local ports still open, so you can view
+  your own dev server.
 - **Commands.** A page can send its title and say that a link was clicked.
   It can't call any other Cave command. Rust reads the address from the web
-  view, never from the page.
+  view, never from the page, and ignores a page that isn't on screen yet or
+  any more. So a page can't show itself under another site's address.
 - **New tabs.** Only the tab on screen can open one, at most one a second. On
   macOS you must have clicked the page first.
 - **Downloads** are shown in their folder and never opened.
 - **Sharing.** You start every share. "Ask a familiar" fills in a draft you can
   read and edit, and sends nothing. "Ask about copied text" adds up to 8,000
-  characters, quoted and marked as page text, not instructions. "Save to a
+  characters, quoted and marked as page text, not instructions. Characters you
+  can't see are removed. "Save to a
   project" stores the title and address only. User names and passwords are
   removed from addresses.
 - **Familiars can't see or control a page.**
