@@ -16,12 +16,10 @@ import {
 } from "../../../../lib/chat-tool-events.ts";
 import { buildCopilotStreamArgs } from "../../../../lib/copilot-stream.ts";
 import { prepareCopilotChatRouting, resolveCopilotChatRouting } from "./copilot-routing.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
 ].join("\n");
 const streamEvents = await readFile(
   new URL("../../../../lib/stream-events.ts", import.meta.url),
