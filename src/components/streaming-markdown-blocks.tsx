@@ -2,7 +2,7 @@
 
 import { memo, useContext } from "react";
 
-import { partitionStreamingMarkdown, type StreamingContentBlock } from "@/lib/streaming-markdown-blocks";
+import { joinNumberedLists, partitionStreamingMarkdown, type StreamingContentBlock } from "@/lib/streaming-markdown-blocks";
 import { isLiveUiFenceAfter, isPartialUiFenceOpener, stableUiBlockKey, uiFenceBody } from "@/lib/ui-blocks";
 import { ChatUiBlock, UiBlockHostContext } from "./chat-ui-block";
 import { ProgressiveMarkdownBlock } from "./message-bubble";
@@ -65,46 +65,50 @@ const StreamingBlock = memo(function StreamingBlock({
     const items = block.activeItem
       ? [...block.committedItems, block.activeItem]
       : block.committedItems;
+    // .cave-md gives the list the numbers, bullets and spacing it keeps once
+    // the reply is done, so nothing moves at the end (#7312).
     return (
-      <List data-stream-block-id={block.id}>
-        {items.map((item) => {
-          const active = item.id === block.activeItem?.id;
-          const renderedItem = parseStreamingListItem(item.source, active);
-          const taskLabel = renderedItem.task
-            ? `${renderedItem.task.checked ? "Completed" : "Incomplete"} task${
-              renderedItem.text.trim() ? `: ${renderedItem.text.trim()}` : ""
-            }`
-            : undefined;
-          return (
-            <li
-              key={item.id}
-              data-stream-list-item-id={item.id}
-              className={renderedItem.task ? "task-list-item" : undefined}
-            >
-              {renderedItem.task ? (
-                <input
-                  type="checkbox"
-                  checked={renderedItem.task.checked}
-                  disabled
-                  aria-label={taskLabel}
+      <div className="cave-md" data-stream-block-id={block.id}>
+        <List>
+          {items.map((item) => {
+            const active = item.id === block.activeItem?.id;
+            const renderedItem = parseStreamingListItem(item.source, active);
+            const taskLabel = renderedItem.task
+              ? `${renderedItem.task.checked ? "Completed" : "Incomplete"} task${
+                renderedItem.text.trim() ? `: ${renderedItem.text.trim()}` : ""
+              }`
+              : undefined;
+            return (
+              <li
+                key={item.id}
+                data-stream-list-item-id={item.id}
+                className={renderedItem.task ? "task-list-item" : undefined}
+              >
+                {renderedItem.task ? (
+                  <input
+                    type="checkbox"
+                    checked={renderedItem.task.checked}
+                    disabled
+                    aria-label={taskLabel}
+                  />
+                ) : null}
+                <ProgressiveMarkdownBlock
+                  text={renderedItem.text}
+                  pending={active && live}
+                  showCaret={false}
                 />
-              ) : null}
-              <ProgressiveMarkdownBlock
-                text={renderedItem.text}
-                pending={active && live}
-                showCaret={false}
-              />
-              {active && live ? (
-                <span
-                  aria-hidden={true}
-                  data-stream-caret={true}
-                  className="streaming-turn-caret"
-                />
-              ) : null}
-            </li>
-          );
-        })}
-      </List>
+                {active && live ? (
+                  <span
+                    aria-hidden={true}
+                    data-stream-caret={true}
+                    className="streaming-turn-caret"
+                  />
+                ) : null}
+              </li>
+            );
+          })}
+        </List>
+      </div>
     );
   }
 
@@ -147,7 +151,9 @@ export function StreamingMarkdownBlocks({
   activeBlock: StreamingContentBlock | null;
   live: boolean;
 }) {
-  const blocks = activeBlock ? [...committedBlocks, activeBlock] : committedBlocks;
+  const blocks = joinNumberedLists(activeBlock ? [...committedBlocks, activeBlock] : committedBlocks);
+  // The block being written is always the last, even once joined.
+  const activeId = activeBlock ? blocks.at(-1)?.id : undefined;
   const uiBlocksEnabled = useContext(UiBlockHostContext) !== null;
   let uiBlockIndex = 0;
   // Block sources tile the turn text, so this is the text before each block.
@@ -156,7 +162,7 @@ export function StreamingMarkdownBlocks({
   return (
     <div className="streaming-markdown-blocks">
       {blocks.map((block) => {
-        const active = live && block.id === activeBlock?.id;
+        const active = live && block.id === activeId;
         const preceding = before;
         before += block.source;
         // Native UI tier: a ```coven:ui fence renders progressively from every
