@@ -29,6 +29,7 @@ import {
   type BrowserNavigationRequest,
   type ExpectedBrowserNavigation,
 } from "@/lib/browser-navigation-queue";
+import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabUrl, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
 import { TabFavicon } from "./browser-tab-favicon";
 import {
@@ -130,11 +131,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   }, [platform]);
 
   // Tab state
-  const [tabs, setTabs] = useState<BrowserTab[]>(() => loadPinnedTabs());
+  // A tab may have moved while the Browser was off screen.
+  const [tabs, setTabs] = useState<BrowserTab[]>(() => loadPinnedTabs().map((tab) => (
+    tab.kind === "home" ? tab : { ...tab, url: liveBrowserTabUrl(`${NATIVE_BROWSER_LABEL_PREFIX}${label}-tab-${tab.id}`) ?? tab.url }
+  )));
+  useEffect(() => savePinnedTabs(tabs), [tabs]);
   const [storedActiveTabId, setStoredActiveTabId, preferencesHydrated] = useSurfacePreference(surfacePreferenceSpecs.browser.activeTabId);
   const [storedAddress, setStoredAddress] = useSurfacePreference(surfacePreferenceSpecs.browser.address);
   const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? HOME_TAB.id);
-  const [tabTitles, setTabTitles] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(false);
   // One line under the bar about the page on screen. It goes when the page does.
   const [notice, setNotice] = useState<string | null>(null);
@@ -157,10 +161,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     // hydrating. It is an explicit one-visit destination, so never replace it
     // with the saved return tab/address on that first hydrated render.
     if (transientNavigationUrlRef.current || returnedToPageRef.current) return;
-    const restored = resolveRestoredBrowserNavigation(tabs, storedActiveTabId, storedAddress);
+    const live = liveBrowserTabUrl(`${nativeTabLabelPrefix()}${storedActiveTabId}`);
+    const restored = resolveRestoredBrowserNavigation(tabs, storedActiveTabId, live ?? storedAddress);
     setActiveTabId(restored.activeTabId);
-    if (restored.restoredTabExists && storedAddress) {
-      setTabs((current) => current.map((tab) => tab.id === restored.activeTabId ? { ...tab, url: storedAddress } : tab));
+    if (restored.restoredTabExists && restored.address) {
+      setTabs((current) => current.map((tab) => tab.id === restored.activeTabId ? { ...tab, url: restored.address } : tab));
     }
     setAddressBar(restored.address);
     if (!restored.restoredTabExists) {
@@ -272,6 +277,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // ── Page-load + title events ──────────────────────────────────────
   useEffect(() => {
     if (!bridge || !nativeBrowserAvailable) return;
+    followLiveBrowserTabs(bridge);
     // If this effect is torn down (tab switch / unmount) before an async
     // bridge.listen() resolves, unlisten the moment it does — otherwise the
     // handler leaks and later fires with a stale activeTabId (duplicate
@@ -285,6 +291,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       if (e.payload.label !== `${nativeTabLabelPrefix()}${activeTabId}`) return;
       setLoading(false);
       setNotice(BROWSER_REFUSALS[e.payload.reason]);
+      // The page that was there stays, so its address does too.
+      const stayed = liveBrowserTabUrl(e.payload.label);
+      if (!stayed) return;
+      setTabs((prev) => prev.map((t) => t.id === activeTabId ? { ...t, url: stayed } : t));
+      commitAddress(stayed);
     }).then((fn) => { if (cancelled) fn(); else unlistenRefused = fn; });
 
     void bridge.listen<{ label: string; url: string; phase: string; sequence: number }>(
@@ -309,23 +320,17 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         } else {
           delete expectedPageLoadRef.current[tabId];
         }
-        if (phase === "started") {
-          if (tabId === activeTabId) {
-            setLoading(true);
-            setNotice(null);
-          }
-        } else {
-          if (tabId === activeTabId) {
-            setLoading(false);
-            if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
-            else commitAddress(evUrl);
-          }
-          // Update tab URL
-          setTabs((prev) =>
-            prev.map((t) =>
-              t.id === tabId ? { ...t, url: evUrl } : t
-            )
-          );
+        // The page is already here. Recording that first keeps the navigation
+        // effect from asking for it a second time.
+        setLiveBrowserTabUrl(evLabel, evUrl);
+        setTabs((prev) => prev.map((t) => t.id === tabId && t.url !== evUrl ? { ...t, url: evUrl, title: "" } : t));
+        if (tabId === activeTabId) {
+          setLoading(phase === "started");
+          if (phase === "started") setNotice(null);
+          if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
+          else commitAddress(evUrl);
+        }
+        if (phase !== "started") {
           // Push to per-tab history — but a back/forward re-navigation lands on
           // the URL already at the current index (goBack/goForward move idx
           // first), so skip the truncate-and-append that would otherwise
@@ -361,7 +366,12 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         } else {
           delete expectedPageLoadRef.current[tabId];
         }
-        setTabTitles((prev) => ({ ...prev, [tabId]: title }));
+        // A page can change its address without loading. That is a page of its
+        // own, unless only the part after `?` or `#` changed.
+        const shown = liveBrowserTabUrl(evLabel);
+        if (shown && shown !== evUrl) movedWithinPageRef.current(tabId, shown, evUrl);
+        setLiveBrowserTabUrl(evLabel, evUrl);
+        setTabs((prev) => prev.map((t) => t.id === tabId && (t.url !== evUrl || t.title !== title) ? { ...t, url: evUrl, title } : t));
         if (tabId === activeTabId) {
           if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
           else commitAddress(evUrl);
@@ -555,6 +565,16 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   // ── Navigate active tab when URL changes ─────────────────────────
   useEffect(() => {
     if (!active || !bridge || !nativeBrowserAvailable || !activeTab) return;
+    const acknowledge = () => {
+      const pending = pendingNavigationRef.current;
+      if (pending && normalizeBrowserUrl(pending.url) === activeTab.url) acknowledgePendingNavigation(pending);
+    };
+    // The tab is already on this page: it moved there itself, or the person
+    // came back to it. The bounds effect shows it.
+    if (liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTab.id}`) === activeTab.url) {
+      acknowledge();
+      return;
+    }
     let cancelled = false;
     // Small delay to let panel layout fully settle before reading bounds
     const timer = setTimeout(() => {
@@ -581,11 +601,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         navigationArgs.sequence as number,
       );
       void bridge.invoke("browser_navigate", navigationArgs).then(() => {
-        if (cancelled) return;
-        const pending = pendingNavigationRef.current;
-        if (pending && normalizeBrowserUrl(pending.url) === activeTab.url) {
-          acknowledgePendingNavigation(pending);
-        }
+        if (!cancelled) acknowledge();
       }).catch(() => {
         if (!cancelled) setUnavailable(true);
       });
@@ -612,14 +628,18 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setLoading(false);
   }, [tabs, selectActiveTab, commitAddress]);
 
+  const closeNativeTab = (id: string) => {
+    forgetLiveBrowserTab(`${nativeTabLabelPrefix()}${id}`);
+    void bridge?.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
+  };
+
   const addTab = () => {
     const id = crypto.randomUUID();
     const next: BrowserTab[] = [...openTabs, { id, url: HOME_URL, title: HOME_TAB.title, pinned: true, kind: "pinned" }];
     if (bridge && !openTabs.length) {
-      void bridge.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(HOME_TAB.id) }));
+      closeNativeTab(HOME_TAB.id);
     }
     setTabs(next);
-    savePinnedTabs(next);
     switchTab(id, next);
     addressInputRef.current?.focus();
     addressInputRef.current?.select();
@@ -632,18 +652,17 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const remaining = openTabs.filter((tab) => tab.id !== id);
     const next = remaining.length ? remaining : [HOME_TAB];
     if (bridge && !next.some((tab) => tab.id === id)) {
-      void bridge.invoke("browser_close", withNativeBrowserSequence({ label: tabLabel(id) }));
+      closeNativeTab(id);
     }
     setTabs(next);
-    savePinnedTabs(next);
     delete historyRef.current[id];
     delete expectedPageLoadRef.current[id];
-    setTabTitles((current) => {
-      const titles = { ...current };
-      delete titles[id];
-      return titles;
-    });
     if (activeTabId === id) switchTab(next[Math.min(index, next.length - 1)].id, next);
+  };
+
+  const reloadPage = () => {
+    if (bridge && !unavailable) void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
+    else setReloadKey(key => key + 1);
   };
 
   // ── Per-tab navigation ────────────────────────────────────────────
@@ -655,6 +674,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       return false;
     }
     setNotice(null);
+    if (bridge && next === activeTab?.url && next === liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTabId}`)) {
+      setAddressBar(next);
+      reloadPage();
+      return true;
+    }
     if (persist) transientNavigationUrlRef.current = null;
     expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
     const nextTabs = tabs.map((t) =>
@@ -663,7 +687,6 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           !persist && t.kind === "home" ? { kind: "transient" as const } : {}) } : t,
     );
     setTabs(nextTabs);
-    setTabTitles(current => ({ ...current, [activeTabId]: "" }));
     if (persist) commitAddress(next);
     else {
       transientNavigationUrlRef.current = next;
@@ -673,11 +696,6 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     if (!bridge || unavailable) {
       const h = historyRef.current[activeTabId] ?? { stack: [tabPage(activeUrl)], idx: 0 };
       if (h.stack[h.idx].url !== next) recordPageRef.current(activeTabId, h, next);
-    }
-
-    const updatedActiveTab = nextTabs.find((t) => t.id === activeTabId);
-    if (persist && updatedActiveTab) {
-      savePinnedTabs(nextTabs);
     }
     return true;
   };
@@ -763,6 +781,22 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     historyRef.current[tabId] = next;
     if (tabId === activeTabId) movePage(pageKey(tabId, next));
   };
+  const movedWithinPage = (tabId: string, from: string, to: string) => {
+    const pages = historyRef.current[tabId] ?? { stack: [tabPage(from)], idx: 0 };
+    historyRef.current[tabId] = pages;
+    const [before, after] = [new URL(from), new URL(to)];
+    if (before.origin + before.pathname === after.origin + after.pathname) {
+      pages.stack[pages.idx].url = to;
+    } else if (pages.stack[pages.idx - 1]?.url === to) {
+      // The page's own Back button.
+      pages.idx -= 1;
+      if (tabId !== activeTabId) return;
+      pageKeyRef.current = pageKey(tabId, pages);
+      navigationHistory().sync(BROWSER_PAGE_LEVEL, pageKeyRef.current);
+    } else recordPage(tabId, pages, to);
+  };
+  const movedWithinPageRef = useRef(movedWithinPage);
+  movedWithinPageRef.current = movedWithinPage;
   const recordPageRef = useRef(recordPage);
   recordPageRef.current = recordPage;
   const showPageRef = useRef(showPage);
@@ -840,10 +874,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         <h1 className="sr-only">Browser</h1>
         <IconButton icon="ph:arrow-left-bold" aria-label="Back" title="Back" disabled={!canBack} onClick={goBack} />
         <IconButton icon="ph:arrow-right-bold" aria-label="Forward" title="Forward" disabled={!canForward} onClick={goForward} />
-        <IconButton icon="ph:arrows-clockwise-bold" aria-label="Reload" title="Reload" onClick={() => {
-          if (bridge && !unavailable) void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
-          else setReloadKey(key => key + 1);
-        }} />
+        <IconButton icon="ph:arrows-clockwise-bold" aria-label="Reload" title="Reload" onClick={reloadPage} />
         {/* Address bar */}
         <form
           onSubmit={(e) => { e.preventDefault(); navigateTo(addressBar); }}
@@ -907,7 +938,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
               tabs[next].click();
             }}>
             {openTabs.map(tab => {
-              const title = browserTabTitle(tab.url, tabTitles[tab.id] || tab.title);
+              const title = browserTabTitle(tab.url, tab.title);
               const isActive = tab.id === activeTabId;
               return (
                 <div className="browser-site" data-active={isActive} data-tab-id={tab.id} key={tab.id}>

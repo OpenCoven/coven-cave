@@ -63,7 +63,7 @@ use browser_bounds::{
     BrowserBounds,
 };
 pub use browser_commands::*;
-use browser_events::BrowserEventTracker;
+use browser_events::{emit_title, BrowserEventTracker};
 use browser_native::{hide_webview, show_webview_at};
 pub use browser_state::BrowserLifecycleState;
 use browser_state::{

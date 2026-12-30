@@ -114,12 +114,8 @@ fn ensure_browser(
             );
             if matches!(payload.event(), PageLoadEvent::Finished) {
                 load_finished_for_event.store(true, Ordering::SeqCst);
-                // Emit title event from Rust so it reaches the main window's
-                // event bus. Child webview JS → main window event propagation
-                // is unreliable in Tauri v2; Rust-side emit is the safe path.
                 let label_json = serde_json::to_string(&client_label)
                     .unwrap_or_else(|_| "null".to_string());
-                let url_str = payload.url().to_string();
 
                 // Read document.title via eval and re-emit from Rust.
                 // eval() return value isn't easily captured in the page_load
@@ -239,6 +235,29 @@ fn ensure_browser(
 	                              reportUserNavigation(destination.href, method === "get");
 	                            }} catch (_) {{}}
 	                          }}, false);
+	                          // A page can change its address without loading.
+	                          // Rust reads the address itself; this only says when.
+	                          var reportTimer = 0;
+	                          var reportPlace = function() {{
+	                            window.clearTimeout(reportTimer);
+	                            reportTimer = window.setTimeout(function() {{
+	                              try {{
+	                                window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
+	                                  title: document.title
+	                                }}).catch(function(){{}});
+	                              }} catch (_) {{}}
+	                            }}, 100);
+	                          }};
+	                          ["pushState", "replaceState"].forEach(function(name) {{
+	                            var original = history[name];
+	                            history[name] = function() {{
+	                              var result = original.apply(this, arguments);
+	                              reportPlace();
+	                              return result;
+	                            }};
+	                          }});
+	                          window.addEventListener("popstate", reportPlace);
+	                          window.addEventListener("hashchange", reportPlace);
 	                          window.addEventListener("keydown", function(event) {{
 	                            try {{
 	                              if ((event.metaKey || event.ctrlKey) && event.key && event.key.toLowerCase() === "t") {{
@@ -246,19 +265,17 @@ fn ensure_browser(
                                 event.stopPropagation();
                                 if (window.__TAURI_INTERNALS__) {{
                                   window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
-                                    title: document.title || location.hostname || location.href
+                                    title: document.title
                                   }}).catch(function(){{}});
                                 }}
                               }}
 	                            }} catch (_) {{}}
 	                          }}, true);
 	                        }}
-	                        try {{ reportScroll(); }} catch (_) {{}}
 	                        // Report title immediately on load
                         if (window.__TAURI_INTERNALS__) {{
-                          var pageTitle = document.title || location.hostname || location.href;
                           window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
-                            title: pageTitle
+                            title: document.title
                           }}).catch(function(){{}});
                         }}
                       }} catch (_) {{}}
@@ -266,23 +283,6 @@ fn ensure_browser(
                     label_json
                 );
                 let _ = webview.eval(&script);
-                // Also emit page URL as a title fallback immediately from Rust
-                // so the tab rail updates even if the invoke path is delayed.
-                let title_fallback = {
-                    match Url::parse(&url_str) {
-                        Ok(u) => u.host_str().unwrap_or(&url_str).to_string(),
-                        Err(_) => url_str.clone(),
-                    }
-                };
-                let _ = owner_window_for_load.emit(
-                    "browser:title",
-                    BrowserTitleEvent {
-                        label: client_label.clone(),
-                        title: title_fallback,
-                        url: url_str,
-                        sequence,
-                    },
-                );
             }
         },
     );
@@ -294,6 +294,9 @@ fn ensure_browser(
     let owner_for_navigation = owner.clone();
     let builder = builder.on_navigation(move |next_url| {
         if let Some(reason) = refuse_from_page(next_url, crate::pty::trusted_main_port()) {
+            if let Ok(mut tracker) = tracker_for_navigation.lock() {
+                tracker.forget_pending();
+            }
             emit_refused(
                 &app_for_navigation,
                 &owner_for_navigation.window_label,
@@ -312,6 +315,24 @@ fn ensure_browser(
             return true;
         }
         url_without_fragment(next_url) == target_without_fragment.as_str()
+    });
+
+    // Many pages set their title after they load. An empty one only means the
+    // next page is about to replace this one.
+    let tracker_for_title = Arc::clone(&event_tracker);
+    let owner_for_title = owner.clone();
+    let builder = builder.on_document_title_changed(move |webview, title| {
+        let Ok(url) = webview.url() else { return };
+        if title.trim().is_empty() {
+            return;
+        }
+        let sequence = tracker_for_title
+            .lock()
+            .ok()
+            .and_then(|tracker| tracker.sequence_for_title(&url));
+        if let Some(sequence) = sequence {
+            emit_title(webview.app_handle(), &owner_for_title, title, &url, sequence);
+        }
     });
 
     // A fresh Windows environment performs another blocking
@@ -511,7 +532,7 @@ pub(super) fn event_sequence_for_label_url(
             tracker
                 .lock()
                 .ok()
-                .map(|mut tracker| tracker.sequence_for_event(url, false, false))
+                .map(|mut tracker| tracker.sequence_for_report(url))
         })
         .unwrap_or(0)
 }

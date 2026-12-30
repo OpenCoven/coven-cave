@@ -253,20 +253,7 @@ pub fn browser_report_title(
     let url = caller.url().map_err(|error| error.to_string())?;
     let owner = browser_owner(lifecycle.inner(), &native_label)?;
     let sequence = event_sequence_for_label_url(lifecycle.inner(), &native_label, &url);
-    let url = url.to_string();
-    let title = title.chars().take(512).collect::<String>();
-    let owner_window = app
-        .get_window(&owner.window_label)
-        .ok_or_else(|| format!("owner window '{}' is unavailable", owner.window_label))?;
-    let _ = owner_window.emit(
-        "browser:title",
-        BrowserTitleEvent {
-            label: owner.client_label,
-            title,
-            url,
-            sequence,
-        },
-    );
+    emit_title(&app, &owner, title, &url, sequence);
     Ok(())
 }
 
