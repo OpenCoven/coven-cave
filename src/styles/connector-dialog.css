@@ -1,0 +1,56 @@
+/* Connect a server (imported by connector-dialog.tsx). */
+
+.connector-dialog,
+.connector-dialog__fields {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+.connector-dialog__fields { min-width: 0; margin: 0; padding: 0; border: 0; }
+.connector-dialog p,
+.connector-dialog__done p { margin: 0; text-wrap: pretty; }
+
+.connector-dialog__paste { font-family: var(--font-mono), ui-monospace, monospace; overflow-wrap: anywhere; }
+
+.connector-dialog__summary { display: flex; align-items: center; gap: var(--space-3); min-width: 0; }
+.connector-dialog__summary > div { min-width: 0; overflow-wrap: anywhere; }
+.connector-dialog__name { font-size: var(--text-base); font-weight: 600; color: var(--text-primary); }
+
+.connector-dialog__quiet { font-size: var(--text-sm); color: var(--text-muted); }
+.connector-dialog__quiet code { overflow-wrap: anywhere; color: var(--text-secondary); }
+.connector-dialog__problem { font-size: var(--text-sm); color: var(--danger-text); overflow-wrap: anywhere; }
+
+.connector-dialog__facts { display: grid; gap: var(--space-3); margin: 0; font-size: var(--text-sm); }
+.connector-dialog__facts dt { font-size: var(--text-xs); color: var(--text-muted); }
+.connector-dialog__facts dd { min-width: 0; margin: 2px 0 0; overflow-wrap: anywhere; color: var(--text-secondary); }
+
+.connector-dialog__facts code,
+.connector-dialog__setup { font-family: var(--font-mono), ui-monospace, monospace; font-size: var(--text-xs); }
+
+.connector-dialog__setup {
+  max-height: 12rem;
+  margin: 0;
+  padding: var(--space-3);
+  overflow: auto;
+  border: 1px solid var(--border-hairline);
+  border-radius: var(--radius-control);
+  background: var(--bg-base);
+  color: var(--text-secondary);
+  user-select: text;
+}
+
+.connector-dialog__done {
+  display: grid;
+  justify-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-4);
+  text-align: center;
+  color: var(--color-success);
+  outline: none;
+}
+.connector-dialog__done[data-status="sign-in"] { color: var(--accent-presence); }
+.connector-dialog__done[data-status="failed"] { color: var(--color-warning); }
+.connector-dialog__done > svg { width: var(--space-6); height: var(--space-6); }
+.connector-dialog__done p { font-size: var(--text-sm); color: var(--text-secondary); overflow-wrap: anywhere; }
+.connector-dialog__done .connector-dialog__done-title { font-size: var(--text-lg); font-weight: 600; color: var(--text-primary); }
+.connector-dialog__done .connector-dialog__quiet { color: var(--text-muted); }

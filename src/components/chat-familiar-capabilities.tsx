@@ -45,6 +45,7 @@ import {
   type AdapterReport,
 } from "@/lib/harness-adapters";
 import { CHAT_OPEN_SKILLS_EVENT, consumeSkillsTabPending, consumeFamiliarSettingsPending, type FamiliarSettingsTab } from "@/lib/chat-tab-events";
+import { FAMILIAR_OPEN_CONNECTORS_EVENT, consumeConnectorsTabPending } from "@/lib/familiar-connectors-events";
 import { FAMILIAR_OPEN_PROJECTS_EVENT, consumeFamiliarProjectsPending } from "@/lib/familiar-projects-events";
 import { ProjectsView } from "@/components/lazy-surfaces";
 import { openFamiliarStudioSettingsTab } from "@/lib/familiar-studio-context";
@@ -611,6 +612,13 @@ function FamiliarCapabilityPanel({
   }, [setSection]);
 
   useEffect(() => {
+    const openConnectors = () => { if (consumeConnectorsTabPending()) setSection("mcp"); };
+    openConnectors();
+    window.addEventListener(FAMILIAR_OPEN_CONNECTORS_EVENT, openConnectors);
+    return () => window.removeEventListener(FAMILIAR_OPEN_CONNECTORS_EVENT, openConnectors);
+  }, [setSection]);
+
+  useEffect(() => {
     const target = consumeFamiliarSettingsPending();
     if (!target) return;
     // `projects` was a Settings tab once. It is a section of this page now.
@@ -673,9 +681,9 @@ function FamiliarCapabilityPanel({
     return () => observer.disconnect();
   }, [section, snapshot.loading, data.skillCount]);
 
-  // Identity/Skills/MCP wait on the capability snapshot; Analytics and Memory
-  // own their fetches, so switching to them never shows a stale shimmer.
-  const sectionNeedsSnapshot = section === "identity" || section === "skills" || section === "mcp";
+  // Identity and Skills wait on the capability snapshot. The others own their
+  // fetches, so switching to them never shows a stale shimmer.
+  const sectionNeedsSnapshot = section === "identity" || section === "skills";
 
   return (
     <div ref={panelRef} className="familiar-tab__main" data-short-viewport={shortViewport ? "true" : undefined}
@@ -686,7 +694,7 @@ function FamiliarCapabilityPanel({
           items={[
             { id: "identity", label: "Identity" },
             { id: "skills", label: "Skills", count: snapshot.loading ? undefined : data.skillCount },
-            { id: "mcp", label: "MCP" },
+            { id: "mcp", label: "Connectors" },
             { id: "projects", label: "Projects" },
             { id: "settings", label: "Studio" },
           ]}
