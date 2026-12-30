@@ -148,16 +148,6 @@ export function ChatHeader({
             </div>
           </div>
         )}
-        {!taskTitle && (
-          <span className={[
-            "cave-mobile-daemon-pill",
-            daemonRunning === false ? "cave-mobile-daemon-pill--offline" : "cave-mobile-daemon-pill--ready",
-          ].join(" ")}>
-            <span aria-hidden />
-            {daemonRunning === false ? "offline" : "ready"}
-          </span>
-        )}
-        {!taskTitle && daemonRunning === false ? <MetaLineStartDaemon /> : null}
         <ChatPhoneCodeRailToggle />
         <MobileChatContextMenu
           familiar={familiar}
@@ -169,6 +159,15 @@ export function ChatHeader({
           onOpenDebug={sessionId ? onOpenDebugModal : undefined}
         />
       </div>
+      {/* Ready is the resting state and says nothing (#7312). Offline gets its
+          own line, so it never covers the familiar's name. */}
+      {!taskTitle && daemonRunning === false ? (
+        <div className="cave-mobile-offline">
+          <Icon name="ph:plugs" width={14} aria-hidden />
+          <span className="cave-mobile-offline__text">Server offline</span>
+          <MetaLineStartDaemon />
+        </div>
+      ) : null}
       {!taskTitle && linkedContext?.task ? (
         <MobileHeaderTask task={linkedContext.task} onOpenTask={onOpenTask} />
       ) : null}
