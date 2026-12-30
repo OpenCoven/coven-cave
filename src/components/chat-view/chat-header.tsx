@@ -182,7 +182,6 @@ export function ChatHeader({
           historyDenied={historyDenied}
           busy={busy}
           lifecycle={activeLifecycle}
-          pendingSince={activePendingTurn?.createdAt ?? null}
           error={!!error}
           daemonRunning={daemonRunning}
           durationMs={lastSettledAssistantTurn?.durationMs}

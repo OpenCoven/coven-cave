@@ -951,7 +951,7 @@ describe("StreamingTurnResponse", () => {
 
   it("lets Main Chat state the author once on the status row, with Copy waiting for hover", async () => {
     // #5954: Main Chat used to print "Cody · 09:30" above the bubble and then
-    // "Cody · Completed in 3:01 … Copy" inside it. The row is now the author
+    // "Cody · Completed in 3m 01s … Copy" inside it. The row is now the author
     // line; Quick Chat (no author prop) keeps its own row.
     const renderer = await render(response({
       author: {
@@ -964,7 +964,7 @@ describe("StreamingTurnResponse", () => {
       model: model({ status: "complete", activeBlock: null }),
     }));
     const phase = renderer.root.findByProps({ className: "streaming-turn-current__phase" });
-    expect(textContent(phase)).toBe("Cody · Completed in 3:01");
+    expect(textContent(phase)).toBe("Cody · Completed in 3m 01s");
     expect(phase.findAllByType("strong")).toHaveLength(0);
     expect(textContent(renderer.root.findByProps({ className: "streaming-turn-current__author-meta" }))).toBe("09:30");
     expect(renderer.root.findByProps({ "data-streaming-turn-response": true }).props["data-copy-reveal"]).toBe("hover");
@@ -991,7 +991,7 @@ describe("StreamingTurnResponse", () => {
     });
 
     expect(textContent(renderer.root.findByProps({ role: "status" }))).toBe("Nova · Using tools");
-    expect(textContent(renderer.root.findByType("time"))).toBe("0:20");
+    expect(textContent(renderer.root.findByType("time"))).toBe("20s");
     expect(renderer.root.findByType("time").props["aria-hidden"]).toBe(true);
     vi.useRealTimers();
   });
@@ -1027,7 +1027,7 @@ describe("StreamingTurnResponse", () => {
       startedAt: "2026-08-23T12:00:00Z",
       model: model({ status: "working" }),
     }));
-    expect(textContent(renderer.root)).toContain("Nova · Using tools0:18");
+    expect(textContent(renderer.root)).toContain("Nova · Using tools18s");
     expect(renderer.root.findByType("time").props["aria-hidden"]).toBe(true);
 
     await act(async () => {
@@ -1037,18 +1037,18 @@ describe("StreamingTurnResponse", () => {
         model: model({ status: "complete", activeBlock: null, currentActivity: null }),
       }));
     });
-    expect(textContent(renderer.root)).toContain("Nova · Completed in 0:24");
+    expect(textContent(renderer.root)).toContain("Nova · Completed in 24s");
     vi.useRealTimers();
   });
 
-  it("rounds a nonzero sub-second completed duration up instead of showing 0:00", async () => {
+  it("rounds a nonzero sub-second completed duration up instead of showing 0s", async () => {
     const renderer = await render(response({
       durationMs: 200,
       model: model({ status: "complete", activeBlock: null, currentActivity: null }),
     }));
 
-    expect(textContent(renderer.root)).toContain("Nova · Completed in 0:01");
-    expect(textContent(renderer.root)).not.toContain("Completed in 0:00");
+    expect(textContent(renderer.root)).toContain("Nova · Completed in 1s");
+    expect(textContent(renderer.root)).not.toContain("Completed in 0s");
   });
 
   it("moves a short process preamble into the live detail and restores it when settled", async () => {

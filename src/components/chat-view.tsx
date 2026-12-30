@@ -1741,7 +1741,6 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       sendApprovalAnswers,
       approvalUnavailableReason,
     };
-    transcriptHandlersRef.current.cancelSend = cancelSend;
   });
 
   useEffect(() => {

@@ -116,8 +116,8 @@ test("a crashed reply is explained in plain words, with one main action", async 
 
 test("the message box stops saying it streams, and Retry waits for the failed reply to be saved", async ({ page }) => {
   const { chat, composer, card, sends } = await crashReply(page);
-  await expect(composer).not.toHaveAttribute("placeholder", /Streaming/);
-  await expect(chat.getByRole("button", { name: "Cancel response" })).toHaveCount(0);
+  await expect(composer).not.toHaveAttribute("placeholder", /sent after this reply/);
+  await expect(chat.getByRole("button", { name: "Stop response" })).toHaveCount(0);
   await card.getByRole("button", { name: "Retry", exact: true }).focus();
   await page.keyboard.press("Enter");
   await expect(card.getByRole("button", { name: "Retrying…", exact: true })).toBeFocused();
