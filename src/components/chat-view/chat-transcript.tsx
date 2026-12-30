@@ -497,7 +497,7 @@ export function TurnRowImpl({
   const [streamedTurnId, setStreamedTurnId] = useState(pending ? turn.id : null);
   if (pending && streamedTurnId !== turn.id) setStreamedTurnId(turn.id);
   // Asking from the More menu opens the answer under the reply (#7312). Asking
-  // again starts a fresh check.
+  // again checks again.
   const [authorChecks, setAuthorChecks] = useState(0);
 
   // Main Chat accepts authoritative assistant_replace events in addition to
@@ -866,7 +866,7 @@ export function TurnRowImpl({
   const supplementaryContent = (
     <div data-main-chat-supplementary-content={true}>
       {authorCheckSession && authorChecks > 0 ? (
-        <ReplyAttribution key={authorChecks} checkOnOpen sessionId={authorCheckSession} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
+        <ReplyAttribution asked={authorChecks} sessionId={authorCheckSession} turnId={turn.persistedTurnId ?? turn.id} text={turn.text} />
       ) : null}
       {streamingFlowOpsActive && streamingFlowOps
         ? streamingFlowOps.pieces.map((piece) =>

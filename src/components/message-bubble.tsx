@@ -1547,7 +1547,8 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
                 </PopoverItem>
               ) : null}
               {onCheckAuthor ? (
-                <PopoverItem icon="ph:seal-check" onSelect={onCheckAuthor}>
+                // The answer opens in the reply, so a collapsed one opens first.
+                <PopoverItem icon="ph:seal-check" onSelect={() => { setCollapsed(false); onCheckAuthor(); }}>
                   Check who wrote this
                 </PopoverItem>
               ) : null}
