@@ -317,6 +317,10 @@ pub fn run() {
     let reliability_recorder = Arc::new(ReliabilityRecorder::default());
     #[cfg(desktop)]
     let offline_cache = Arc::new(offline_cache::OfflineCacheState::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        crate::browser::page_process_ended(webview.app_handle(), webview.label());
+    });
     #[cfg(desktop)]
     let builder = builder
         .invoke_handler(tauri::generate_handler![

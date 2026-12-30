@@ -6,7 +6,7 @@ export type NativeCall = { command: string; args: { label?: string; url?: string
 /**
  * Stand in for the desktop app's Browser. It answers the way the Rust side
  * does for a page that loads: `started`, then `finished`, then a title. A test
- * can also act as the page with `emitFromPage`.
+ * can also act as the page, or make an address fail or never answer.
  *
  * It proves what Cave asks for and shows. It does not prove that a real web
  * view does it: only the desktop app can.
@@ -28,9 +28,12 @@ export async function installNativeBrowser(page: Page) {
       emit("browser:page-load", { label, url, phase: "finished", sequence });
       emit("browser:title", { label, url, title: `Title of ${new URL(url).pathname}`, sequence });
     };
+    const outcomes = new Map<string, string>();
     const native = {
       calls,
       emit,
+      /** What asking for this address does from now on. */
+      outcome: (url: string, result: string) => { outcomes.set(url, result); },
       /** The page moved itself: a link, a script or a redirect. */
       pageMoved: (label: string, url: string) => load(label, url, (sequences.get(label) ?? 0) + 1),
       /** The page changed its address without loading. */
@@ -54,7 +57,10 @@ export async function installNativeBrowser(page: Page) {
           calls.push({ command, args });
           if (command === "browser_navigate") {
             const label = `cave-browser-${String(args.label)}`;
-            setTimeout(() => load(label, String(args.url), Number(args.sequence)), 20);
+            const [url, sequence] = [String(args.url), Number(args.sequence)];
+            const outcome = outcomes.get(url) ?? "opens";
+            if (outcome === "opens") setTimeout(() => load(label, url, sequence), 20);
+            else if (outcome !== "never answers") setTimeout(() => emit("browser:failed", { label, url, reason: outcome, sequence }), 20);
           }
           return null;
         },
@@ -69,6 +75,7 @@ export async function installNativeBrowser(page: Page) {
       .filter((call) => call.command === name), command),
     pageMoved: (label: string, url: string) => run<void>("pageMoved", label, url),
     pageMovedWithin: (label: string, url: string, title: string) => run<void>("pageMovedWithin", label, url, title),
+    outcome: (url: string, result: string) => run<void>("outcome", url, result),
     emit: (event: string, payload: unknown) => run<void>("emit", event, payload),
   };
 }

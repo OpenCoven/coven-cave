@@ -20,7 +20,9 @@ async function openBrowser(page: Page, tabs: { id: string; url: string; title?: 
     actingFamiliarId: "nova",
   });
   await page.goto("/?mode=browser");
-  return { native, address: page.getByRole("textbox", { name: "Address bar" }), tab: (name: string) => page.getByRole("tab", { name, exact: true }) };
+  const address = page.getByRole("textbox", { name: "Address bar" });
+  await expect(address).toBeVisible({ timeout: 45_000 });
+  return { native, address, tab: (name: string) => page.getByRole("tab", { name, exact: true }) };
 }
 
 const urls = async (calls: Promise<{ args: { url?: string } }[]>) => (await calls).map((call) => call.args.url);
@@ -94,4 +96,69 @@ test("a refused move keeps the page and its address", async ({ page }) => {
   await native.emit("browser:refused", { label: `${TAB}one`, reason: "not-web" });
   await expect(page.getByRole("status").filter({ hasText: "That link opens an app or a file" })).toBeVisible();
   await expect(address).toHaveValue("https://one.test/start");
+});
+
+test("a page that can't open says why, and Try again opens it", async ({ page }, testInfo) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  await native.outcome("https://missing.test/", "not-found");
+  await address.fill("missing.test");
+  await address.press("Enter");
+
+  const message = page.getByRole("alert").filter({ hasText: "Couldn't find missing.test" });
+  await expect(message).toBeVisible();
+  await expect(address).toHaveValue("https://missing.test/");
+  await expect(message.getByRole("button")).toHaveCount(1);
+  await page.screenshot({ path: testInfo.outputPath("browser-failed.png") });
+  // The web view would cover the message.
+  const last = (calls: { args: { sequence?: number } }[]) => Math.max(0, ...calls.map((call) => call.args.sequence ?? 0));
+  await expect.poll(async () => last(await native.calls("browser_hide")) > last(await native.calls("browser_set_bounds"))).toBe(true);
+
+  // Back is the page before it, which never left.
+  await page.getByLabel("Browser controls").getByRole("button", { name: "Back" }).click();
+  await expect(message).toBeHidden();
+  await expect(address).toHaveValue("https://one.test/start");
+  await expect(tab("Title of /start")).toBeVisible();
+  await page.getByLabel("Browser controls").getByRole("button", { name: "Forward" }).click();
+  await expect(message).toBeVisible();
+
+  await native.outcome("https://missing.test/", "opens");
+  await message.getByRole("button", { name: "Try again" }).click();
+  await expect(tab("Title of /")).toBeVisible();
+  await expect(message).toBeHidden();
+  expect(await urls(native.calls("browser_navigate"))).toEqual(["https://one.test/start", "https://missing.test/", "https://missing.test/", "https://missing.test/"]);
+});
+
+test("a page that stops working offers to load it again", async ({ page }) => {
+  const { native, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }, { id: "two", url: "https://two.test/" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  await native.emit("browser:failed", { label: `${TAB}one`, url: null, reason: "crashed", sequence: 0 });
+  await expect(page.getByRole("alert").filter({ hasText: "This page stopped working" })).toBeVisible();
+  await page.getByRole("alert").getByRole("button", { name: "Reload" }).click();
+  await expect(tab("Title of /start")).toBeVisible();
+
+  // One that wasn't on screen just loads again when it is opened.
+  await tab("two.test").click();
+  await expect(tab("Title of /")).toBeVisible();
+  await native.emit("browser:failed", { label: `${TAB}one`, url: null, reason: "crashed", sequence: 0 });
+  await expect(page.getByRole("alert").filter({ hasText: "stopped working" })).toHaveCount(0);
+  const before = (await native.calls("browser_navigate")).length;
+  await tab("Title of /start").click();
+  await expect.poll(async () => (await native.calls("browser_navigate")).length).toBe(before + 1);
+});
+
+test("a site that stays silent shows that the Browser is waiting", async ({ page }) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  await native.outcome("https://slow.test/", "never answers");
+  await address.fill("slow.test");
+  await address.press("Enter");
+  const bar = page.getByLabel("Browser controls");
+  await expect(bar).toHaveAttribute("data-loading", "true");
+  await expect(page.getByRole("status").filter({ hasText: "Still waiting for slow.test" })).toBeVisible({ timeout: 15_000 });
+  await native.outcome("https://slow.test/", "opens");
+  await bar.getByRole("button", { name: "Reload" }).click();
+  await expect(tab("Title of /")).toBeVisible();
+  await expect(bar).not.toHaveAttribute("data-loading", "true");
+  await expect(page.getByRole("status").filter({ hasText: "Still waiting" })).toHaveCount(0);
 });

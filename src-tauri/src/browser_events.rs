@@ -37,6 +37,8 @@ pub(super) struct BrowserEventTracker {
     active_sequence: u64,
     active_url: Option<String>,
     active_completed: bool,
+    /// The page on screen. While another one loads, that is still the old one.
+    shown_url: Option<String>,
     pub(super) sequence_by_url: HashMap<String, u64>,
 }
 
@@ -151,11 +153,17 @@ impl BrowserEventTracker {
     /// generation, so the address follows it instead of showing the old one.
     fn start_page(&mut self, url: &Url) -> u64 {
         let known = self.observe_navigation(url);
-        if self.pending.is_some() || (known != 0 && known == self.active_sequence) {
+        if self.pending.is_some() {
             return known;
         }
-        let sequence = self.active_sequence.saturating_add(1);
-        self.activate(sequence, Self::normalized_url(url.as_str()))
+        let normalized = Self::normalized_url(url.as_str());
+        self.shown_url = Some(normalized.clone());
+        if known != 0 && known == self.active_sequence {
+            // A redirect ends somewhere other than the address asked for.
+            self.active_url = Some(normalized);
+            return known;
+        }
+        self.activate(self.active_sequence.saturating_add(1), normalized)
     }
 
     /// A live page reported its title or a move within itself. The address is
@@ -169,7 +177,8 @@ impl BrowserEventTracker {
             .is_some_and(|active| active.origin() == url.origin());
         if self.pending.is_none() && same_site {
             self.remember_sequence(normalized.clone(), self.active_sequence);
-            self.active_url = Some(normalized);
+            self.active_url = Some(normalized.clone());
+            self.shown_url = Some(normalized);
             return self.active_sequence;
         }
         self.sequence_by_url.get(&normalized).copied().unwrap_or(0)
@@ -185,6 +194,26 @@ impl BrowserEventTracker {
     /// Cave's request was refused, so the page that was there stays current.
     pub(super) fn forget_pending(&mut self) {
         self.pending = None;
+        if let Some(shown) = self.shown_url.clone() {
+            self.remember_sequence(shown.clone(), self.active_sequence);
+            self.active_url = Some(shown);
+            self.active_completed = true;
+        }
+    }
+
+    /// A page could not be opened. Returns the generation that asked for it.
+    #[cfg(any(target_os = "macos", test))]
+    pub(super) fn load_failed(&mut self, url: Option<&Url>) -> u64 {
+        let asked = self.pending.as_ref().map(|(sequence, _)| *sequence);
+        let sequence = asked
+            .or_else(|| {
+                self.sequence_by_url
+                    .get(&Self::normalized_url(url?.as_str()))
+                    .copied()
+            })
+            .unwrap_or(self.active_sequence);
+        self.forget_pending();
+        sequence
     }
 
     pub(super) fn sequence_for_event(&mut self, url: &Url, started: bool, finished: bool) -> u64 {

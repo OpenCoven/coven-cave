@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState, useCallback, useImperativeHandle } from "react";
 import "@/styles/browser-page.css";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
@@ -29,7 +30,7 @@ import {
   type BrowserNavigationRequest,
   type ExpectedBrowserNavigation,
 } from "@/lib/browser-navigation-queue";
-import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabUrl, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
+import { followLiveBrowserTabs, forgetLiveBrowserTab, liveBrowserTabTitle, liveBrowserTabUrl, setLiveBrowserTabTitle, setLiveBrowserTabUrl } from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
 import { TabFavicon } from "./browser-tab-favicon";
 import {
@@ -37,6 +38,8 @@ import {
   DOCS_URL,
   HOME_URL,
   HOME_TAB,
+  browserFailureCopy,
+  browserHost,
   browserTabTitle,
   isCaveAddress,
   loadPinnedTabs,
@@ -45,6 +48,7 @@ import {
   resolveRestoredBrowserNavigation,
   savePinnedTabs,
   saveRailPinned,
+  type BrowserFailureReason,
   type BrowserTab,
 } from "./browser-tab-state";
 import { useSurfacePreference } from "@/lib/surface-preferences";
@@ -91,6 +95,8 @@ function tabPagesFor(label: string): Record<string, TabPages> {
   pagesByPane.set(label, known);
   return known;
 }
+/** How long a site may stay silent before the Browser says it is waiting. */
+const SLOW_PAGE_MS = 10_000;
 const pageKey = (tabId: string, pages: TabPages) => `${tabId}:${pages.stack[pages.idx].id}`;
 
 // ── Native-overlay occlusion ─────────────────────────────────────────
@@ -140,6 +146,16 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const [storedAddress, setStoredAddress] = useSurfacePreference(surfacePreferenceSpecs.browser.address);
   const [activeTabId, setActiveTabId] = useState<string>(() => loadPinnedTabs()[0]?.id ?? HOME_TAB.id);
   const [loading, setLoading] = useState(false);
+  // Asked for, with nothing on screen from it yet.
+  const [waiting, setWaiting] = useState(false);
+  const [failures, setFailures] = useState<Record<string, { url: string; reason: BrowserFailureReason }>>({});
+  const failuresRef = useRef(failures);
+  failuresRef.current = failures;
+  const clearFailure = useCallback((id: string) => setFailures((all) => {
+    if (!all[id]) return all;
+    const { [id]: _cleared, ...rest } = all;
+    return rest;
+  }), []);
   // One line under the bar about the page on screen. It goes when the page does.
   const [notice, setNotice] = useState<string | null>(null);
   const [addressBar, setAddressBar] = useState<string>(HOME_URL);
@@ -205,6 +221,15 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
 
   const activeTab = tabs.find((t) => t.id === activeTabId) ?? tabs[0];
   const activeUrl = activeTab?.url ?? HOME_URL;
+  const tabsRef = useRef(tabs);
+  tabsRef.current = tabs;
+  const failure = failures[activeTabId];
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (!waiting) return;
+    const timer = setTimeout(() => setNotice(`Still waiting for ${browserHost(activeUrl)}. Reload to ask again.`), SLOW_PAGE_MS);
+    return () => clearTimeout(timer);
+  }, [waiting, activeUrl]);
   const openTabs = tabs.filter(tab => tab.kind !== "home");
 
   const externalSite = unavailable && browserSites.find((site) =>
@@ -286,10 +311,41 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     let unlistenLoad: (() => void) | null = null;
     let unlistenTitle: (() => void) | null = null;
     let unlistenRefused: (() => void) | null = null;
+    let unlistenFailed: (() => void) | null = null;
+
+    void bridge.listen<{ label: string; url: string | null; reason: BrowserFailureReason | "stopped"; sequence: number }>("browser:failed", (e) => {
+      const { label: evLabel, reason, sequence } = e.payload;
+      const eventPrefix = nativeTabLabelPrefix();
+      if (!evLabel.startsWith(eventPrefix)) return;
+      const tabId = evLabel.slice(eventPrefix.length);
+      const tab = tabsRef.current.find((candidate) => candidate.id === tabId);
+      const asked = expectedPageLoadRef.current[tabId]?.sequence;
+      // An older request failing says nothing about the newer one.
+      if (!tab || (sequence && asked && sequence < asked)) return;
+      const shown = liveBrowserTabUrl(evLabel);
+      if (tabId === activeTabId) {
+        setLoading(false);
+        setWaiting(false);
+        setNotice(null);
+      }
+      if (reason === "stopped") {
+        if (!shown || shown === tab.url) return;
+        setTabs((prev) => prev.map((t) => t.id === tabId ? { ...t, url: shown } : t));
+        if (tabId === activeTabId) commitAddress(shown);
+        return;
+      }
+      if (reason === "crashed") {
+        // One that isn't on screen just loads again when it is next opened.
+        forgetLiveBrowserTab(evLabel);
+        if (tabId !== activeTabId) return;
+      }
+      failPageRef.current(tabId, e.payload.url ?? tab.url, reason);
+    }).then((fn) => { if (cancelled) fn(); else unlistenFailed = fn; });
 
     void bridge.listen<{ label: string; reason: keyof typeof BROWSER_REFUSALS }>("browser:refused", (e) => {
       if (e.payload.label !== `${nativeTabLabelPrefix()}${activeTabId}`) return;
       setLoading(false);
+      setWaiting(false);
       setNotice(BROWSER_REFUSALS[e.payload.reason]);
       // The page that was there stays, so its address does too.
       const stayed = liveBrowserTabUrl(e.payload.label);
@@ -323,9 +379,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         // The page is already here. Recording that first keeps the navigation
         // effect from asking for it a second time.
         setLiveBrowserTabUrl(evLabel, evUrl);
+        clearFailure(tabId);
         setTabs((prev) => prev.map((t) => t.id === tabId && t.url !== evUrl ? { ...t, url: evUrl, title: "" } : t));
         if (tabId === activeTabId) {
           setLoading(phase === "started");
+          setWaiting(false);
           if (phase === "started") setNotice(null);
           if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
           else commitAddress(evUrl);
@@ -352,6 +410,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         const eventPrefix = nativeTabLabelPrefix();
         if (!evLabel.startsWith(eventPrefix)) return;
         const tabId = evLabel.slice(eventPrefix.length);
+        // From the page behind the message, which isn't the one asked for.
+        if (failuresRef.current[tabId]) return;
         const expected = expectedPageLoadRef.current[tabId];
         const eventDecision = decideBrowserNavigationEvent(
           evUrl,
@@ -371,6 +431,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         const shown = liveBrowserTabUrl(evLabel);
         if (shown && shown !== evUrl) movedWithinPageRef.current(tabId, shown, evUrl);
         setLiveBrowserTabUrl(evLabel, evUrl);
+        if (title) setLiveBrowserTabTitle(evLabel, title);
         setTabs((prev) => prev.map((t) => t.id === tabId && (t.url !== evUrl || t.title !== title) ? { ...t, url: evUrl, title } : t));
         if (tabId === activeTabId) {
           if (transientNavigationUrlRef.current === evUrl) setAddressBar(evUrl);
@@ -379,8 +440,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       },
     ).then((fn) => { if (cancelled) fn(); else unlistenTitle = fn; });
 
-    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); };
-  }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress]);
+    return () => { cancelled = true; unlistenLoad?.(); unlistenTitle?.(); unlistenRefused?.(); unlistenFailed?.(); };
+  }, [bridge, nativeBrowserAvailable, label, activeTabId, commitAddress, clearFailure]);
 
   // ── Sync active tab webview bounds ────────────────────────────────
   // The native Tauri child webview is an OS-level overlay rendered ABOVE
@@ -419,11 +480,13 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       const startedAt = performance.now();
       const rect = surface.getBoundingClientRect();
       // Hide every webview when the panel is collapsed, the tab picker is open,
+      // the page failed and Cave says why in its place,
       // OR a DOM overlay (onboarding, a modal, the palette…) renders above
       // the pane. All of those are DOM and the webview is an OS-level overlay
       // that would cover them, so the page yields while any of them shows.
       if (
         quickOpenRef.current ||
+        failuresRef.current[activeTabId] ||
         rect.width <= 1 ||
         rect.height <= 1 ||
         surfaceIsCovered(surface, rect)
@@ -560,7 +623,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       hideAll();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, bridge, nativeBrowserAvailable, label, activeTabId, tabs.map((t) => t.id).join(",")]);
+  }, [active, bridge, nativeBrowserAvailable, label, activeTabId, Boolean(failure), tabs.map((t) => t.id).join(",")]);
 
   // ── Navigate active tab when URL changes ─────────────────────────
   useEffect(() => {
@@ -571,8 +634,10 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     };
     // The tab is already on this page: it moved there itself, or the person
     // came back to it. The bounds effect shows it.
-    if (liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTab.id}`) === activeTab.url) {
+    if (failure || liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTab.id}`) === activeTab.url) {
       acknowledge();
+      const title = failure ? undefined : liveBrowserTabTitle(`${nativeTabLabelPrefix()}${activeTab.id}`);
+      if (title && !activeTab.title) setTabs((all) => all.map((tab) => tab.id === activeTab.id ? { ...tab, title } : tab));
       return;
     }
     let cancelled = false;
@@ -583,6 +648,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       const rect = surface.getBoundingClientRect();
       if (rect.width <= 1 || rect.height <= 1) return;
       setLoading(true);
+      setWaiting(true);
       // While an overlay covers the pane, create/load the webview OFFSCREEN:
       // browser_navigate repositions an existing webview (and creates a new
       // one at the given bounds), which would paint it back over the overlay
@@ -603,7 +669,11 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       void bridge.invoke("browser_navigate", navigationArgs).then(() => {
         if (!cancelled) acknowledge();
       }).catch(() => {
-        if (!cancelled) setUnavailable(true);
+        if (cancelled) return;
+        acknowledge();
+        setLoading(false);
+        setWaiting(false);
+        failPageRef.current(activeTab.id, activeTab.url, "other");
       });
       if (transientNavigationUrlRef.current === activeTab.url) setAddressBar(activeTab.url);
       else commitAddress(activeTab.url);
@@ -613,7 +683,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       clearTimeout(timer);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [active, bridge, nativeBrowserAvailable, activeTab?.url, activeTab?.id, acknowledgePendingNavigation, commitAddress]);
+  }, [active, bridge, nativeBrowserAvailable, activeTab?.url, activeTab?.id, Boolean(failure), attempt, acknowledgePendingNavigation, commitAddress]);
 
   // ── Tab actions ───────────────────────────────────────────────────
   const switchTab = useCallback((id: string, availableTabs = tabs) => {
@@ -626,6 +696,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     historyRef.current[id] ??= { stack: [tabPage(tab.url)], idx: 0 };
     movePageRef.current(pageKey(id, historyRef.current[id]));
     setLoading(false);
+    setWaiting(false);
   }, [tabs, selectActiveTab, commitAddress]);
 
   const closeNativeTab = (id: string) => {
@@ -661,8 +732,14 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   };
 
   const reloadPage = () => {
-    if (bridge && !unavailable) void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
-    else setReloadKey(key => key + 1);
+    setNotice(null);
+    clearFailure(activeTabId);
+    if (!bridge || unavailable) setReloadKey(key => key + 1);
+    else if (liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTabId}`) === activeUrl) {
+      setLoading(true);
+      setWaiting(true);
+      void bridge.invoke("browser_reload", withNativeBrowserSequence({ label: tabLabel(activeTabId) }));
+    } else setAttempt((count) => count + 1); // It never opened, so ask for it again.
   };
 
   // ── Per-tab navigation ────────────────────────────────────────────
@@ -679,6 +756,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
       reloadPage();
       return true;
     }
+    clearFailure(activeTabId);
     if (persist) transientNavigationUrlRef.current = null;
     expectedPageLoadRef.current[activeTabId] = createExpectedBrowserNavigation(next);
     const nextTabs = tabs.map((t) =>
@@ -744,6 +822,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     const { url } = pages.stack[idx];
     pages.idx = idx;
     pageKeyRef.current = key;
+    clearFailure(tabId);
     transientNavigationUrlRef.current = null;
     expectedPageLoadRef.current[tabId] = createExpectedBrowserNavigation(url);
     setTabs((t) => t.map((tab) => tab.id === tabId ? { ...tab, url } : tab));
@@ -781,6 +860,18 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     historyRef.current[tabId] = next;
     if (tabId === activeTabId) movePage(pageKey(tabId, next));
   };
+  // The address stays the one asked for, as its own step, so Back returns to
+  // the page before it.
+  const failPage = (tabId: string, url: string, reason: BrowserFailureReason) => {
+    setFailures((all) => ({ ...all, [tabId]: { url, reason } }));
+    setTabs((all) => all.map((tab) => tab.id === tabId && tab.url !== url ? { ...tab, url, title: "" } : tab));
+    const pages = historyRef.current[tabId] ?? { stack: [tabPage(url)], idx: 0 };
+    historyRef.current[tabId] = pages;
+    if (pages.stack[pages.idx].url !== url) recordPage(tabId, pages, url);
+    if (tabId === activeTabId) commitAddress(url);
+  };
+  const failPageRef = useRef(failPage);
+  failPageRef.current = failPage;
   const movedWithinPage = (tabId: string, from: string, to: string) => {
     const pages = historyRef.current[tabId] ?? { stack: [tabPage(from)], idx: 0 };
     historyRef.current[tabId] = pages;
@@ -870,7 +961,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
 
   return (
     <div ref={paneRef} className="browser-pane">
-      <header className="browser-toolbar" aria-label="Browser controls">
+      <header className="browser-toolbar" data-loading={loading || undefined} aria-label="Browser controls">
         <h1 className="sr-only">Browser</h1>
         <IconButton icon="ph:arrow-left-bold" aria-label="Back" title="Back" disabled={!canBack} onClick={goBack} />
         <IconButton icon="ph:arrow-right-bold" aria-label="Forward" title="Forward" disabled={!canForward} onClick={goForward} />
@@ -880,7 +971,7 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           onSubmit={(e) => { e.preventDefault(); navigateTo(addressBar); }}
           className="browser-address-form flex flex-1 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40 px-2 py-1 focus-within:border-[var(--accent-presence)]"
         >
-          {activeUrl.startsWith("https://") && (
+          {activeUrl.startsWith("https://") && !waiting && !failure && (
             <Icon name="ph:lock-simple-bold" width={11} className="shrink-0 text-[var(--fg-muted)]" />
           )}
           <input
@@ -981,8 +1072,20 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
           ) : (
             <div ref={surfaceRef} data-native-browser-viewport className="absolute inset-0" />
           )}
+          {failure && !unavailable && <FailedPage failure={failure} onRetry={reloadPage} onOpenExternal={openInSystemBrowser} />}
         </div>
       </div>
+    </div>
+  );
+}
+
+function FailedPage({ failure, onRetry, onOpenExternal }: { failure: { url: string; reason: BrowserFailureReason }; onRetry: () => void; onOpenExternal: () => void }) {
+  const { headline, detail, action } = browserFailureCopy(failure.reason, failure.url);
+  return (
+    <div className="browser-failed">
+      <ErrorState headline={headline} subtitle={detail} actions={action === "external"
+        ? <Button size="sm" trailingIcon="ph:arrow-square-out" onClick={onOpenExternal}>Open in your browser</Button>
+        : <Button size="sm" onClick={onRetry}>{action === "reload" ? "Reload" : "Try again"}</Button>} />
     </div>
   );
 }

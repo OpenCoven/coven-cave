@@ -344,6 +344,11 @@ fn ensure_browser(
     #[cfg(target_os = "windows")]
     let builder = with_owner_webview2_environment(app, &owner.window_label, builder)?;
 
+    #[cfg(target_os = "macos")]
+    prepare_failure_reports(app, &owner.window_label);
+    #[cfg(target_os = "macos")]
+    let tracker_for_failures = Arc::clone(&event_tracker);
+
     owner_window
         .add_child(
             builder,
@@ -353,6 +358,8 @@ fn ensure_browser(
         .map_err(|e| e.to_string())?;
 
     if let Some(webview) = app.get_webview(label) {
+        #[cfg(target_os = "macos")]
+        report_failures(&webview, owner, tracker_for_failures);
         hide_webview(&webview)?;
         if !is_registered_main_window(app, &owner.window_label) {
             webview.close().map_err(|error| error.to_string())?;
@@ -386,13 +393,6 @@ fn with_owner_webview2_environment<R: tauri::Runtime>(
             "main WebView2 environment callback disconnected".to_string(),
         )),
     }
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct BrowserLifecycleErrorEvent {
-    label: String,
-    error: String,
 }
 
 #[derive(Debug)]
@@ -642,6 +642,8 @@ fn reconcile_browser(
         if snapshot.visibility == BrowserVisibility::Closed {
             if let Some(webview) = app.get_webview(label) {
                 let _ = hide_webview(&webview);
+                #[cfg(target_os = "macos")]
+                stop_failure_reports(&webview);
                 webview.close().map_err(|e| e.to_string())?;
             }
             clear_applied_browser_state(state, label)?;
@@ -776,15 +778,7 @@ pub(super) fn schedule_browser_reconcile(
                     let error = error.to_string();
                     log::warn!("browser lifecycle reconciliation failed for {label}: {error}");
                     if let Ok(owner) = browser_owner(&state, &label) {
-                        if let Some(target) = app.get_window(&owner.window_label) {
-                            let _ = target.emit(
-                                "browser:lifecycle-error",
-                                BrowserLifecycleErrorEvent {
-                                    label: owner.client_label,
-                                    error,
-                                },
-                            );
-                        }
+                        emit_failed(&app, &owner, None, BrowserFailure::Other, 0);
                     }
                     timeout_revision
                 }

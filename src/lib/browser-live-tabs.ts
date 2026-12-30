@@ -10,23 +10,39 @@ import type { TauriBrowserBridge } from "./browser-native-bridge";
  * loads once.
  */
 const live = new Map<string, string>();
+/** What that page is called, so its tab can be named again without a load. */
+const titles = new Map<string, string>();
 let following: Promise<unknown> | null = null;
 
 export const liveBrowserTabUrl = (label: string): string | undefined => live.get(label);
 
 /** Cave asked this tab to open an address, or the tab reported being on one. */
 export function setLiveBrowserTabUrl(label: string, url: string): void {
+  if (live.get(label) !== url) titles.delete(label);
   live.set(label, url);
+}
+
+export const liveBrowserTabTitle = (label: string): string | undefined => titles.get(label);
+
+export function setLiveBrowserTabTitle(label: string, title: string): void {
+  titles.set(label, title);
 }
 
 /** The tab was closed, or its page is gone. */
 export function forgetLiveBrowserTab(label: string): void {
   live.delete(label);
+  titles.delete(label);
 }
 
 /** Follow every tab, including those that move while the Browser isn't on screen. */
 export function followLiveBrowserTabs(bridge: TauriBrowserBridge): void {
-  following ??= bridge.listen<{ label: string; url: string; sequence: number }>("browser:page-load", ({ payload }) => {
-    if (payload.sequence > 0 && live.has(payload.label)) live.set(payload.label, payload.url);
-  }).catch(() => { following = null; });
+  following ??= Promise.all([
+    bridge.listen<{ label: string; url: string; sequence: number }>("browser:page-load", ({ payload }) => {
+      if (payload.sequence > 0 && live.has(payload.label)) setLiveBrowserTabUrl(payload.label, payload.url);
+    }),
+    // Its page is gone, so the tab loads again when someone returns to it.
+    bridge.listen<{ label: string; reason: string }>("browser:failed", ({ payload }) => {
+      if (payload.reason === "crashed") forgetLiveBrowserTab(payload.label);
+    }),
+  ]).catch(() => { following = null; });
 }

@@ -83,7 +83,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /quickOpenRef\.current \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
+  /quickOpenRef\.current \|\|\s*\n\s*failuresRef\.current\[activeTabId\] \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
   "the bounds loop hides all webviews while the pane is covered",
 );
 // browser_navigate repositions/creates the webview at the given bounds, and

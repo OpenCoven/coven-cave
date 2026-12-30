@@ -540,3 +540,60 @@ fn environment_callback_timeout_prioritizes_a_newer_dirty_intent() {
     retry.reset();
     assert_eq!(retry, EnvironmentCallbackTimeoutRetryState::default());
 }
+
+#[test]
+fn a_page_that_fails_to_open_leaves_the_one_on_screen_current() {
+    let mut tracker = BrowserEventTracker::default();
+    let shown = Url::parse("https://one.test/").expect("url");
+    let missing = Url::parse("https://missing.test/").expect("url");
+    tracker.expect_navigation(10, shown.as_str());
+    tracker.observe_navigation(&shown);
+    assert_eq!(tracker.sequence_for_event(&shown, true, false), 10);
+    assert_eq!(tracker.sequence_for_event(&shown, false, true), 10);
+
+    tracker.expect_navigation(20, missing.as_str());
+    tracker.observe_navigation(&missing);
+    assert_eq!(tracker.load_failed(Some(&missing)), 20);
+
+    // The old page is still there, and what it says still counts.
+    assert_eq!(tracker.sequence_for_title(&shown), Some(20));
+    let within = Url::parse("https://one.test/next").expect("url");
+    assert_eq!(tracker.sequence_for_report(&within), 20);
+
+    // Trying again is a new request.
+    tracker.expect_navigation(30, missing.as_str());
+    tracker.observe_navigation(&missing);
+    assert_eq!(tracker.sequence_for_event(&missing, true, false), 30);
+    assert_eq!(tracker.sequence_for_title(&missing), Some(30));
+}
+
+#[test]
+fn a_redirect_ends_on_the_page_that_opened() {
+    let mut tracker = BrowserEventTracker::default();
+    let asked = Url::parse("https://one.test/old").expect("url");
+    let opened = Url::parse("https://two.test/new").expect("url");
+    tracker.expect_navigation(10, asked.as_str());
+    tracker.observe_navigation(&asked);
+    tracker.observe_navigation(&opened);
+    assert_eq!(tracker.sequence_for_event(&opened, true, false), 10);
+    assert_eq!(tracker.sequence_for_title(&opened), Some(10));
+}
+
+#[test]
+fn every_failure_has_a_plain_reason() {
+    use super::browser_failures::{failure_for, BrowserFailure as Why};
+    for (code, reason) in [
+        (-1009, Why::Offline),
+        (-1003, Why::NotFound),
+        (-1004, Why::NoAnswer),
+        (-1005, Why::NoAnswer),
+        (-1001, Why::TooSlow),
+        (-1202, Why::NotPrivate),
+        (-1022, Why::NotSecure),
+        (-1007, Why::Other),
+    ] {
+        assert_eq!(failure_for("NSURLErrorDomain", code), Some(reason), "{code}");
+    }
+    assert_eq!(failure_for("NSURLErrorDomain", -999), None, "replaced by another load");
+    assert_eq!(failure_for("WebKitErrorDomain", 102), Some(Why::Stopped));
+}

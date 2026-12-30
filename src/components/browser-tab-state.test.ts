@@ -1,11 +1,22 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { browserTabTitle, defaultPinnedTabs, isCaveAddress, normalizeBrowserUrl, resolveRestoredBrowserNavigation } from "./browser-tab-state.ts";
+import { browserFailureCopy, browserTabTitle, defaultPinnedTabs, isCaveAddress, normalizeBrowserUrl, resolveRestoredBrowserNavigation } from "./browser-tab-state.ts";
 
 test("browser URLs retain convenience input and safe navigation rules", () => {
   assert.equal(normalizeBrowserUrl("localhost:3000/docs"), "http://localhost:3000/docs");
   assert.equal(normalizeBrowserUrl("opencoven.ai"), "https://opencoven.ai/");
   assert.equal(normalizeBrowserUrl("javascript:alert(1)"), "https://www.google.com/search?q=javascript%3Aalert(1)");
+});
+
+test("every failure says what happened and offers one next step", () => {
+  const url = "https://www.example.com/a?b=c";
+  assert.deepEqual(browserFailureCopy("not-found", url), {
+    headline: "Couldn't find example.com", detail: "Check the address for a typo, then try again.", action: "retry",
+  });
+  assert.equal(browserFailureCopy("no-answer", "http://localhost:5173/").headline, "localhost:5173 isn't answering");
+  assert.equal(browserFailureCopy("crashed", url).action, "reload");
+  assert.equal(browserFailureCopy("not-secure", "http://example.com/").action, "external");
+  assert.equal(browserFailureCopy("a-new-reason" as never, url).headline, "Couldn't open example.com");
 });
 
 test("tab titles prefer supplied page titles and compact host names", () => {
