@@ -66,18 +66,23 @@ function TurnResults({ model }: { model: StreamingTurnViewModel }) {
       data-turn-results={true}
     >
       <div className="streaming-turn-results__label">Results</div>
-      <div role="list">
+      <div role="list" className="streaming-turn-results__list">
         {model.results.map((result) => {
           const presentation = RESULT_PRESENTATION[result.state];
+          // "App tests failed" already says how it went. "Focused tests" doesn't,
+          // and neither does "Failed uploads can be retried".
+          const saysOutcome = ` ${result.label.trim().toLowerCase()}`.endsWith(` ${presentation.word}`);
           return (
             <div
               key={result.id}
               role="listitem"
               className={`streaming-turn-result streaming-turn-result--${result.state}`}
-              aria-label={`${result.label} — ${presentation.word}`}
+              aria-label={saysOutcome ? result.label : `${result.label} — ${presentation.word}`}
             >
               <Icon name={presentation.icon} width={14} aria-hidden={true} />
-              <span>{result.label}</span>
+              <span className="streaming-turn-result__label">{result.label}</span>
+              {/* A pass is the quiet case: its tick is enough. */}
+              {result.state === "passed" || saysOutcome ? null : <span className="streaming-turn-result__word">{presentation.word}</span>}
             </div>
           );
         })}

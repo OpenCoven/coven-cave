@@ -1322,6 +1322,57 @@
   font-size: var(--text-xs);
 }
 
+/* What the run reported, as a plain list: an icon, a name, and a word when
+   the name doesn't already say how it went (#7312). */
+.streaming-turn-results {
+  display: grid;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+}
+
+.streaming-turn-results__label {
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+}
+
+.streaming-turn-results__list {
+  display: grid;
+  gap: var(--space-1);
+}
+
+.streaming-turn-result {
+  display: grid;
+  grid-template-columns: auto minmax(0, auto) 1fr;
+  align-items: baseline;
+  gap: var(--space-2);
+  color: var(--text-secondary);
+}
+
+.streaming-turn-result > svg {
+  align-self: center;
+  color: var(--text-muted);
+}
+
+.streaming-turn-result__label {
+  overflow-wrap: anywhere;
+}
+
+.streaming-turn-result__word {
+  font-size: var(--text-xs);
+}
+
+.streaming-turn-result--passed > svg {
+  color: var(--color-success);
+}
+
+.streaming-turn-result--attention > :is(svg, .streaming-turn-result__word) {
+  color: var(--color-warning);
+}
+
+.streaming-turn-result--failed > :is(svg, .streaming-turn-result__word) {
+  color: var(--color-danger);
+}
+
 .streaming-turn-prose:empty {
   display: none;
 }
