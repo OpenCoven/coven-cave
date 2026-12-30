@@ -249,11 +249,10 @@ test.describe("chat boot landing", () => {
     const dash = page.getByTestId("chat-main").getByTestId("chat-new-dashboard");
     await expect(dash).toBeVisible({ timeout: 45_000 });
 
-    // Chat.dc.html 2b: the launcher is a tabbed deck — one source switcher over
-    // a single active band — and the live board's inbox card surfaces as a tile
-    // in the Tasks source…
-    const tasksSource = dash.locator('.cave-sf__source[data-kind="tasks"]');
-    await expect(tasksSource).toBeVisible();
+    // The live board's inbox card surfaces as a tile in the Tasks list. Tasks is
+    // the only list with something in it, so it is a heading, not a switch (#7312)…
+    await expect(dash.locator(".cave-sf__only-source")).toHaveText("Tasks 1");
+    await expect(dash.locator(".cave-sf__source")).toHaveCount(0);
     const tasksDeck = dash.locator('.cave-sf__deck[data-kind="tasks"]');
     await expect(tasksDeck).toBeVisible();
     const workTile = tasksDeck.locator(".cave-sf__tile", { hasText: "Fix login flow" });
@@ -261,9 +260,7 @@ test.describe("chat boot landing", () => {
     // …badged with its column, since a medium priority is too quiet to spend
     // the tile's one badge on (taskTileBadge).
     await expect(workTile.locator(".cave-sf__tile-badge")).toHaveText("inbox");
-    // The source switcher states how much of the source there is, so the hero
-    // no longer repeats a count that is already there.
-    await expect(tasksSource.locator(".cave-sf__source-count")).toHaveText("1");
+    // The list's heading states its count, so the hero doesn't repeat it.
     await expect(dash.locator(".home-dash__headline")).toContainText("Chat with ");
 
     // The context rail is retired: no quick-start rows, no rail project
