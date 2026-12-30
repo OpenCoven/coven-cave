@@ -1,11 +1,12 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const reader = readFileSync(new URL("./chat-markdown-reader.tsx", import.meta.url), "utf8");
 const fileReader = readFileSync(new URL("./chat-file-reader.tsx", import.meta.url), "utf8");
 const wiring = readFileSync(new URL("./message-dom-wiring.ts", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = readChatViewSource();
 
 // ── The shared reader shell ─────────────────────────────────────────────────
 assert.match(reader, /createPortal\(reader, document\.body\)/);
