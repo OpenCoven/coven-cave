@@ -82,6 +82,19 @@ test("tabs come back where they were after Cave restarts", async ({ page }) => {
   await expect.poll(() => urls(native.calls("browser_navigate"))).toEqual(["https://two.test/"]);
 });
 
+test("a link opened here for one visit does not replace the saved tab", async ({ page }) => {
+  const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
+  await expect(tab("Title of /start")).toBeVisible();
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem("cave.browser.pinnedTabs.v1") ?? "[]").map((entry: { url: string }) => entry.url));
+  await page.evaluate(() => window.dispatchEvent(new CustomEvent("cave:open-url-in-browser", { detail: { url: "https://visit.test/once" } })));
+  await expect(tab("Title of /once")).toBeVisible();
+  expect(await saved()).toEqual(["https://one.test/start"]);
+  // Carrying on from there makes it this tab's own page.
+  await native.pageMoved(`${TAB}one`, "https://visit.test/next");
+  await expect(address).toHaveValue("https://visit.test/next");
+  await expect.poll(saved).toEqual(["https://visit.test/next"]);
+});
+
 test("Enter on the same address loads the page again", async ({ page }) => {
   const { native, address, tab } = await openBrowser(page, [{ id: "one", url: "https://one.test/start" }]);
   await expect(tab("Title of /start")).toBeVisible();
