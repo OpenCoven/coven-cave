@@ -633,6 +633,14 @@ export function partitionStreamingMarkdown(
   };
 }
 
+/** Steps of one list are indented alike and share "1." or "1)". */
+function continuesNumberedList(previous: StreamingListBlock, next: StreamingListBlock): boolean {
+  const marker = (list: StreamingListBlock) => /^( *)\d+([.)])/.exec(list.source);
+  const first = marker(previous);
+  const second = marker(next);
+  return !!first && !!second && first[1] === second[1] && first[2] === second[2];
+}
+
 /** A finished reply joins numbered lists that only blank lines separate, so
  *  steps spaced apart still count 1, 2, 3. Join them the same way while the
  *  reply is written. The joined list keeps its first part's id. */
@@ -642,7 +650,7 @@ export function joinNumberedLists(blocks: StreamingContentBlock[]): StreamingCon
   for (const block of blocks) {
     const previous = joined.at(-1);
     if (previous?.kind === "list" && previous.ordered) {
-      if (block.kind === "list" && block.ordered) {
+      if (block.kind === "list" && block.ordered && continuesNumberedList(previous, block)) {
         joined[joined.length - 1] = {
           ...previous,
           committedItems: [...previous.committedItems, ...block.committedItems],

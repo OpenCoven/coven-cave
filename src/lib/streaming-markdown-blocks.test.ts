@@ -886,3 +886,10 @@ test("text, code or bullets between numbered steps keep the lists apart", () => 
     assert.equal(joined.map((block) => block.source).join(""), source);
   }
 });
+
+test("nested steps, and a list that counts another way, keep their own numbers", () => {
+  for (const source of ["1. a\n\n   1. x\n\n2. b\n\n", "1. a\n\n1) x\n\n"]) {
+    const { committedBlocks } = partitionStreamingMarkdown(source, { turnId: "t", settled: false });
+    assert.deepEqual(joinNumberedLists(committedBlocks), committedBlocks, source);
+  }
+});
