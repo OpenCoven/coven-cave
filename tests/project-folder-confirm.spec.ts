@@ -126,7 +126,7 @@ test("Confirm folder confirms the refused project in place and retries the messa
 });
 
 test("A declined confirmation shows the server's words and never retries", async ({ page }) => {
-  const declined = "Authenticate on this Mac to confirm the folder. Use Touch ID, then retry.";
+  const declined = "Use Touch ID to confirm the folder, then retry.";
   const { sends, confirms } = await setup(page, {
     confirm: { status: 403, json: { ok: false, code: "project_folder_authentication_required", error: declined } },
   });
@@ -257,7 +257,7 @@ test("Board: Confirm folder confirms the task's project and starts its chat once
 });
 
 test("Board: a declined confirmation never restarts the task chat", async ({ page }) => {
-  const declined = "Authenticate on this Mac to confirm the folder. Use Touch ID, then retry.";
+  const declined = "Use Touch ID to confirm the folder, then retry.";
   const { starts, confirms, banner } = await setupBoard(page, {
     status: 403, json: { ok: false, code: "project_folder_authentication_required", error: declined },
   });

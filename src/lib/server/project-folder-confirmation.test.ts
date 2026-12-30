@@ -16,6 +16,33 @@ await test("native confirmation requires fresh Touch ID without device-owner fal
   assert.match(native, /localizedFallbackTitle\s*=\s*""/);
   assert.doesNotMatch(native, /LAPolicy\.deviceOwnerAuthentication\b/);
 });
+await test("each device uses its own signed prompt, and Linux has none yet", async () => {
+  const { folderAuthenticationCommand } = await import("./native-folder-authentication.ts");
+  const app = "C:\\Program Files\\Coven Cave\\app.exe";
+  const env = { COVEN_CAVE_OUTSIDE_JOB_LAUNCHER: app, SystemRoot: "C:\\Windows", COVEN_CAVE_AUTH_TOKEN: "made-up", PATH: "C:\\elsewhere" };
+  assert.deepEqual(folderAuthenticationCommand("Confirm it", { platform: "win32", env }), {
+    file: app, args: ["--coven-confirm-project-folder", "Confirm it"], env: { SystemRoot: "C:\\Windows" },
+  });
+  // The development server has no desktop app, and a bare name could be anything on PATH.
+  for (const named of [undefined, "", "app.exe"]) {
+    assert.equal(folderAuthenticationCommand("Confirm it", { platform: "win32", env: { COVEN_CAVE_OUTSIDE_JOB_LAUNCHER: named } }), null);
+  }
+  assert.equal(folderAuthenticationCommand("Confirm it", { platform: "linux", env }), null);
+  // The Mac helper is found beside the server, never through a setting.
+  assert.equal(folderAuthenticationCommand("Confirm it", { platform: "darwin", env }).file, path.join(process.cwd(), "native", "confirm-project-folder"));
+});
+await test("the Windows app is asked with the option it listens for", () => {
+  const native = fs.readFileSync(new URL("../../../src-tauri/src/windows_folder_confirmation.rs", import.meta.url), "utf8");
+  assert.match(native, /const HELPER_FLAG: &str = "--coven-confirm-project-folder";/);
+  assert.match(native, /RequestVerificationForWindowAsync/);
+});
+await test("people are told about the check their own computer has", async () => {
+  const { folderConfirmationMethod, folderConfirmationMissing } = await import("../project-root-guidance.ts");
+  assert.deepEqual(["darwin", "win32", "linux"].map((platform) => folderConfirmationMethod(platform)), ["Touch ID", "Windows Hello", null]);
+  assert.match(folderConfirmationMissing("win32"), /^Windows Hello isn’t set up/);
+  assert.match(folderConfirmationMissing("darwin"), /^Touch ID isn’t available/);
+  assert.doesNotMatch(folderConfirmationMissing("linux"), /Touch ID|Windows Hello/);
+});
 await test("the native helper's exit status maps to approved, declined or unavailable", async () => {
   const { authenticateProjectFolder } = await import("./native-folder-authentication.ts");
   const cwd = process.cwd();

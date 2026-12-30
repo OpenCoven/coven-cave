@@ -16,6 +16,8 @@ import { normalizeGitHubRepoUrl } from "@/lib/github-repo-link";
 import { removeAllProjectSources } from "@/lib/server/project-sources-store";
 import { rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
+  folderConfirmationMethod,
+  folderConfirmationMissing,
   PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE,
   PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE_CODE,
   PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE_ERROR,
@@ -138,11 +140,11 @@ export async function PUT(req: Request, { params }: { params: Promise<{ id: stri
     const approved = await authenticateProjectFolder(`Change ${current.name}’s project folder to:\n${realpath}`);
     if (approved === "unavailable") {
       return NextResponse.json({ ok: false, code: PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE,
-        error: "Touch ID isn’t available on this device, so the folder can’t be changed here. Add the new folder as a separate project instead." }, { status: 409 });
+        error: `${folderConfirmationMissing(process.platform)}, so the folder can’t be changed here. Add the new folder as a separate project instead.` }, { status: 409 });
     }
     if (approved !== true) {
       return NextResponse.json({ ok: false, code: "project_folder_authentication_required",
-        error: "Authenticate on this Mac with Touch ID to change the folder, then retry." }, { status: 403 });
+        error: `Use ${folderConfirmationMethod(process.platform)} to change the folder, then retry.` }, { status: 403 });
     }
     confirmedChange = { previousRoot: current.root, realpath };
     patch.root = validatedRoot.root;

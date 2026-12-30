@@ -56,6 +56,11 @@ jobs:
           Invoke-NativeTest 'sidecar_archive::tests' 24
           Invoke-NativeTest 'sidecar_runtime_retention::tests' 5
           Invoke-NativeTest 'windows_update_recovery::tests' 7
+          Invoke-NativeTest 'windows_folder_confirmation::tests' 4
+          # A hosted runner has no Windows Hello, so no prompt appears and nothing is approved (#6524).
+          & $env:COVEN_STARTUP_DIALOG_TEST_EXE --coven-confirm-project-folder 'Confirm the test folder' | Out-Null
+          if ($LASTEXITCODE -ne 2) { throw "Folder confirmation without Windows Hello exited $LASTEXITCODE, not 2." }
+          $global:LASTEXITCODE = 0
           Invoke-NativeTest 'window_placement::tests' 14
           Invoke-NativeTest 'windows_tray::tests' 2
           Invoke-NativeTest 'windows_window_state::tests' 5

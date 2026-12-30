@@ -66,12 +66,12 @@ test("a missing folder says what to do, and can be checked again", async () => {
 });
 
 test("an unconfirmed folder is confirmed here, and a refusal is one plain sentence", async () => {
-  const onConfirm = vi.fn(async () => ({ ok: false, code: "project_folder_authentication_required", error: "Authenticate on this Mac to confirm the folder. Use Touch ID, then retry." }));
+  const onConfirm = vi.fn(async () => ({ ok: false, code: "project_folder_authentication_required", error: "Use Touch ID to confirm the folder, then retry." }));
   const root = await render({ project: { ...project, rootRealpath: undefined }, onConfirm });
   expect(textContent(root)).toContain("Folder not confirmed");
   await press(root, "Confirm folder");
   const alert = textContent(root.findByProps({ role: "alert" }));
-  expect(alert).toBe("Touch ID didn\u2019t go through, so nothing changed.");
+  expect(alert).toBe("The check didn\u2019t go through, so nothing changed.");
   expect(said).toEqual([[alert, "assertive"]]);
 });
 

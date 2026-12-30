@@ -3,6 +3,8 @@ import { confirmProjectRoot, loadProjects } from "../cave-projects.ts";
 import { isAllowedNewProjectRoot, validateCaveProjectRoot } from "./project-paths.ts";
 import { authenticateProjectFolder, type ProjectFolderAuthentication } from "./native-folder-authentication.ts";
 import {
+  folderConfirmationMethod,
+  folderConfirmationMissing,
   PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE,
   PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE_CODE,
   PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE_ERROR,
@@ -42,10 +44,10 @@ export async function confirmProjectFolderWithHuman(
     const expected = { root: project.root, realpath };
     const approved = await deps.authenticate(`Confirm ${project.name}’s project folder:\n${expected.realpath}`);
     if (approved === "unavailable") {
-      return { ok: false as const, status: 409, code: PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE, error: "Touch ID isn’t available on this device, so the folder can’t be confirmed here. Remove the project and add its folder again to start chats in it." };
+      return { ok: false as const, status: 409, code: PROJECT_FOLDER_AUTHENTICATION_UNAVAILABLE_CODE, error: `${folderConfirmationMissing(process.platform)}, so the folder can’t be confirmed here. Remove the project and add its folder again to start chats in it.` };
     }
     if (approved !== true) {
-      return { ok: false as const, status: 403, code: "project_folder_authentication_required", error: "Authenticate on this Mac to confirm the folder. Use Touch ID, then retry." };
+      return { ok: false as const, status: 403, code: "project_folder_authentication_required", error: `Use ${folderConfirmationMethod(process.platform)} to confirm the folder, then retry.` };
     }
     const result = await confirmProjectRoot(id, (root) => {
       const validatedUnderLock = validateCaveProjectRoot(root);

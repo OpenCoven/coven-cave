@@ -99,6 +99,12 @@ zstd = "0.13"
 # new crate and leaves Cargo.lock untouched.
 windows-sys = { version = "0.59", features = ["Win32_Foundation", "Win32_Security", "Win32_Security_Authorization", "Win32_Storage_FileSystem", "Win32_System_Console", "Win32_System_Diagnostics_ToolHelp", "Win32_System_JobObjects", "Win32_System_Registry", "Win32_System_Threading", "Win32_UI_Shell", "Win32_UI_WindowsAndMessaging"] }
 
+# The Windows Hello prompt (windows_folder_confirmation.rs). It is a WinRT API,
+# which windows-sys doesn't cover. Both crates are already in Cargo.lock at
+# these versions through Tauri's webview, so this adds features, not packages.
+windows = { version = "0.61", features = ["Foundation", "Security_Credentials_UI", "Win32_Foundation", "Win32_System_WinRT", "Win32_UI_WindowsAndMessaging"] }
+windows-future = "0.2"
+
 # OS-level glass for the quick-chat tray window: NSVisualEffectView vibrancy
 # behind the transparent webview on macOS (the only platform we apply it on;
 # the crate compiles everywhere and the call sites are cfg(target_os) gated).

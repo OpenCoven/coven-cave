@@ -390,7 +390,7 @@ function ConfirmFolderBanner({ onConfirmRoot }: { onConfirmRoot: () => Promise<C
       <Icon name="ph:warning-circle" width={16} aria-hidden className="cave-projects__banner-icon" />
       <div className="cave-projects__banner-text">
         <strong>Folder not confirmed</strong>
-        <span>Chats can’t start in this project until you confirm its folder with Touch ID.</span>
+        <span>Chats can’t start in this project until you confirm its folder.</span>
         {error ? <span role="alert">{error}</span> : null}
       </div>
       <Button variant="secondary" size="sm" leadingIcon="ph:seal-check" loading={busy} onClick={() => void confirm()}>

@@ -23,7 +23,7 @@ const FOLDER_GONE = "There’s no folder at this path now. Put it back, or remov
 
 /** One plain sentence for a confirmation that didn't happen. */
 export function projectFolderFailure(result: { error: string; code?: string }): string {
-  if (result.code === "project_folder_authentication_required") return "Touch ID didn’t go through, so nothing changed.";
+  if (result.code === "project_folder_authentication_required") return "The check didn’t go through, so nothing changed.";
   if (result.code === "project_root_unavailable" || result.error === "root does not exist") return FOLDER_GONE;
   // No answer, or one without words.
   if (!result.error || /^(request failed|Failed to fetch|Load failed)/.test(result.error)) return "Cave couldn’t confirm the folder. Try again.";

@@ -15,7 +15,8 @@ import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 /**
  * A project's folder: where it is, and whether chats can start there. It looks
  * before it asks (#7130), so a confirm button appears only when a person has
- * something to approve. Confirming still goes through Touch ID (#6215).
+ * something to approve. Confirming still goes through
+ * Touch ID or Windows Hello (#6215, #6524).
  */
 export function ProjectFolderStatus({
   project,
@@ -107,10 +108,10 @@ export function ProjectFolderStatus({
             ) : state === "moved" ? (
               <p>
                 This path now opens <code>{result && "realpath" in result ? result.realpath : ""}</code>. It was confirmed
-                as <code>{pin}</code>. If you moved it on purpose, confirm the new place with Touch ID.
+                as <code>{pin}</code>. If you moved it on purpose, confirm the new place.
               </p>
             ) : (
-              <p>Chats can’t start in this project until you confirm its folder with Touch ID.</p>
+              <p>Chats can’t start in this project until you confirm its folder.</p>
             )}
           </div>
         )}

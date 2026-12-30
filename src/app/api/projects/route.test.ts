@@ -166,8 +166,8 @@ assert.match(
 );
 assert.match(
   itemRoute,
-  /Authenticate on this Mac with Touch ID to change the folder/,
-  "root-edit API copy should describe the Touch ID authentication ceremony",
+  /Use \$\{folderConfirmationMethod\(process\.platform\)\} to change the folder, then retry/,
+  "root-edit API copy should name this device’s own check",
 );
 assert.match(itemRoute, /not found/, "project item route should return not-found errors");
 assert.match(itemRoute, /rejectNonLocalRequest/, "project item route must enforce loopback before mutating project roots");

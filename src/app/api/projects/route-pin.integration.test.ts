@@ -246,7 +246,7 @@ try {
         assert.equal(response.status, 409, JSON.stringify(body));
         const payload = await response.json();
         assert.equal(payload.code, "project_folder_authentication_unavailable");
-        assert.match(payload.error, /Touch ID isn’t available on this device/);
+        assert.match(payload.error, /^(Touch ID isn’t available on this device|Windows Hello isn’t set up on this computer|Cave can’t check that it’s you on this computer), so the folder can’t/);
         assert.doesNotMatch(payload.error, /then retry/);
       }
       assert.equal((await stored(created.id)).root, folder);

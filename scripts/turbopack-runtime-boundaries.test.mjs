@@ -49,6 +49,11 @@ const expectedBoundaries = new Map([
     ["path.join(/* turbopackIgnore: true */ adaptersDir, scaffold.filename)", 1],
     ["readFile(/* turbopackIgnore: true */ manifestPath, \"utf8\")", 1],
   ]],
+  // The Mac helper and the desktop app's own program are chosen at run time (#6524).
+  ["../src/lib/server/native-folder-authentication.ts", [
+    ['existsSync(/* turbopackIgnore: true */ command.file)', 1],
+    ['execFile(/* turbopackIgnore: true */ command.file, command.args', 1],
+  ]],
   // A refused action's folder, relative to the turn's: unmarked, "." traced
   // all of src/lib/server and failed the #6082 leak guard (#7104).
   ["../src/lib/server/classify-refusal.ts", [

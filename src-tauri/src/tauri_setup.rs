@@ -211,6 +211,10 @@ pub fn run() {
         std::process::exit(code);
     }
     #[cfg(all(desktop, target_os = "windows"))]
+    if let Some(code) = windows_folder_confirmation::run_folder_confirmation_if_requested() {
+        std::process::exit(code);
+    }
+    #[cfg(all(desktop, target_os = "windows"))]
     if let Some(code) = windows_update_recovery::run_update_install_watcher_if_requested() {
         std::process::exit(code);
     }
