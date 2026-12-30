@@ -20,7 +20,7 @@ const MODULES = {
 };
 const moduleOf = (node) => (node && ts.isStringLiteralLike(node) ? MODULES[node.text.replace(/^node:/, "")] : undefined);
 
-/** The module a `require("net")`, `await import("net")` or `getBuiltinModule("net")` loads. */
+/** The module a `require("net")`, `createRequire(from)("net")`, `await import("net")` or `getBuiltinModule("net")` loads. */
 function loadedModule(node) {
   let inner = node;
   while (inner && (ts.isAwaitExpression(inner) || ts.isParenthesizedExpression(inner) || ts.isAsExpression(inner))) inner = inner.expression;
@@ -28,8 +28,17 @@ function loadedModule(node) {
   const callee = inner.expression;
   const loads = callee.kind === ts.SyntaxKind.ImportKeyword
     || (ts.isIdentifier(callee) && /require$/i.test(callee.text))
+    || (ts.isCallExpression(callee) && /(^|\.)createRequire$/.test(callee.expression.getText()))
     || (ts.isPropertyAccessExpression(callee) && callee.name.text === "getBuiltinModule");
   return loads ? moduleOf(inner.arguments[0]) : undefined;
+}
+
+/** Whether a loaded module is returned or passed on, where its later uses can't be followed. */
+function isHandedOn(node) {
+  let { parent } = node;
+  while (ts.isAwaitExpression(parent) || ts.isParenthesizedExpression(parent) || ts.isAsExpression(parent)) parent = parent.parent;
+  if (ts.isPropertyAccessExpression(parent)) return parent.name.text === "then";
+  return !ts.isVariableDeclaration(parent);
 }
 
 /**
@@ -92,6 +101,11 @@ export function processUses(file, text) {
       const functions = ts.isIdentifier(node.expression) ? modules.get(node.expression.text) : loadedModule(node.expression);
       if (functions?.[node.name.text]) return add(node, functions[node.name.text], node.name.text);
       return visit(node.expression);
+    }
+    if (ts.isCallExpression(node)) {
+      const functions = loadedModule(node);
+      // Counted once, under the module's own name.
+      if (functions && isHandedOn(node)) add(node, Object.values(functions)[0], node.arguments[0].text.replace(/^node:/, ""));
     }
     if (ts.isIdentifier(node) && starters.has(node.text) && !names.has(node)) {
       const { parent } = node;

@@ -34,6 +34,14 @@ test("the scan counts every way to reach a starter", () => {
   assert.deepEqual(uses(`import { WebSocketServer } from "ws"; new WebSocketServer({ noServer: true });`), ["socket:WebSocketServer"]);
 });
 
+test("the scan counts a module that is handed on instead of used", () => {
+  assert.deepEqual(uses(`function load() { return createRequire(root)("node-pty"); } load().spawn("sh");`), ["program:node-pty"]);
+  assert.deepEqual(uses(`const cp = createRequire(import.meta.url)("node:child_process"); cp.spawn("a");`), ["program:spawn"]);
+  assert.deepEqual(uses(`import("node:child_process").then(({ exec }) => exec("a"));`), ["program:child_process"]);
+  assert.deepEqual(uses(`const [cp] = await Promise.all([import("node:child_process")]);`), ["program:child_process"]);
+  assert.deepEqual(uses(`const net = require("net"); require("net").isIP("x"); createRequire(root)("typescript");`), []);
+});
+
 test("the scan ignores types, names and constants", () => {
   assert.deepEqual(uses(`import type { ChildProcess } from "node:child_process"; let child: ChildProcess;`), []);
   assert.deepEqual(uses(`import { type Server, isIP } from "node:net"; isIP("x"); let server: Server;`), []);
