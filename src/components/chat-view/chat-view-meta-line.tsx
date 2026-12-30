@@ -340,7 +340,8 @@ export function MetaLine({
       </div>
     );
   }
-  // A running reply announces itself, so the header stays quiet until it ends.
+  // The transcript is aria-busy while a reply is written, so a screen reader may
+  // skip the reply's own status. This one sits outside it and says it started.
   return (
     <div className={`cave-chat-meta-line cave-chat-meta-line--${state}${settleFlare ? " cave-chat-meta-line--reward" : ""}`} data-lifecycle={state}>
       <span className="cave-chat-header-avatar" aria-hidden="true">
@@ -356,7 +357,7 @@ export function MetaLine({
         />
       ) : null}
       <div className="cave-chat-meta-line__details">
-        <span className="cave-chat-meta-line__meta focus-ring-inset" title={metaModel ?? undefined} role="status" aria-live={state === "streaming" ? "off" : "polite"} tabIndex={0}>
+        <span className="cave-chat-meta-line__meta focus-ring-inset" title={metaModel ?? undefined} role="status" aria-live="polite" tabIndex={0}>
       {!historyDenied && state === "offline" ? (
         <>
           {!session && <span className="cave-chat-meta-line__identity">{familiar.display_name}</span>}

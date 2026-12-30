@@ -629,8 +629,8 @@ assert.match(
 assert.doesNotMatch(source, /ThinkingIndicator|ui-thinking/, "A waiting reply has no second status line");
 assert.match(
   source,
-  /aria-live=\{state === "streaming" \? "off" : "polite"\}/,
-  "The header leaves a running reply's announcements to the reply",
+  /role="status" aria-live="polite" tabIndex=\{0\}/,
+  "The header says a reply started: the transcript is aria-busy, so its own status can go unread",
 );
 
 // (b) The synthetic "Receiving response" progress row settles at the first

@@ -10,7 +10,12 @@ test("a running reply has one Stop button, and one short hint in the message box
   const reply = main.locator(".cave-linear-turn--assistant").last();
   await expect(reply.getByRole("status")).toHaveText(["Nova · Thinking"]);
   await expect(reply.getByText(/^\d+(\.\d+)?(ms|s)$/)).toHaveCount(1);
-  await expect(main.locator(".cave-chat-meta-line__meta")).toHaveAttribute("aria-live", "off");
+  // The transcript is busy while a reply is written, so screen readers may skip
+  // it. One status outside it says the reply started.
+  await expect(reply.locator("xpath=ancestor::*[@aria-busy='true']")).toHaveCount(1);
+  const header = main.locator(".cave-chat-meta-line__meta[role=status][aria-live=polite]");
+  await expect(header).toHaveCount(1);
+  await expect(header.locator("xpath=ancestor::*[@aria-busy='true']")).toHaveCount(0);
   await writeReply(page, { kind: "assistant_chunk", text: "Reading the import." });
   await expect(main.getByText("Reading the import.")).toBeVisible();
 
