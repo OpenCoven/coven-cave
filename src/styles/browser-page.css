@@ -61,7 +61,7 @@
   .browser-chrome button, .browser-notice button, .browser-starters button { min-height: var(--touch-target); min-width: var(--touch-target); }
   .browser-tray .browser-site > button:first-child, .browser-tray :is(.browser-go, .browser-new-tab) { min-height: var(--touch-target); }
   /* A small chip inside a full-size target. */
-  .browser-address-form .browser-tab-count { border: 0; border-block: 10px solid transparent; background-clip: padding-box; background-color: var(--bg-hover); }
+  .browser-address-form .browser-tab-count { border: 0; border-block: 10px solid transparent; border-radius: var(--radius-control) / calc(var(--radius-control) + 10px); background-clip: padding-box; background-color: var(--bg-hover); }
   .browser-address-form { min-height: var(--touch-target); padding-inline-start: var(--space-2); }
   .browser-address-input { min-height: var(--touch-target); font-size: var(--text-base); }
 }
