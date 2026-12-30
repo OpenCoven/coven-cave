@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { Modal } from "@/components/ui/modal";
 import { SearchInput } from "@/components/ui/search-input";
-import { signInToMcpServer, useConnectedServers } from "@/lib/connected-servers";
+import { serverIsConnected, signInToMcpServer, useConnectedServers } from "@/lib/connected-servers";
 import { resolveMarketplaceLogo } from "@/lib/marketplace-logo";
 import type { McpServerInfo } from "@/app/api/mcp/route";
 import "@/styles/composer-connector-dialog.css";
@@ -36,7 +36,8 @@ export function ComposerConnectorDialog({ harnessId, runtimeLabel, onClose, onUs
   const [query, setQuery] = useState("");
   const [limit, setLimit] = useState(PAGE);
   const [choice, setChoice] = useState<ConnectorChoice | null>(null);
-  const [signIn, setSignIn] = useState<{ name: string; error?: string } | null>(null);
+  /** Several can wait at once: each opens its own browser window. */
+  const [signIns, setSignIns] = useState<Record<string, "working" | { error: string } | undefined>>({});
   const searchRef = useRef<HTMLInputElement>(null);
   const { announce } = useAnnouncer();
 
@@ -54,15 +55,21 @@ export function ComposerConnectorDialog({ harnessId, runtimeLabel, onClose, onUs
   const matches = useCallback((id: string) => !asked || id.toLowerCase().includes(asked) || titleOf(id).toLowerCase().includes(asked), [asked]);
   const mine = useMemo(() => (connected.data?.servers ?? []).filter((server) => matches(server.name)), [connected.data, matches]);
   const rest = useMemo(() => {
-    const have = new Set((connected.data?.servers ?? []).map((server) => server.name));
-    return Array.isArray(directory) ? directory.filter((server) => server.spec && !have.has(server.id) && matches(server.id)) : [];
+    const have = connected.data?.servers ?? [];
+    return Array.isArray(directory) ? directory.filter((server) => server.spec && !serverIsConnected(have, server) && matches(server.id)) : [];
   }, [connected.data, directory, matches]);
 
   const startSignIn = async (name: string) => {
-    setSignIn({ name });
+    setSignIns((all) => ({ ...all, [name]: "working" }));
     const answer = await signInToMcpServer(harnessId, name);
-    setSignIn(answer.ok ? null : { name, error: answer.error });
+    setSignIns((all) => ({ ...all, [name]: answer.ok ? undefined : { error: answer.error ?? "Sign-in didn’t finish. Try again." } }));
     if (answer.ok) { announce(`Signed in to ${titleOf(name)}.`); void connected.refresh(); }
+  };
+
+  // Closing gives focus back to the menu button, so the message box takes it after.
+  const use = (title: string) => {
+    onClose();
+    window.setTimeout(() => onUse(title), 0);
   };
 
   if (choice) {
@@ -101,7 +108,8 @@ export function ComposerConnectorDialog({ harnessId, runtimeLabel, onClose, onUs
               const title = titleOf(server.name);
               const needs = server.enabled && server.signIn === "needed";
               const canSignIn = Boolean(connected.data?.canChange) && connected.data?.runtimeName !== "Copilot";
-              const problem = signIn?.name === server.name ? signIn.error : undefined;
+              const signIn = signIns[server.name];
+              const problem = typeof signIn === "object" ? signIn.error : undefined;
               return (
                 <li key={server.name} className="composer-connectors__row">
                   <MarketplaceLogo id={server.name} displayName={title} />
@@ -112,9 +120,9 @@ export function ComposerConnectorDialog({ harnessId, runtimeLabel, onClose, onUs
                     {problem ? <span role="alert" className="composer-connectors__problem">{problem}</span> : null}
                   </div>
                   {!server.enabled ? null : needs && canSignIn ? (
-                    <Button variant="secondary" size="sm" aria-label={`Sign in to ${title}`} loading={signIn?.name === server.name && !problem} onClick={() => void startSignIn(server.name)}>Sign in</Button>
+                    <Button variant="secondary" size="sm" aria-label={`Sign in to ${title}`} loading={signIn === "working"} onClick={() => void startSignIn(server.name)}>Sign in</Button>
                   ) : (
-                    <Button variant="secondary" size="sm" aria-label={`Use ${title}`} onClick={() => { onClose(); onUse(title); }}>Use</Button>
+                    <Button variant="secondary" size="sm" aria-label={`Use ${title}`} onClick={() => use(title)}>Use</Button>
                   )}
                 </li>
               );

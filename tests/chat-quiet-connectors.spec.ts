@@ -49,6 +49,30 @@ test("connect one and use it without leaving the chat (#7312)", async ({ page })
   await expect(dialog).toHaveCount(0);
   await expect(box).toHaveValue("Use Linear to list open issues");
   await expect(page).toHaveURL(/quiet-chat/);
+  await expect(box).toBeFocused();
+});
+
+test("one already connected under another name isn't offered again, and sign-ins don't mix (#7312)", async ({ page }) => {
+  await runtime(page, [
+    { name: "work-tracker", transport: "http", target: "https://mcp.linear.app/mcp", enabled: true },
+    { name: "github", transport: "http", target: "https://example.com/a", enabled: true, signIn: "needed" },
+    { name: "notion", transport: "http", target: "https://example.com/b", enabled: true, signIn: "needed" },
+  ]);
+  // GitHub refuses at once; Notion is still waiting for its browser window.
+  await page.route("**/api/mcp/servers/sign-in", async (route) => {
+    if (JSON.stringify(route.request().postDataJSON()).includes("notion")) return;
+    await route.fulfill({ status: 502, json: { ok: false, code: "failed", error: "GitHub said no." } });
+  });
+  await openQuietChat(page);
+  const dialog = await find(page);
+  await expect(dialog.getByText("Everything here is connected.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: "Connect Linear" })).toHaveCount(0);
+  const notion = dialog.getByRole("button", { name: "Sign in to Notion" });
+  await notion.click();
+  await expect(notion).toBeDisabled();
+  await dialog.getByRole("button", { name: "Sign in to GitHub" }).click();
+  await expect(dialog.getByText("GitHub said no.")).toBeVisible();
+  await expect(notion, "Notion is still signing in").toBeDisabled();
 });
 
 test("a list that can't load says so and offers another try (#7312)", async ({ page }) => {
