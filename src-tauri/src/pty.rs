@@ -174,6 +174,14 @@ pub fn trust_main_origin(url: &Url) {
     }
 }
 
+/// The port Cave's own interface is served from, once it is known.
+pub(super) fn trusted_main_port() -> Option<u16> {
+    TRUSTED_MAIN_ORIGINS
+        .lock()
+        .iter()
+        .find_map(|origin| origin.rsplit(':').next()?.parse().ok())
+}
+
 pub(super) fn ensure_trusted_main_caller(
     webview: &Webview,
     capability: &str,
