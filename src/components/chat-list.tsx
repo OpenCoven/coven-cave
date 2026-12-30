@@ -730,6 +730,7 @@ export function ChatList({ familiar, familiars = [], sessions, browseScope, chat
       icon="ph:sliders-horizontal"
       size="sm"
       minWidth={216}
+      className="chat-view-options-trigger"
       popoverClassName="chat-view-options"
     >
       {/* A phone has no room to keep these beside the chats, so the

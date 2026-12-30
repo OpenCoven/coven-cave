@@ -14,11 +14,14 @@ test("an empty chats page rests on its title and one action (#7312)", async ({ p
   await expect(list.getByText(/session/i)).toHaveCount(0);
   // Archived chats stay reachable with nothing else on the page.
   const archived = list.getByRole("button", { name: "Archived chats" });
+  const options = list.getByRole("button", { name: "Chat view options" });
   if (await page.evaluate(() => matchMedia("(hover: none) and (pointer: coarse)").matches)) {
     expect((await archived.boundingBox())!.height).toBeGreaterThanOrEqual(43.5);
+    const box = (await options.boundingBox())!;
+    expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(43.5);
   }
   // Flow runs has no other way in, and automations run without any chats.
-  await list.getByRole("button", { name: "Chat view options" }).click();
+  await options.click();
   await page.getByRole("menuitem", { name: "Flow runs" }).click();
   const runs = page.getByRole("dialog");
   await expect(runs).toBeVisible();
