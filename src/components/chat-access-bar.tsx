@@ -36,7 +36,7 @@ function confirmKeys(busy: boolean, onCancel: () => void) {
 }
 
 /** Icon, title, text and actions: the bar and both questions share it (#6715). */
-function AccessRow({ icon, title, children, actions }: { icon: IconName; title: string; children: ReactNode; actions: ReactNode }) {
+export function AccessRow({ icon, title, children, actions }: { icon: IconName; title: string; children: ReactNode; actions: ReactNode }) {
   return (
     <>
       <span className="chat-access-symbol" aria-hidden>

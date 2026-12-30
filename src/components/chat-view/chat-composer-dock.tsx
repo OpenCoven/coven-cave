@@ -37,6 +37,7 @@ import type { usePromptEnhance } from "@/lib/use-prompt-enhance";
 import type { useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import type { useDictation } from "@/lib/voice/use-dictation";
 import { ChatAccessBar } from "@/components/chat-access-bar";
+import { UnrestrictedBanner } from "@/components/chat-unrestricted";
 import { ChatModelReplacedNotice } from "@/components/chat-model-replaced-notice";
 import { ChatSendLater } from "@/components/chat-send-later";
 import { ChatSpeedResetNotice } from "@/components/chat-speed-reset-notice";
@@ -134,6 +135,9 @@ export interface ChatComposerDockProps {
   thinkingEffort: ComposerThinkingEffort;
   responseSpeed: ComposerResponseSpeed;
   effectivePermissionMode: CommandPermissionMode;
+  /** Confirmed for this chat only (#7178). */
+  unrestrictedActive: boolean;
+  onEndUnrestricted: () => void;
   accessProject: CaveProject | null;
   grantableProject: CaveProject | null;
   buildReach: string | null;
@@ -301,6 +305,8 @@ export function ChatComposerDock({
   thinkingEffort,
   responseSpeed,
   effectivePermissionMode,
+  unrestrictedActive,
+  onEndUnrestricted,
   accessProject,
   grantableProject,
   buildReach,
@@ -542,6 +548,7 @@ export function ChatComposerDock({
         saveAsTemplateDisabled: !input.trim(),
         indicator:
           composerHostValue !== LOCAL_HOST_ID ||
+          unrestrictedActive ||
           effectivePermissionMode !== DEFAULT_PERMISSION_MODE ||
           thinkingEffort !== COMMAND_CONTROL_DEFAULTS.thinkingEffort ||
           responseSpeed !== COMMAND_CONTROL_DEFAULTS.responseSpeed,
@@ -581,7 +588,9 @@ export function ChatComposerDock({
         </div>
       ) : historyDenied ? null : (
         <>
-          {!offlineReadOnly ? (
+          {unrestrictedActive ? (
+            <UnrestrictedBanner familiarName={familiar.display_name} busy={busy} onEnd={onEndUnrestricted} />
+          ) : !offlineReadOnly ? (
             <ChatAccessBar
               mode={effectivePermissionMode}
               familiarName={familiar.display_name}
@@ -834,7 +843,7 @@ export function ChatComposerDock({
 
             <div
               className="cave-composer-panel"
-              data-access-mode={planSelected ? "read" : effectivePermissionMode}
+              data-access-mode={planSelected ? "read" : unrestrictedActive ? "unrestricted" : effectivePermissionMode}
               onBlur={(event) => {
                 const dock = event.currentTarget.closest(".cave-composer-dock") ?? event.currentTarget;
                 const next = event.relatedTarget as Node | null;

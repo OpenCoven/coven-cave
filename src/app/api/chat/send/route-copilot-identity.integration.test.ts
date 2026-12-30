@@ -30,7 +30,7 @@ try {
   await mkdir(workspace, { recursive: true });
   await mkdir(path.dirname(entry), { recursive: true });
   const program = [
-    `#!${process.execPath}`,
+    "#!/usr/bin/env node",
     "const fs = require('node:fs');",
     "const args = process.argv.slice(2);",
     "if (args.includes('--version')) { console.log('1.0.82'); process.exit(0); }",
@@ -139,6 +139,14 @@ try {
   assert.equal(launches.length, cases.length, "exactly one deterministic child per request");
   assert.ok(launches.every((args: string[]) => args[args.indexOf("--model") + 1] === "requested-only"),
     "reported changes never rewrite requested launch intent");
+  const confirmed = await POST(new Request("http://localhost/api/chat/send", {
+    method: "POST", headers: { "content-type": "application/json", host: "localhost", "x-cave-unrestricted": "copilot" },
+    body: JSON.stringify({ familiarId: "opal", prompt: "fixture", projectRoot: workspace, permissionMode: "unrestricted" }),
+  }));
+  const result = await confirmed.text();
+  assert.equal(confirmed.status, 200, result);
+  const lastLaunch = JSON.parse((await readFile(launchesPath, "utf8")).trim().split("\n").at(-1)!);
+  assert.ok(lastLaunch.includes("--allow-all"), result);
   console.log("route-copilot-identity.integration.test.ts: ok");
 } finally {
   adapter.executable = previousExecutable;

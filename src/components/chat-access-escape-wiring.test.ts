@@ -81,7 +81,7 @@ assert.match(
   /return subscribeChatAccess\(sessionId, \(\) => \{\s*setPermissionMode\(readChatAccess\(window\.localStorage, sessionId\)\);[\s\S]*?if \(!sessionId\) \{\s*setDraftAccessOverride\(null\);\s*pendingDraftAccessRef\.current = null;/,
   "a new shared default from the guide ends an unsent chat's in-place override",
 );
-assert.match(source, /data-access-mode=\{planSelected \? "read" : effectivePermissionMode\}/);
+assert.match(source, /data-access-mode=\{planSelected \? "read" : unrestrictedActive \? "unrestricted" : effectivePermissionMode\}/);
 assert.match(source, /function buildThisPlan\(\) \{[\s\S]*?setChatAccess\("full"\);[\s\S]*?sendRaw\(BUILD_PLAN_PROMPT,[\s\S]*?permissionMode: "full"/);
 
 // The bar never offers Build that the runtime reported unavailable.

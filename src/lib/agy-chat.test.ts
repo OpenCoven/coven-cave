@@ -281,3 +281,11 @@ for (const kind of ["signed_out", "model_rejected", "conversation_not_found", "i
 assert.match(agyFailureMessage("timeout"), /ran out of time/);
 
 console.log("agy-chat tests passed");
+
+const unrestrictedArgs = buildAgyChatArgs({
+  prompt: "hello", permissionMode: "unrestricted", writeGrantDirs: [],
+  resumeConversationId: null, model: null, effort: null,
+});
+assert.ok(unrestrictedArgs.includes("--dangerously-skip-permissions"));
+assert.ok(!unrestrictedArgs.includes("accept-edits"));
+assert.match(agyAccessNote("unrestricted"), /shell enabled/);

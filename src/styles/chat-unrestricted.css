@@ -1,0 +1,14 @@
+/* Unrestricted access for one chat (#7178): the access row, in the danger
+   colours, above the message box until it's turned off. */
+.chat-access-question.chat-unrestricted {
+  margin-block-end: var(--space-2);
+  border-color: var(--danger-border);
+  background: var(--danger-bg);
+}
+.chat-unrestricted .chat-access-symbol {
+  background: transparent;
+  color: var(--danger-text);
+}
+.chat-unrestricted .chat-access-title {
+  color: var(--danger-text);
+}

@@ -183,6 +183,8 @@ import {
 } from "@/lib/file-mention";
 import { Modal } from "@/components/ui/modal";
 import { Button } from "@/components/ui/button";
+import { useUnrestrictedAccess } from "@/components/chat-unrestricted";
+import { harnessHasUnrestricted } from "@/lib/chat-unrestricted";
 import { FloatingNotice } from "@/components/ui/floating-notice";
 import { WaitingDraftNotice } from "@/components/waiting-draft-notice";
 import { LOCAL_HOST_ID, parseConversationRuntime } from "@/lib/chat-hosts";
@@ -2795,6 +2797,21 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const [promptSnippetsOpen, setPromptSnippetsOpen] = useState(false);
   // Save-as-template (cave-jg6k): snapshots the draft for the modal form.
   const [saveTemplateSeed, setSaveTemplateSeed] = useState<string | null>(null);
+  // One confirmed chat on this computer, never a phone, task, plan, group,
+  // automation or remote chat (#7178). The server checks the same limits.
+  const unrestricted = useUnrestrictedAccess({
+    familiarId: familiar.id,
+    familiarName: familiar.display_name,
+    harness: modelHarness,
+    projectRoot: activeProjectRoot ?? null,
+    host: composerHostValue,
+    sessionId: sessionId ?? null,
+    draftKey: scopedDraftKey,
+    allowed: !taskArmed && !planSelected && !autoModeSelected && !flowBackedSession && !flowBuilder &&
+      composerHostValue === LOCAL_HOST_ID && (origin ?? "chat") === "chat" && (session?.origin ?? "chat") === "chat" &&
+      harnessHasUnrestricted(modelHarness),
+    ready: modelState !== null && projectLaunchReady,
+  });
   const composerResponseSections: ComposerOptionSection[] = [
     ...(modelHarness === "claude" || modelHarness === "codex" ? [{
       id: "authentication",
@@ -2815,17 +2832,23 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     {
       id: "access",
       label: "Access",
-      value: effectivePermissionMode,
+      value: unrestricted.active ? "unrestricted" : effectivePermissionMode,
       options: [
         { value: "read", label: "Explore · read only" },
         // The same capability report as the access bar: a Build this runtime
         // refuses is shown, with its reason, but can't be chosen (#6445).
         { value: "full", label: "Build · full access", disabled: buildAccess?.available === false },
+        ...(unrestricted.offered ? [{ value: "unrestricted", label: "Unrestricted (YOLO)", disabled: busy }] : []),
       ],
       ...(buildAccess?.available === false ? { note: `Build isn't available here: ${buildAccess.message}` } : {}),
       onChange: (value: string) => {
+        if (value === "unrestricted") {
+          if (!busy) unrestricted.request();
+          return;
+        }
         if (value !== "read" && value !== "full") return;
         if (value === "full" && buildAccess?.available === false) return;
+        unrestricted.clear();
         // The menu keeps its own meaning; a pick here also ends this chat's
         // in-place override so the two never disagree (#6445).
         chooseChatAccess(sessionId, value);
@@ -3717,6 +3740,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     controlsOverride?: ChatSendControls,
     allowBusy = false,
     submission?: ChatSendSubmissionCallbacks,
+    unrestrictedHarness?: string,
   ) => getSendController().sendRaw(
     text,
     outgoingAttachments,
@@ -3725,6 +3749,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     controlsOverride,
     allowBusy,
     submission,
+    unrestrictedHarness,
   );
 
   useLayoutEffect(() => {
@@ -4177,6 +4202,11 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     }
     if (!firstUse.ensureIntroduction()) return;
     const planning = planSelected && override === undefined;
+    // A queued message goes out later, when nobody may be watching.
+    if (unrestricted.active && (busy || abortRef.current)) {
+      announce("Unrestricted messages can’t be queued. Send this when the reply finishes.", "assertive");
+      return;
+    }
     if (planning && isOmnigentHostOptionId(runtimeHost)) {
       announce("Choose a local or SSH host to send a read-only plan request.", "assertive");
       return;
@@ -4290,7 +4320,8 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       return;
     }
     await sendRaw(outgoingText, outgoingAttachments, outgoingMentions, sendOptions,
-      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined);
+      planning ? { thinkingEffort, responseSpeed, modelControls, permissionMode: "read" } : undefined,
+      false, undefined, unrestricted.active && modelHarness ? modelHarness : undefined);
   };
 
   // Latest-ref for the memoized transcript's per-row actions (cave-likl).
@@ -4468,7 +4499,10 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
     taskArmedRef,
     onSessionsChangedRef,
     emitAttentionClear,
-    adoptDraftAccess,
+    adoptDraftAccess: (newSessionId) => {
+      unrestricted.adopt(newSessionId);
+      adoptDraftAccess(newSessionId);
+    },
     promoteDraft,
     onSessionStarted,
     onOpenOnboarding,
@@ -4962,6 +4996,12 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
       thinkingEffort={thinkingEffort}
       responseSpeed={responseSpeed}
       effectivePermissionMode={effectivePermissionMode}
+      unrestrictedActive={unrestricted.active}
+      onEndUnrestricted={() => {
+        unrestricted.clear();
+        setChatAccess("full");
+        announce("This chat is back in Build.");
+      }}
       accessProject={accessProject}
       grantableProject={grantableProject}
       buildReach={buildReach}

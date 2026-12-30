@@ -58,6 +58,8 @@ const TITLES: Record<string, string> = {
   write_scope_profile_unqualified: "Build isn’t available here",
   cave_private_state_overlap: "Build can’t use that folder",
   transcript_save_failed: "The reply wasn’t saved",
+  unrestricted_unavailable: "Unrestricted isn’t available here",
+  unsupported_permission_mode: "Choose an access level",
   write_permission_denied: "A change was blocked",
   action_refused: "An action was refused",
   ENOENT: "The runtime isn’t installed",

@@ -59,8 +59,8 @@ const writer = await createProject({ name: "Write child", root: write });
 for (const [p, level] of [[project,"write"],[reader,"read"],[writer,"write"]]) {
   await grantProjectToFamiliar({ familiarId: "sage", projectId:p.id, source:"human", access:level });
 }
-const send = async (extra={}) => {
-  const response = await POST(new Request("http://localhost/api/chat/send", {method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({familiarId:"sage",prompt:"Synthetic permission fixture",projectRoot:primary,permissionMode:"full",...extra})}));
+const send = async (extra={}, headers={}) => {
+  const response = await POST(new Request("http://localhost/api/chat/send", {method:"POST",headers:{"content-type":"application/json", ...headers},body:JSON.stringify({familiarId:"sage",prompt:"Synthetic permission fixture",projectRoot:primary,permissionMode:"full",...extra})}));
   const body = await response.text();
   const events = body.split("\n").filter(line=>line.startsWith("data: ")).map(line=>JSON.parse(line.slice(6)));
   return { status:response.status,body,events,done:events.findLast(e=>e.kind==="done") };
@@ -193,6 +193,17 @@ if (noPermission) {
   assert.ok(!launches.at(-1).argv.includes("--continue"),"Build starts a fresh native session after Explore");
   assert.ok(!launches.at(-1).argv.includes("read-only"));
   for (const launch of launches.filter(call=>call.scopeFile)) await assert.rejects(access(launch.scopeFile), "per-turn scope files are retired after the stream");
+  const elevated = await send({ sessionId: buildAgain.done.sessionId, permissionMode: "unrestricted" },
+    { host: "localhost", "x-cave-unrestricted": "claude" });
+  assert.equal(elevated.done?.isError, false, elevated.body);
+  const elevatedLaunch = (await calls()).at(-1);
+  assert.equal(elevatedLaunch.scope, null);
+  assert.ok(!elevatedLaunch.argv.includes("--continue"));
+  assert.equal(elevatedLaunch.argv[elevatedLaunch.argv.indexOf("--permission") + 1], "full");
+  await send({ sessionId: elevated.done.sessionId });
+  const restoredLaunch = (await calls()).at(-1);
+  assert.ok(restoredLaunch.scope);
+  assert.ok(!restoredLaunch.argv.includes("--continue"));
   // A stale native session makes the route retry within the turn, reusing its authority files.
   const staleFirst = await send();
   assert.ok(!staleFirst.events.some(e=>e.kind==="progress"&&e.id==="runtime-mcp-servers-excluded"),"no notice without an excluded server");

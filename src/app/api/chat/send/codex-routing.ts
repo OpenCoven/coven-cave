@@ -187,6 +187,7 @@ export function buildCodexExecArgs(input: {
   capabilities: CodexCapabilities;
   model: string | null;
   readOnly: boolean;
+  unrestricted?: boolean;
   addDirs: readonly string[];
   /** Validated Thinking pick (`model_reasoning_effort` level, #5905); null
    *  leaves the CLI's own default in place. */
@@ -214,8 +215,12 @@ export function buildCodexExecArgs(input: {
     typeof input.serviceTier === "string" && /^[a-z0-9][a-z0-9_-]*$/i.test(input.serviceTier)
       ? input.serviceTier
       : null;
+  if (input.unrestricted && (input.readOnly || !(resumeSessionId ? caps.resumeUnrestricted : caps.unrestricted))) {
+    throw new Error("Codex unrestricted mode unavailable");
+  }
   if (resumeSessionId) {
     const a = ["exec", "resume", resumeSessionId, "--json"];
+    if (input.unrestricted) a.push("--dangerously-bypass-approvals-and-sandbox");
     if (input.model && caps.resumeModel) a.push("--model", input.model);
     if (reasoningEffort && caps.resumeConfig) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
     if (serviceTier && caps.resumeConfig) a.push("-c", `service_tier=${serviceTier}`);
@@ -225,6 +230,7 @@ export function buildCodexExecArgs(input: {
     return a;
   }
   const a = ["exec", "--json"];
+  if (input.unrestricted) a.push("--dangerously-bypass-approvals-and-sandbox");
   if (input.model && caps.model) a.push("--model", input.model);
   if (reasoningEffort && caps.config) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
   if (serviceTier && caps.config) a.push("-c", `service_tier=${serviceTier}`);

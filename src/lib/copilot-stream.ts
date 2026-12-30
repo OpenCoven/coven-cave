@@ -493,7 +493,7 @@ export type CopilotStreamLaunch = {
    * URLs are pre-approved but path verification keeps writes inside the spawn
    * cwd + `addDirs`. Never expose `unattended` to request-supplied modes.
    */
-  permissionMode: "full" | "read" | "unattended";
+  permissionMode: "full" | "read" | "unattended" | "unrestricted";
   /**
    * Granted directories to trust at the harness level (repeatable
    * `--add-dir`). Without these the runtime-scope preamble's grants are
@@ -568,8 +568,11 @@ export function buildCopilotStreamArgs(launch: CopilotStreamLaunch): string[] {
   // A direct `-p` process has no stdin to answer approval prompts. Full chats
   // and unattended one-shots therefore pre-approve tools/URLs (auto-deny
   // otherwise) while path verification keeps the cwd + --add-dir boundary.
-  // Do not use the manifest's blanket `--allow-all`: it disables that boundary.
-  if (launch.permissionMode === "read") {
+  // Only an explicitly confirmed desktop chat may disable path verification.
+  if (launch.permissionMode === "unrestricted") {
+    if (!spec.sandboxFullArgs.includes("--allow-all")) throw new Error("Copilot unrestricted mode unavailable");
+    args.push("--allow-all");
+  } else if (launch.permissionMode === "read") {
     args.push(...spec.sandboxReadOnlyArgs);
   } else if (launch.permissionMode === "full" || launch.permissionMode === "unattended") {
     args.push(...COPILOT_NONINTERACTIVE_APPROVAL_ARGS);

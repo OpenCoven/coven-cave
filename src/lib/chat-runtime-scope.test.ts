@@ -471,4 +471,22 @@ assert.equal(
   assert.doesNotMatch(buildRuntimeScopePreamble({ kind: "local", root: repo, permissionMode: "read", runtimeLimits: [limit] }), /widen/);
 }
 
+{
+  const scope = { primaryRoot: repo, grantedProjectRoots: [outside] };
+  const fingerprint = permissionMode => buildRuntimeAccessFingerprint({ ...scope, permissionMode });
+  assert.equal(fingerprint(undefined), fingerprint("full"));
+  assert.equal(new Set(["read", "full", "unrestricted"].map(fingerprint)).size, 3);
+  for (const allowedProjectRoots of [[], [outside]]) {
+    const local = { kind: "local", root: repo, allowedProjectRoots, projectRootAccess: { [outside]: "read" } };
+    const prompt = buildRuntimeScopePreamble({ ...local, permissionMode: "unrestricted" });
+    assert.match(prompt, /without approval/);
+    // Codex refused a file the person named, since only the folder limits were said.
+    assert.match(prompt, /own message in this chat asks for a path outside them/);
+    assert.match(prompt, /never modify Cave private state/);
+    assert.ok(prompt.includes(repo));
+    if (allowedProjectRoots.length) assert.ok(prompt.includes(outside + " (read-only)"));
+    assert.doesNotMatch(buildRuntimeScopePreamble(local), /YOLO/);
+  }
+}
+
 console.log("chat-runtime-scope.test.ts: ok");

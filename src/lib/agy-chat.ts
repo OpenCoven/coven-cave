@@ -60,9 +60,10 @@ export function agyIdentityPreamble(
 }
 
 /** Cave's shared runtime-scope preamble says a familiar may run commands in
- * its granted roots. AGY refuses every shell command in Cave, so say so
+ * its granted roots. Scoped AGY refuses every shell command in Cave, so say so
  * rather than let the familiar spend its turn on refused commands. */
-export function agyAccessNote(permissionMode: "full" | "read"): string {
+export function agyAccessNote(permissionMode: "full" | "read" | "unrestricted"): string {
+  if (permissionMode === "unrestricted") return "[Access: shell enabled. Respect the assigned folders and private state instructions.]";
   return permissionMode === "read"
     ? "[Access: read only. File edits and shell commands are refused in this session; read and answer.]"
     : "[Access: you can read files and edit files in the folders Cave granted. Shell commands are refused in this session, so use file tools instead.]";
@@ -75,7 +76,7 @@ export type AgyChatArgsInput = {
   /** A model family (`gemini-4-neon`), full id or label; null keeps AGY's default. */
   model: string | null;
   effort: string | null;
-  permissionMode: "full" | "read";
+  permissionMode: "full" | "read" | "unrestricted";
   /** Writable project roots and the familiar workspace (never read-only roots). */
   writeGrantDirs: readonly string[];
 };
@@ -83,7 +84,7 @@ export type AgyChatArgsInput = {
 /**
  * Build `agy` argv for one chat turn.
  *
- * - `--mode accept-edits` in both access modes: file edits stay inside the
+ * - `--mode accept-edits` in both scoped modes: file edits stay inside the
  *   working directory and `--add-dir` roots, and AGY refuses every shell
  *   command. AGY has no mode that confines shell writes (`--sandbox` retries a
  *   refused command unsandboxed), so Full access in Cave means "edit files in
@@ -102,7 +103,8 @@ export function buildAgyChatArgs(input: AgyChatArgsInput): string[] {
   const model = input.model?.trim();
   if (model) args.push("--model", model);
   if (model && isAgyEffort(input.effort)) args.push("--effort", input.effort);
-  args.push("--mode", "accept-edits");
+  if (input.permissionMode === "unrestricted") args.push("--dangerously-skip-permissions");
+  else args.push("--mode", "accept-edits");
   if (input.permissionMode === "read") args.push("--settings", AGY_READ_ONLY_SETTINGS);
   for (const directory of input.writeGrantDirs) {
     if (directory.trim()) args.push("--add-dir", directory);

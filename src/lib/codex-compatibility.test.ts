@@ -481,6 +481,8 @@ try {
         resume: true,
         model: true,
         sandbox: false,
+        unrestricted: false,
+        resumeUnrestricted: false,
         addDir: false,
         skipGitRepoCheck: true,
         color: false,

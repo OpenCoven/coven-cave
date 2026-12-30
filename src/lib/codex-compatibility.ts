@@ -42,6 +42,8 @@ export type CodexCapabilities = {
   /** Fresh `codex exec` flags observed in its own help contract. */
   model?: boolean;
   sandbox?: boolean;
+  unrestricted?: boolean;
+  resumeUnrestricted?: boolean;
   addDir?: boolean;
   skipGitRepoCheck?: boolean;
   color?: boolean;
@@ -990,6 +992,8 @@ export async function discoverCodexRuntime(
         resume: /\bresume\b/i.test(help),
         model: option(help, "--model"),
         sandbox: option(help, "--sandbox"),
+        unrestricted: option(help, "--dangerously-bypass-approvals-and-sandbox"),
+        resumeUnrestricted: option(resumeHelp, "--dangerously-bypass-approvals-and-sandbox"),
         addDir: option(help, "--add-dir"),
         skipGitRepoCheck: option(help, "--skip-git-repo-check"),
         color: option(help, "--color"),

@@ -43,6 +43,8 @@ const args = process.argv.slice(2);
 const dir = ${JSON.stringify(fixtures)};
 const mode = process.env.AGY_TEST_MODE || "turn";
 const read = (name) => fs.readFileSync(path.join(dir, "1.5.27-" + name), "utf8");
+// The real CLI prints its help on stderr (1.5.32).
+if (args[0] === "--help") { console.error(process.env.AGY_NO_OVERRIDE ? "--mode" : "--dangerously-skip-permissions"); process.exit(0); }
 if (args[0] === "--version") { process.stdout.write(mode === "outdated" ? "1.5.2\\n" : "1.5.27\\n"); process.exit(0); }
 if (args[0] === "usage") {
   if (mode === "signed-out") { process.stderr.write(read("usage-signed-out.stderr.txt")); process.exit(1); }
@@ -101,9 +103,9 @@ try {
   const extra = await createProject({ name: "AGY granted folder", root: granted });
   await grantProjectToFamiliar({ familiarId: "lyra", projectId: extra.id, source: "human", access: "write" });
 
-  const send = (body: Record<string, unknown>) => POST(new Request("http://localhost/api/chat/send", {
+  const send = (body: Record<string, unknown>, headers = {}) => POST(new Request("http://localhost/api/chat/send", {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: { "content-type": "application/json", ...headers },
     body: JSON.stringify({ familiarId: "lyra", projectRoot: workspace, ...body }),
   }));
 
@@ -343,6 +345,28 @@ try {
     assert.equal(afterSwitch?.pendingRuntimeHandoff, undefined, "a completed AGY turn settles the switch");
     assert.equal(afterSwitch?.harnessSessionId, "00000000-0000-4000-8000-000000000040", "the AGY conversation is saved for resume");
   }
+
+  process.env.AGY_TEST_MODE = "normal";
+  const elevated = { prompt: "confirmed chat", sessionId: firstDone.sessionId, permissionMode: "unrestricted" };
+  const desktop = { host: "localhost", "x-cave-unrestricted": "agy" };
+  const count = (await argvCalls()).length;
+  assert.equal((await send(elevated, { host: "localhost" })).status, 403);
+  assert.equal((await send(elevated, { ...desktop, host: "remote.example" })).status, 403);
+  assert.equal((await send({ ...elevated, groupRoomId: "room" }, desktop)).status, 403);
+  assert.equal((await argvCalls()).length, count);
+  process.env.AGY_NO_OVERRIDE = "1";
+  assert.equal((await send(elevated, desktop)).status, 409);
+  delete process.env.AGY_NO_OVERRIDE;
+  assert.equal((await argvCalls()).length, count);
+  const enabled = await readSse(await send(elevated, desktop));
+  const elevatedArgs = (await argvCalls()).at(-1);
+  assert.ok(elevatedArgs.includes("--dangerously-skip-permissions"), enabled.body);
+  assert.ok(!elevatedArgs.includes("--conversation"));
+  assert.match(elevatedArgs.at(-1), /Unrestricted \(YOLO\)/);
+  await readSse(await send({ prompt: "back to full", sessionId: firstDone.sessionId }));
+  const restored = (await argvCalls()).at(-1);
+  assert.ok(restored.includes("accept-edits"));
+  assert.ok(!restored.includes("--conversation"));
 
   // A crash before any event is a generic process failure; stderr stays private.
   process.env.AGY_TEST_MODE = "crash";

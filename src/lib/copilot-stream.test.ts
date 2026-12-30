@@ -768,3 +768,9 @@ assert.equal(
 }
 
 console.log("copilot-stream: ok");
+
+const unrestrictedArgs = buildCopilotStreamArgs({
+  spec, prompt: "hello", permissionMode: "unrestricted", addDirs: [],
+  resumeSessionId: null, newSessionId: null, model: null,
+});
+assert.ok(unrestrictedArgs.includes("--allow-all"));

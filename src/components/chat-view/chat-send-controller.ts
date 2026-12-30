@@ -324,6 +324,8 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
     controlsOverride?: ChatSendControls,
     allowBusy = false,
     submission?: ChatSendSubmissionCallbacks,
+    /** The runtime a person confirmed Unrestricted for, for this message only (#7178). */
+    unrestrictedHarness?: string,
   ) => {
     if (!ensureIntroduction()) return;
     if (text.trim() || outgoingAttachments.length > 0) dropProjectsRetryCarry();
@@ -751,7 +753,10 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
       }
       const res = await fetch("/api/chat/send", {
         method: "POST",
-        headers: { "content-type": "application/json" },
+        headers: {
+          "content-type": "application/json",
+          ...(unrestrictedHarness ? { "x-cave-unrestricted": unrestrictedHarness } : {}),
+        },
         body: JSON.stringify({
           familiarId: familiar.id,
           prompt: submitPrompt,
@@ -767,6 +772,7 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
           modelControls: outgoingModelControls,
           // Send the selected access level; the server refuses unsupported modes.
           permissionMode: controlsOverride?.permissionMode ?? effectivePermissionMode,
+          ...(unrestrictedHarness ? { permissionMode: "unrestricted" } : {}),
           // Composer Host chip: only an explicit pick rides; the server
           // resolves it against the registered-host registry fail-closed.
           ...(fleetHost ? { runtimeHost: fleetHost } : {}),

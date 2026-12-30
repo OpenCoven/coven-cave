@@ -140,6 +140,13 @@ const defaultRunner: AgyRunner = (command, args, env, timeoutMs) =>
   });
 
 const READY_TTL_MS = 10 * 60_000;
+/** Check the selected executable, without launching a model turn. It prints
+ * its help on stderr. */
+export async function agySupportsUnrestricted(launch: CovenLaunchCommand, env: NodeJS.ProcessEnv): Promise<boolean> {
+  const result = await defaultRunner(launch.command, [...launch.fixedArgs, "--help"], env, 10_000);
+  return result.code === 0 && `${result.stdout}\n${result.stderr}`.split(/\s+/).includes("--dangerously-skip-permissions");
+}
+
 let readyCache: { key: string; at: number; version: string } | null = null;
 
 /** For tests. */

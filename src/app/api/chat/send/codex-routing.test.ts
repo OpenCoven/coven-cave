@@ -408,3 +408,11 @@ console.log("codex-routing tests passed");
     "a resumed local turn stays on the same provider",
   );
 }
+
+for (const resumeSessionId of [null, "thread-abc123"]) {
+  const request = { prompt: "hello", resumeSessionId, model: null, addDirs: [], readOnly: false, unrestricted: true };
+  assert.throws(() => buildCodexExecArgs({ ...request, capabilities: fullCapabilities }), /unavailable/);
+  const capabilities = { ...fullCapabilities, unrestricted: true, resumeUnrestricted: true };
+  assert.ok(buildCodexExecArgs({ ...request, capabilities }).includes("--dangerously-bypass-approvals-and-sandbox"));
+  assert.throws(() => buildCodexExecArgs({ ...request, capabilities, readOnly: true }), /unavailable/);
+}

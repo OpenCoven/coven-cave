@@ -99,7 +99,7 @@ const codexShimSource = (version) => [
   "  process.exit(0);",
   "}",
   "if (args.join(' ') === 'exec --help') {",
-  "  console.log('--json\\nresume\\n--model\\n--sandbox\\n--add-dir\\n--skip-git-repo-check\\n--color');",
+  "  console.log('--json\\nresume\\n--model\\n--sandbox\\n--dangerously-bypass-approvals-and-sandbox\\n--add-dir\\n--skip-git-repo-check\\n--color');",
   "  process.exit(0);",
   "}",
   "if (args[0] === 'exec') {",
@@ -399,6 +399,18 @@ try {
     /## Prior conversation[\s\S]*codex direct fixture prompt[\s\S]*continue after approving the extra project/,
     "the fresh sandbox keeps recent thread context while applying the new grants",
   );
+
+  for (const permissionMode of ["unrestricted", "full"]) {
+    const response = await POST(new Request("http://localhost/api/chat/send", {
+      method: "POST", headers: { "content-type": "application/json", host: "localhost", "x-cave-unrestricted": "codex" },
+      body: JSON.stringify({ familiarId: "opal", prompt: "switch", projectRoot: familiarWorkspace, sessionId: done.sessionId, permissionMode }),
+    }));
+    const result = await response.text();
+    assert.equal(response.status, 200, result);
+    const launch = (await loggedCalls(codexLog)).filter(args => args[0] === "exec" && !args.includes("--help")).at(-1);
+    assert.equal(launch.includes("--dangerously-bypass-approvals-and-sandbox"), permissionMode === "unrestricted", result);
+    assert.ok(!launch.includes("resume"));
+  }
 
   // A submitted daemon session id is resume provenance even before Cave has a
   // local transcript. Materialize the follow-up, but never claim its title.

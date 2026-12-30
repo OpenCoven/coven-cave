@@ -21,6 +21,7 @@ async function setup(page: Page, sends: Array<Record<string, unknown>>, harness:
         familiars: [{
           id: "nova",
           display_name: "Nova",
+          harness,
           role: "Orchestrator",
           status: "active",
           icon: "ph:sparkle-fill",
@@ -97,8 +98,8 @@ async function chooseAccess(page: Page, label: "Explore · read only" | "Build �
   await expect(dialog).toBeVisible();
   const group = dialog.getByRole("radiogroup", { name: "Access" });
   const current = group.getByRole("radio", { checked: true });
-  await current.press("End");
-  if (label.startsWith("Explore")) await group.getByRole("radio", { checked: true }).press("ArrowLeft");
+  await current.press("Home");
+  if (label.startsWith("Build")) await group.getByRole("radio", { checked: true }).press("ArrowRight");
   const selected = group.getByRole("radio", { name: label, exact: true });
   await expect(selected).toBeChecked();
   await expect(selected).toBeFocused();
@@ -493,3 +494,58 @@ for (const harness of ["claude", "codex"] as const) {
     await expect.poll(() => sends.at(-1)?.credentialMode).toBe("api-key");
   });
 }
+
+test("Unrestricted needs a confirmation, stays in one chat and returns to Build", async ({ page, isMobile }) => {
+  // A phone opens Cave through another address, which has its own unit test.
+  test.skip(isMobile, "Unrestricted works only on the computer Cave runs on");
+  const sends: Array<Record<string, unknown>> = [];
+  const headers: Array<string | undefined> = [];
+  page.on("request", request => {
+    if (request.url().endsWith("/api/chat/send")) headers.push(request.headers()["x-cave-unrestricted"]);
+  });
+  await setup(page, sends, "codex");
+  const main = page.getByTestId("chat-main");
+  const banner = main.getByRole("group", { name: "Unrestricted access" });
+  const question = page.getByRole("dialog", { name: "Turn on Unrestricted for Nova?" });
+  const option = page.getByRole("radio", { name: "Unrestricted (YOLO)", exact: true });
+  const ask = async () => {
+    await main.getByRole("button", { name: "Tools" }).click();
+    await page.getByRole("menuitem", { name: /Response options/ }).hover();
+    await option.click();
+    await expect(question).toContainText("including Cave’s private data");
+    await expect(question.getByRole("button", { name: "Cancel" })).toBeFocused();
+  };
+  // This fixture starts in Explore.
+  await chooseAccess(page, "Build · full access", false);
+  await ask();
+  await question.getByRole("button", { name: "Cancel" }).click();
+  await expect(question).toBeHidden();
+  await expect(banner).toBeHidden();
+  await send(page, "cancelled");
+  await expect.poll(() => sends[0]?.permissionMode).toBe("full");
+
+  await ask();
+  await question.getByRole("button", { name: "Turn on Unrestricted" }).click();
+  await expect(banner).toContainText("Nova can run any command");
+  // A half-screen window is still this computer, so it stays on.
+  await page.setViewportSize({ width: 760, height: 900 });
+  await expect(banner).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await send(page, "confirmed");
+  await expect.poll(() => sends[1]?.permissionMode).toBe("unrestricted");
+  await expect(banner).toBeVisible();
+
+  await banner.getByRole("button", { name: "Return to Build" }).click();
+  await expect(banner).toBeHidden();
+  await send(page, "restored");
+  await expect.poll(() => sends[2]?.permissionMode).toBe("full");
+  expect(headers).toEqual([undefined, "codex", undefined]);
+
+  // Nothing about it is saved: a reload starts in Build.
+  await ask();
+  await question.getByRole("button", { name: "Turn on Unrestricted" }).click();
+  await expect(banner).toBeVisible();
+  await page.reload();
+  await expect(main.getByRole("button", { name: "Tools" })).toBeVisible();
+  await expect(banner).toBeHidden();
+});

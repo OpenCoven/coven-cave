@@ -29,7 +29,7 @@ export type OpenSystemBrowserResult =
 const DESKTOP_REQUIRED =
   "Open Coven Cave on a desktop at localhost to connect X.";
 
-function isLoopbackHostname(hostname: string): boolean {
+export function isLoopbackHostname(hostname: string): boolean {
   const normalized = hostname.toLowerCase();
   return normalized === "localhost"
     || normalized === "127.0.0.1"

@@ -1,3 +1,4 @@
+import { admitUnrestricted } from "@/lib/chat-unrestricted";
 import { assertCurrentPinnedLaunchRootIn, pinnedProjectRoot } from "@/lib/server/project-root-pin";
 import { isMetaRunOrigin } from "@/lib/chat-origins";
 import { projectProgressDetails } from "@/lib/server/chat-display-projection";
@@ -62,7 +63,7 @@ import {
   splitAgyModelEffort,
   type AgyFailureKind,
 } from "@/lib/agy-chat";
-import { agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
+import { agySupportsUnrestricted, agyLaunchCommand, agyPreflight, agyPreflightMessage } from "@/lib/agy-bin";
 import { listAgyModelInventory } from "@/lib/server/agy-models";
 import { lastReportedRuntimeModels, listedRuntimeDefaultModel, listRuntimeModelInventory } from "@/lib/server/runtime-model-options";
 import { modelReplacementMessage } from "@/lib/chat-model-replacement";
@@ -409,6 +410,14 @@ async function postAdmittedChat(
       },
     );
   }
+  // Reject unsupported access requests before a non-read value can become Full.
+  const unrestricted = body.permissionMode === "unrestricted";
+  if (!unrestricted && body.permissionMode != null && body.permissionMode !== "read" && body.permissionMode !== "full") {
+    return Response.json({
+      ok: false, code: "unsupported_permission_mode",
+      error: "Cave doesn’t know that access level. Choose Explore or Build, then send again.",
+    }, { status: 400 });
+  }
   body.runId = normalizeChatAttentionOperationId(
     (body as { runId?: unknown }).runId,
   ) ?? undefined;
@@ -494,6 +503,9 @@ async function postAdmittedChat(
       { status: 400, headers: { "content-type": "application/json" } },
     );
   }
+  if (unrestricted && (body.groupRoomId !== undefined || surfaceOrigin || !isLocalOrigin(req))) {
+    return Response.json({ ok: false, error: "Unrestricted works only in a chat on this computer. Choose Explore or Build, then send again." }, { status: 403 });
+  }
   let groupAdmission = false;
   let groupLaunch: { roomId: string; runId: string; projectRoot: string; permissionMode: "read" | "full" } | null = null;
   if (body.groupRoomId !== undefined) {
@@ -542,6 +554,9 @@ async function postAdmittedChat(
   // an existing user chat as a hidden generator to bypass project checks.
   const generationOrigin = existingConversation?.origin ?? body.origin;
   // Classify before capability checks so unsupported runtimes fail closed.
+  if (unrestricted && generationOrigin !== undefined && generationOrigin !== "chat") {
+    return Response.json({ ok: false, error: "Unrestricted works only in a direct chat with one familiar. Choose Explore or Build, then send again." }, { status: 403 });
+  }
   const metaRun = isMetaRunOrigin(generationOrigin);
   if (metaRun) body.permissionMode = "read";
   const flowDiscussionStartsFresh = isUnstartedFlowDiscussion(existingConversation);
@@ -684,6 +699,13 @@ async function postAdmittedChat(
   }
   const effectiveRuntime = runtimeSelection.runtime ?? binding.runtime;
   const sshRuntime = isSshRuntime(effectiveRuntime) ? effectiveRuntime : null;
+  if (unrestricted && !admitUnrestricted({
+    local: isLocalOrigin(req), confirmation: req.headers.get("x-cave-unrestricted"),
+    group: body.groupRoomId !== undefined, origin: generationOrigin,
+    remote: Boolean(sshRuntime), harness: binding.harness,
+  })) {
+    return Response.json({ ok: false, error: "Turn on Unrestricted again for this chat, then send your message." }, { status: 403 });
+  }
   if (binding.hasInvalidHermesProfileBinding) {
     return new Response(
       JSON.stringify({
@@ -1449,6 +1471,19 @@ async function postAdmittedChat(
     binding.harness !== "agy" &&
     binding.harness !== "hermes" &&
     ((await probeCovenCapability(covenRunSupportsPermission)) ?? false);
+  if (unrestricted && agyDirect && (!localRuntimePlan || !await agySupportsUnrestricted(
+    { command: localRuntimePlan.command, fixedArgs: localRuntimePlan.fixedArgs }, localRuntimePlan.env,
+  ))) {
+    return Response.json({ ok: false, code: "unrestricted_unavailable",
+      error: "This version of the Antigravity CLI has no unrestricted mode. Update it, or return to Build." }, { status: 409 });
+  }
+  if (unrestricted && !(agyDirect || grokDirect || openCodeDirect || (hermesDirect && !hermesApi) ||
+      copilotStream?.sandboxFullArgs.includes("--allow-all") ||
+      (codexDirect && codexDirectCapabilities?.unrestricted) ||
+      (permissionForwardingEnabled && (binding.harness === "claude" || (binding.harness === "codex" && !codexDirect))))) {
+    return Response.json({ ok: false, code: "unrestricted_unavailable",
+      error: "Cave can’t confirm that this runtime has an unrestricted mode. Update it, or return to Build." }, { status: 409 });
+  }
   // Honor the requested access level. Unsupported Full access is refused at
   // launch admission; never turn a Build request into Claude's native plan mode.
   const directReadOnlyEnforcement =
@@ -1885,7 +1920,7 @@ async function postAdmittedChat(
       });
   // Claude's Build launch locks every runtime resource folder, including the
   // ones a grant covers, which the list above leaves out as already readable.
-  const claudeScopedWrite = !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
+  const claudeScopedWrite = !unrestricted && !sshRuntime && binding.harness === "claude" && body.permissionMode !== "read";
   const protectedRuntimeRoots = claudeScopedWrite ? await resolveRuntimeResourceRoots() : runtimeResourceRoots;
   // The selected project is always the runtime root. Familiar identity files
   // are injected separately and remain an allowed side directory below.
@@ -1894,7 +1929,7 @@ async function postAdmittedChat(
     : {
         kind: "local",
         root: cwd,
-        permissionMode: body.permissionMode === "read" ? "read" : "full",
+        permissionMode: unrestricted ? "unrestricted" : body.permissionMode === "read" ? "read" : "full",
         allowedProjectRoots: grantedProjectRoots,
         projectRootAccess: grantedProjectRootAccess,
         readOnlyResourceRoots: runtimeResourceRoots,
@@ -2232,7 +2267,7 @@ async function postAdmittedChat(
     !!body.sessionId && consent?.sessionId === body.sessionId && consent.familiarId === body.familiarId &&
     await probeCovenCapability(covenRunSupportsReplyRetention);
   const warmCovenStreamEligible =
-    warmHarnessWorkersEnabled() &&
+    !unrestricted && warmHarnessWorkersEnabled() &&
     !sshRuntime &&
     !metaRun &&
     !retainReply &&
@@ -2240,7 +2275,7 @@ async function postAdmittedChat(
     isWarmStreamInputHarness(binding.harness) &&
     await probeCovenCapability(covenRunSupportsStreamJsonInput);
   const warmCodexAppServerEligible =
-    warmCodexAppServerEnabled() &&
+    !unrestricted && warmCodexAppServerEnabled() &&
     codexDirect &&
     !sshRuntime &&
     !metaRun &&
@@ -2251,6 +2286,7 @@ async function postAdmittedChat(
       env: localRuntimePlan.env,
     });
   const forwardPermission =
+    unrestricted && permissionForwardingEnabled ? "full" :
     permissionForwardingEnabled && body.permissionMode === "read" ? "read-only" : null;
   // Directory grants are writable in full-permission harness modes. Forward
   // only writable project roots and the familiar workspace; runtime skill
@@ -2271,7 +2307,7 @@ async function postAdmittedChat(
   // AGY edits every `--add-dir` root and its working directory in Full access,
   // so a write grant over Cave's private state (often a group grant) is refused
   // the way Claude's scoped write refuses it, naming the grant (#6853).
-  if (agyDirect && body.permissionMode !== "read") {
+  if ((agyDirect || unrestricted) && body.permissionMode !== "read") {
     const overlap = await describePrivateStateWriteOverlap({
       familiarId: body.familiarId,
       familiarName: binding.display_name?.trim() || body.familiarId,
@@ -2289,7 +2325,7 @@ async function postAdmittedChat(
   }
   const runtimeAccessFingerprint = buildRuntimeAccessFingerprint({
     primaryRoot: cwd,
-    permissionMode: body.permissionMode === "read" ? "read" : "full",
+    permissionMode: unrestricted ? "unrestricted" : body.permissionMode === "read" ? "read" : "full",
     readOnlyResourceRoots: protectedRuntimeRoots,
     grantedProjectRoots,
     projectRootAccess: grantedProjectRootAccess,
@@ -2354,7 +2390,7 @@ async function postAdmittedChat(
         resumeSessionId: safeResumeSessionId,
         newSessionId: safeResumeSessionId ? null : copilotSessionHint,
         model: cleanModelId(desiredModel),
-        permissionMode: body.permissionMode === "read" ? "read" : "full",
+        permissionMode: unrestricted ? "unrestricted" : body.permissionMode === "read" ? "read" : "full",
         // Ungated grant list (cave-n1yc): the direct spawn never goes through
         // `coven run`, so the coven CLI's --add-dir probe must not mask it.
         // Copilot's native repeatable --add-dir ships in every CLI version
@@ -2383,7 +2419,7 @@ async function postAdmittedChat(
         binding.role,
       );
       const thinking = controlValidation.values.reasoning;
-      const agyPermission = body.permissionMode === "read" ? "read" : "full";
+      const agyPermission = unrestricted ? "unrestricted" : body.permissionMode === "read" ? "read" : "full";
       const preamble = [identity, agyAccessNote(agyPermission)].filter(Boolean).join("\n");
       return buildAgyChatArgs({
         prompt: `${preamble}\n\n${prompt}`,
@@ -2464,6 +2500,7 @@ async function postAdmittedChat(
         resumeSessionId,
         capabilities: codexDirectCapabilities,
         model: codexDirectLaunchModel,
+        unrestricted,
         readOnly: body.permissionMode === "read",
         addDirs: grantDirs,
         // Thinking pick (#5905): `-c model_reasoning_effort=…`, gated on the
@@ -2523,7 +2560,8 @@ async function postAdmittedChat(
     !sshRuntime &&
     existingConversation &&
     resumeTarget &&
-    existingConversation.runtimeAccessFingerprint !== runtimeAccessFingerprint,
+    (existingConversation.runtimeAccessFingerprint !== runtimeAccessFingerprint ||
+      (unrestricted && codexDirect && !codexDirectCapabilities?.resumeUnrestricted)),
   );
   const runtimeAccessRetry = runtimeAccessRefreshNeeded
     ? buildResumeRetryPrompt(harnessPrompt, existingConversation)
@@ -2576,6 +2614,7 @@ async function postAdmittedChat(
     ? buildResumeRetryPrompt(harnessPrompt, existingConversation)
     : null;
   const freshNativeSessionRequired =
+    (unrestricted && !existingConversation) ||
     flowDiscussionStartsFresh ||
     Boolean(runtimeHandoff?.startsFresh) ||
     runtimeAccessRefreshNeeded ||
