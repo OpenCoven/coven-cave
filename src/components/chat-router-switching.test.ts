@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -268,13 +269,7 @@ assert.match(
 // jumps resolve to a TURN, blank queries match nothing, the nav is labelled,
 // and ⌘F stays scoped to the chat section rather than the window.
 
-const chatViewSource = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
-  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
-].join("\n");
+const chatViewSource = readChatViewSource();
 // The controls moved into the band, so the find-chrome pins read both files.
 const findChromeSource =
   chatViewSource + readFileSync(new URL("./chat-find-band.tsx", import.meta.url), "utf8");
@@ -352,7 +347,7 @@ assert.match(
 //    preventDefault, NOT a window-level listener (ChatList's ⌘F session
 //    search and browser-native find elsewhere must keep working).
 const sectionKeyHandler =
-  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[openFind(?:,\s*setExpandedAvatarTurnId)?\],\s*\);/)?.[0] ?? "";
+  chatViewSource.match(/const onChatSectionKeyDown = useCallback\([\s\S]*?\[(?:expandedAvatarTurnIdRef,\s*)?openFind(?:,\s*setExpandedAvatarTurnId)?\],\s*\);/)?.[0] ?? "";
 
 assert.ok(
   sectionKeyHandler.length > 0,
