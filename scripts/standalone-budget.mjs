@@ -43,8 +43,14 @@ export const STANDALONE_BUDGETS = Object.freeze({
   // 2026-08-17: release operators raised the file-count ceiling to 12,000.
   // Keep the independent 480 MiB ceiling and forbidden-root checks intact so
   // larger artifacts and known local build roots still fail closed.
-  fileCount: 12_000,
-  unpackedBytes: 480 * 1024 * 1024,
+  // 2026-12-30 (Wave 5 Stage 7 ratchet, origin/main 6ccacb547): measured
+  // 7,924 files / 191,984,516 bytes (183.1 MiB) on Linux CI and 7,925 files /
+  // 192,052,503 bytes (183.2 MiB) on macOS after Shiki/CodeMirror/asset/lazy
+  // splitting across Waves 1–5. Lowered 12,000 -> 9,200 files (~13.9% headroom)
+  // and 480 -> 230 MiB (~20.4% headroom to absorb cross-platform native binary
+  // variance) while keeping all forbidden-root checks intact.
+  fileCount: 9_200,
+  unpackedBytes: 230 * 1024 * 1024,
 });
 
 export const STANDALONE_FORBIDDEN_ROOTS = Object.freeze([
