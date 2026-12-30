@@ -109,15 +109,9 @@
 }
 
 .chat-sessions-count {
-  display: inline-flex;
-  align-items: center;
-  height: 22px;
-  padding: 0 var(--space-2);
-  border: 1px solid var(--border-hairline);
-  border-radius: var(--radius-sm);
-  font-family: var(--font-mono, ui-monospace, monospace);
-  font-size: var(--text-2xs);
   color: var(--text-muted);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
 }
 
@@ -428,8 +422,8 @@
    viewport, so Sort could not be reached and the filter field was squeezed
    until its placeholder was cut. The bar wraps instead, in source order so
    focus order still matches what is on screen: search and global search, then
-   the status filters on a row that scrolls sideways, then view options,
-   Select and Sort. */
+   view options, then the status filters on a row that scrolls sideways. A
+   wider touch window keeps Select and Sort at the end. */
 @media (max-width: 767px) {
   .chat-sessions-toolbar {
     flex-wrap: wrap;
@@ -459,6 +453,10 @@
   }
   .chat-sessions-toolbar .ui-icon-btn {
     min-width: var(--touch-target);
+  }
+  .chat-view-options .ui-popover-item,
+  .chat-list-empty-archived {
+    min-height: var(--touch-target);
   }
   .chat-sessions-toolbar .chat-status-chip {
     flex: none;

@@ -58,7 +58,7 @@ async function startScopedSession(page: Page) {
   const surface = page.locator(".chat-surface");
   // Wait for the saved familiar filter before opening a new session.
   await expect(surface.getByRole("button", { name: "Filter chats: Nova", exact: true })).toBeVisible();
-  await surface.getByRole("button", { name: "New session", exact: true }).click();
+  await surface.getByRole("button", { name: "New chat", exact: true }).click();
 }
 
 test.describe("mobile command center pages", () => {
@@ -165,7 +165,7 @@ test.describe("mobile command center pages", () => {
     const topBar = await box(page, ".top-bar");
 
     // cave-n3jg2: the two conditional "+ Session" CTAs (identity row, filter
-    // row) collapsed into one "New session" button in the surface title row.
+    // row) collapsed into one "New chat" button in the surface title row.
     await startScopedSession(page);
     await page.waitForSelector(".cave-chat-linear");
 

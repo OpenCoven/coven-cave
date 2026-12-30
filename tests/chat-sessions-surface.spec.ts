@@ -88,7 +88,7 @@ async function openSessionsList(page: Page, seededSessions = sessions) {
 
 test("session search keeps focus when clearing and restores filtered rows @canonical-search", async ({ page }) => {
   await openSessionsList(page);
-  const search = page.getByRole("searchbox", { name: "Filter sessions" });
+  const search = page.getByRole("searchbox", { name: "Filter chats" });
   const clear = page.getByRole("button", { name: "Clear chat search" });
   await page.keyboard.press("/");
   await expect(search).toBeFocused();
@@ -171,7 +171,7 @@ test.describe("sessions list", () => {
   });
 
   test("grouping labels remain readable across desktop widths and text scales", async ({ page }, testInfo) => {
-    const grouping = page.getByRole("group", { name: "Group sessions by" });
+    const grouping = page.getByRole("group", { name: "Group chats by" });
     for (const width of [1280, 900]) {
       await page.setViewportSize({ width, height: 850 });
       for (const [theme, mode] of [["coven", "dark"], ["coven", "light"], ["claymorphism", "dark"]]) {
@@ -199,7 +199,7 @@ test.describe("sessions list", () => {
   });
 
   test("the reference toolbar keeps search, status, and sort on one compact line", async ({ page }) => {
-    const search = page.getByPlaceholder("Filter sessions…");
+    const search = page.getByPlaceholder("Filter chats…");
     const all = chip(page, "All");
     const sort = page.locator(".chat-sessions-sort");
     const [searchBox, allBox, sortBox] = await Promise.all([
@@ -214,7 +214,7 @@ test.describe("sessions list", () => {
     expect(searchBox!.width).toBeLessThanOrEqual(260);
     expect(Math.abs(searchBox!.y - allBox!.y)).toBeLessThanOrEqual(4);
     expect(Math.abs(searchBox!.y - sortBox!.y)).toBeLessThanOrEqual(4);
-    const viewOptions = page.getByRole("button", { name: "Session view options" });
+    const viewOptions = page.getByRole("button", { name: "Chat view options" });
     await expect(viewOptions).toBeVisible();
     await viewOptions.click();
     await expect(page.getByRole("menuitemradio", { name: /^Tasks \(\d+\)$/ })).toBeVisible();
@@ -231,7 +231,7 @@ test.describe("sessions list", () => {
     await expect(rows(page)).toHaveCount(SEEDS.length);
     await expect(chip(page, "All")).toHaveAttribute("aria-pressed", "true");
 
-    const search = page.getByPlaceholder("Filter sessions…");
+    const search = page.getByPlaceholder("Filter chats…");
     await search.fill("no matching session");
     await expect(clearFilters).toHaveCount(1);
     await clearFilters.click();
@@ -242,13 +242,13 @@ test.describe("sessions list", () => {
     await expect(search).toHaveValue("");
     await expect(rows(page)).toHaveCount(SEEDS.length);
 
-    const viewOptions = page.getByRole("button", { name: "Session view options" });
+    const viewOptions = page.getByRole("button", { name: "Chat view options" });
     await viewOptions.click();
-    await page.getByRole("menuitemcheckbox", { name: "Show archived sessions" }).click();
+    await page.getByRole("menuitemcheckbox", { name: "Show archived chats" }).click();
     await expect(clearFilters).toBeVisible();
     await clearFilters.click();
     await viewOptions.click();
-    await expect(page.getByRole("menuitemcheckbox", { name: "Show archived sessions" })).toHaveAttribute("aria-checked", "false");
+    await expect(page.getByRole("menuitemcheckbox", { name: "Show archived chats" })).toHaveAttribute("aria-checked", "false");
   });
 
   test("running work floats into Active now regardless of when it started", async ({ page }) => {
@@ -401,11 +401,9 @@ test.describe("sessions list at phone width", () => {
   test("every toolbar control is on screen and large enough to tap (#6776)", async ({ page }) => {
     const toolbar = page.locator(".chat-sessions-toolbar");
     const controls = {
-      "the filter field": toolbar.getByRole("searchbox", { name: "Filter sessions" }),
+      "the filter field": toolbar.getByRole("searchbox", { name: "Filter chats" }),
       "global search": toolbar.getByRole("button", { name: "Search all chats globally" }),
-      "view options": toolbar.getByRole("button", { name: "Session view options" }),
-      "Select": toolbar.getByRole("button", { name: "Select multiple chats" }),
-      "Sort": toolbar.locator(".chat-sessions-sort"),
+      "view options": toolbar.getByRole("button", { name: "Chat view options" }),
       "the All filter": chip(page, "All"),
     };
     const viewport = page.viewportSize()!;
@@ -421,12 +419,6 @@ test.describe("sessions list at phone width", () => {
     // The filter field has room for its placeholder.
     expect((await controls["the filter field"].boundingBox())!.width).toBeGreaterThanOrEqual(200);
 
-    // Grouping toggles sit above the bar and take the same touch height.
-    for (const label of ["Flat", "Project", "Date"]) {
-      const toggle = page.locator(".chat-list-group-tabs").getByRole("button", { name: label, exact: true });
-      expect((await toggle.boundingBox())!.height, `${label} is tall enough to tap`).toBeGreaterThanOrEqual(44);
-    }
-
     // The header row above the list: the familiar and project filter, and Group.
     const header = {
       "the chat filter": page.locator(".chat-browse-filter__inline .chat-browse-filter__trigger"),
@@ -440,9 +432,23 @@ test.describe("sessions list at phone width", () => {
     }
     expect((await header["Group chat"].boundingBox())!.width, "Group chat is wide enough to tap").toBeGreaterThanOrEqual(44);
 
-    // Sort is reachable: a tap opens its menu.
-    await controls.Sort.tap();
-    await expect(page.getByRole("menu", { name: "Sort sessions" })).toBeVisible();
+    // Grouping, sorting and selecting share the one menu, and all still work (#7312).
+    const pick = async (role: "menuitem" | "menuitemradio", name: string) => {
+      await controls["view options"].tap();
+      const item = page.getByRole(role, { name, exact: true });
+      expect((await item.boundingBox())!.height, `${name} is tall enough to tap`).toBeGreaterThanOrEqual(44);
+      await item.tap();
+    };
+    await pick("menuitemradio", "Group by project");
+    await expect(page.locator(".chat-list-group-header").first()).toBeVisible();
+    await pick("menuitemradio", "No grouping");
+    await expect(page.locator(".chat-list-group-header")).toHaveCount(0);
+    await pick("menuitemradio", "Oldest");
+    await expect(bands(page).first()).toHaveText(/oldest first/i);
+    await pick("menuitem", "Select chats");
+    await expect(page.getByRole("button", { name: "Select all", exact: true })).toBeVisible();
+    await pick("menuitem", "Stop selecting");
+    await expect(page.getByRole("button", { name: "Select all", exact: true })).toHaveCount(0);
   });
 
   test("the list's title is the page's one h1 on a phone (#6781)", async ({ page }) => {
@@ -518,13 +524,13 @@ test("200 sessions skip off-screen rendering while retaining focus, search and g
   await expect(last.locator("..")).not.toHaveAttribute("data-dragging", "true");
   await expect(rows(page)).toHaveCount(200);
 
-  const search = page.getByPlaceholder("Filter sessions…");
+  const search = page.getByPlaceholder("Filter chats…");
   await search.fill("Session 200");
   await expect(rows(page)).toHaveCount(1);
   await expect(rows(page)).toContainText("Session 200");
   await search.clear();
   await expect(rows(page)).toHaveCount(200);
-  const grouping = page.getByRole("group", { name: "Group sessions by" });
+  const grouping = page.getByRole("group", { name: "Group chats by" });
   await grouping.getByRole("button", { name: "Project", exact: true }).click();
   await expect(grouping.getByRole("button", { name: "Project", exact: true })).toHaveAttribute("aria-pressed", "true");
   await expect(page.locator(".chat-list-group-header")).toHaveCount(2);

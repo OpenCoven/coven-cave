@@ -136,7 +136,7 @@ async function failFirstClaudeSend(page: Page, isMobile: boolean) {
   });
 
   await page.goto("/?mode=chat");
-  if (isMobile) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (isMobile) await page.getByRole("button", { name: "New chat", exact: true }).click();
   const chat = page.getByTestId("chat-main");
   const input = chat.locator(".cave-composer-input");
   await expect(input).toBeVisible({ timeout: 45_000 });
