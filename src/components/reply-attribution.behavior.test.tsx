@@ -64,3 +64,12 @@ it("rechecks the displayed turn, then refuses a continuation without a second se
   expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ citation: evidence.citation, prompt: "next" });
   expect(renderer!.root.findAllByType("form")).toHaveLength(0);
 });
+
+it("checks at once when it is opened from the reply's More menu (#7312)", async () => {
+  vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+  const fetch = vi.fn().mockRejectedValue(new Error("offline"));
+  vi.stubGlobal("fetch", fetch);
+  await act(async () => { renderer = create(<LiveRegionProvider><ReplyAttribution checkOnOpen sessionId="chat" turnId="reply" text={text} /></LiveRegionProvider>); });
+  expect(fetch).toHaveBeenCalledOnce();
+  expect(renderer!.root.findByType(ReplyAttribution).findByProps({ role: "status" }).children.join("")).toBe(AUTHOR_CHECK_FAILED);
+});
