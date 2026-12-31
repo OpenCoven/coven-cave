@@ -62,6 +62,7 @@ enum ContentZoom {
 /// fragments (tables/diagrams/images) render in a pinch-zoomable WebView styled
 /// with the same markdown CSS so they look like the chat.
 struct ZoomableContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let target: ZoomTarget
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -134,12 +135,13 @@ struct ZoomableContentView: View {
     private func copy(_ text: String) {
         UIPasteboard.general.string = text
         Haptics.tap()
-        withAnimation(.snappy) { copied = true }
+        withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { copied = true }
     }
 }
 
 /// Pinch-to-zoom + drag-to-pan + double-tap-to-toggle for a native image.
 private struct ZoomableImageView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let image: UIImage
     let description: String?
 
@@ -166,7 +168,7 @@ private struct ZoomableImageView: View {
                     .updating($pinch) { value, state, _ in state = value }
                     .onEnded { value in
                         scale = min(max(scale * value, minScale), maxScale)
-                        if scale <= minScale { withAnimation(.easeOut(duration: 0.2)) { offset = .zero } }
+                        if scale <= minScale { withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { offset = .zero } }
                     }
             )
             .simultaneousGesture(
@@ -181,7 +183,7 @@ private struct ZoomableImageView: View {
                     }
             )
             .onTapGesture(count: 2) {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) {
                     if scale > minScale { scale = minScale; offset = .zero } else { scale = 2.5 }
                 }
             }

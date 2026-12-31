@@ -143,7 +143,7 @@ struct MessageBubble: View {
             replyDrag = min(max(distance, 0), 64)
         } onEnd: { completed in
             if completed && replyDrag > 48 { Haptics.tap(); fireReply() }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { replyDrag = 0 }
+            withAnimation(ChatMotion.quickNow) { replyDrag = 0 }
         }
     }
 
@@ -602,15 +602,13 @@ struct GrimoireHintCard: View {
     @State private var index = Int.random(in: 0..<GrimoireHintCard.hints.count)
     @State private var visible = true
 
+    /// Each one is true on this phone today, in every kind of chat.
     static let hints: [String] = [
-        "Type / for commands — /model swaps the mind mid-chat.",
-        "@-mention a familiar to pull them into the circle.",
-        "Swipe right on any reply to quote it back.",
-        "Long-press a bubble for copy, forward, and retry.",
-        "/image conjures pictures; /skill runs a ritual.",
-        "Pin a chat from the list to keep it on top.",
-        "The ☰ menu keeps projects, familiars, tasks, and settings close.",
-        "/clear tidies the transcript; /new starts fresh.",
+        "Type / to see what you can ask for.",
+        "Swipe right on a reply to quote it.",
+        "Touch and hold a message to copy or forward it.",
+        "Swipe right on a chat in the list to pin it.",
+        "You can leave this chat. The reply keeps going.",
     ]
 
     var body: some View {
@@ -620,8 +618,7 @@ struct GrimoireHintCard: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 2)
             Text(Self.hints[index])
-                .font(.system(size: 13.5, design: .serif))
-                .italic()
+                .font(.footnote)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
         }

@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
 
@@ -30,10 +31,10 @@ struct RootView: View {
                 ReconnectPill(lastSeenAt: app.lastConnectedAt) {
                     Task { await app.refreshConnection(reloadLoadedSurfaces: true, quiet: true) }
                 }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(ChatMotion.arrival(from: .top, reduceMotion: reduceMotion))
             }
         }
-        .animation(.snappy(duration: 0.25), value: showsReconnectPill)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.25), value: showsReconnectPill)
         // Brief "Connected" confirmation over the freshly mounted shell when a
         // connection lands — the connect screen's success is no longer an
         // abrupt teleport into the app. Purely decorative and self-dismissing.
