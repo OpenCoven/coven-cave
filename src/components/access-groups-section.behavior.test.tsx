@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 
@@ -13,7 +12,7 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-const payloads = {
+const payloads: Record<string, { ok: true; [field: string]: unknown }> = {
   "/api/access-groups": { ok: true, accessGroups: [] },
   "/api/projects": { ok: true, projects: [] },
   "/api/project-grants": { ok: true, grants: [], supremeFamiliarId: null },
