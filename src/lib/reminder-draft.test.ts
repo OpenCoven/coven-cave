@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { draftReminderFromText } from "./reminder-draft.ts";
 
@@ -8,12 +7,12 @@ const now = new Date("2026-06-11T14:00:00.000Z");
 // timezone, so expected instants must be derived the same way — hard-coded
 // UTC strings only hold in the timezone they were written in (this one
 // failed on UTC CI runners after passing in UTC-5).
-const localISO = (dayOffset, hour) =>
+const localISO = (dayOffset: number, hour: number | undefined) =>
   new Date(now.getFullYear(), now.getMonth(), now.getDate() + dayOffset, hour, 0).toISOString();
 
 // Bare times roll to the next day once passed (parse-when.ts), so the
 // expectation has to apply the same rule.
-const nextLocalISO = (hour) => {
+const nextLocalISO = (hour: number | undefined) => {
   const d = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hour, 0);
   if (d.getTime() <= now.getTime()) d.setDate(d.getDate() + 1);
   return d.toISOString();
