@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 import {
@@ -30,7 +29,7 @@ CANVAS_BANDS.forEach((status, i) => {
   assert.equal(bandIndexForStatus(status), i, `${status} maps to band ${i}`);
 });
 // Unknown / legacy statuses default to the first band rather than throwing.
-assert.equal(bandIndexForStatus("nonsense"), 0, "unknown status defaults to Inbox band");
+assert.equal(bandIndexForStatus("nonsense" as never), 0, "unknown status defaults to Inbox band");
 
 // ── autoArrange: tidy grid, one column per band, stacked vertically ────────
 
