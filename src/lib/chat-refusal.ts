@@ -116,7 +116,7 @@ function grantable(action: RefusedAction): action is RefusedAction & { projectId
 }
 
 /** One labelled line in a card's Details. */
-export type RecoveryFact = { label: string; text: string };
+export type RecoveryFact = { label: string; text: string; code?: true };
 
 /** The title and explanation for a refusal, led by its first action. Setting
  * names, paths and reasons wait in the facts, for Details (#7205). */
