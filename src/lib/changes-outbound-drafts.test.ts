@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { commitSubject, createChangesOutboundStore, EMPTY_CHANGES_OUTBOUND, timedOutCommitLanded } = await import("./changes-outbound-drafts.ts");
@@ -21,6 +20,7 @@ const { commitSubject, createChangesOutboundStore, EMPTY_CHANGES_OUTBOUND, timed
   store.patch("s1", { postCommit: { sha: "abc1234", headOid: "a".repeat(40), branch: "feat/x", onDefaultBranch: false } });
   const entry = store.get("s1");
   assert.equal(entry.commitMessage, "Fix the retry");
+  assert.ok(entry.postCommit);
   assert.equal(entry.postCommit.branch, "feat/x");
   assert.equal(store.get("s1"), entry, "reads are stable between changes");
   assert.equal(heard, 2);
