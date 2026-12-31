@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { chmod, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -21,7 +20,7 @@ const KEYS = [
   ...Object.keys(SECRET_FILES),
 ];
 
-async function withEnv(setup, run) {
+async function withEnv(setup: () => void | Promise<void>, run: () => Promise<void>) {
   const saved = Object.fromEntries(KEYS.map((key) => [key, process.env[key]]));
   for (const key of KEYS) delete process.env[key];
   const secrets = await mkdtemp(path.join(tmpdir(), "connectors-secrets-"));
@@ -57,7 +56,7 @@ test("reports desktop connection status without returning a credential", async (
         assert.doesNotMatch(text, /asana-secret-value/, "never echoes a token");
         const body = JSON.parse(text);
         assert.equal(body.ok, true);
-        assert.deepEqual(body.connectors.map((c) => c.id), ["github", "asana"]);
+        assert.deepEqual(body.connectors.map((c: { id: string }) => c.id), ["github", "asana"]);
         const [github, asana] = body.connectors;
         assert.deepEqual(
           { name: asana.name, connected: asana.connected, account: asana.account },
@@ -91,7 +90,7 @@ test("a stored gh login counts as GitHub connected, with no account or token", {
       async () => {
         const { GET } = await import("./route.ts");
         const body = await (await GET()).json();
-        const github = body.connectors.find((c) => c.id === "github");
+        const github = body.connectors.find((c: { id: string }) => c.id === "github");
         assert.equal(github.connected, true);
         assert.equal(github.account, null);
       },
