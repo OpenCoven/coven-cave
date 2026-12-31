@@ -1,6 +1,7 @@
 /** What Chat's failure card shows, apart from its buttons (#7205). */
 import { chatErrorTitle } from "./chat-error-copy.ts";
 import type { RecoveryFact } from "./chat-refusal.ts";
+import type { HarnessAuthFailure } from "./harness-failure.ts";
 
 /** "attention" waits on the person; "failure" means something stopped. */
 export type FailureTone = "attention" | "failure";
@@ -69,4 +70,19 @@ export function failureFacts(input: {
   add("Try", input.tips.join(" "));
   if (input.code) facts.push({ label: "Code", text: input.code, code: true });
   return facts;
+}
+
+/** What a signed-out runtime needs, by where that can be done. */
+export function signInWords(failure: HarnessAuthFailure, at: { window: boolean; remote: boolean }): string {
+  const runtime = failure.harnessLabel ?? "The runtime";
+  if (failure.kind === "configuration") return `${runtime} needs its API key or credentials repaired. Fix them in this familiar’s Vault, then retry.`;
+  const command = failure.loginCommand ? `Run \`${failure.loginCommand}\`` : null;
+  if (at.remote) return `${runtime} isn’t signed in on this chat’s remote computer. ${command ?? "Sign in"} there, then retry.`;
+  if (at.window) return `${runtime} isn’t signed in. Sign in, then retry.`;
+  return `${runtime} isn’t signed in. ${command ? `${command} in` : "Sign in from"} a terminal, then retry.`;
+}
+
+/** The plan allowance for one model is spent; others may still run. */
+export function usageLimitWords(model: string): string {
+  return `You’ve used up the quota for ${model}. Pick another model for this message, or try again after the limit resets.`;
 }
