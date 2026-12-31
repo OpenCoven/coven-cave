@@ -388,6 +388,13 @@ extension AppModel {
     }
 
     func refreshChatAccess() async {
+        #if DEBUG
+        // Access that was there when New chat opened and is gone at the check.
+        if ProcessInfo.processInfo.arguments.contains("--ui-preview-new-chat-access-revoked-later") {
+            projectMembership = ProjectMembershipIndex()
+            return
+        }
+        #endif
         guard let client = coreResourceClient else { return }
         await loadProjectContext(using: client, preservingSelection: true)
     }
