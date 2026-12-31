@@ -53,12 +53,13 @@ struct ChromePalette: Equatable {
 private extension Color {
     // Shared, because two colours built from a closure never compare equal, and
     // an unchanged palette must stay equal or every chat view redraws.
-    static let readableSecondary = readable(light: 0x5C5C63, dark: 0xA6A6AD)
-    static let readableMuted = readable(light: 0x6B6B70, dark: 0x96969C)
+    static let readableSecondary = readable(light: 0x5C5C63, dark: 0xA6A6AD, darkSheet: 0xB0B0B7)
+    static let readableMuted = readable(light: 0x6B6B70, dark: 0x96969C, darkSheet: 0xA6A6AD)
 
-    static func readable(light: UInt32, dark: UInt32) -> Color {
+    /// In dark mode a sheet's backgrounds are lighter, so its quiet text is too.
+    static func readable(light: UInt32, dark: UInt32, darkSheet: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
-            let hex = traits.userInterfaceStyle == .light ? light : dark
+            let hex = traits.userInterfaceStyle == .light ? light : traits.userInterfaceLevel == .elevated ? darkSheet : dark
             return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
                            blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
         })
