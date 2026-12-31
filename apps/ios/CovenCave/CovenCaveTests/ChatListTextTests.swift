@@ -13,9 +13,20 @@ final class ChatListTextTests: XCTestCase {
     }
 
     func testPreviewLeavesOrdinaryWritingAlone() {
-        for text in ["2 * 3 * 4 is 24", "snake_case_name stays", "A dash - in a sentence", "#7362 is the issue", "-5 degrees", ""] {
+        for text in ["2 * 3 * 4 is 24", "snake_case_name stays", "A dash - in a sentence", "#7362 is the issue", "-5 degrees",
+                     "cat app.log | grep error", "if a || b", "重要：次", "---", ""] {
             XCTAssertEqual(ChatListText.preview(text), text)
         }
+    }
+
+    func testPreviewKeepsWordsThatOnlyLookLikeMarks() {
+        XCTAssertEqual(ChatListText.preview("--- Original Message ---\nHello"), "--- Original Message --- Hello")
+        XCTAssertEqual(ChatListText.preview("```\na | b ** c\n# not a heading\n```"), "a | b ** c # not a heading")
+        XCTAssertEqual(ChatListText.preview("| A | B |\n|:-:|:-:|\n| 1 | 2 |"), "A B 1 2")
+        XCTAssertEqual(ChatListText.preview("* * *\nNext"), "Next")
+        XCTAssertEqual(ChatListText.preview("![](https://example.com/a.png) Chart"), "Chart")
+        XCTAssertEqual(ChatListText.preview("![](https://example.com/a.png)"), "![](https://example.com/a.png)",
+                       "a row is never blank")
     }
 
     func testPreviewReadsOnlyTheOpeningOfALongReply() {
@@ -32,6 +43,7 @@ final class ChatListTextTests: XCTestCase {
         }
         XCTAssertEqual(label(-30), "Now", "a computer clock a little ahead of the phone")
         XCTAssertEqual(label(0), "Now")
+        XCTAssertEqual(label(-5 * 86_400), "4 Jan 2027", "a clock that is days ahead is not \"Now\"")
         XCTAssertEqual(label(59), "Now")
         XCTAssertEqual(label(60), "1 min")
         XCTAssertEqual(label(59 * 60 + 59), "59 min")

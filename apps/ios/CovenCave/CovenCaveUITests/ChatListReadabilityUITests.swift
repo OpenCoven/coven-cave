@@ -55,8 +55,11 @@ final class ChatListReadabilityUITests: XCTestCase {
         let app = launchList(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "Chat row ")).firstMatch.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.descendants(matching: .any)
-            .matching(NSPredicate(format: "identifier BEGINSWITH %@ AND label CONTAINS %@", "Chat row ", "##")).firstMatch.exists)
+        let row = app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"].firstMatch
+        for _ in 0..<6 where !row.exists { app.swipeUp() }
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.label.contains("Closeout The iOS design closeout is ready"), row.label)
+        XCTAssertFalse(row.label.contains("**") || row.label.contains("##"), row.label)
         capture("Chat rows at the largest text")
     }
 }

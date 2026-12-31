@@ -1034,6 +1034,7 @@ struct ChatsHomeView: View {
                             ServerSessionRow(session: session)
                         }
                         .buttonStyle(.plain)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
                         .contextMenu {
                             Button { app.setServerSessionArchived(session, true) } label: {
                                 Label("Archive", systemImage: "archivebox")
@@ -1335,6 +1336,8 @@ struct ThreadRow: View {
     }
 
     var body: some View {
+        // Worked out once, for the words on screen and the ones spoken.
+        let preview = previewText
         HStack(alignment: .top, spacing: 12) {
             if thread.isGroup {
                 AvatarClusterView(familiars: familiars, size: 48,
@@ -1371,7 +1374,7 @@ struct ThreadRow: View {
                         .foregroundStyle(secondaryColor)
                         .lineLimit(2)
                 } else {
-                    Text(previewText)
+                    Text(preview)
                         .font(.subheadline)
                         .foregroundStyle(secondaryColor)
                         .lineLimit(2)
@@ -1383,12 +1386,12 @@ struct ThreadRow: View {
         .contentShape(Rectangle())
         // Collapse title, status glyphs, time, and preview into one spoken element.
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(accessibilityText(preview: preview))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// One spoken summary of the row: title, status, last activity, preview.
-    private var accessibilityText: String {
+    private func accessibilityText(preview: String) -> String {
         var parts: [String] = [thread.title]
         parts.append(contentsOf: familiars.map(\.displayName))
         if let effectiveStatus, effectiveStatus.lifecycle != .completed || effectiveStatus.pullRequest != nil {
@@ -1403,7 +1406,7 @@ struct ThreadRow: View {
         if let draftText = app.threadDrafts[thread.id] {
             parts.append("draft: " + draftText)
         } else {
-            parts.append(previewText)
+            parts.append(preview)
         }
         return parts.joined(separator: ", ")
     }
@@ -1442,7 +1445,7 @@ struct ThreadRow: View {
     }
 
     private var relativeTime: some View {
-        Text(ChatListText.time(activityDate))
+        ChatListTimeLabel(date: activityDate)
             .font(.caption)
             .foregroundStyle(secondaryColor)
             .lineLimit(1)
@@ -1452,8 +1455,10 @@ struct ThreadRow: View {
         if activityDate > thread.updatedAt { return "New activity on another device" }
         guard let last = lastMessage else { return "Tap to start chatting" }
         if last.streaming && last.text.isEmpty { return "…" }
-        let prefix = last.role == .user ? "\(app.operatorDisplayName): " : ""
-        return prefix + ChatListText.preview(last.text)
+        if last.role == .user {
+            return "\(app.operatorDisplayName): " + last.text.replacingOccurrences(of: "\n", with: " ")
+        }
+        return ChatListText.preview(last.text)
     }
 }
 
