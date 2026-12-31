@@ -37,4 +37,22 @@ final class NewChatSuggestionTests: XCTestCase {
         XCTAssertEqual(ids(loaded: false), [], "unknown access offers nothing")
         XCTAssertEqual(ids(loaded: true, fixed: "lyra"), [], "a fixed familiar is never swapped for another")
     }
+
+    /// Reads the same list the person sees, so nothing hidden there comes back here.
+    @MainActor
+    func testOnlyChatsFromTheListAreOffered() {
+        let direct = ChatThread(id: "direct", title: "Direct", familiarIds: ["nyx"], projectRoot: "/work/a")
+        let archived = ChatThread(id: "archived", title: "Old", familiarIds: ["nyx"], projectRoot: "/work/old")
+        archived.archived = true
+        let group = ChatThread(id: "group", title: "Group", familiarIds: ["nyx", "lyra"], projectRoot: "/work/group")
+        group.sessionIds = ["nyx": "s1", "lyra": "s2"]
+        let list = ChatListSnapshot(threads: [direct, archived, group], sessions: [
+            SessionRow(id: "s1", title: "Nyx turn", familiarId: "nyx", projectRoot: "/work/group"),
+            SessionRow(id: "s2", title: "Lyra turn", familiarId: "lyra", projectRoot: "/work/group"),
+        ], familiars: [], includeArchived: true)
+        let chats = NewChatSuggestion.chats(in: list)
+        XCTAssertEqual(Set(chats.map { $0.projectRoot }), ["/work/a", "/work/group"], "archived chats are left out")
+        XCTAssertEqual(chats.filter { $0.projectRoot == "/work/group" }.map { $0.familiarIds.count }, [2],
+                       "a group's member sessions never look like direct chats")
+    }
 }

@@ -17,6 +17,19 @@ struct NewChatSuggestion: Identifiable, Equatable {
 
     static let limit = 3
 
+    /// The chats a person would recognise as theirs. The chat list already
+    /// leaves out archived chats, reviews and automated runs, and folds a group's
+    /// member sessions into the group, so this reads the list instead of raw rows.
+    @MainActor static func chats(in list: ChatListSnapshot) -> [Recent] {
+        list.entries.filter { !$0.archived }.map { entry in
+            let root = switch entry.conversation {
+            case .local(let thread): thread.projectRoot
+            case .server(let session): session.projectRoot
+            }
+            return Recent(familiarIds: entry.familiarIds, projectRoot: root, updatedAt: entry.updatedAt)
+        }
+    }
+
     /// Newest first, each pair once. A pair is left out unless the familiar is
     /// here, the project is registered at exactly that path, and the familiar is
     /// known to have access to it now.

@@ -58,12 +58,15 @@ final class NewChatUITests: XCTestCase {
         add(screenshot)
         again.tap()
         XCTAssertTrue(app.navigationBars["New chat"].waitForNonExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["Start a chat"].waitForExistence(timeout: 10), "the new chat opens")
+        // The chat behind the sheet is dated Jul 26; the new one carries today's date.
+        let opened = app.navigationBars.matching(NSPredicate(
+            format: "identifier BEGINSWITH %@ AND NOT identifier CONTAINS %@", "Chat with Nyx on", "Jul 26")).firstMatch
+        XCTAssertTrue(opened.waitForExistence(timeout: 10), "the new chat opens")
     }
 
     @MainActor
     func testUsualPathStillChecksAccessBeforeStarting() {
-        let app = launchContextualNewChat(extraArguments: ["--ui-preview-new-chat-access-revoked"])
+        let app = launchContextualNewChat(extraArguments: ["--ui-preview-new-chat-access-revoked-later"])
         let again = app.buttons["Start a chat with Nyx in Coven Cave"].firstMatch
         XCTAssertTrue(again.waitForExistence(timeout: 10))
         again.tap()

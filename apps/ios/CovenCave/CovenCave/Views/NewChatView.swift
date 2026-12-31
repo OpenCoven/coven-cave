@@ -10,6 +10,10 @@ struct NewChatView: View {
     var onStart: (ChatThread) -> Void
 
     @State private var selected: Set<String>
+    /// Set only when the one familiar there is was chosen for the person.
+    @State private var chosenForYou: String?
+    /// Kept as first shown, so rows never move or swap under a finger.
+    @State private var suggestions: [NewChatSuggestion]?
     @State private var groupName = ""
     @State private var selectedProject: ProjectInfo?
     @State private var selectedRoot: String?
@@ -118,8 +122,19 @@ struct NewChatView: View {
             }
             // With one familiar there is nothing to choose.
             .onChange(of: availableFamiliars.map(\.id), initial: true) { _, ids in
-                if fixedFamiliarId == nil, selected.isEmpty, ids.count == 1 { selected = Set(ids) }
+                guard fixedFamiliarId == nil else { return }
+                if selected.isEmpty, ids.count == 1 {
+                    selected = Set(ids)
+                    chosenForYou = ids.first
+                } else if let chosen = chosenForYou, ids.count > 1, selected == [chosen] {
+                    // Now there is a choice, so tapping another must not make a group.
+                    toggle(chosen)
+                }
             }
+            .onChange(of: accessKnown, initial: true) { _, known in
+                if known, suggestions == nil { suggestions = currentSuggestions() }
+            }
+            .onChange(of: app.connection?.host) { suggestions = nil }
             .fileImporter(
                 isPresented: $importingFile,
                 allowedContentTypes: [.plainText, .text],
@@ -135,8 +150,7 @@ struct NewChatView: View {
     /// The usual path: the familiar and project you last used, in one tap.
     @ViewBuilder
     private var suggestionSection: some View {
-        let suggestions = self.suggestions
-        if !suggestions.isEmpty {
+        if let suggestions, !suggestions.isEmpty {
             Section("Start again with") {
                 ForEach(suggestions) { suggestion in
                     Button { start(suggestion) } label: {
@@ -160,6 +174,7 @@ struct NewChatView: View {
                         .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
+                    .disabled(!accessKnown)
                     .accessibilityElement(children: .ignore)
                     .accessibilityAddTraits(.isButton)
                     .accessibilityLabel("Start a chat with \(suggestion.familiar.displayName) in \(suggestion.project.name)")
@@ -168,21 +183,22 @@ struct NewChatView: View {
         }
     }
 
-    private var suggestions: [NewChatSuggestion] {
-        let here = app.chatThreads.map {
-            NewChatSuggestion.Recent(familiarIds: $0.familiarIds, projectRoot: $0.projectRoot, updatedAt: $0.updatedAt)
-        }
-        let elsewhere = app.chatServerSessions.map {
-            NewChatSuggestion.Recent(
-                familiarIds: [$0.familiarId].compactMap { $0 }, projectRoot: $0.projectRoot,
-                updatedAt: caveParseISO($0.updatedAt) ?? .distantPast)
-        }
+    private var accessKnown: Bool { app.projectMembershipLoaded && app.projectContextError == nil }
+
+    private func currentSuggestions() -> [NewChatSuggestion] {
+        let list = ChatListSnapshot(
+            threads: app.chatThreads,
+            sessions: app.chatServerSessions + app.chatArchivedServerSessions,
+            familiars: app.familiars,
+            projects: app.projects,
+            reflectionSessions: app.threadReflectionSessions
+        )
         return NewChatSuggestion.recent(
-            from: here + elsewhere,
+            from: NewChatSuggestion.chats(in: list),
             familiars: availableFamiliars,
             projects: app.projects,
             membership: app.projectMembership,
-            membershipLoaded: app.projectMembershipLoaded && app.projectContextError == nil,
+            membershipLoaded: accessKnown,
             fixedFamiliarId: fixedFamiliarId
         )
     }
@@ -236,6 +252,7 @@ struct NewChatView: View {
     }
 
     private func toggle(_ id: String) {
+        chosenForYou = nil
         if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
         projectResolved = false
         launchError = nil
@@ -309,8 +326,8 @@ struct NewChatView: View {
     }
 
     private func start(_ suggestion: NewChatSuggestion) {
-        guard !isLaunching,
-              let context = NewChatImportLaunchContext(
+        guard !isLaunching else { return }
+        guard let context = NewChatImportLaunchContext(
                 selectedProject: suggestion.project,
                 selectedFamiliarIds: [suggestion.familiar.id]
               ) else {
