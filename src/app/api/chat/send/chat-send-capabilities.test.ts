@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, utimesSync, writeFileSync } from "node:fs";
@@ -82,7 +81,7 @@ const firstCapabilities = await openCodeRunCapabilities("probe-fixture", async (
     helpProbe: { complete: true, output: "  --format <format>  Output format: text, json\n" },
     versionProbe: { complete: true, output: "opencode 1.0.0" },
   };
-}, probeEnv);
+}, probeEnv as unknown as NodeJS.ProcessEnv);
 assert.equal(observedProbeEnv, probeEnv, "callers can retain one scoped environment for preflight, probes, and launch");
 const replacementCapabilities = await openCodeRunCapabilities("probe-fixture", async () => ({
   helpProbe: { complete: true, output: "  --format <format>  Output format: text\n" },
@@ -161,14 +160,14 @@ if (process.platform === "win32") {
       path.join(localBin, "opencode.cmd"),
       '"%dp0%\\..\\opencode-ai\\bin\\opencode.exe" %*\r\n',
     );
-    const cmdIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".CMD;.EXE" }, "win32");
-    const exeIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".EXE;.CMD" }, "win32");
+    const cmdIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".CMD;.EXE" } as unknown as NodeJS.ProcessEnv, "win32");
+    const exeIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".EXE;.CMD" } as unknown as NodeJS.ProcessEnv, "win32");
     assert.notEqual(cmdIdentity, exeIdentity, "PATHEXT order selects and fingerprints only the exact shell-free target");
     const timestamp = new Date("2026-01-01T00:00:00.000Z");
     utimesSync(packageExecutable, timestamp, timestamp);
     writeFileSync(packageExecutable, "package-target-two");
     utimesSync(packageExecutable, timestamp, timestamp);
-    const replacementIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".CMD;.EXE" }, "win32");
+    const replacementIdentity = await openCodeCapabilityLaunchIdentity({ PATH: localBin, PATHEXT: ".CMD;.EXE" } as unknown as NodeJS.ProcessEnv, "win32");
     assert.notEqual(cmdIdentity, replacementIdentity, "a same-size package replacement with a restored timestamp changes the content fingerprint");
   } finally {
     rmSync(identityRoot, { recursive: true, force: true });
