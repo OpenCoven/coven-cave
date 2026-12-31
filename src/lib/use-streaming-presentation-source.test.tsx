@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { StrictMode, Suspense } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, test, vi } from "vitest";

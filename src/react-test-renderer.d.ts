@@ -30,7 +30,10 @@ declare module "react-test-renderer" {
     unmount(): void;
   };
 
-  export function create(element: ReactNode, options?: { createNodeMock?: (element: any) => unknown }): ReactTestRenderer;
+  export function create(
+    element: ReactNode,
+    options?: { createNodeMock?: (element: any) => unknown; unstable_isConcurrent?: boolean },
+  ): ReactTestRenderer;
   export function act(callback: () => Promise<unknown>): Promise<void>;
   export function act(callback: () => void): void;
 }
