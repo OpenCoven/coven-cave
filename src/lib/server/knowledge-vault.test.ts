@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { KnowledgeEntry } from "./knowledge-vault.ts";
 import {
   buildPromptWithKnowledgeVault,
   deleteKnowledgeEntry,
@@ -84,7 +84,7 @@ assert.deepEqual(normalizeScope(["sage", "echo"]), ["sage", "echo"]);
 
 // ── scope selection ──────────────────────────────────────────────────────────
 {
-  const entries = [
+  const entries: KnowledgeEntry[] = [
     { id: "g", title: "G", tags: [], scope: "global", enabled: true, body: "g" },
     { id: "s", title: "S", tags: [], scope: ["sage"], enabled: true, body: "s" },
     { id: "off", title: "Off", tags: [], scope: "global", enabled: false, body: "off" },
