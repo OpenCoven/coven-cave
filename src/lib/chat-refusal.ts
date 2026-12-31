@@ -137,6 +137,13 @@ function refusalFacts(action: RefusedAction): RecoveryFact[] {
         { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
         { label: "Why", text: CODEX_SANDBOX_SENTENCE },
       ];
+    case "private-folder":
+      return [{
+        label: "Why",
+        text: action.projectName
+          ? `${action.projectName} reaches Cave’s private folder, which holds Cave’s own settings, grants and chats.`
+          : "The folder holds Cave’s own settings, grants and chats.",
+      }];
     default:
       return [];
   }
@@ -150,9 +157,7 @@ function refusalBody(action: RefusedAction, runtime: string, familiar: string): 
     case "no-access":
       return `${familiar} has no access to ${project ?? "this project"}. Give ${familiar} ${grantLevel(action)} access and retry, or continue without it.`;
     case "private-folder":
-      return project
-        ? `Cave never gives familiars write access to ${project}, because it reaches Cave’s private folder, which holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.`
-        : "Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.";
+      return `Cave never gives familiars ${project ? `write access to ${project}` : "access to its private folder"}. Continue without it, or ask for something else.`;
     case "explore":
       return `${familiar} is in Explore, which only reads. Use Build and retry, or continue without it.`;
     case "runtime-guard": {
