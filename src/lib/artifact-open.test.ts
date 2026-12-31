@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral tests for the artifact open-in-tab carrier (cave-e3ia): the
 // escaping is the security boundary that keeps untrusted artifact HTML inside
 // the sandboxed srcdoc attribute, so it gets exercised for real here.
@@ -44,18 +43,18 @@ test("carrier iframe keeps the opaque-origin sandbox boundary", () => {
 });
 
 test("openArtifactInTab writes the carrier, closes the doc, and severs opener", () => {
-  const writes = [];
+  const writes: string[] = [];
   let closed = false;
   const fakeWindow = {
     document: {
-      write: (markup) => writes.push(markup),
+      write: (markup: string) => writes.push(markup),
       close: () => {
         closed = true;
       },
     },
     opener: {},
   };
-  const ok = openArtifactInTab("<p>artifact</p>", () => fakeWindow);
+  const ok = openArtifactInTab("<p>artifact</p>", () => fakeWindow as unknown as Window);
   assert.equal(ok, true);
   assert.equal(writes.length, 1);
   assert.equal(writes[0], buildArtifactCarrierHtml("<p>artifact</p>"));
