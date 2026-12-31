@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -164,7 +163,7 @@ try {
   assert.equal(resolution.stale, false);
 
   const MODEL = "anthropic/claude-fable-5-1";
-  const send = (prompt, selection = {}) => POST(new Request("http://localhost/api/chat/send", {
+  const send = (prompt: string, selection = {}) => POST(new Request("http://localhost/api/chat/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({
@@ -229,6 +228,7 @@ try {
   assert.match(first.body, /"text":"first"/);
   const sessionId = firstDone.sessionId;
   const saved = await loadConversation(sessionId);
+  assert.ok(saved);
   assert.equal(saved.inferenceRouteId, "chat-key:claude");
   setLocalEncryptedSecret("ANTHROPIC_API_KEY", "synthetic-fixture-two");
   const resumed = await readSse(await send("resume fixture", { sessionId }));
@@ -240,7 +240,9 @@ try {
   saveVaultMap({ ANTHROPIC_API_KEY: { storage: "encrypted", scope: ["sage"] } });
   const account = await readSse(await send("explicit runtime fixture", { sessionId, credentialMode: "runtime" }));
   assert.match(account.body, /runtime receipt/);
-  assert.equal((await loadConversation(sessionId)).inferenceRouteId, "native:pinned:claude");
+  const savedAgain = await loadConversation(sessionId);
+  assert.ok(savedAgain);
+  assert.equal(savedAgain.inferenceRouteId, "native:pinned:claude");
   deleteLocalEncryptedSecret("ANTHROPIC_API_KEY");
   const removed = await readSse(await send("removed fixture", { sessionId, credentialMode: "api-key" }));
   assert.equal(removed.events.find(event => event.kind === "error")?.code, "harness_auth_configuration_required", removed.body);
