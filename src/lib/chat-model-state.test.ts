@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   cleanModelId,
@@ -443,7 +442,7 @@ assert.deepEqual(
     assert.equal(resolveChatModelState({ ...codexChat, globalDefaultModel: "openai/gpt-6-astra", ...input }).replacedModel, undefined, why);
   }
   assert.equal(
-    resolveChatModelState({ ...codexChat, familiarModel: "gpt-6-astra" }).effectiveModel,
+    resolveChatModelState({ ...codexChat, familiarModel: "gpt-6-astra", globalDefaultModel: "" }).effectiveModel,
     "gpt-6-astra",
     "a bare id carries no provider claim and still applies",
   );
