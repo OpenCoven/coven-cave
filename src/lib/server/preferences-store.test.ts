@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
@@ -45,7 +44,7 @@ try {
   await assert.rejects(readFile(preferencesFile), { code: "ENOENT" }, "SSR recovery must not create authority early");
 
   const oldDiskShape = schema.createDefaultPreferences(true);
-  delete oldDiskShape.appearance.reading.size;
+  Reflect.deleteProperty(oldDiskShape.appearance.reading, "size");
   await writeFile(preferencesFile, JSON.stringify(oldDiskShape), "utf8");
   const migratedDisk = await store.loadPreferences();
   assert.equal(
@@ -181,10 +180,12 @@ try {
   );
 
   assert.throws(
+    // @ts-expect-error a secret is not a preference
     () => store.patchPreferences({ authToken: "must-never-persist" }),
     schema.PreferencesValidationError,
   );
   assert.throws(
+    // @ts-expect-error not a theme Cave ships
     () => store.patchPreferences({ appearance: { theme: { id: "<script>" } } }),
     schema.PreferencesValidationError,
   );
@@ -219,11 +220,13 @@ try {
   const beforeBurst = new Set((await readdir(root)).filter((name) => name.includes(".corrupt-")));
   const RealDate = Date;
   const frozenMs = new RealDate("2026-01-01T00:00:00.000Z").getTime();
-  globalThis.Date = class extends RealDate {
-    constructor() {
-      super(frozenMs);
-    }
-  };
+  Object.assign(globalThis, {
+    Date: class extends RealDate {
+      constructor() {
+        super(frozenMs);
+      }
+    },
+  });
   try {
     await writeFile(preferencesFile, "{ corrupt take one", "utf8");
     await store.patchPreferences({});
