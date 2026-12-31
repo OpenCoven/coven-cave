@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 // The native connect screen is the first-run experience. Keep it pairing-first:
-// a scan-first hierarchy (one prominent Scan QR Code action, manual entry folded
+// a scan-first hierarchy (one prominent Scan the code action, manual entry folded
 // behind a link), a branded hero, a distinct pairing-required recovery callout,
 // and a trust footer that keeps the private Tailscale path explicit.
 
@@ -12,17 +12,17 @@ const src = await read("apps/ios/CovenCave/CovenCave/Views/ConnectionView.swift"
 // --- Scan-first hierarchy: scan hero leads, manual entry folds behind a link --
 assert.match(
   src,
-  /if scannerAvailable \{\s*scanHeroButton\s*\}/,
-  "the scan action should lead whenever the camera is available",
+  /switch scanAccess \{\s*case \.ready: scanHeroButton\s*case \.cameraOff: cameraOffNote\s*case \.unsupported: cannotScanNote\s*\}/,
+  "scanning leads, and a camera that is off or missing says so",
 );
 assert.match(
   src,
-  /if manualEntry \|\| !scannerAvailable \{[\s\S]*?manualSection[\s\S]*?\} else \{\s*manualEntryLink\s*\}/,
+  /if manualEntry \|\| scanAccess == \.unsupported \{[\s\S]*?manualSection[\s\S]*?\} else \{\s*manualEntryLink\s*\}/,
   "manual entry should stay folded behind a link until asked for (or no camera)",
 );
 assert.match(
   src,
-  /Text\("Enter address manually"\)/,
+  /Text\("Paste a link or type an address"\)/,
   "manual entry stays discoverable under the scan hero",
 );
 
@@ -39,13 +39,13 @@ assert.match(
 
 assert.match(
   src,
-  /private var manualSection: some View \{[\s\S]*?Text\("MagicDNS name or address"\)[\s\S]*?TextField\("my-mac\.example\.ts\.net", text: \$host\)/,
-  "address section should use concise MagicDNS labeling with a concrete placeholder",
+  /private var manualSection: some View \{[\s\S]*?Text\("Link or computer address"\)[\s\S]*?TextField\("my-mac\.example\.ts\.net", text: \$host\)/,
+  "the address field is named in plain words with a concrete placeholder",
 );
 
 assert.match(
   src,
-  /else if case \.needsAuth\(let message\) = app\.connectionState \{[\s\S]*?title: "Pairing needed"[\s\S]*?Open Cave on your desktop and scan the latest QR code/,
+  /else if case \.needsAuth\(let message\) = app\.connectionState \{[\s\S]*?title: "Pairing needed"[\s\S]*?In Cave on your computer, choose “Open on phone” and scan the code/,
   "pairing-required state should render as a clear recovery callout",
 );
 
@@ -59,13 +59,13 @@ assert.match(
 const diagnosisSrc = await read("apps/ios/CovenCave/CovenCave/State/ConnectionDiagnosis.swift");
 assert.match(
   diagnosisSrc,
-  /static let generic = ConnectionDiagnosis\(\s*title: "Tailscale disconnected\?"[\s\S]*?guidance: "Open Tailscale on this phone and make sure it says Connected/,
+  /static let generic = ConnectionDiagnosis\(\s*title: "Can’t reach your computer"[\s\S]*?guidance: "Open Tailscale on this device and make sure it says Connected/,
   "the unclassified fallback still points at Tailscale before asking the user to re-pair",
 );
 
 assert.match(
   src,
-  /else if case \.needsAuth\(let message\) = app\.connectionState \{[\s\S]*?connectionRecoveryCallout\(\s*title: "Pairing needed",[\s\S]*?guidance: "Open Cave on your desktop and scan the latest QR code/,
+  /else if case \.needsAuth\(let message\) = app\.connectionState \{[\s\S]*?connectionRecoveryCallout\(\s*title: "Pairing needed",[\s\S]*?guidance: "In Cave on your computer, choose “Open on phone” and scan the code/,
   "auth failures should keep the pairing-needed QR guidance",
 );
 
@@ -77,7 +77,7 @@ assert.match(
 
 assert.match(
   src,
-  /Label\("Scan QR Code", systemImage: "qrcode\.viewfinder"\)/,
+  /Label\("Scan the code", systemImage: "qrcode\.viewfinder"\)/,
   "the scan hero action names the QR path",
 );
 
@@ -90,7 +90,7 @@ assert.match(
 // --- The hero actions are real buttons wired to real flows --------------------
 assert.match(
   src,
-  /private var scanHeroButton: some View \{\s*Button \{\s*showScanner = true/,
+  /private var scanHeroButton: some View \{\s*Button \{[\s\S]*?requestAccess\(for: \.video\)[\s\S]*?if allowed \{ showScanner = true \}/,
   "the scan hero opens the QR scanner",
 );
 assert.match(

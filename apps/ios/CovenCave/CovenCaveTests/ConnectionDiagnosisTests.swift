@@ -109,11 +109,11 @@ final class ConnectionDiagnosisTests: XCTestCase {
 
     // MARK: - Diagnosis copy
 
-    func testNilFailureKeepsTheGenericCopyVerbatim() {
+    func testNilFailureUsesTheGenericCopy() {
         let generic = ConnectionDiagnosis.diagnosis(for: nil)
         XCTAssertEqual(generic, .generic)
-        XCTAssertEqual(generic.title, "Tailscale disconnected?")
-        XCTAssertEqual(generic.message, "Couldn’t reach the desktop. Is it on the tailnet and running?")
+        XCTAssertEqual(generic.title, "Can’t reach your computer")
+        XCTAssertTrue(generic.guidance.contains("Tailscale"))
     }
 
     func testEveryFailureGetsDistinctActionableCopy() {
@@ -130,9 +130,34 @@ final class ConnectionDiagnosisTests: XCTestCase {
 
     func testKeyDiagnosesNameTheirCause() {
         XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .offline).title.localizedCaseInsensitiveContains("offline"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .dnsFailure).message.localizedCaseInsensitiveContains("magicdns"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .refused).message.localizedCaseInsensitiveContains("port"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .wrongServer).message.localizedCaseInsensitiveContains("isn’t the Cave"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .dnsFailure).message.contains("Tailscale"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .refused).title.contains("isn’t open"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .wrongServer).title.contains("isn’t Cave"))
+    }
+
+    /// Someone pairing for the first time should not need networking words (#7362).
+    func testPairingUsesPlainWords() {
+        let failures: [ProbeFailure?] = [nil, .transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .offline]
+        var copy = failures.map(ConnectionDiagnosis.diagnosis(for:)).flatMap { [$0.title, $0.message, $0.guidance] }
+        copy += failures.compactMap { $0?.previewLine }
+        copy += [DeviceAccessStatus.pending, .allowed, .denied, .revoked, .expired].map(\.message)
+        copy += [DeviceAccessError.secureTailnetRequired, .legacyDesktop, .disabled, .invalidResponse, .refused(403), .storage]
+            .compactMap(\.errorDescription)
+        copy += [CaveHostAdvice.hasSpace, .loopback, .lanAddress, .mdnsLocal].map(\.message)
+        for text in copy {
+            for word in ["MagicDNS", "tailnet", "handshake", "resolve", "scheme", "Serve", "legacy", "listening", "invalid"] {
+                XCTAssertFalse(text.localizedCaseInsensitiveContains(word), "“\(word)” in: \(text)")
+            }
+        }
+    }
+
+    func testACameraThatIsOffIsNotAMissingScanner() {
+        typealias Access = QRScannerSheet.Access
+        XCTAssertEqual(Access.resolve(supported: true, camera: .authorized), .ready)
+        XCTAssertEqual(Access.resolve(supported: true, camera: .notDetermined), .ready, "asked when the button is tapped")
+        XCTAssertEqual(Access.resolve(supported: true, camera: .denied), .cameraOff)
+        XCTAssertEqual(Access.resolve(supported: true, camera: .restricted), .cameraOff)
+        XCTAssertEqual(Access.resolve(supported: false, camera: .authorized), .unsupported)
     }
 
     func testPreviewLinesAreDistinctAndNonEmpty() {

@@ -1,3 +1,4 @@
+import AVFoundation
 import SwiftUI
 import VisionKit
 
@@ -6,11 +7,32 @@ import VisionKit
 /// devices, the simulator, Designed-for-iPad on Mac) — those paths pair via
 /// paste or the covencave:// link instead.
 struct QRScannerSheet: UIViewControllerRepresentable {
-    let onScan: (String) -> Void
+    /// Why scanning is or isn't offered. A camera the person turned off is not
+    /// the same as a device that has none: only the first can be put right.
+    enum Access: Equatable {
+        case ready, cameraOff, unsupported
 
-    static var isSupported: Bool {
-        DataScannerViewController.isSupported && DataScannerViewController.isAvailable
+        static func resolve(supported: Bool, camera: AVAuthorizationStatus) -> Access {
+            guard supported else { return .unsupported }
+            switch camera {
+            case .denied, .restricted: return .cameraOff
+            default: return .ready
+            }
+        }
+
+        @MainActor static var current: Access {
+            #if DEBUG
+            // Simulators have no scanner, so its states need a preview.
+            let arguments = ProcessInfo.processInfo.arguments
+            if arguments.contains("--ui-preview-scanner-ready") { return .ready }
+            if arguments.contains("--ui-preview-scanner-camera-off") { return .cameraOff }
+            #endif
+            return resolve(supported: DataScannerViewController.isSupported,
+                           camera: AVCaptureDevice.authorizationStatus(for: .video))
+        }
     }
+
+    let onScan: (String) -> Void
 
     func makeUIViewController(context: Context) -> DataScannerViewController {
         let scanner = DataScannerViewController(

@@ -10,7 +10,7 @@ enum ProbeFailure: Int, Equatable, Comparable, Sendable {
     case transport = 0
     /// No response inside the probe window — host asleep, tailnet stalled.
     case timeout = 1
-    /// The name never resolved — MagicDNS only answers while Tailscale is up.
+    /// The name never resolved — Tailscale names only resolve while Tailscale is up.
     case dnsFailure = 2
     /// TLS negotiation failed — usually a scheme/port mismatch.
     case tlsFailure = 3
@@ -29,13 +29,13 @@ enum ProbeFailure: Int, Equatable, Comparable, Sendable {
     /// terse next to the full recovery callout copy in ConnectionDiagnosis.
     var previewLine: String {
         switch self {
-        case .offline: return "This phone is offline."
-        case .dnsFailure: return "Name didn’t resolve — is Tailscale connected?"
-        case .refused: return "Reached the machine, but Cave isn’t answering there."
-        case .timeout: return "No answer yet — desktop asleep or off the tailnet?"
-        case .tlsFailure: return "Secure handshake failed at that address."
+        case .offline: return "This device is offline."
+        case .dnsFailure: return "Can’t find that name. Is Tailscale on?"
+        case .refused: return "Found the computer, but Cave isn’t open there."
+        case .timeout: return "No answer yet. Is your computer awake?"
+        case .tlsFailure: return "Can’t connect securely to that address."
         case .wrongServer: return "Something answered, but it isn’t Cave."
-        case .transport: return "Couldn’t reach that address yet."
+        case .transport: return "Can’t reach that address yet."
         }
     }
 
@@ -104,19 +104,19 @@ struct ConnectionDiagnosis: Equatable, Sendable {
     var guidance: String
     var systemImage: String
 
-    /// The pre-diagnosis copy, kept verbatim for the unclassified case.
+    /// Said when nothing more exact is known.
     static let generic = ConnectionDiagnosis(
-        title: "Tailscale disconnected?",
-        message: "Couldn’t reach the desktop. Is it on the tailnet and running?",
-        guidance: "Open Tailscale on this phone and make sure it says Connected. If it is connected, check that Cave is running on the desktop.",
+        title: "Can’t reach your computer",
+        message: "It may be asleep or offline, or Tailscale may be off on one of your devices.",
+        guidance: "Open Tailscale on this device and make sure it says Connected. Then check that Cave is open on your computer.",
         systemImage: "exclamationmark.triangle.fill"
     )
 
     static func credentialFailure(_ message: String) -> ConnectionDiagnosis {
         ConnectionDiagnosis(
-            title: "Pair this Cave again",
+            title: "Pair again",
             message: message,
-            guidance: "Open Cave on the desktop → “Open on phone”, then scan the QR code or paste the invite link here.",
+            guidance: "In Cave on your computer, choose “Open on phone”. Then scan the code or paste the link here.",
             systemImage: "lock.trianglebadge.exclamationmark"
         )
     }
@@ -126,51 +126,51 @@ struct ConnectionDiagnosis: Equatable, Sendable {
         switch failure {
         case .offline:
             return ConnectionDiagnosis(
-                title: "This phone is offline",
-                message: "No network connection on this phone — Wi‑Fi and cellular are both unavailable.",
-                guidance: "Turn off Airplane Mode or join a network, then try again.",
+                title: "This device is offline",
+                message: "Wi‑Fi and mobile data are both unavailable.",
+                guidance: "Turn off Airplane Mode or join a network. Cave will try again.",
                 systemImage: "wifi.slash"
             )
         case .dnsFailure:
             return ConnectionDiagnosis(
-                title: "Name didn’t resolve",
-                message: "The desktop’s name couldn’t be found. MagicDNS names only resolve while Tailscale is connected on this phone.",
-                guidance: "Open Tailscale on this phone and make sure it says Connected, then try again.",
+                title: "Can’t find your computer",
+                message: "Its name only works while Tailscale is on for this device.",
+                guidance: "Open Tailscale and make sure it says Connected.",
                 systemImage: "questionmark.circle.fill"
             )
         case .refused:
             return ConnectionDiagnosis(
-                title: "Cave isn’t answering",
-                message: "Reached the desktop, but nothing is listening on that port. Cave may not be running.",
-                guidance: "Start Cave on the desktop, or check “Open on phone” for the current address.",
+                title: "Cave isn’t open on your computer",
+                message: "This device reached your computer, but Cave didn’t answer there.",
+                guidance: "Open Cave on your computer. If it’s already open, scan a new code from “Open on phone”.",
                 systemImage: "bolt.horizontal.circle"
             )
         case .timeout:
             return ConnectionDiagnosis(
-                title: "No answer from the desktop",
-                message: "The address didn’t respond in time — the desktop may be asleep, offline, or off the tailnet.",
-                guidance: "Wake the desktop and check Tailscale says Connected on both devices.",
+                title: "Your computer didn’t answer",
+                message: "It may be asleep or offline.",
+                guidance: "Wake it, then check that Tailscale says Connected on both devices.",
                 systemImage: "clock.badge.exclamationmark"
             )
         case .tlsFailure:
             return ConnectionDiagnosis(
-                title: "Secure connection failed",
-                message: "The desktop answered, but the secure handshake failed — usually a scheme or port mismatch.",
-                guidance: "Re-scan the QR from “Open on phone” to pick up the desktop’s current address.",
+                title: "Can’t connect securely",
+                message: "Your computer answered, but not with a secure connection. The address may be out of date.",
+                guidance: "Scan a new code from “Open on phone” to get the current address.",
                 systemImage: "lock.trianglebadge.exclamationmark"
             )
         case .wrongServer:
             return ConnectionDiagnosis(
                 title: "That isn’t Cave",
-                message: "Something answered at that address, but it isn’t the Cave desktop app.",
-                guidance: "Double-check the address in Cave under “Open on phone” — the port matters.",
+                message: "Something else answered at that address.",
+                guidance: "Scan the code from “Open on phone”, or check the address, including the number at the end.",
                 systemImage: "server.rack"
             )
         case .transport:
             return ConnectionDiagnosis(
-                title: "Connection failed",
-                message: "The connection to the desktop failed before it could complete.",
-                guidance: "Check Tailscale on this phone, then try again.",
+                title: "The connection failed",
+                message: "It stopped before this device could reach your computer.",
+                guidance: "Check that Tailscale says Connected on this device.",
                 systemImage: "exclamationmark.triangle.fill"
             )
         }
