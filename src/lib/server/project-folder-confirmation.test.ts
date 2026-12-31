@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -9,6 +8,11 @@ const base = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), "folde
 process.env.CAVE_PROJECTS_PATH_OVERRIDE = path.join(base, "projects.json");
 const { createProject, loadProjects } = await import("../cave-projects.ts");
 const { confirmProjectFolderWithHuman } = await import("./project-folder-confirmation.ts");
+const savedRealpath = async (id: string) => {
+  const project = (await loadProjects()).find((entry) => entry.id === id);
+  assert.ok(project, "the project is still registered");
+  return project.rootRealpath;
+};
 await test("native confirmation requires fresh Touch ID without device-owner fallback", () => {
   const native = fs.readFileSync(new URL("../../../native/confirm-project-folder.swift", import.meta.url), "utf8");
   assert.match(native, /LAPolicy\.deviceOwnerAuthenticationWithBiometrics\b/);
@@ -19,7 +23,7 @@ await test("native confirmation requires fresh Touch ID without device-owner fal
 await test("the native helper's exit status maps to approved, declined or unavailable", async () => {
   const { authenticateProjectFolder } = await import("./native-folder-authentication.ts");
   const cwd = process.cwd();
-  const cases = [["approved", 0, true], ["declined", 1, false], ["timed out", 3, false], ["no Touch ID", 2, "unavailable"], ["missing helper", null, "unavailable"]];
+  const cases: [label: string, exit: number | null, expected: boolean | "unavailable"][] = [["approved", 0, true], ["declined", 1, false], ["timed out", 3, false], ["no Touch ID", 2, "unavailable"], ["missing helper", null, "unavailable"]];
   try {
     for (const [label, exit, expected] of cases) {
       const dir = fs.mkdtempSync(path.join(base, "helper-"));
@@ -110,14 +114,14 @@ try {
       assert.equal(response.status, 403);
       assert.equal(response.code, "PROJECT_ROOT_OUTSIDE_ALLOWED_WORKSPACE");
       assert.equal(prompts, 0);
-      assert.equal((await loadProjects()).find((entry) => entry.id === project.id).rootRealpath, project.rootRealpath, "the registration pin is unchanged");
+      assert.equal(await savedRealpath(project.id), project.rootRealpath, "the registration pin is unchanged");
     });
   }
   await test("a retarget to the home folder during authentication is refused under the lock", async () => {
     const moving = path.join(base, "moving");
     fs.mkdirSync(moving);
     const project = await createProject({ name: "Moving", root: moving });
-    const pinned = (await loadProjects()).find((entry) => entry.id === project.id).rootRealpath;
+    const pinned = await savedRealpath(project.id);
     const response = await confirmProjectFolderWithHuman(project.id, { authenticate: async () => {
       fs.rmSync(moving, { recursive: true });
       fs.symlinkSync(os.homedir(), moving);
@@ -125,7 +129,7 @@ try {
     } });
     assert.equal(response.ok, false);
     assert.equal(response.code, "project_root_moved");
-    assert.equal((await loadProjects()).find((entry) => entry.id === project.id).rootRealpath, pinned);
+    assert.equal(await savedRealpath(project.id), pinned);
   });
 } finally {
   fs.rmSync(base, { recursive: true, force: true });
