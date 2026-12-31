@@ -360,7 +360,7 @@ for (const [version, expected] of Object.entries(expectedSequences)) {
       assert.deepEqual((got as Record<string, unknown> | null)?.[key], value, `${version} fixture event ${index} ${key}`);
     }
   });
-  assert.equal(events.some((event) => event?.kind === "unknown"), false, `${version} fixture has no unknown shapes`);
+  assert.equal(events.some((event) => !event || event.kind === "unknown"), false, `${version} fixture has no unknown shapes`);
 }
 
 console.log("codex-routing tests passed");

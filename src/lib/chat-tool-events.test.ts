@@ -78,7 +78,8 @@ assert.equal(oversized.envelopeToolResult("call_large", "x".repeat(100_000), fal
 const largeStart = oversized.envelopeToolUse("call_large", "read");
 assert.ok(largeStart, "a bounded deferred result still reconciles once its start arrives");
 const largeEnd = oversized.consumePendingEnvelopeResult("call_large");
-assert.ok((largeEnd?.output?.length ?? 0) <= 16_100, "reordered results are capped before tracker and SSE retention");
+assert.ok(largeEnd?.output);
+assert.ok(largeEnd.output.length <= 16_100, "reordered results are capped before tracker and SSE retention");
 assert.ok(
   new TextEncoder().encode(capLiveToolPayload("😀".repeat(10_000), 16_000) ?? "").byteLength <= 16_000,
   "unicode tool payloads respect byte rather than UTF-16 code-unit caps",
