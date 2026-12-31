@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   DEFAULT_CHAT_AUTO_RENAME_POLICY,
@@ -21,11 +20,11 @@ assert.equal(DEFAULT_CHAT_AUTO_RENAME_POLICY.preserveManualTitles, true);
 
 // ── Normalizer tolerates junk, clamps the cadence ────────────────────────────
 assert.deepEqual(normalizeChatAutoRenamePolicy(null), DEFAULT_CHAT_AUTO_RENAME_POLICY);
-assert.deepEqual(normalizeChatAutoRenamePolicy("nope"), DEFAULT_CHAT_AUTO_RENAME_POLICY);
+assert.deepEqual(normalizeChatAutoRenamePolicy("nope" as never), DEFAULT_CHAT_AUTO_RENAME_POLICY);
 assert.equal(normalizeChatAutoRenamePolicy({ everyTurns: 0 }).everyTurns, MIN_RENAME_TURNS);
 assert.equal(normalizeChatAutoRenamePolicy({ everyTurns: 999 }).everyTurns, MAX_RENAME_TURNS);
 assert.equal(normalizeChatAutoRenamePolicy({ everyTurns: 6.9 }).everyTurns, 6);
-assert.equal(normalizeChatAutoRenamePolicy({ everyTurns: "x" }).everyTurns, 4);
+assert.equal(normalizeChatAutoRenamePolicy({ everyTurns: "x" as never }).everyTurns, 4);
 assert.equal(normalizeChatAutoRenamePolicy({ enabled: true }).enabled, true);
 assert.equal(
   normalizeChatAutoRenamePolicy({ preserveManualTitles: false }).preserveManualTitles,
