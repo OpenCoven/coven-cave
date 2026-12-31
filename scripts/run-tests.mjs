@@ -2086,6 +2086,7 @@ export const SUITES = {
     "src/lib/server/daemon-event-watcher.test.ts",
     "src/lib/server/familiar-roster-watch.test.ts",
     "src/lib/server/board-file-watch.test.ts",
+    "src/lib/server/familiar-reminder-route.test.ts",
     "src/lib/server/github-rest-read.test.ts",
     "src/lib/server/model-inventory-cache.test.ts",
     "src/lib/server/project-folder-check.test.ts",
@@ -2507,6 +2508,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/lib/server/familiar-reminder-route.test.ts",
   "src/lib/session-origin.test.ts",
     "src/lib/tool-block-parity.test.ts",
   "src/app/api/projects/[id]/sources/route.integration.test.ts",
