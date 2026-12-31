@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const {
@@ -19,7 +18,7 @@ assert.equal(
 );
 
 {
-  const calls = [];
+  const calls: string[] = [];
   const statuses = await checkExecutorAvailability(
     [
       "executor-1.tailnet:8787",
