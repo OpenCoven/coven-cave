@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import {
   PROJECT_TILE_SINGLE_LETTER_MAX_PX,
   deriveComuxProjects,
@@ -16,7 +16,7 @@ function session(
   status = "completed",
   familiarId: string | null = null,
 ): SessionRow {
-  return {
+  return sessionRow({
     id,
     project_root,
     harness: "codex",
@@ -28,7 +28,7 @@ function session(
     updated_at,
     familiarId,
     origin: "chat",
-  };
+  });
 }
 
 const projects = deriveComuxProjects(
@@ -126,7 +126,7 @@ assert.deepEqual(deriveComuxProjects([], "/workspace/fallback"), [
   );
   const tint = projectTint("/work/alpha");
   assert.match(tint, /^oklch\(0\.74 0\.12 \d{1,3}\)$/, "tint is a well-formed oklch colour");
-  const hue = Number(tint.match(/ (\d{1,3})\)$/)[1]);
+  const hue = Number(tint.match(/ (\d{1,3})\)$/)?.[1]);
   assert.ok(hue >= 0 && hue < 360, "hue stays within [0, 360)");
 }
 
