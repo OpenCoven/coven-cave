@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -6,12 +5,14 @@ import { readFile } from "node:fs/promises";
 const { FILE_REF_RE, resolveFileRefTarget } = await import("../lib/file-ref.ts");
 
 // ── FILE_REF_RE: matches real file refs, ignores ordinary prose/code ─────────
-const matches = (s) => FILE_REF_RE.exec(s);
+const matches = (s: string) => FILE_REF_RE.exec(s);
 {
   // Relative + absolute paths, with/without :line[:col].
   assert.ok(matches("src/foo.ts"), "relative path");
-  assert.equal(matches("lib/bar.py:42")[1], "lib/bar.py", "path captured without the :line");
-  assert.equal(matches("lib/bar.py:42")[2], "42", "line captured");
+  const withLine = matches("lib/bar.py:42");
+  assert.ok(withLine, "path:line");
+  assert.equal(withLine[1], "lib/bar.py", "path captured without the :line");
+  assert.equal(withLine[2], "42", "line captured");
   assert.ok(matches("a/b/c.tsx:10:5"), "path:line:col");
   assert.ok(matches("package.json"), "bare config file");
   assert.ok(matches("README.md"), "bare doc file");
