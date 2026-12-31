@@ -1,11 +1,10 @@
-// @ts-nocheck
 // Tasks are always grouped by status, never by project or familiar. A project
 // picker narrows what is shown instead, and is remembered per familiar
 // (src/lib/board-project-filter.test.ts, tests/board-projects.spec.ts).
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (name) => readFileSync(new URL(name, import.meta.url), "utf8");
+const read = (name: string) => readFileSync(new URL(name, import.meta.url), "utf8");
 const view = read("./board-view.tsx");
 const table = read("./board-table.tsx");
 const kanban = read("./board-kanban.tsx");
