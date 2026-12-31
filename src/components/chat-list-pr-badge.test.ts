@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the convo-thread PR-status signal and merged-chat
 // auto-archive wiring: chat list rows swap the plain status dot for a GitHub
 // PR-state icon when the thread's work reached a pull request; the sessions
@@ -56,7 +55,7 @@ assert.match(
 );
 assert.match(
   chatRouter,
-  /onOpenUrl=\{onOpenUrl\}\n\s+onOpen=/s,
+  /onOpenUrl=\{onOpenUrl\}\n\s+onOpen=/,
   "the chat router hands its in-app URL opener to the chat list",
 );
 assert.match(
