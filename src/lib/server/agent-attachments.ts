@@ -3,12 +3,17 @@ import path from "node:path";
 import {
   cleanImageDataUrl,
   extractAgentAttachmentMarkers,
+  MAX_ATTACHMENT_FILE_BYTES,
   MAX_ATTACHMENT_IMAGE_BYTES,
   MAX_ATTACHMENT_MEDIA_BYTES,
   MAX_ATTACHMENT_TEXT_CHARS,
   type ChatAttachment,
 } from "@/lib/chat-attachments";
-import { saveChatImageAttachmentSync, saveChatMediaAttachmentFromFileSync } from "@/lib/server/chat-attachment-store";
+import {
+  saveChatImageAttachmentSync,
+  saveChatMediaAttachmentFromFileSync,
+  saveChatPdfAttachmentFromFileSync,
+} from "@/lib/server/chat-attachment-store";
 
 /**
  * Server-side parser for agent-produced inline attachments.
@@ -24,7 +29,8 @@ import { saveChatImageAttachmentSync, saveChatMediaAttachmentFromFileSync } from
  * size cap, and turns it into a
  * {@link ChatAttachment}. Images ride through as a bounded base64 data URL so
  * the chat surface can preview them; text files carry their (truncated) text;
- * everything else is metadata-only. The marker block is stripped from the
+ * media and PDFs are copied into the attachment store; everything else is
+ * metadata-only. The marker block is stripped from the
  * persisted/streamed assistant text so the user never sees the raw JSON.
  *
  * This lives in `lib/server/` (not `chat-attachments.ts`) because it pulls in
@@ -143,7 +149,10 @@ function buildAttachment(marker: AttachmentMarker, options: AgentAttachmentParse
   }
   const ext = path.extname(resolved).toLowerCase();
   const mediaMime = MEDIA_EXT_MIME[ext];
-  const maxBytes = mediaMime ? MAX_ATTACHMENT_MEDIA_BYTES : MAX_AGENT_ATTACHMENT_BYTES;
+  const isPdf = ext === ".pdf";
+  const maxBytes = mediaMime
+    ? MAX_ATTACHMENT_MEDIA_BYTES
+    : isPdf ? MAX_ATTACHMENT_FILE_BYTES : MAX_AGENT_ATTACHMENT_BYTES;
   if (!stat.isFile() || stat.size > maxBytes) return null;
 
   const name = marker.name ?? sanitizeAttachmentName(path.basename(resolved));
@@ -158,6 +167,12 @@ function buildAttachment(marker: AttachmentMarker, options: AgentAttachmentParse
       return { name, size, type: mediaMime, mimeType: mediaMime, storedId };
     }
     return { name, size, type: mediaMime, mimeType: mediaMime };
+  }
+
+  if (isPdf) {
+    const storedId = saveChatPdfAttachmentFromFileSync(resolved);
+    const type = "application/pdf";
+    return { name, size, type, mimeType: type, ...(storedId ? { storedId } : {}) };
   }
 
   const imageMime = IMAGE_EXT_MIME[ext];

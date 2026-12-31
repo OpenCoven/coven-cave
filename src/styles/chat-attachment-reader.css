@@ -219,6 +219,13 @@
   line-height: 1.6;
 }
 
+@media (pointer: coarse) {
+  .chat-attachment-header > button {
+    min-width: var(--touch-target);
+    min-height: var(--touch-target);
+  }
+}
+
 /* Phones keep the actions and drop their words; each keeps its name. */
 @media (max-width: 639px) {
   .chat-attachment-header__meta,

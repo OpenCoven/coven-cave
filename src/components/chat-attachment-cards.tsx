@@ -1,3 +1,4 @@
+import dynamic from "next/dynamic";
 import { useContext, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { DocumentReader } from "@/components/document-reader";
@@ -5,10 +6,12 @@ import { ImageCarousel } from "@/components/image-carousel";
 import { MarkdownReaderBlock } from "@/components/document-reader-markdown";
 import { AuthedImage } from "@/components/ui/authed-image";
 import { useAuthedImageState } from "@/lib/authed-image";
-import { attachmentIcon, attachmentKindLabel, attachmentMediaKind, chatAttachmentSrc, formatAttachmentBytes, type ChatAttachment } from "@/lib/chat-attachments";
+import { attachmentIcon, attachmentKindLabel, attachmentMediaKind, chatAttachmentSrc, formatAttachmentBytes, isPdfAttachment, type ChatAttachment } from "@/lib/chat-attachments";
 import { parseMarkdownReaderDocument } from "@/lib/document-reader";
+import { PDF_NOT_KEPT } from "@/lib/pdf-attachment";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button as CaveAction } from "@/components/ui/button";
+import { ErrorState } from "@/components/ui/error-state";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { copyText } from "@/lib/clipboard";
 import { readingStats } from "@/lib/reader-outline";
@@ -24,6 +27,9 @@ import {
 import "@/styles/chat-attachment-reader.css";
 
 export { formatAttachmentBytes };
+
+// pdf.js is large, so a chat pays for it when someone opens a PDF.
+const PdfAttachmentViewer = dynamic(() => import("@/components/pdf-attachment-viewer"), { ssr: false });
 
 const MARKDOWN_ATTACHMENT_EXTENSION = /\.(?:md|mdown|markdown)$/i;
 
@@ -76,6 +82,42 @@ function ShortenedPreviewNote({ attachment, text }: { attachment: ChatAttachment
   );
 }
 
+function saveFile(blob: Blob, name: string) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = name;
+  link.click();
+  window.requestAnimationFrame(() => URL.revokeObjectURL(url));
+}
+
+/** Save a file Cave holds as bytes. Fetched, because the desktop app only lets
+ *  the page's own requests reach the kept copy. */
+function DownloadAttachment({ name, src }: { name: string; src: string }) {
+  const { announce } = useAnnouncer();
+  const [state, setState] = useState<"idle" | "saving" | "failed">("idle");
+  const save = async () => {
+    if (state === "saving") return;
+    setState("saving");
+    try {
+      const response = await fetch(src);
+      if (!response.ok) throw new Error("unavailable");
+      saveFile(await response.blob(), name);
+      setState("idle");
+      announce(`Saved ${name}.`, "polite");
+    } catch {
+      setState("failed");
+      announce(`${name} could not be downloaded.`, "assertive");
+    }
+  };
+  return (
+    <CaveAction type="button" variant="ghost" size="sm" className="focus-ring" aria-busy={state === "saving"} aria-label={`Download: ${name}`} onClick={() => void save()}>
+      <Icon name="ph:download-simple" width={14} aria-hidden />
+      <span className="chat-attachment-action__label">{state === "failed" ? "Download failed" : "Download"}</span>
+    </CaveAction>
+  );
+}
+
 function AttachmentActions({ attachment, text }: { attachment: ChatAttachment; text: string }) {
   const { announce } = useAnnouncer();
   const [copied, setCopied] = useState<"idle" | "copied" | "failed">("idle");
@@ -91,13 +133,7 @@ function AttachmentActions({ attachment, text }: { attachment: ChatAttachment; t
     timerRef.current = window.setTimeout(() => setCopied("idle"), 2000);
   };
   const save = () => {
-    const blob = new Blob([text], { type: `${attachment.mimeType ?? attachment.type ?? "text/plain"};charset=utf-8` });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = attachment.name;
-    link.click();
-    window.requestAnimationFrame(() => URL.revokeObjectURL(url));
+    saveFile(new Blob([text], { type: `${attachment.mimeType ?? attachment.type ?? "text/plain"};charset=utf-8` }), attachment.name);
     announce(attachment.truncated ? `Saved the preview of ${attachment.name}.` : `Saved ${attachment.name}.`, "polite");
   };
   const saveLabel = attachment.truncated ? "Save preview" : "Download";
@@ -118,6 +154,8 @@ function AttachmentActions({ attachment, text }: { attachment: ChatAttachment; t
 function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatAttachment; origin?: AttachmentOrigin; onClose: () => void }) {
   const isImage = (attachment.mimeType ?? attachment.type)?.startsWith("image/");
   const imageSrc = chatAttachmentSrc(attachment);
+  const isPdf = isPdfAttachment(attachment);
+  const pdfSrc = isPdf ? imageSrc : null;
   const markdownDocument = useMemo(
     () =>
       attachment.text && isMarkdownAttachment(attachment)
@@ -157,7 +195,7 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
         ref={dialogRef}
         className={[
           "chat-attachment-lightbox relative flex max-h-[90vh] w-[90vw] max-w-screen-2xl flex-col overflow-hidden rounded-xl border border-[var(--border-hairline)] bg-[var(--bg-base)] shadow-2xl",
-          markdownDocument ? "chat-attachment-lightbox--document" : "",
+          markdownDocument || pdfSrc ? "chat-attachment-lightbox--document" : "",
         ]
           .filter(Boolean)
           .join(" ")}
@@ -178,6 +216,7 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
                 </span>
                 {attachment.truncated ? <span className="chat-attachment-header__shortened">Preview shortened</span> : null}
                 {attachment.text ? <AttachmentActions attachment={attachment} text={attachment.text} /> : null}
+                {pdfSrc ? <DownloadAttachment name={attachment.name} src={pdfSrc} /> : null}
                 <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
               </div>
               {markdownDocument ? (
@@ -212,6 +251,10 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
                 <div className="flex items-center justify-center overflow-hidden p-4">
                   <AuthedImage src={imageSrc} alt={attachment.name} className="rounded-lg object-contain block [max-height:75vh]! [max-width:min(85vw,_100%)]! [width:auto]! [height:auto]!" />
                 </div>
+              ) : pdfSrc ? (
+                <PdfAttachmentViewer src={pdfSrc} name={attachment.name} />
+              ) : isPdf ? (
+                <ErrorState icon="ph:file-text" headline={PDF_NOT_KEPT.message} live={false} />
               ) : attachment.text ? (
                 <div className="flex min-h-0 flex-col">
                   {shortenedNote ? <div className="px-4 pt-4">{shortenedNote}</div> : null}
@@ -232,9 +275,9 @@ function AttachmentLightbox({ attachment, origin, onClose }: { attachment: ChatA
   );
 }
 
-/** A document's glyph: Markdown reads as a text document even without a MIME. */
+/** A document's glyph: Markdown and PDF read as documents even without a MIME. */
 function attachmentGlyph(attachment: ChatAttachment) {
-  return isMarkdownAttachment(attachment) ? "ph:file-text" : attachmentIcon(attachment);
+  return isMarkdownAttachment(attachment) || isPdfAttachment(attachment) ? "ph:file-text" : attachmentIcon(attachment);
 }
 
 function AttachmentCard({ attachment, onOpen }: { attachment: ChatAttachment; onOpen: () => void }) {

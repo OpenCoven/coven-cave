@@ -128,6 +128,7 @@ for (const value of [
   "src-tauri/target/release/app",
   "test-results/x/result.json",
   "public/pdf.worker.min.mjs",
+  "public/pdfjs/jbig2.wasm",
   ".claude/worktree-autolock.log",
 ]) {
   assert.equal(isDisposableRelative(value), true, `${value} should be disposable`);
