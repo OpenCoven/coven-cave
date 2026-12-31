@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -13,7 +12,6 @@ const transcript = readFileSync(new URL("../lib/group-chat-transcript.ts", impor
 const covenStyles = readFileSync(new URL("../styles/coven-tab.css", import.meta.url), "utf8");
 const inspector = readFileSync(new URL("./coven-inspector.tsx", import.meta.url), "utf8");
 const composerBar = readFileSync(new URL("./coven-composer-bar.tsx", import.meta.url), "utf8");
-const runHeader = readFileSync(new URL("./coven-run-header.tsx", import.meta.url), "utf8");
 const agentSection = readFileSync(new URL("./coven-agent-section.tsx", import.meta.url), "utf8");
 const routingModule = readFileSync(new URL("../lib/coven-composer-routing.ts", import.meta.url), "utf8");
 const roster = readFileSync(new URL("./coven-roster-popover.tsx", import.meta.url), "utf8");
