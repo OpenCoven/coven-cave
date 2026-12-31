@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
 //
 // Behavioral test for the /auto status card's approve/deny affordance: the
 // `needs-approval` state renders Approve/Deny buttons that call the handlers,
