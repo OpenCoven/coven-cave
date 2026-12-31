@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureDescription, failureFacts, failureTone, retryNote } from "./chat-failure-card.ts";
+import { failureDescription, failureFacts, failureTone, retryNote, signInWords, usageLimitWords } from "./chat-failure-card.ts";
 
 test("a card that waits on you is amber, and a reply that failed is red (#7205)", () => {
   for (const code of ["harness_auth_required", "runtime_signed_out", "harness_usage_limit", "project_root_required", "project_root_unconfirmed",
@@ -76,4 +76,18 @@ test("a send refused before anything ran says that", () => {
 
 test("with nothing to add there are no facts, and no line saying so (#7205)", () => {
   assert.deepEqual(failureFacts(nothing), []);
+});
+
+test("a signed-out runtime says once what to do, by where it can be done (#7205)", () => {
+  const login = { harness: "codex", harnessLabel: "Codex", loginCommand: "codex login", kind: "login" as const };
+  assert.equal(signInWords(login, { window: true, remote: false }), "Codex isn’t signed in. Sign in, then retry.");
+  assert.equal(signInWords(login, { window: false, remote: false }), "Codex isn’t signed in. Run `codex login` in a terminal, then retry.");
+  assert.equal(signInWords(login, { window: false, remote: true }), "Codex isn’t signed in on this chat’s remote computer. Run `codex login` there, then retry.");
+  assert.equal(signInWords({ ...login, harnessLabel: null, loginCommand: null }, { window: false, remote: false }), "The runtime isn’t signed in. Sign in from a terminal, then retry.");
+  assert.equal(signInWords({ ...login, loginCommand: null }, { window: false, remote: true }), "Codex isn’t signed in on this chat’s remote computer. Sign in there, then retry.");
+  assert.equal(signInWords({ ...login, kind: "configuration" }, { window: false, remote: false }), "Codex needs its API key or credentials repaired. Fix them in this familiar’s Vault, then retry.");
+});
+
+test("a spent usage limit names the model and the two ways on", () => {
+  assert.equal(usageLimitWords("Opus 5.6"), "You’ve used up the quota for Opus 5.6. Pick another model for this message, or try again after the limit resets.");
 });
