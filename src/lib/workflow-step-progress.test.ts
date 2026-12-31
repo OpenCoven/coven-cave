@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { parseWorkflowStepProgress, stripStepMarkers } from "./workflow-step-progress.ts";
 
@@ -70,7 +69,9 @@ const ORDER = ["gather", "draft", "review", "publish"];
   const t = ["@@step-start bogus", "noise", "@@step-start gather", "real work"].join("\n");
   const r = parseWorkflowStepProgress(t, ORDER);
   assert.equal(r.activeStepId, "gather");
-  assert.equal(r.steps.find((s) => s.id === "gather").status, "active");
+  const gather = r.steps.find((s) => s.id === "gather");
+  assert.ok(gather);
+  assert.equal(gather.status, "active");
 }
 
 // 7. Markers must be on their own line (won't match mid-sentence prose).
