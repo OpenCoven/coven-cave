@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -22,17 +21,18 @@ import {
   stateAfterClick,
 } from "./project-access-matrix.ts";
 
-const grants = [
+type Access = Parameters<typeof accessCell>[0];
+const grants: Access["grants"] = [
   { familiarId: "nova", projectId: "cave", access: "write" },
   { familiarId: "echo", projectId: "cave", access: "read" },
   { familiarId: "kitty", projectId: "cave", access: "read" },
 ];
-const groups = [
+const groups: Access["groups"] = [
   { id: "g1", name: "Coders", memberFamiliarIds: ["cody", "kitty"], projectGrants: [{ projectId: "cave", access: "write" }] },
 ];
-const cell = (familiarId, extra = {}) =>
+const cell = (familiarId: string, extra = {}) =>
   accessCell({ grants, groups, familiarId, projectId: "cave", writeBlocked: false, ...extra });
-const names = (familiar) => ({ familiar, project: "Coven Cave" });
+const names = (familiar: string) => ({ familiar, project: "Coven Cave" });
 
 test("a cell shows the most permissive of the familiar's own grant and its groups'", () => {
   assert.equal(cell("nova").state, "write");
@@ -189,7 +189,7 @@ test("Differs from default hides a row only when every familiar has the same acc
 });
 
 test("Save sends one request per changed cell", () => {
-  const draft = new Map([
+  const draft = new Map<string, "read" | "write" | null>([
     ["echo:repo-docs", "read"],
     ["nova:repo-cave", null],
   ]);
