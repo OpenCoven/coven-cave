@@ -1,9 +1,10 @@
 /** What Chat's failure card shows, apart from its buttons (#7205). */
+import { chatErrorTitle } from "./chat-error-copy.ts";
 
 /** "attention" waits on the person; "failure" means something stopped. */
 export type FailureTone = "attention" | "failure";
 
-/** Everything else that carries a code is a choice or a fix the person makes. */
+/** Every other failure Cave has words for is a choice or a fix the person makes. */
 const STOPPED = new Set([
   "chat_archive_failed",
   "chat_delete_failed",
@@ -19,6 +20,5 @@ const STOPPED = new Set([
 ]);
 
 export function failureTone(code: string | null | undefined): FailureTone {
-  if (!code || STOPPED.has(code) || /^HTTP \d{3}$/.test(code)) return "failure";
-  return "attention";
+  return code && !STOPPED.has(code) && chatErrorTitle(code) ? "attention" : "failure";
 }
