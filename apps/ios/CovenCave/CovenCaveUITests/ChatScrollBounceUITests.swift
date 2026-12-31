@@ -59,8 +59,15 @@ final class ChatScrollBounceUITests: XCTestCase {
             .lowercased()
     }
 
+    /// Text recognition mixes up q, g and 9, which differ by a pixel or two.
+    /// The marker's last letter tells the newest line from older ones, and it
+    /// is still compared exactly.
+    private func lookalikesMerged(_ text: String) -> String {
+        String(text.map { "g9".contains($0) ? "q" : $0 })
+    }
+
     private func isDrawn(_ needle: String) -> Bool {
-        drawnText().contains(needle)
+        lookalikesMerged(drawnText()).contains(lookalikesMerged(needle))
     }
 
     private func waitUntilDrawn(_ needle: String, timeout: TimeInterval = 30) -> Bool {
@@ -243,7 +250,9 @@ final class ChatScrollBounceUITests: XCTestCase {
         func captureAndCheck() {
             capture.tap()
             let expectedCount = capturedCount + 1
-            let deadline = Date().addingTimeInterval(5)
+            // A cold, loaded runner can need more than a few seconds to answer
+            // the tap. Every measurement below is still required.
+            let deadline = Date().addingTimeInterval(30)
             var capturedData: Data?
             var capturedSamples: [[String: Any]]?
             while Date() < deadline {

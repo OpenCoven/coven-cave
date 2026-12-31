@@ -190,6 +190,8 @@ private struct ZoomableImageView: View {
 
 /// Full-screen rendering for rich fragments and scrollable code blocks.
 private struct ZoomableWebView: UIViewRepresentable {
+    /// The size the reply was drawn at, so opening a block never shrinks it.
+    @ScaledMetric(relativeTo: .body) private var textSize = MarkdownStyleSignature.defaultTextSize
     let html: String
     let isCode: Bool
 
@@ -200,7 +202,7 @@ private struct ZoomableWebView: UIViewRepresentable {
         webView.scrollView.backgroundColor = .clear
         if isCode { webView.scrollView.indicatorStyle = .white }
         webView.loadHTMLString(
-            Self.document(for: html, isCode: isCode),
+            Self.document(for: html, isCode: isCode, textSize: textSize),
             baseURL: ContentZoom.restrictedHTMLBaseURL
         )
         return webView
@@ -208,7 +210,7 @@ private struct ZoomableWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    private static func document(for fragment: String, isCode: Bool) -> String {
+    private static func document(for fragment: String, isCode: Bool, textSize: CGFloat) -> String {
         let css = (try? String(contentsOf: cssURL, encoding: .utf8)) ?? ""
         let styles = isCode ? codeStyles : fragmentStyles
         return """
@@ -218,6 +220,7 @@ private struct ZoomableWebView: UIViewRepresentable {
         <style>
         \(css)
         html,body { margin:0; background:transparent; }
+        body { font-size:\(Int(textSize.rounded()))px; }
         \(styles)
         </style>
         </head><body><div id="zoom">\(fragment)</div></body></html>
