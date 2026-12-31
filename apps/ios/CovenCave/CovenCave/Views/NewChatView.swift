@@ -10,6 +10,10 @@ struct NewChatView: View {
     var onStart: (ChatThread) -> Void
 
     @State private var selected: Set<String>
+    /// Set only when the one familiar there is was chosen for the person.
+    @State private var chosenForYou: String?
+    /// Kept as first shown, so rows never move or swap under a finger.
+    @State private var suggestions: [NewChatSuggestion]?
     @State private var groupName = ""
     @State private var selectedProject: ProjectInfo?
     @State private var selectedRoot: String?
@@ -46,21 +50,25 @@ struct NewChatView: View {
     var body: some View {
         NavigationStack {
             List {
-                Section {
-                    Button { beginImport() } label: {
-                        Label("Import from Markdown…", systemImage: "square.and.arrow.down")
-                            .frame(minHeight: 44)
-                    }
-                    .disabled(!canLaunchChat)
+                if isLaunching {
+                    Section { ProgressView("Checking chat access…") }
                 }
+                if let launchError {
+                    Section {
+                        Label(launchError, systemImage: "exclamationmark.triangle")
+                            .foregroundStyle(chrome.textSecondary)
+                            .accessibilityAddTraits(.updatesFrequently)
+                    }
+                }
+                suggestionSection
+                familiarSection
                 if isGroup {
                     Section("Group name (Optional)") {
                         TextField("e.g., Research crew", text: $groupName)
                             .accessibilityLabel("Group name")
                     }
                 }
-                familiarSection
-                Section("Chat access") {
+                Section("Project") {
                     ChatProjectPicker(
                         familiarIds: selectedFamiliarIds,
                         recentRoots: [],
@@ -73,9 +81,9 @@ struct NewChatView: View {
                             launchError = nil
                         }
                     )
-                    Text("Choose a registered project for this chat. This does not change other chats. Manage familiar access on your desktop, then refresh.")
+                    Text("Where this chat works. Manage familiar access on your computer, then refresh.")
                         .font(.footnote)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                     Button("Refresh access") {
                         Task {
                             await app.refreshChatAccess()
@@ -84,15 +92,15 @@ struct NewChatView: View {
                     }
                     .frame(minHeight: 44)
                 }
-                if let launchError {
-                    Section {
-                        Label(launchError, systemImage: "exclamationmark.triangle")
-                            .foregroundStyle(.secondary)
-                            .accessibilityAddTraits(.updatesFrequently)
+                // The rare path comes last; it needs the same two choices.
+                Section {
+                    Button { beginImport() } label: {
+                        Label("Import from Markdown…", systemImage: "square.and.arrow.down")
+                            .frame(minHeight: 44)
                     }
-                }
-                if isLaunching {
-                    Section { ProgressView("Checking chat access…") }
+                    .disabled(!canLaunchChat)
+                } footer: {
+                    if !canLaunchChat { Text("Choose a familiar and a project first.") }
                 }
             }
             .disabled(isLaunching)
@@ -112,6 +120,21 @@ struct NewChatView: View {
             .task {
                 if !app.familiarsLoaded { await app.refreshChatAccess() }
             }
+            // With one familiar there is nothing to choose.
+            .onChange(of: availableFamiliars.map(\.id), initial: true) { _, ids in
+                guard fixedFamiliarId == nil else { return }
+                if selected.isEmpty, ids.count == 1 {
+                    selected = Set(ids)
+                    chosenForYou = ids.first
+                } else if let chosen = chosenForYou, ids.count > 1, selected == [chosen] {
+                    // Now there is a choice, so tapping another must not make a group.
+                    toggle(chosen)
+                }
+            }
+            .onChange(of: accessKnown, initial: true) { _, known in
+                if known, suggestions == nil { suggestions = currentSuggestions() }
+            }
+            .onChange(of: app.connection?.host) { suggestions = nil }
             .fileImporter(
                 isPresented: $importingFile,
                 allowedContentTypes: [.plainText, .text],
@@ -122,6 +145,62 @@ struct NewChatView: View {
         .themedSheetBackground()
         .interactiveDismissDisabled(isLaunching)
         .caveNavigationExitBlocked(isLaunching)
+    }
+
+    /// The usual path: the familiar and project you last used, in one tap.
+    @ViewBuilder
+    private var suggestionSection: some View {
+        if let suggestions, !suggestions.isEmpty {
+            Section("Start again with") {
+                ForEach(suggestions) { suggestion in
+                    Button { start(suggestion) } label: {
+                        HStack(spacing: 12) {
+                            AvatarView(
+                                familiar: suggestion.familiar,
+                                source: app.client?.familiarAvatarSource(for: suggestion.familiar),
+                                size: 40,
+                                showStatus: true
+                            )
+                            VStack(alignment: .leading, spacing: 4) {
+                                Text(suggestion.familiar.displayName).font(.body).foregroundStyle(chrome.textPrimary)
+                                Text(suggestion.project.name).font(.caption).foregroundStyle(chrome.textSecondary)
+                            }
+                            Spacer()
+                            Image(systemName: "arrow.forward")
+                                .foregroundStyle(chrome.accent)
+                                .accessibilityHidden(true)
+                        }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .disabled(!accessKnown)
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isButton)
+                    .accessibilityLabel("Start a chat with \(suggestion.familiar.displayName) in \(suggestion.project.name)")
+                }
+            }
+        }
+    }
+
+    private var accessKnown: Bool { app.projectMembershipLoaded && app.projectContextError == nil }
+
+    private func currentSuggestions() -> [NewChatSuggestion] {
+        let list = ChatListSnapshot(
+            threads: app.chatThreads,
+            sessions: app.chatServerSessions + app.chatArchivedServerSessions,
+            familiars: app.familiars,
+            projects: app.projects,
+            reflectionSessions: app.threadReflectionSessions
+        )
+        return NewChatSuggestion.recent(
+            from: NewChatSuggestion.chats(in: list),
+            familiars: availableFamiliars,
+            projects: app.projects,
+            membership: app.projectMembership,
+            membershipLoaded: accessKnown,
+            fixedFamiliarId: fixedFamiliarId
+        )
     }
 
     @ViewBuilder
@@ -173,6 +252,7 @@ struct NewChatView: View {
     }
 
     private func toggle(_ id: String) {
+        chosenForYou = nil
         if selected.contains(id) { selected.remove(id) } else { selected.insert(id) }
         projectResolved = false
         launchError = nil
@@ -242,8 +322,25 @@ struct NewChatView: View {
             reportLaunchError("Choose familiars and a registered project before starting.")
             return
         }
+        launch(context, title: groupName)
+    }
+
+    private func start(_ suggestion: NewChatSuggestion) {
+        guard !isLaunching else { return }
+        guard let context = NewChatImportLaunchContext(
+                selectedProject: suggestion.project,
+                selectedFamiliarIds: [suggestion.familiar.id]
+              ) else {
+            reportLaunchError("That project changed. Choose a familiar and project below.")
+            return
+        }
+        launchError = nil
+        launch(context, title: "")
+    }
+
+    /// Every start goes through here, so none can skip the access check.
+    private func launch(_ context: NewChatImportLaunchContext, title: String) {
         let lease = app.captureConnectionDispatchLease()
-        let title = groupName
         isLaunching = true
         Task { @MainActor in
             defer { isLaunching = false }

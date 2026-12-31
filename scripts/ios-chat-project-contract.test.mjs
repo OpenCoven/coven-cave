@@ -243,7 +243,7 @@ assert.match(
 );
 assert.match(
   newChat,
-  /Section\("Chat access"\) \{[\s\S]*ChatProjectPicker\([\s\S]*requiresExplicitSelection: true/,
+  /Section\("Project"\) \{[\s\S]*ChatProjectPicker\([\s\S]*requiresExplicitSelection: true/,
   "New Chat must offer explicit chat-local project access",
 );
 assert.match(
