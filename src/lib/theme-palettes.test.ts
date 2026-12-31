@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { THEME_IDS, THEME_META, getSwatches } from "./theme-palettes.ts";
 import { LEGACY_THEME_RENAME, COVEN_THEME_KEY, COVEN_MODE_KEY } from "./theme-storage.ts";
@@ -86,7 +85,7 @@ for (const id of THEME_IDS) {
   const meta = THEME_META[id];
   assert.ok(meta.bgDark.length > 0, `${id} bgDark empty`);
   assert.ok(meta.bgLight.length > 0, `${id} bgLight empty`);
-  for (const mode of ["dark", "light"]) {
+  for (const mode of ["dark", "light"] as const) {
     const s = getSwatches(id, mode);
     assert.ok(s.bg.length > 0, `${id} ${mode} bg empty`);
     assert.ok(s.accent.length > 0, `${id} ${mode} accent empty`);
@@ -96,7 +95,7 @@ for (const id of THEME_IDS) {
 
 // Preset seed stability: slate stays monochrome; border derives from accent.
 assert.ok(getSwatches("slate", "dark").bg.includes("0.000"), "slate dark bg should be monochrome");
-for (const id of ["coven", "claymorphism", "ember"]) {
+for (const id of ["coven", "claymorphism", "ember"] as const) {
   const s = getSwatches(id, "dark");
   const accentHex = s.accent.replace(/^#/, "").slice(0, 6).toLowerCase();
   assert.ok(
