@@ -267,7 +267,7 @@ struct MessageBubble: View {
                     attachmentImages
                         .contextMenu { messageActions }
                 }
-                if isUser { pdfCards.contextMenu { messageActions } }
+                if isUser { pdfCards }
                 if let timeline {
                     // Keep row geometry and tool state mounted. Only earlier
                     // prose WebViews may unload outside the viewport; nesting
@@ -310,7 +310,7 @@ struct MessageBubble: View {
                         .contextMenu { messageActions }
                 }
                 // A familiar's files follow the words that introduce them.
-                if !isUser { pdfCards.contextMenu { messageActions } }
+                if !isUser { pdfCards }
                 // The runtime, model, control and activity trail, folded into
                 // one Run details disclosure like the web (#6045).
                 if !isUser {
@@ -451,9 +451,10 @@ struct MessageBubble: View {
     }
 
     @ViewBuilder private var pdfCards: some View {
-        if let onOpenPDF {
-            ForEach(Array((message.pdfs ?? []).enumerated()), id: \.offset) { _, pdf in
+        if let onOpenPDF, let pdfs = message.pdfs, !pdfs.isEmpty {
+            ForEach(Array(pdfs.enumerated()), id: \.offset) { _, pdf in
                 ChatPDFCard(pdf: pdf) { onOpenPDF(pdf) }
+                    .contextMenu { messageActions }
             }
         }
     }
