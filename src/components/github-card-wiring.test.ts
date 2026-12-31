@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Wiring pins: the chat transcript must mount GitHub cards for coven:github
 // markers and bare-line URLs (design: docs/chat-github-integration.md §1-2;
 // bead cave-fpqx.6).
@@ -234,7 +233,7 @@ assert.match(draftLib, /`\$\{PREFIX\}\$\{repo\}#\$\{number\}`/, "one draft key p
 const actionCard = readFileSync(new URL("./github-action-card.tsx", import.meta.url), "utf8");
 assert.match(actionCard, /const tier = classifyGitHubAction\(action\.kind\);/, "proposal cards read the shared tier table");
 assert.match(actionCard, /agents propose, humans dispose/i, "proposal cards document the no-auto-fire rule");
-assert.doesNotMatch(actionCard, /useEffect\([^)]*fireGitHubAction/s, "no effect ever auto-fires a proposal — taps only");
+assert.doesNotMatch(actionCard, /useEffect\([^)]*fireGitHubAction/, "no effect ever auto-fires a proposal — taps only");
 assert.match(chatView, /<GitHubActionCard action=\{p\.action\} \/>/, "assistant turns render proposal cards from action pieces");
 
 // ── reaction counts ride the item response; the list hydrates lazily ──────
@@ -254,7 +253,7 @@ assert.match(
 );
 assert.doesNotMatch(
   composerSrc,
-  /useEffect\([^}]*\/api\/github\/reactions/s,
+  /useEffect\([^}]*\/api\/github\/reactions/,
   "no mount-time reactions request — the list is only fetched on interaction",
 );
 assert.match(
