@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 // The desktop title row is gone; its controls live on the pages they belong to.
 // This file keeps the rules those controls brought with them.
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const workspace = read("./workspace.tsx");
 const desktopChrome = read("../styles/globals/desktop-chrome.css");
 const foundations = read("../styles/globals/foundations.css");
