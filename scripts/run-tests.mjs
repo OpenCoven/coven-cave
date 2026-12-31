@@ -43,6 +43,7 @@ export const SUITES = {
     "src/lib/chat-tool-milestones.test.ts",
     "src/lib/chat-error-copy.test.ts",
     "src/lib/chat-failure-card.test.ts",
+    "src/components/chat-failure-card.behavior.test.tsx",
     "src/app/api/chat/scheduled/route.test.ts",
     "src/components/chat-send-later.test.ts",
     "src/lib/server/scheduled-chat-scheduler.behavior.test.ts",
@@ -3045,6 +3046,7 @@ const RAW_SOURCE_SCANNER_TESTS = new Set([
 const VITEST_TESTS = new Set([
   "src/lib/background-chat.test.ts",
   "src/components/reply-attribution.behavior.test.tsx",
+  "src/components/chat-failure-card.behavior.test.tsx",
   "src/lib/server/reply-attribution.test.ts",
   "src/app/api/chat/conversation/[id]/attribution/route.test.ts",
   "src/components/chat-start-from-bands.behavior.test.tsx",
