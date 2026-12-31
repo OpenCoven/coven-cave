@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Source-text guards for the Familiar Summoning Circle — the app's one
 // creation-and-enhancement routine for familiars. Pins the contracts that
@@ -362,7 +361,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.summoning-layout \{[^}]*grid-template-rows: minmax\(0, 1fr\);/s,
+  /\.summoning-layout \{[^}]*grid-template-rows: minmax\(0, 1fr\);/,
   "the layout row can shrink below a long vessel list",
 );
 
