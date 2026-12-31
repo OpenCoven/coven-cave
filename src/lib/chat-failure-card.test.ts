@@ -11,3 +11,7 @@ test("a card that waits on you is amber, and a reply that failed is red (#7205)"
     assert.equal(failureTone(code), "failure", String(code));
   }
 });
+
+test("a code Cave has no words for reads as a failure, since no fix is known", () => {
+  assert.equal(failureTone("brand_new_problem"), "failure");
+});
