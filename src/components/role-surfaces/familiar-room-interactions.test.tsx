@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { createElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
@@ -121,7 +120,7 @@ async function renderSurface(
     | typeof NavigatorSurface
     | typeof ScribeSurface,
   surfaceContext: RoleSurfaceContext,
-  createNodeMock?: Parameters<typeof create>[1]["createNodeMock"],
+  createNodeMock?: NonNullable<Parameters<typeof create>[1]>["createNodeMock"],
 ): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
   await act(async () => {
@@ -149,18 +148,6 @@ function buttonContaining(renderer: ReactTestRenderer, label: string): ReactTest
   return button;
 }
 
-function buttonInGroup(
-  renderer: ReactTestRenderer,
-  groupLabel: string,
-  buttonLabel: string,
-): ReactTestInstance {
-  const group = renderer.root.findByProps({ role: "group", "aria-label": groupLabel });
-  const button = group
-    .findAllByType("button")
-    .find((candidate) => textOf(candidate) === buttonLabel);
-  if (!button) throw new Error(`${buttonLabel} button in ${groupLabel} not found`);
-  return button;
-}
 
 /** The Chart Room's step sheet, or null when no step is open. */
 function stepSheet(renderer: ReactTestRenderer): ReactTestInstance | null {
@@ -219,7 +206,7 @@ describe("SurfaceLoading live ownership", () => {
   });
 
   test("Navigator exposes one live board loading status", async () => {
-    globalThis.fetch = vi.fn(() => pending());
+    globalThis.fetch = vi.fn(() => pending<Response>());
     const renderer = await renderSurface(NavigatorSurface, context("navigator-loading"));
     expect(liveLoadingCount(renderer)).toBe(1);
     await act(async () => renderer.unmount());
