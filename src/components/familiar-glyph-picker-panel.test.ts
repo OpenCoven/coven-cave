@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -10,7 +9,7 @@ const source = readFileSync(
 assert.match(source, /export function FamiliarGlyphPickerPanel/, "Must export the panel");
 assert.doesNotMatch(
   source,
-  /import\s+\{[^}]*searchGlyphs[^}]*\}\s+from\s+["']@\/lib\/glyph-catalog["']/s,
+  /import\s+\{[^}]*searchGlyphs[^}]*\}\s+from\s+["']@\/lib\/glyph-catalog["']/,
   "picker panel must not statically import the full glyph catalog",
 );
 assert.match(
