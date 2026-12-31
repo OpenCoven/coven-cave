@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   COMPATIBILITY_ADAPTERS,
@@ -53,7 +52,7 @@ Options:
 );
 
 assert.equal(covenRunSupportsModelFlag(""), false, "Empty help text never enables forwarding");
-assert.equal(covenRunSupportsModelFlag(undefined), false, "Non-string help text never enables forwarding");
+assert.equal(covenRunSupportsModelFlag(undefined as never), false, "Non-string help text never enables forwarding");
 assert.equal(
   covenRunSupportsModelFlag("see also --model-context-protocol for MCP"),
   false,
@@ -82,7 +81,7 @@ Options:
   "Help text without --add-dir should keep forwarding off",
 );
 assert.equal(covenRunSupportsAddDirFlag(""), false, "Empty help text never enables --add-dir forwarding");
-assert.equal(covenRunSupportsAddDirFlag(undefined), false, "Non-string help text never enables --add-dir forwarding");
+assert.equal(covenRunSupportsAddDirFlag(undefined as never), false, "Non-string help text never enables --add-dir forwarding");
 assert.equal(
   covenRunSupportsAddDirFlag("see also --add-dir-recursive for nested grants"),
   false,
