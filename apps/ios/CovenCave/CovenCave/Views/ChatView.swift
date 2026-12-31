@@ -661,11 +661,9 @@ struct ChatView: View {
                 // Group threads and any thread whose familiar no longer
                 // resolves have no per-familiar session list to show. Say so
                 // rather than presenting an empty sheet.
-                ContentUnavailableView {
-                    Label("No sessions to pick", systemImage: "bubble.left.and.bubble.right")
-                } description: {
-                    Text("This conversation isn't scoped to a single familiar.")
-                }
+                ChatStateView.empty("No other chats to pick", symbol: "bubble.left.and.bubble.right",
+                                    detail: "A group chat has no list of its own. Choose another chat from Chats.",
+                                    actionTitle: "Done") { showSessionPicker = false }
             }
         }
     }
@@ -1199,7 +1197,7 @@ struct ChatView: View {
                     .buttonStyle(.glassPress)
                     .padding(.trailing, 14)
                     .padding(.bottom, 10)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(ChatMotion.swap(reduceMotion: reduceMotion))
                     .accessibilityLabel("Scroll to latest")
                 }
             }
@@ -1510,7 +1508,8 @@ struct ChatView: View {
                     FloatingActionMenu(actions: composerActions) { showActionMenu = false }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)
-                        .transition(.scale(scale: 0.94, anchor: .bottomLeading).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity
+                            : .scale(scale: 0.94, anchor: .bottomLeading).combined(with: .opacity))
                 }
                 if let suggestionList {
                     SuggestionMenu(list: suggestionList,
@@ -1519,7 +1518,7 @@ struct ChatView: View {
                         pickSuggestion(item)
                     }
                     .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(ChatMotion.arrival(from: .bottom, reduceMotion: reduceMotion))
                 }
                 composerBar
             }
@@ -1847,7 +1846,7 @@ struct ChatView: View {
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.glassPress)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(ChatMotion.swap(reduceMotion: reduceMotion))
                     .accessibilityLabel("Stop dictation")
                 } else {
                     CircularIconButton(systemImage: "mic", label: "Dictate") {
@@ -2792,9 +2791,12 @@ struct ChatView: View {
             }
             Spacer(minLength: 4)
             Button {
-                withAnimation(.snappy(duration: 0.18)) { replyingTo = nil }
+                withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { replyingTo = nil }
             } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(chrome.textSecondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Cancel reply")
         }

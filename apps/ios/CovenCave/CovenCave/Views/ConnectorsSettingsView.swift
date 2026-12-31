@@ -22,16 +22,9 @@ struct ConnectorsSettingsView: View {
 
     @ViewBuilder private var content: some View {
         if loading && connectors.isEmpty && loadError == nil {
-            ProgressView().controlSize(.large)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatStateView.loading("Loading connectors…")
         } else if let loadError, connectors.isEmpty {
-            ContentUnavailableView {
-                Label("Couldn’t load connectors", systemImage: "exclamationmark.triangle")
-            } description: {
-                Text(loadError)
-            } actions: {
-                Button("Retry") { Task { await load() } }.buttonStyle(.borderedProminent)
-            }
+            ChatStateView.failed("Couldn’t load connectors", detail: loadError) { Task { await load() } }
         } else {
             List {
                 Section {

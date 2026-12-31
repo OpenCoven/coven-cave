@@ -62,14 +62,9 @@ struct PermissionsView: View {
 
     @ViewBuilder private var content: some View {
         if loading && grants.isEmpty && proposals.isEmpty {
-            ProgressView().controlSize(.large)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatStateView.loading("Loading permissions…")
         } else if let loadError {
-            ContentUnavailableView {
-                Label("Couldn’t load permissions", systemImage: "exclamationmark.triangle")
-            } description: { Text(loadError) } actions: {
-                Button("Retry") { Task { await load() } }.buttonStyle(.borderedProminent)
-            }
+            ChatStateView.failed("Couldn’t load permissions", detail: loadError) { Task { await load() } }
         } else {
             switch pane {
             case .access: accessPane
@@ -98,7 +93,9 @@ struct PermissionsView: View {
                     familiarAccessCard(familiar)
                 }
                 if accessFamiliars.isEmpty {
-                    ContentUnavailableView("No familiars", systemImage: "person.2")
+                    ChatStateView.empty("No familiars yet", symbol: "person.2",
+                                        detail: "Add one in Cave on your computer, then refresh.",
+                                        actionTitle: "Refresh") { Task { await load() } }
                 }
             }
             .padding(16)
