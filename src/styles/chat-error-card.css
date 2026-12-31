@@ -66,22 +66,15 @@
   gap: var(--space-2);
 }
 
-/* Every button on the card, its fix rows included, is one height (#7104). */
-.cave-chat-error-card__actions button,
-.cave-chat-error-card__fix button {
+/* Every button on the card is one height (#7104). */
+.cave-chat-error-card__actions button {
   min-height: var(--space-8);
 }
 
 /* Everything below the head lines up with the text, not the mark. */
 .cave-chat-error-card__actions,
-.cave-chat-error-card__fix,
 .cave-chat-error-card__details {
   margin-inline-start: calc(2rem + var(--space-3));
-}
-
-/* Shared fix rows bring their own inset for the surfaces they came from. */
-.cave-chat-error-card__fix > * {
-  padding: 0;
 }
 
 .cave-chat-error-card__details {
@@ -121,7 +114,6 @@
 
 @container chat-error (max-width: 30rem) {
   .cave-chat-error-card__actions,
-  .cave-chat-error-card__fix,
   .cave-chat-error-card__details {
     margin-inline-start: 0;
   }
