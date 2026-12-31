@@ -20,6 +20,8 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
+    @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 15
+
     /// Keyed next to the activity trail in `AppModel` rather than held here:
     /// a transcript rebuild re-creates this view, and view-local `@State`
     /// would close the disclosure the reader had just opened (cave-m5tao).
@@ -101,7 +103,9 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
         } label: {
             HStack(spacing: 5) {
                 Image(systemName: expanded ? "info.circle.fill" : "info.circle")
-                    .font(.system(size: 15))
+                    .font(.system(size: min(iconSize, 24)))
+                    // Otherwise the symbol's name becomes the button's identifier.
+                    .accessibilityHidden(true)
                 if let attention = details.attention {
                     Text(attention)
                         .font(.caption.weight(.medium))
@@ -146,11 +150,13 @@ struct ReplyActionButton: View {
     var tint: Color? = nil
     var identifier: String? = nil
     let action: () -> Void
+    /// Grows with the words beside it, and stops while it still fits its target.
+    @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 15
 
     var body: some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.system(size: 15, weight: .medium))
+                .font(.system(size: min(iconSize, 24), weight: .medium))
                 .foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())

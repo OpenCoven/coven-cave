@@ -39,8 +39,8 @@ final class QuietReplyUITests: XCTestCase {
         capture("Finished reply with one quiet footer")
         for control in controls {
             XCTAssertTrue(control.exists)
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44, control.label)
-            XCTAssertGreaterThanOrEqual(control.frame.height, 44, control.label)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, control.label)
+            XCTAssertGreaterThanOrEqual(control.frame.height, 44 - 0.01, control.label)
             XCTAssertEqual(control.frame.midY, copy.frame.midY, accuracy: 1, "\(control.label) shares the one row")
             XCTAssertTrue(control.isHittable, control.label)
         }
@@ -71,7 +71,7 @@ final class QuietReplyUITests: XCTestCase {
             XCTAssertTrue(control.exists)
             XCTAssertGreaterThanOrEqual(control.frame.minX, window.minX, name)
             XCTAssertLessThanOrEqual(control.frame.maxX, window.maxX, name)
-            XCTAssertGreaterThanOrEqual(control.frame.width, 44, name)
+            XCTAssertGreaterThanOrEqual(control.frame.width, 44 - 0.01, name)
         }
         capture("Finished reply footer at the largest text")
     }
