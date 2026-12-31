@@ -25,6 +25,7 @@ private struct EmptyChatSuggestion: Identifiable {
 }
 
 struct ChatView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -1397,39 +1398,24 @@ struct ChatView: View {
     private var emptyState: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .font(.title2)
-                    .foregroundStyle(chrome.textMuted)
-                    .accessibilityHidden(true)
+                // Decoration goes first when the words need the room (#7362).
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.title2)
+                        .foregroundStyle(chrome.textMuted)
+                        .accessibilityHidden(true)
+                }
                 VStack(spacing: 8) {
                     Text("Start a chat")
-                        .font(.system(size: 26, weight: .medium, design: .serif))
+                        .font(.system(.title, design: .serif).weight(.medium))
                         .italic()
                         .foregroundStyle(.primary)
-                    Button {
-                        if thread.isGroup {
-                            showPermissionFamiliarPicker = true
-                            return
-                        }
-                        guard let familiar = permissionsTarget else { return }
-                        permissionsFamiliar = familiar
-                    } label: {
-                        (
-                            Text("Write a message or choose a suggestion below. Your familiar works from the desktop. Project access follows \(wardScope) active ")
-                                .foregroundStyle(chrome.textPrimary)
-                            + Text("ward.")
-                                .foregroundStyle(chrome.accent)
-                                .underline()
-                        )
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Write a message or choose a suggestion below.")
                         .font(.footnote)
+                        .foregroundStyle(chrome.textSecondary)
                         .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .frame(maxWidth: 270)
                         .fixedSize(horizontal: false, vertical: true)
-                    }
-                    .buttonStyle(.plain)
-                    .disabled(!canInspectWard)
-                    .accessibilityHint("Opens project and tool permissions")
                 }
                 VStack(alignment: .leading, spacing: 4) {
                     ForEach(emptySuggestions) { suggestion in
@@ -1441,6 +1427,7 @@ struct ChatView: View {
                         }
                     }
                 }
+                accessBoundary
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
@@ -1448,6 +1435,43 @@ struct ChatView: View {
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(.bottom, for: .alignment)
+    }
+
+    /// Where the familiar runs and what it may open, after the choices a person
+    /// came for. The words are the button: they open that familiar's permissions.
+    private var accessBoundary: some View {
+        Button {
+            if thread.isGroup {
+                showPermissionFamiliarPicker = true
+                return
+            }
+            guard let familiar = permissionsTarget else { return }
+            permissionsFamiliar = familiar
+        } label: {
+            HStack(spacing: 6) {
+                Text(accessBoundaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.forward")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote)
+            .foregroundStyle(chrome.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.glassPress)
+        .disabled(!canInspectWard)
+        .accessibilityIdentifier("Chat access")
+        .accessibilityHint("Opens project and tool permissions")
+    }
+
+    private var accessBoundaryText: String {
+        thread.isGroup
+            ? "Your familiars work on your computer, each with its own access"
+            : "\(headerIdentity) works on your computer, with the access you gave it"
     }
 
     private var emptySuggestions: [EmptyChatSuggestion] {
@@ -1477,10 +1501,6 @@ struct ChatView: View {
             return thread.familiarIds.contains { app.familiar($0) != nil }
         }
         return permissionsTarget != nil
-    }
-
-    private var wardScope: String {
-        thread.isGroup ? "each familiar’s" : "the familiar’s"
     }
 
     // MARK: - Composer

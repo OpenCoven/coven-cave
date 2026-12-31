@@ -258,6 +258,7 @@ struct FloatingActionMenu: View {
 /// the composer so the user can tweak before sending.
 struct EmptyChatSuggestionRow: View {
     @Environment(\.chrome) private var chrome
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let systemImage: String
     let label: String
     /// Optional muted second line (design's suggestion-card hint).
@@ -267,22 +268,25 @@ struct EmptyChatSuggestionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(chrome.textSecondary)
-                    .frame(width: 34, height: 34)
+                // The words keep the width at accessibility sizes.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(chrome.textSecondary)
+                        .frame(width: 34, height: 34)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(chrome.textPrimary)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let hint {
+                    // A second line only where it does not push the next choice away.
+                    if let hint, !dynamicTypeSize.isAccessibilitySize {
                         Text(hint)
                             .font(.caption)
-                            .foregroundStyle(chrome.textPrimary)
-                            .lineLimit(1)
+                            .foregroundStyle(chrome.textSecondary)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }
