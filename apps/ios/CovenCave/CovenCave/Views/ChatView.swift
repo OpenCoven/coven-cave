@@ -1397,7 +1397,7 @@ struct ChatView: View {
     /// the existing conversation and draft owner; it never dispatches a send.
     private var emptyState: some View {
         ScrollView {
-            VStack(spacing: 18) {
+            VStack(spacing: dynamicTypeSize.isAccessibilitySize ? 10 : 18) {
                 // Decoration goes first when the words need the room (#7362).
                 if !dynamicTypeSize.isAccessibilitySize {
                     Image(systemName: "bubble.left.and.bubble.right")
@@ -1432,7 +1432,7 @@ struct ChatView: View {
                 if canInspectWard { accessBoundary }
             }
             .padding(.horizontal, 24)
-            .padding(.vertical, 12)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 6 : 12)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
