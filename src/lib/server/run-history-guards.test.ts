@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   MAX_RUN_STEPS,
@@ -44,7 +43,7 @@ import {
 
 // --- resolveRunSource: only token-bearing loopback may claim daemon ---
 
-function reqWith(headers) {
+function reqWith(headers: { host: string; "x-coven-cave-mobile-access"?: string }) {
   return new Request("http://127.0.0.1/api/flows/runs", { headers });
 }
 
