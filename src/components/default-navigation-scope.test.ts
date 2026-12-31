@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The smaller default navigation (#6398). Each removed entry keeps a named
 // retained path, so a fresh profile sees less without an existing profile
 // losing data, links or an explicit opt-in.
@@ -7,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { isWorkspaceMode } from "../lib/workspace-mode.ts";
 import { paletteDestinations, sidebarDestinations } from "../lib/workspace-destination-policy.ts";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const settings = read("./settings-shell.tsx");
 const settingsIndex = read("./settings-sections.ts");
 const register = read("./role-surfaces/register.tsx");
