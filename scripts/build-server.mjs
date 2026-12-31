@@ -4,9 +4,10 @@ import { fileURLToPath } from "node:url";
 import { isDirectRun } from "./direct-run.mjs";
 
 // server.mjs must stay lean — decoupling vault.ts/yaml dropped it from ~453 KiB
-// (12.7k lines) to ~195 KiB. Keep a hard ceiling so large transitive packages
-// cannot silently slip back into the custom server entry.
-export const MAX_SERVER_BUNDLE_BYTES = 260 * 1024;
+// (12.7k lines) to ~197.5 KiB (202,258 B on origin/main 6ccacb547). Ratcheted
+// from 260 KiB -> 230 KiB (~14.1% headroom) in Wave 5 Stage 7 so large
+// transitive packages cannot silently slip back into the custom server entry.
+export const MAX_SERVER_BUNDLE_BYTES = 230 * 1024;
 
 // Tests inspect this same bundle in memory; builds write the deployable artifact.
 export async function buildServer({ write = true } = {}) {

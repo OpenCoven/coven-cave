@@ -284,6 +284,12 @@ BASELINES.offScaleFontSizePx = 92;
 BASELINES.offScaleSpacingPx = 1144;
 BASELINES.offScaleRadiusPx = 161;
 BASELINES.inlineTsxStyles = 266;
+// Wave 5 Stage 7 ratchet (2026-12-30, origin/main 6ccacb547): banked unbanked
+// negative drift measured on clean main (font 92->91, spacing 1144->1138,
+// radius 161->159; hex=0 and inline=266 unchanged).
+BASELINES.offScaleFontSizePx = 91;
+BASELINES.offScaleSpacingPx = 1138;
+BASELINES.offScaleRadiusPx = 159;
 
 // ── unit sanity for the codemod transform ───────────────────────────────────
 

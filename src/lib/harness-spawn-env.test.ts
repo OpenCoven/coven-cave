@@ -214,7 +214,10 @@ try {
 
 const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
-const chatSendSource = read("../app/api/chat/send/route.ts");
+const chatSendSource = [
+  read("../app/api/chat/send/route.ts"),
+  read("../app/api/chat/send/chat-send-attempt.ts"),
+].join("\n");
 assert.match(chatSendSource, /env: harnessSpawnEnv\(body\.familiarId\)/, "familiar chat spawn injects only granted keys");
 assert.doesNotMatch(chatSendSource, /covenSpawnEnv/, "chat/send no longer forwards the unscoped spawn env");
 

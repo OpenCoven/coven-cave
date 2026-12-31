@@ -5,11 +5,12 @@
  * 2. regenerateFor stays outside the per-row index lookup path
  */
 
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const chatViewSource = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-view-activity.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
