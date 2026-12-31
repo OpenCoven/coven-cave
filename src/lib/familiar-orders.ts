@@ -1,13 +1,14 @@
 /**
- * Familiar Orders — the nine vocations a familiar belongs to.
+ * Familiar Orders — the ten vocations a familiar belongs to.
  *
  * Every `[[familiar]]` in `familiars.toml` declares one `order`, checked by
  * `coven doctor` against `orders.toml`; the daemon passes it through on
  * `/api/v1/familiars`. Cave uses it for one thing here: the default avatar.
  *
  * A familiar with no portrait of its own shows its Order's emblem from the
- * Nine Orders card set (lioness, cat, spider, owl, rabbit, bat, fox, raven,
- * moth) instead of a generic sparkle. The Supreme is a lioness by default and
+ * Orders card set (lioness, panther, spider, owl, rabbit, bat, fox, raven,
+ * moth, cat) instead of a generic sparkle. The cat was the Builder's until
+ * 2026-12-31; it now belongs to the Knight and the Builder is the panther. The Supreme is a lioness by default and
  * a lion only when the familiar's pronouns are explicitly masculine. The tiles live in
  * `public/familiar-orders/<order>.webp` and are built from the card art by
  * Lucian's `nine-orders/template/build_avatars.py`.
@@ -26,6 +27,7 @@ export const FAMILIAR_ORDER_IDS = [
   "strategist",
   "herald",
   "keeper",
+  "knight",
 ] as const;
 
 export type FamiliarOrderId = (typeof FAMILIAR_ORDER_IDS)[number];
