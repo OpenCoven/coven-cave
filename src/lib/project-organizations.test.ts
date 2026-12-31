@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -21,11 +20,14 @@ function project(overrides = {}) {
   };
 }
 
-function chatGroup(overrides = {}) {
+type ChatGroup = Parameters<typeof chatProjectOrganizationGroups>[0][number] & { id: string };
+
+function chatGroup(overrides: Partial<Omit<ChatGroup, "runtimeHost">> = {}): ChatGroup {
   return {
     id: "g",
     projectId: "p",
     projectRoot: "/work/project",
+    runtimeHost: null,
     projectName: "Project",
     projectColor: null,
     sessions: [],
@@ -136,7 +138,7 @@ test("groups chat project groups by organization recency and keeps no organizati
   assert.deepEqual(
     groups.map((group) => ({
       organization: group.organization,
-      items: group.items.map((item) => item.id),
+      items: group.items.map((item) => (item as ChatGroup).id),
     })),
     [
       {
