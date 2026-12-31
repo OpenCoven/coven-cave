@@ -124,3 +124,26 @@ test("one main button leads, and the rest are quiet (#7205)", async () => {
   expect(main()).toEqual(["Open Setup"]);
   expect(row()[0].findAll((node) => node.type === "button" && /ui-btn--secondary/.test(String(node.props.className))).map(label)).toEqual([]);
 });
+
+test("an access refusal leads with its grant, and the question opens below the row", async () => {
+  const granted = vi.fn();
+  await show({
+    code: "action_refused", message: "Claude Code couldn’t change a file in Ledger.",
+    accessFix: {
+      actions: ["grant-write-retry", "continue-without", "open-project-access"], familiarName: "Nova", projectName: "Ledger", busy: false, replacesRetry: true,
+      copy: { title: "Claude Code couldn’t change a file in Ledger", body: "Ledger is read only for Nova. Give Nova write access and retry, or continue without it.", facts: [] },
+      onGrantWriteAndRetry: granted, onRetryExplore() {}, onRetryBuild() {}, onOpenProjectAccess() {}, onContinueWithout() {},
+    },
+  });
+  const grant = "Give Nova write access to Ledger and retry";
+  expect(buttons()).toEqual([[grant, "Continue without it", "Review project access", "Details"]]);
+  expect(main()).toEqual([grant]);
+  await press(grant);
+  expect(granted).not.toHaveBeenCalled();
+  // Details stays last in its row, and the question comes after the row.
+  expect(buttons()[0].at(-1)).toBe("Details");
+  const order = all((node) => node.type === "button").map(label);
+  expect(order.indexOf("Confirm write access")).toBeGreaterThan(order.indexOf("Details"));
+  await press("Confirm write access");
+  expect(granted).toHaveBeenCalledTimes(1);
+});
