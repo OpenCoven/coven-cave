@@ -109,3 +109,18 @@ test("a spent limit offers its ways on in the same row, and no Retry", async () 
   expect(words()[1]).toMatch(/^You’ve used up the quota for .+\. Pick another model for this message, or try again after the limit resets\.$/);
   expect(buttons()).toEqual([["Use another model…", "Use Harness default", "Manage usage", "Details"]]);
 });
+
+/** The buttons drawn as the card's main action, by the shared Button's variant. */
+const main = () => row()[0].findAll((node) => node.type === "button" && /ui-btn--primary/.test(String(node.props.className))).map(label);
+
+test("one main button leads, and the rest are quiet (#7205)", async () => {
+  await show();
+  expect(main()).toEqual(["Retry"]);
+  await show({ code: "runtime_signed_out", message: "signed out", harnessId: "codex" });
+  expect(main()).toEqual(["Sign in to Codex"]);
+  await show({ code: "harness_usage_limit", message: "limit", harnessId: "claude", modelOptions: [], onRetryWithModel() {}, onManageUsage() {} });
+  expect(main()).toEqual(["Use another model…"]);
+  await show({ code: "runtime_missing", message: "Codex isn’t installed.", onOpenSetup() {} });
+  expect(main()).toEqual(["Open Setup"]);
+  expect(row()[0].findAll((node) => node.type === "button" && /ui-btn--secondary/.test(String(node.props.className))).map(label)).toEqual([]);
+});
