@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -74,8 +73,8 @@ test("200 happy path streams audio/mpeg and asks TTS for the picked voice", asyn
 
   assert.equal(fetchCalls.length, 1);
   assert.equal(fetchCalls[0].url, "https://api.openai.com/v1/audio/speech");
-  assert.equal(fetchCalls[0].init.headers.Authorization, "Bearer sk-x");
-  const sent = JSON.parse(fetchCalls[0].init.body);
+  assert.equal(new Headers(fetchCalls[0].init?.headers).get("authorization"), "Bearer sk-x");
+  const sent = JSON.parse(String(fetchCalls[0].init?.body));
   assert.equal(sent.voice, "shimmer");
   assert.equal(sent.model, "gpt-4o-mini-tts");
   assert.match(sent.input, /Shimmer/);
