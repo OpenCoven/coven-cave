@@ -17,6 +17,7 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
     @ViewBuilder var check: () -> Check
 
     @Environment(AppModel.self) private var app
+    @Environment(\.chrome) private var chrome
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -86,7 +87,7 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
     private var time: some View {
         Text(sentAt)
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.leading, 14)
     }
 
@@ -113,7 +114,7 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
                         .fixedSize(horizontal: false, vertical: true)
                 }
             }
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.horizontal, 8)
             .frame(minWidth: 44, minHeight: 44)
             .contentShape(Rectangle())
@@ -133,7 +134,7 @@ struct ResponseRunDetailsView<Actions: View, Check: View>: View {
             ForEach(Array(details.lines.enumerated()), id: \.offset) { _, line in
                 Text(line.text)
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
@@ -150,6 +151,7 @@ struct ReplyActionButton: View {
     var tint: Color? = nil
     var identifier: String? = nil
     let action: () -> Void
+    @Environment(\.chrome) private var chrome
     /// Grows with the words beside it, and stops while it still fits its target.
     @ScaledMetric(relativeTo: .caption) private var iconSize: CGFloat = 15
 
@@ -157,7 +159,7 @@ struct ReplyActionButton: View {
         Button(action: action) {
             Image(systemName: systemImage)
                 .font(.system(size: min(iconSize, 24), weight: .medium))
-                .foregroundStyle(tint.map(AnyShapeStyle.init) ?? AnyShapeStyle(.secondary))
+                .foregroundStyle(tint ?? chrome.textSecondary)
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }
