@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { appendCollapsingNewlines } from "./stream-text.ts";
 
 // Equivalence with the naive whole-buffer collapse, across chunk boundaries.
-const naive = (s) => s.replace(/\n{3,}/g, "\n\n");
-function stream(chunks) {
+const naive = (s: string) => s.replace(/\n{3,}/g, "\n\n");
+function stream(chunks: string[]) {
   let acc = "";
   for (const c of chunks) acc = appendCollapsingNewlines(acc, c);
   return acc;
