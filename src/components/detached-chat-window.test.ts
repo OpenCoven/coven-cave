@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -8,7 +7,7 @@ import { readFile } from "node:fs/promises";
 // window, reuse of the real Chat panel, and the window's keyboard and
 // accessibility behavior.
 
-const read = (path) => readFile(new URL(path, import.meta.url), "utf8");
+const read = (path: string) => readFile(new URL(path, import.meta.url), "utf8");
 const source = await read("./detached-chat-window.tsx");
 const css = await read("../styles/detached-chat-window.css");
 const page = await read("../app/quick-chat/page.tsx");
