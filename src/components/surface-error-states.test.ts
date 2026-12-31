@@ -1,11 +1,10 @@
-// @ts-nocheck
 // Cross-surface error-state consistency: load-failure banners carry an icon,
 // a truncating message, and a retry affordance; transient action failures are
 // dismissable.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const board = read("./board-view.tsx");
 assert.match(
