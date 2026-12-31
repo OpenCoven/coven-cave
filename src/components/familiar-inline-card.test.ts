@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -102,7 +101,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.familiar-inline-card \{[^}]*position: absolute;[^}]*top: calc\(100% \+ 8px\);[^}]*z-index/s,
+  /\.familiar-inline-card \{[^}]*position: absolute;[^}]*top: calc\(100% \+ 8px\);[^}]*z-index/,
   "card is an absolutely positioned popover below the avatar",
 );
 assert.match(
@@ -112,7 +111,7 @@ assert.match(
 );
 assert.match(
   css,
-  /\.familiar-inline-card__memory-item \{[^}]*cursor: pointer;/s,
+  /\.familiar-inline-card__memory-item \{[^}]*cursor: pointer;/,
   "memory cards look pressable",
 );
 assert.match(
