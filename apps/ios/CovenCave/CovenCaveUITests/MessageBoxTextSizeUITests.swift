@@ -75,4 +75,25 @@ final class MessageBoxTextSizeUITests: XCTestCase {
         file.tap()
         XCTAssertEqual(message.value as? String, "@", "the mark is typed, so its menu opens")
     }
+
+    @MainActor
+    func testDayLabelAndDrawerHeadingAreReadableInLightMode() {
+        continueAfterFailure = true
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-tool-activity", "-cave.appearance", "light"]
+        app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-tool-activity"
+        app.launch()
+        XCTAssertTrue(app.staticTexts["Today"].firstMatch.waitForExistence(timeout: 20))
+        capture("Day label in light mode")
+        assertReadable(["Today"], in: app)
+        app.terminate()
+        app.launchArguments = ["--ui-preview-empty-chat", "--ui-open-drawer", "-cave.appearance", "light"]
+        app.launchEnvironment = [:]
+        app.launch()
+        let heading = app.buttons["Recent chats"].firstMatch
+        XCTAssertTrue(heading.waitForExistence(timeout: 20))
+        capture("Menu in light mode")
+        XCTAssertGreaterThanOrEqual(heading.frame.height, 44 - 0.01)
+        assertReadable(["Recent chats"], in: app)
+    }
 }

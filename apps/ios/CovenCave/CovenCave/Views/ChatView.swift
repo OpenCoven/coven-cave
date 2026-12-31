@@ -832,7 +832,7 @@ struct ChatView: View {
                 .font(.headline)
             Text("To continue the conversation, use Discuss in Chat from this Flow on desktop.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -849,7 +849,7 @@ struct ChatView: View {
             .font(.headline)
             Text(recoveryOnlyCopy)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
 
             Button("Start replacement chat", action: startReplacementChat)
                 .buttonStyle(.borderedProminent)
@@ -2828,10 +2828,10 @@ struct ChatView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Replying to \(replyAuthor(message))")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(chrome.accent)
+                    .foregroundStyle(chrome.textPrimary)
                 Text(message.text.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
@@ -3088,6 +3088,7 @@ final class ScrollCoalescer {
 /// A centered date divider between messages from different days — "Today",
 /// "Yesterday", a weekday name within the last week, else an abbreviated date.
 private struct DaySeparator: View {
+    @Environment(\.chrome) private var chrome
     let date: Date
 
     static func label(for date: Date) -> String {
@@ -3104,7 +3105,7 @@ private struct DaySeparator: View {
     var body: some View {
         Text(Self.label(for: date))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .glass(.control, in: Capsule())
             .frame(maxWidth: .infinity)
@@ -3116,12 +3117,13 @@ private struct DaySeparator: View {
 /// it scrolls — same label rules as `DaySeparator`, lifted with a shadow so
 /// it reads as chrome above the messages rather than a row among them.
 private struct DayChip: View {
+    @Environment(\.chrome) private var chrome
     let date: Date
 
     var body: some View {
         Text(DaySeparator.label(for: date))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .glassFill(.control, in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
@@ -3247,6 +3249,7 @@ struct ResponseReaderView: View {
 
 /// A lightweight familiar chooser for `/familiar` with no argument.
 struct FamiliarPickerSheet: View {
+    @Environment(\.chrome) private var chrome
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -3273,7 +3276,7 @@ struct FamiliarPickerSheet: View {
             List {
                 if familiars.isEmpty {
                     Text("No familiars are available. Return to Chats and refresh, or check your connection.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(chrome.textSecondary)
                 }
                 ForEach(familiars) { familiar in
                     Button { onPick(familiar) } label: {
@@ -3284,13 +3287,15 @@ struct FamiliarPickerSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(familiar.displayName).font(.body).foregroundStyle(.primary)
                                 if let role = familiar.role, !role.isEmpty {
-                                    Text(role).font(.caption).foregroundStyle(.secondary)
+                                    Text(role).font(.caption).foregroundStyle(chrome.textSecondary)
                                 }
                             }
                             Spacer()
                             Image(systemName: "arrow.up.left")
-                                .font(.caption).foregroundStyle(.tertiary)
+                                .font(.caption).foregroundStyle(chrome.textMuted)
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }
