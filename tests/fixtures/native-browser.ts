@@ -1,5 +1,8 @@
 import type { Page } from "@playwright/test";
 
+/** A tiny JPEG, for a page's picture. */
+export const PICTURE = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=";
+
 /** Every command Cave sent to the desktop app, oldest first. */
 export type NativeCall = { command: string; args: { label?: string; url?: string; sequence?: number } };
 
@@ -29,14 +32,14 @@ export async function installNativeBrowser(page: Page) {
       emit("browser:title", { label, url, title: `Title of ${new URL(url).pathname}`, sequence });
     };
     const outcomes = new Map<string, string>();
-    const answers = new Map<string, unknown>();
+    const answers = new Map<string, { value: unknown; wait: number }>();
     const native = {
       calls,
       emit,
       /** What asking for this address does from now on. */
       outcome: (url: string, result: string) => { outcomes.set(url, result); },
-      /** What a command answers from now on. */
-      answer: (command: string, value: unknown) => { answers.set(command, value); },
+      /** What a command answers from now on, and how long it takes. */
+      answer: (command: string, value: unknown, wait = 0) => { answers.set(command, { value, wait }); },
       /** The page moved itself: a link, a script or a redirect. */
       pageMoved: (label: string, url: string) => load(label, url, (sequences.get(label) ?? 0) + 1),
       /** The page changed its address without loading. */
@@ -58,7 +61,8 @@ export async function installNativeBrowser(page: Page) {
           }
           if (!command.startsWith("browser_") && command !== "shell_reveal_path") return null;
           calls.push({ command, args });
-          const answer = answers.get(command);
+          const { value: answer, wait } = answers.get(command) ?? { value: undefined, wait: 0 };
+          if (wait) await new Promise((done) => setTimeout(done, wait));
           if (answer === "refused") throw new Error("the page gave no answer");
           if (command === "browser_take_picture") return Uint8Array.from(atob(String(answer)), (letter) => letter.charCodeAt(0)).buffer;
           if (answer !== undefined) return answer;
@@ -84,7 +88,7 @@ export async function installNativeBrowser(page: Page) {
     pageMoved: (label: string, url: string) => run<void>("pageMoved", label, url),
     pageMovedWithin: (label: string, url: string, title: string) => run<void>("pageMovedWithin", label, url, title),
     outcome: (url: string, result: string) => run<void>("outcome", url, result),
-    answer: (command: string, value: unknown) => run<void>("answer", command, value),
+    answer: (command: string, value: unknown, wait = 0) => run<void>("answer", command, value, wait),
     emit: (event: string, payload: unknown) => run<void>("emit", event, payload),
   };
 }

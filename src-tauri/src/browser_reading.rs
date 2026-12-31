@@ -34,11 +34,12 @@ pub(super) mod webkit {
     use tauri::webview::PlatformWebview;
 
     /// One character more than a message takes, so Cave can say it was cut.
-    /// `toWellFormed` replaces broken halves of characters.
-    const SELECTION: &str = "String(getSelection() ?? '').slice(0, 8001).toWellFormed()";
+    /// Broken halves of characters are replaced.
+    const SELECTION: &str =
+        r"String(getSelection() ?? '').slice(0, 8001).replace(/[\uD800-\uDFFF]/gu, '\uFFFD')";
     const JPEG: usize = 3;
 
-    /// Runs apart from the page's own scripts, so a page can't change what
+    /// Runs apart from the page's own scripts, so a page can't fake what
     /// `getSelection` answers, or answer with something that isn't text.
     pub(in super::super) fn read_selection(
         web_view: PlatformWebview,

@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import { installCompletedFirstUse } from "./fixtures/first-use";
-import { installNativeBrowser } from "./fixtures/native-browser";
+import { installNativeBrowser, PICTURE } from "./fixtures/native-browser";
 
 const TAB = "cave-browser-main-tab-";
 
@@ -370,7 +370,6 @@ const onMac = (page: Page) => page.addInitScript(() => {
   Object.defineProperty(navigator, "userAgentData", { configurable: true, value: { platform: "macOS" } });
   Object.defineProperty(navigator, "platform", { configurable: true, value: "MacIntel" });
 });
-const PICTURE = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=";
 
 test("selected text and a picture go to a message, and only when asked", async ({ page }, testInfo) => {
   const sent: string[] = [];
@@ -405,6 +404,29 @@ test("selected text and a picture go to a message, and only when asked", async (
   await expect(page.getByRole("button", { name: "Remove page.jpg" })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath("browser-picture.png") });
   expect(sent, "nothing is sent for them").toEqual([]);
+});
+
+test("a page is shared only as itself: not while it opens, and not after it changes", async ({ page }) => {
+  await onMac(page);
+  const { native, address, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/moon" }]);
+  await expect(showing("Title of /moon")).toBeVisible();
+  const askAboutSelection = async () => {
+    await page.getByRole("button", { name: "More Browser actions" }).click();
+    await page.getByRole("menuitem", { name: "Ask about selected text" }).click();
+  };
+  await native.answer("browser_read_selection", "The moon page", 1_500);
+  await askAboutSelection();
+  await expect.poll(async () => (await native.calls("browser_read_selection")).length).toBe(1);
+  await native.pageMoved("cave-browser-main-tab-one", "https://one.test/tides");
+  await expect(page.getByText("The page changed first, so nothing was added. Try again.")).toBeVisible();
+
+  await native.outcome("https://slow.test/", "never answers");
+  await address.fill("https://slow.test/");
+  await address.press("Enter");
+  await askAboutSelection();
+  await expect(page.getByText("This page hasn't opened yet. Try again when it has.")).toBeVisible();
+  expect((await native.calls("browser_read_selection")).length, "the old page is not read").toBe(1);
+  await expect(address).toHaveValue("https://slow.test/");
 });
 
 test("a page saves to a project once", async ({ page }, testInfo) => {

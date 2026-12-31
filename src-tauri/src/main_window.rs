@@ -20,6 +20,8 @@ const SECONDARY_MAIN_WINDOW_PERMISSIONS: &[&str] = &[
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
     "allow-browser-reload",
+    "allow-browser-read-selection",
+    "allow-browser-take-picture",
     "allow-open-chat-window",
     "allow-shell-reveal-path",
     "core:event:allow-listen",

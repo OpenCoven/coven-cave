@@ -36,7 +36,7 @@ import {
 import { navigationHistory } from "@/lib/surface-history";
 import { BrowserBar, type AskAbout, type BrowserBarHandle } from "./browser-bar";
 import { askAboutPageDraft, pageAsSource, pagePictureDraft } from "./browser-share";
-import { sendToChat } from "@/lib/chat-additions";
+import { chatOnScreen, sendToChat } from "@/lib/chat-additions";
 import {
   BROWSER_REFUSALS,
   DOCS_URL,
@@ -245,6 +245,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
   const activeUrl = activeTab?.url ?? "";
   const tabsRef = useRef(tabs);
   tabsRef.current = tabs;
+  const pagePlaceRef = useRef("");
+  pagePlaceRef.current = `${activeTabId} ${activeUrl}`;
   const failure = failures[activeTabId];
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -1025,27 +1027,35 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setNotice(null);
     const page = { url: activeUrl, title: activeTab.title };
     const label = tabLabel(activeTabId);
+    const place = pagePlaceRef.current;
+    const chat = chatOnScreen();
+    // The page before stays on screen until a new address opens.
+    const isShowing = () => pagePlaceRef.current === place && !failuresRef.current[activeTabId]
+      && liveBrowserTabUrl(`${nativeTabLabelPrefix()}${activeTabId}`) === page.url && Boolean(paneRef.current?.getClientRects().length);
+    const readsPage = about === "picture" || about === "selected";
+    if (readsPage && !isShowing()) { setNotice("This page hasn't opened yet. Try again when it has."); return; }
     let draft = askAboutPageDraft(page);
     const files: File[] = [];
     if (about === "picture") {
       try {
-        const picture = await bridge!.invoke<ArrayBuffer>("browser_take_picture", { label });
-        files.push(new File([picture], "page.jpg", { type: "image/jpeg" }));
+        const picture = await bridge!.invoke<ArrayBuffer | number[]>("browser_take_picture", { label });
+        files.push(new File([new Uint8Array(picture)], "page.jpg", { type: "image/jpeg" }));
         draft = pagePictureDraft(page);
       } catch { setNotice("Couldn't take a picture of this page. Try again."); return; }
     } else if (about !== "page") {
       const selected = about === "selected";
       let words: string;
       try {
-        words = (selected ? await bridge!.invoke<string>("browser_read_selection", { label }) : await navigator.clipboard.readText()).trim();
+        words = await (selected ? bridge!.invoke<string>("browser_read_selection", { label }) : navigator.clipboard.readText());
       } catch {
         setNotice(`Cave couldn't read the ${about} text. Ask about the page, then paste it into the message.`);
         return;
       }
-      if (!words) { setNotice(`${selected ? "Select" : "Copy"} some text on the page first.`); return; }
+      if (!words.trim()) { setNotice(`${selected ? "Select" : "Copy"} some text on the page first.`); return; }
       draft = askAboutPageDraft(page, words, about);
     }
-    const started = sendToChat({ text: draft, files });
+    if (readsPage && !isShowing()) { setNotice("The page changed first, so nothing was added. Try again."); return; }
+    const started = sendToChat({ text: draft, files }, chat);
     if (!started.ok) setNotice(started.error);
   };
 

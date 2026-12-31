@@ -59,8 +59,10 @@ Every page is untrusted.
     marked as page text, not instructions. Characters you can't see are removed.
   - **A picture** (macOS) shows the part of the page on screen and nothing of Cave.
     You see it beside the draft and can remove it.
-  - Cave reads the page once for each click, and a page can't ask for it. The
-    selection is read apart from the page's own scripts, so they can't change it.
+  - Cave reads the page once for each click, and a page can't ask for it. If the
+    page or the chat changes first, nothing is added.
+  - A page's scripts can't fake the answer, but they can change what is selected.
+    Check the text before you send it.
     Text selected inside a frame isn't read; copy and paste it instead.
   - **"Save to a project"** stores the title and address only.
   - User names and passwords are removed from addresses.

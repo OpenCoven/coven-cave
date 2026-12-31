@@ -2085,7 +2085,7 @@ export const ChatView = forwardRef<ChatViewHandle, Props>(function ChatView(
   const historyDenied = historyState === "denied";
   const offlineReadOnly = historyState === "offline" || historyDenied || flowBackedSession;
   // The Browser can offer a page's words or picture. They wait here, unsent.
-  useChatAdditions({ enabled: !offlineReadOnly, inputRef, initialDraft, addText: prefillComposerFromUiBlock, addFiles });
+  useChatAdditions({ enabled: !offlineReadOnly, chatId: sessionId ?? composeInstance, inputRef, initialDraft, addText: prefillComposerFromUiBlock, addFiles });
   // Native UI tier host: opts this chat's transcript into coven:ui rendering.
   // Memoized so the context value is stable across composer keystrokes.
   const uiBlockHost = useMemo<UiBlockHost>(
