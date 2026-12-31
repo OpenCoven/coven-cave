@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const {
   createForceSim,
@@ -40,8 +39,8 @@ assert.ok(s1.alpha <= ALPHA_MIN, "the sim settles below ALPHA_MIN");
 for (let i = 0; i < s1.count; i++) {
   assert.ok(Number.isFinite(s1.x[i]) && Number.isFinite(s1.y[i]), "positions stay finite");
 }
-const dist = (s, i, j) => Math.hypot(s.x[i] - s.x[j], s.y[i] - s.y[j]);
-const [ia, ib, ic, id_] = ["a", "b", "c", "d"].map((k) => s1.indexOf.get(k));
+const dist = (s: ReturnType<typeof createForceSim>, i: number, j: number) => Math.hypot(s.x[i] - s.x[j], s.y[i] - s.y[j]);
+const [ia, ib, ic, id_] = ["a", "b", "c", "d"].map((k) => s1.indexOf.get(k)!);
 assert.ok(
   dist(s1, ia, ib) < dist(s1, ic, id_),
   "a linked pair settles closer together than an unlinked pair",
@@ -89,7 +88,7 @@ settleForceSim(single);
 assert.ok(Number.isFinite(single.x[0]), "a single node settles");
 
 // ── params exist and are plausible ───────────────────────────────────────────
-for (const k of ["repelStrength", "linkDistance", "linkStrength", "centerStrength"]) {
+for (const k of ["repelStrength", "linkDistance", "linkStrength", "centerStrength"] as const) {
   assert.ok(DEFAULT_FORCE_PARAMS[k] > 0, `${k} has a positive default`);
 }
 
@@ -99,7 +98,7 @@ for (const k of ["repelStrength", "linkDistance", "linkStrength", "centerStrengt
 // Un-normalised springs summed per tick overshot further every tick and the
 // layout diverged to ±1e100, so every node drew off-screen. Degree-normalised
 // springs keep a hub's pull bounded at any degree, in 2D and in 3D.
-for (const dims of [2, 3]) {
+for (const dims of [2, 3] as const) {
   const hubNodes = [{ id: "hub-a", radius: 4 }, { id: "hub-b", radius: 4 }];
   const hubLinks = [];
   for (let i = 0; i < 160; i++) {
