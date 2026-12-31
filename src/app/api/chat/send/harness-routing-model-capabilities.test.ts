@@ -14,12 +14,10 @@ import {
   ToolCallTracker,
   toPersistedTools,
 } from "../../../../lib/chat-tool-events.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-line-parsers.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
 ].join("\n");
 const copilotStream = await readFile(
   new URL("../../../../lib/copilot-stream.ts", import.meta.url),

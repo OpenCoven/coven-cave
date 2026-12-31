@@ -1,10 +1,8 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const route = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-attempt.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-post-turn.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
 ].join("\n");
 
 assert.match(

@@ -16,6 +16,7 @@ import {
   styles,
   turnRow,
 } from "./chat-view-polish-fixtures.ts";
+import { readChatSendRouteSource } from "../app/api/chat/send/chat-send-source.ts";
 
 assert.match(
   source,
@@ -292,10 +293,7 @@ assert.match(
 );
 
 // Pins: send route validates mentions and appends the prompt block.
-const mentionSendSource = readFileSync(
-  new URL("../app/api/chat/send/route.ts", import.meta.url),
-  "utf8",
-);
+const mentionSendSource = readChatSendRouteSource();
 assert.match(
   mentionAttachmentSource,
   /async function resolveMentionedFiles\([\s\S]*?relPaths\.slice\(0, MAX_MENTIONED_FILES\)[\s\S]*?\.includes\("\.\."\)[\s\S]*?candidate\.startsWith\(realRoot \+ path\.sep\)/,
