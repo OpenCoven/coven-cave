@@ -44,7 +44,7 @@ assert.match(
   "settled control-only responses should not render an empty text bubble",
 );
 
-assert.match(messageBubble, /if !isUser, !message\.streaming \{\s*ResponseRunDetailsView\(message: message, sentAt: timestampText\) \{\s*replyActions\(projection\)/,
+assert.match(messageBubble, /ResponseRunDetailsView\(message: message, sentAt: timestampText\) \{\s*if !message\.streaming \{ replyActions\(projection\) \}/,
   "a segmented reply offers one reader action for the full answer, once it settles");
 // Repeat steps fold first (#5881); rows still key off stable entry ids.
 assert.match(messageBubble, /let display = ChatActivityTimeline\.collapsingRepeats\(timeline\)\s*ForEach\(display\)/,
