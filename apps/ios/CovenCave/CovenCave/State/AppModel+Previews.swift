@@ -785,7 +785,7 @@ extension AppModel {
             ChatThread(
                 id: "ui-preview-tool-activity",
                 title: "Chat with Nyx on Aug 3",
-                familiarIds: ["nyx"],
+                familiarIds: ProcessInfo.processInfo.arguments.contains("--ui-preview-group-reply") ? ["nyx", "lyra"] : ["nyx"],
                 projectRoot: previewProject.root,
                 messages: [
                     DisplayMessage(role: .user, text: "fix the ios tool calls"),

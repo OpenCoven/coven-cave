@@ -180,17 +180,18 @@ struct MessageBubble: View {
     }
 
     /// Short one-line feedback ("Model set to Opus 5.5.") as a quiet notice
-    /// row rather than a card (#5881). Errors keep their red.
+    /// row rather than a card (#5881). An error keeps its red symbol.
     private var systemNotice: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "info.circle")
                 .font(.caption2)
+                .foregroundStyle(message.isError ? Color.red : chrome.textSecondary)
             Text(message.text.trimmingCharacters(in: .whitespacesAndNewlines))
                 .font(.caption)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(message.isError ? Color.red : Color.secondary)
+        .foregroundStyle(message.isError ? chrome.textPrimary : chrome.textSecondary)
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, 24).padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -209,7 +210,7 @@ struct MessageBubble: View {
                     .padding(.top, 2)
                 Text(message.text.isEmpty ? " " : message.text)
                     .font(.callout.monospaced())
-                    .foregroundStyle(message.isError ? Color.red : Color.secondary)
+                    .foregroundStyle(message.isError ? chrome.textPrimary : chrome.textSecondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -221,10 +222,14 @@ struct MessageBubble: View {
                 Button(action: onRetryDelete) {
                     Label("Retry delete", systemImage: "arrow.clockwise")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(chrome.textPrimary)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 32)
+                        .background(Color.red.opacity(0.14), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(.red)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Retry deleting the copy that survived")
             }
         }
@@ -253,7 +258,7 @@ struct MessageBubble: View {
                 if !isUser, isGroup, let name = familiar?.displayName {
                     Text(name)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.color(for: familiar))
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.leading, 4)
                 }
                 // The operator gets the same name row above their own bubbles in
@@ -262,7 +267,7 @@ struct MessageBubble: View {
                 if isUser, isGroup {
                     Text(operatorName)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.color(for: nil))
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.trailing, 4)
                 }
                 if !message.attachmentDataUrls.isEmpty {
@@ -279,7 +284,7 @@ struct MessageBubble: View {
                     }
                 } else if !isUser, let blocks = message.reasoningBlocks {
                     ForEach(blocks.compactMap(\.validated)) { block in
-                        ReasoningSummaryView(block: block, streaming: message.streaming,
+                        ReasoningSummaryView(chrome: chrome, block: block, streaming: message.streaming,
                                              messageId: message.id, onContentHeightChange: onContentHeightChange)
                     }
                 }
@@ -345,7 +350,7 @@ struct MessageBubble: View {
                             : "clock"
                     )
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.trailing, 6)
                         .accessibilityLabel(
                             message.isQueuedDispatchInFlight
@@ -357,7 +362,7 @@ struct MessageBubble: View {
                 if isUser, !message.streaming {
                     Text(timestampText)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.trailing, 6)
                 }
 
@@ -475,7 +480,7 @@ struct MessageBubble: View {
                               onShowToolOutput: onShowToolOutput, inlineTool: true,
                               repeatCount: steps.count)
         case .reasoning(let block):
-            ReasoningSummaryView(block: block, streaming: message.streaming,
+            ReasoningSummaryView(chrome: chrome, block: block, streaming: message.streaming,
                                  messageId: message.id, onContentHeightChange: onContentHeightChange)
         }
     }
@@ -740,6 +745,7 @@ extension MessageBubble: Equatable {
 
 
 private struct ReasoningSummaryView: View {
+    let chrome: ChromePalette
     let block: ChatReasoningBlock
     let streaming: Bool
     let messageId: String
@@ -767,7 +773,7 @@ private struct ReasoningSummaryView: View {
                 if let observation = block.observation {
                     Text("\(observation.producer.harness) · \(observation.source == "runtime-report" ? "provider report" : "Cave observation")")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                 }
                 Text(block.text ?? (block.unavailableReason == "provider-withheld" ? "Provider withheld this summary." : block.phase == "running" && streaming ? "Summary in progress." : "Summary unavailable."))
                     .font(.caption)

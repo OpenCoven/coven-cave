@@ -92,4 +92,57 @@ final class QuietReplyUITests: XCTestCase {
             app.terminate()
         }
     }
+
+    /// The part of the chat nothing floats over: under the bar, above the box.
+    @MainActor
+    private func openArea(of app: XCUIApplication) -> CGRect {
+        let window = app.windows.firstMatch.frame
+        let transcript = app.scrollViews["Chat transcript"].firstMatch.frame
+        let top = app.navigationBars.firstMatch.frame.maxY + 4
+        let bottom = app.descendants(matching: .any)["Message"].firstMatch.frame.minY - 12
+        return CGRect(x: transcript.minX, y: top, width: transcript.width, height: bottom - top).intersection(window)
+    }
+
+    @MainActor
+    func testToolLineIsEasyToTapAndRead() {
+        continueAfterFailure = true
+        for mode in ["light", "dark"] {
+            let app = launchReply(extraArguments: ["-cave.appearance", mode])
+            let tools = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Agent activity")).firstMatch
+            XCTAssertGreaterThanOrEqual(tools.frame.height, 44 - 0.01, "the tool line takes a whole fingertip")
+            capture("Reply with its tool line in \(mode)")
+            assertReadable(["tool calls", ":"], in: app, inside: openArea(of: app))
+            tools.tap()
+            XCTAssertTrue(app.staticTexts["Approval and change confirmation unavailable."].firstMatch.waitForExistence(timeout: 5))
+            // Opening the steps can lift the first ones under the bar.
+            let transcript = app.scrollViews["Chat transcript"].firstMatch
+            let first = app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", "tool-arg-summary")).firstMatch
+            for _ in 0..<6 where first.frame.minY < openArea(of: app).minY {
+                transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4))
+                    .press(forDuration: 0.05, thenDragTo: transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)))
+            }
+            capture("Tool steps open in \(mode)")
+            assertReadable(["Approval and change", "cannot find module", "tool-arg-summary"], in: app, inside: openArea(of: app))
+            let output = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Show output for")).firstMatch
+            XCTAssertGreaterThanOrEqual(output.frame.height, 44 - 0.01, "Show output takes a whole fingertip")
+            assertReadable(in: app) { [("Show output", [output.frame])] }
+            app.terminate()
+        }
+    }
+
+    @MainActor
+    func testNamesInAGroupChatAreReadable() {
+        continueAfterFailure = true
+        for mode in ["light", "dark"] {
+            let app = launchReply(extraArguments: ["--ui-preview-group-reply", "-cave.appearance", mode])
+            capture("Group reply in \(mode)")
+            // The bar says Nyx too; only the name over the reply counts here.
+            let area = openArea(of: app)
+            assertReadable(in: app) {
+                [("the name over a reply", app.staticTexts.matching(NSPredicate(format: "label == %@", "Nyx"))
+                    .allElementsBoundByIndex.map(\.frame).filter { area.contains($0) })]
+            }
+            app.terminate()
+        }
+    }
 }
