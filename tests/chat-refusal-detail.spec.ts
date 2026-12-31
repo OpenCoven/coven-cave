@@ -47,7 +47,8 @@ async function sendRefused(page: Page, refusal: { code: string; error: string })
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => sends).toBe(1);
   const strip = chat.locator(".cave-chat-error-strip");
-  await expect(strip.getByText(refusal.error, { exact: true })).toBeVisible();
+  // A command in the message is set as code, without its backticks (#7205).
+  await expect(strip.getByText(refusal.error.replaceAll("`", ""), { exact: true })).toBeVisible();
   await expect(strip).not.toContainText(refusal.code);
   await expect(strip).not.toContainText("request failed");
   await strip.getByRole("button", { name: "Details", exact: true }).click();
@@ -60,7 +61,7 @@ test("a local server refusal shows its reason once, with nothing claimed hidden"
   const strip = await sendRefused(page, { code: "local_server_unreachable", error });
   await expect(strip.getByRole("alert")).toContainText("Your local model isn’t ready");
   await expect(strip.getByRole("button", { name: "Retry", exact: true })).toBeVisible();
-  await expect(strip.getByText("Nothing ran. The reason is shown above.", { exact: true })).toBeVisible();
+  await expect(strip.getByText("Nothing. The reason is above.", { exact: true })).toBeVisible();
   await expect(strip.getByText(/Cave hides/)).toHaveCount(0);
   await expect(strip.getByText(/isn't reachable/)).toHaveCount(1);
   await strip.screenshot({ path: testInfo.outputPath("local-refusal.png"), animations: "disabled" });
@@ -72,5 +73,5 @@ test("a refusal outside the local list explains what Cave hides", async ({ page 
   await expect(strip.getByText(HIDDEN, { exact: true })).toBeVisible();
   // Sending the same message again can only be refused again.
   await expect(strip.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
-  await expect(strip.getByText("Nothing ran. The reason is shown above.", { exact: true })).toHaveCount(0);
+  await expect(strip.getByText("Nothing. The reason is above.", { exact: true })).toHaveCount(0);
 });
