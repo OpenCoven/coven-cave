@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the convention in
 // workspace-canonical-memory-navigation-behavior.test.tsx.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { useState } from "react";
