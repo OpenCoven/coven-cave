@@ -1,12 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
-const requestGateModule = await import("./memory-feed-request-gate.ts").catch(
-  () => ({}),
-);
-const createMemoryFeedRequestGate =
-  requestGateModule.createMemoryFeedRequestGate;
+import { createMemoryFeedRequestGate } from "./memory-feed-request-gate.ts";
 
 test("memory feed ownership coordinates independent backgrounds, forced refreshes, and unmount", () => {
   assert.equal(
