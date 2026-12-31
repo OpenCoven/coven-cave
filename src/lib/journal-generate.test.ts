@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { buildReflectionPrompt, describeJournalGenerateError, generateReflection } from "./journal-generate.ts";
@@ -399,7 +398,7 @@ for (const [event, expectedError] of [
 // error"). Each known shape maps to a sentence with a next step; the raw
 // message is always kept as `detail` for the Details disclosure.
 {
-  const cases = [
+  const cases: [string, RegExp, RegExp][] = [
     ["the familiar reported an error", /Astra couldn't finish the reflection/, /Retry/],
     ["generation error", /Astra couldn't finish the reflection/, /runtime/],
     ["daemon unavailable: connect ECONNREFUSED", /Couldn't reach the Coven daemon/, /Start it/],
