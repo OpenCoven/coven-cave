@@ -55,7 +55,8 @@ final class AgentActivityUITests: XCTestCase {
         XCTAssertTrue(first.exists)
         XCTAssertTrue(last.exists)
         XCTAssertEqual(app.webViews.count, 0, "completed plain paragraphs do not create WebViews")
-        XCTAssertEqual(app.buttons.matching(identifier: "Open response in reader").count, 2)
+        XCTAssertEqual(app.buttons.matching(identifier: "Open response in reader").count, 1,
+                       "one reader action opens the whole reply, however many parts it was drawn in")
         XCTAssertGreaterThanOrEqual(before.frame.height, 44)
         XCTAssertGreaterThanOrEqual(after.frame.height, 44)
         XCTAssertLessThan(before.frame.minY, first.frame.minY)
@@ -67,7 +68,7 @@ final class AgentActivityUITests: XCTestCase {
         app.buttons["Open response in reader"].firstMatch.tap()
         let fullAnswer = app.webViews.staticTexts.matching(NSPredicate(
             format: "label CONTAINS %@ AND label CONTAINS %@", "Inspecting 🧙 café.", "Ready to review.")).firstMatch
-        XCTAssertTrue(fullAnswer.waitForExistence(timeout: 10), "a native prose action opens the full response")
+        XCTAssertTrue(fullAnswer.waitForExistence(timeout: 10), "the reader opens the full response")
         app.buttons["Done"].tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
 
