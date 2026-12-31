@@ -401,8 +401,10 @@ struct FamiliarThreadsView: View {
                     .matchedTransitionSource(id: thread.id, in: zoomNamespace)
                 currentMark(for: thread.id)
             }
+            .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
         case .server(let session):
             ServerSessionRow(session: session)
+                .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
         }
     }
 
@@ -493,7 +495,7 @@ struct ServerSessionRow: View {
                 ChatStatusCaption(status: status, names: familiar?.displayName ?? "")
                 Label("On another device", systemImage: "desktopcomputer")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             }
         }
@@ -506,6 +508,7 @@ struct ServerSessionRow: View {
     private var title: some View {
         HStack(spacing: 6) {
             Text(session.title.isEmpty ? "Untitled chat" : session.title)
+                // Never opened on this phone, so it keeps an unread chat's weight.
                 .font(.headline)
                 .foregroundStyle(chrome.textPrimary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
@@ -525,10 +528,11 @@ struct ServerSessionRow: View {
     @ViewBuilder
     private var relativeTime: some View {
         if let date = caveParseISO(session.updatedAt) ?? caveParseISO(session.createdAt) {
-            Text(date, format: .relative(presentation: .numeric))
+            ChatListTimeLabel(date: date)
                 .font(.caption)
                 .foregroundStyle(chrome.textSecondary)
                 .lineLimit(1)
+                .accessibilityLabel("Last active \(date.formatted(.relative(presentation: .numeric)))")
         }
     }
 }

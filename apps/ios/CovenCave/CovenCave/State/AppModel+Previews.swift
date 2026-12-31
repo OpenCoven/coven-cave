@@ -505,7 +505,7 @@ extension AppModel {
                 DisplayMessage(
                     role: .assistant,
                     familiarId: "nyx",
-                    text: "The iOS design closeout is ready for review."
+                    text: "## Closeout\n\nThe **iOS design closeout** is ready for review."
                 ),
             ]
         }

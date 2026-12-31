@@ -48,8 +48,8 @@ test("the largest type sizes keep conversation titles and counts readable", () =
     "server-only chat titles must also wrap at accessibility sizes");
   assert.match(home, /private var primaryColor: Color \{ chrome\.textPrimary \}/,
     "native list selection retains readable palette-owned primary ink");
-  assert.match(home, /private var secondaryColor: Color \{ chrome\.textPrimary \}/,
-    "small conversation metadata retains readable ink on selected and plain floors");
+  assert.match(home, /private var secondaryColor: Color \{ isSelected \|\| hasUnread \? chrome\.textPrimary : chrome\.textSecondary \}/,
+    "small conversation metadata keeps palette-owned ink: full strength when selected or unread, quieter once read");
   assert.match(home, /if selected \{ return AnyView\(chrome\.bgElevated\) \}/,
     "selected row colors are paired with the neutral palette-owned floor");
   assert.match(home, /private func filterRow[\s\S]*?ScrollView\(\.horizontal, showsIndicators: false\)[\s\S]*?HStack\(spacing: 8\)/,
