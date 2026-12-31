@@ -49,6 +49,10 @@ final class SettingsUITests: XCTestCase {
     func testEveryGroupIsReachableAtTheLargestText() {
         let app = launchSettings(size: "AccessibilityXXXL")
         capture("Settings at the largest text")
+        let theme = app.buttons["Theme"].firstMatch
+        reveal(theme, in: app)
+        XCTAssertTrue(theme.exists)
+        capture("The theme row at the largest text")
         for name in ["Export all chats", "Familiar permissions", "Connectors"] {
             let row = app.buttons[name].firstMatch
             reveal(row, in: app)
@@ -59,7 +63,9 @@ final class SettingsUITests: XCTestCase {
             reveal(link, in: app)
             XCTAssertTrue(link.exists, name)
             XCTAssertGreaterThanOrEqual(link.frame.height, 44 - 0.01, name)
-            XCTAssertGreaterThan(link.frame.width, 150, "\(name) is written out, not only an icon")
+            // The old icons spoke these names but never showed them.
+            XCTAssertTrue(app.staticTexts[name].exists || link.frame.width > app.windows.firstMatch.frame.width * 0.6,
+                          "\(name) is written out on its own row")
         }
         capture("Settings legal rows at the largest text")
     }

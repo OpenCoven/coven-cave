@@ -16,6 +16,7 @@ struct SettingsView: View {
     /// to the desktop. Seeded from the desktop's published mode on appear.
     @State private var pushMode: ColorScheme = .dark
     @State private var showsThemes = false
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let presentedModally: Bool
 
@@ -188,20 +189,27 @@ struct SettingsView: View {
                     Label(mode.label, systemImage: mode.icon).tag(mode.rawValue)
                 }
             } label: {
-                Label("On this phone", systemImage: "iphone")
+                Label("On this \(UIDevice.current.model)", systemImage: UIDevice.current.userInterfaceIdiom == .pad ? "ipad" : "iphone")
             }
             Button {
                 withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsThemes.toggle() }
             } label: {
                 HStack(spacing: 8) {
-                    Label("Theme", systemImage: "paintpalette")
-                        .foregroundStyle(chrome.textPrimary)
-                    Spacer(minLength: 8)
-                    if app.publishingTheme {
-                        ProgressView().controlSize(.small)
-                    } else if let name = currentThemeName {
-                        Text(name).foregroundStyle(chrome.textSecondary)
+                    // Side by side, a long name breaks mid-word at large text.
+                    let row = dynamicTypeSize.isAccessibilitySize
+                        ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                        : AnyLayout(HStackLayout(spacing: 8))
+                    row {
+                        Label("Theme", systemImage: "paintpalette")
+                            .foregroundStyle(chrome.textPrimary)
+                        if !dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
+                        if app.publishingTheme {
+                            ProgressView().controlSize(.small)
+                        } else {
+                            Text(currentThemeName).foregroundStyle(chrome.textSecondary)
+                        }
                     }
+                    if dynamicTypeSize.isAccessibilitySize { Spacer(minLength: 8) }
                     Image(systemName: "chevron.down")
                         .font(.footnote.weight(.semibold))
                         .foregroundStyle(chrome.textSecondary)
@@ -215,9 +223,13 @@ struct SettingsView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityLabel("Theme")
-            .accessibilityValue([currentThemeName, showsThemes ? "Expanded" : "Collapsed"].compactMap { $0 }.joined(separator: ", "))
+            .accessibilityValue("\(currentThemeName), \(showsThemes ? "Expanded" : "Collapsed")")
 
             if showsThemes {
+                Text("On your computer")
+                    .font(.subheadline)
+                    .foregroundStyle(chrome.textSecondary)
+                    .listRowSeparator(.hidden, edges: .bottom)
                 Picker("Light or dark theme", selection: $pushMode) {
                     Label("Light", systemImage: "sun.max.fill").tag(ColorScheme.light)
                     Label("Dark", systemImage: "moon.fill").tag(ColorScheme.dark)
@@ -248,14 +260,18 @@ struct SettingsView: View {
         } header: {
             Text("Appearance")
         } footer: {
-            Text(showsThemes
-                ? "A theme changes Cave on your computer and this phone."
-                : "Light or dark is for this phone. A theme also changes your computer.")
+            // Only "Match desktop" takes on the computer's theme; the other
+            // choices keep this device's own light or dark look.
+            Text(AppearanceMode(rawValue: appearanceRaw) ?? .desktop == .desktop
+                ? "This \(UIDevice.current.model) follows your computer’s theme."
+                : "Themes change your computer. This \(UIDevice.current.model) keeps its own look.")
         }
     }
 
-    private var currentThemeName: String? {
-        ThemeRoster.all.first { $0.id == app.publishedThemeId }?.name
+    /// A theme made on the computer has no card here, so it is only named.
+    private var currentThemeName: String {
+        guard let id = app.publishedThemeId else { return "Not available" }
+        return ThemeRoster.all.first { $0.id == id }?.name ?? "Custom"
     }
 
     private func push(themeId: String, mode: String) {
