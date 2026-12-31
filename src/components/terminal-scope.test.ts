@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const workspaceMode = read("../lib/workspace-mode.ts");
 const workspace = read("./workspace.tsx");
