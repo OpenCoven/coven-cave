@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setupPreferenceDom } from "./testing/preference-dom.ts";
@@ -35,9 +34,9 @@ test("apply(non-default) overrides all five radius tokens and persists", () => {
 // the cards inside it. The ladder must stay ordered and strictly increasing at
 // every level, which is the property that keeps nested surfaces reading right.
 test("every level keeps control < card < panel", () => {
-  for (const level of ["sharp", "round"]) {
+  for (const level of ["sharp", "round"] as const) {
     const { control, card, panel } = CORNER_RADIUS_VALUES[level];
-    const px = (v) => Number.parseFloat(v);
+    const px = (v: string) => Number.parseFloat(v);
     assert.ok(
       px(control) < px(card) && px(card) < px(panel),
       `${level}: expected control < card < panel, got ${control} / ${card} / ${panel}`,
@@ -50,8 +49,8 @@ test("every level keeps control < card < panel", () => {
 // that themes.css rescales but this setting ignores is exactly how the two
 // mechanisms drift apart.
 test("the setting covers every radius token themes.css rescales", () => {
-  const themed = ["control", "card", "panel"];
-  for (const level of ["sharp", "round"]) {
+  const themed = ["control", "card", "panel"] as const;
+  for (const level of ["sharp", "round"] as const) {
     for (const step of themed) {
       assert.ok(
         typeof CORNER_RADIUS_VALUES[level][step] === "string",
