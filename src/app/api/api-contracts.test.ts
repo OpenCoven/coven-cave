@@ -512,6 +512,10 @@ function effectiveRouteSource(file: string, source: string): string {
     const target = path.resolve(path.dirname(file), `${reexport[1]}.ts`);
     parts.push(readFileSync(target, "utf8"));
   }
+  if (parts.some((p) => p.includes('from "./chat-send-admission"'))) {
+    parts.push(readFileSync(path.join(apiRoot, "chat", "send", "chat-send-admission.ts"), "utf8"));
+    parts.push(readFileSync(path.join(apiRoot, "chat", "send", "chat-send-stream.ts"), "utf8"));
+  }
   if (source.includes('from "@/lib/server/opencoven-submissions-host"')) {
     parts.push(readFileSync(path.join(apiRoot, "..", "..", "lib", "server", "opencoven-submissions-host.ts"), "utf8"));
   }
@@ -1211,6 +1215,9 @@ for (const contract of contracts) {
   const sendSource = [
     readFileSync(path.join(apiRoot, "chat", "send", "chat-send-helpers.ts"), "utf8"),
     readFileSync(path.join(apiRoot, "chat", "send", "openclaw-chat-response.ts"), "utf8"),
+    readFileSync(path.join(apiRoot, "chat", "send", "chat-send-admission.ts"), "utf8"),
+    readFileSync(path.join(apiRoot, "chat", "send", "chat-send-argv.ts"), "utf8"),
+    readFileSync(path.join(apiRoot, "chat", "send", "chat-send-stream.ts"), "utf8"),
     readFileSync(path.join(apiRoot, "chat", "send", "chat-send-attempt.ts"), "utf8"),
     readFileSync(path.join(apiRoot, "chat", "send", "chat-send-post-turn.ts"), "utf8"),
     readFileSync(path.join(apiRoot, "chat", "send", "route.ts"), "utf8"),

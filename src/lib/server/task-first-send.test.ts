@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { mkdtemp, readFile, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { readChatSendRouteSource } from "../../app/api/chat/send/chat-send-source.ts";
 
 const tmpHome = await mkdtemp(path.join(tmpdir(), "cave-first-send-"));
 process.env.HOME = tmpHome;
@@ -174,7 +175,7 @@ assert.equal(await dispatchTaskOnFirstSend("", deps()), null);
 // dispatch, the OpenClaw bridge and the native/daemon stream paths.
 {
   const send = [
-    await readFile(path.join(process.cwd(), "src/app/api/chat/send/route.ts"), "utf8"),
+    readChatSendRouteSource(),
     await readFile(path.join(process.cwd(), "src/app/api/chat/send/openclaw-chat-response.ts"), "utf8"),
   ].join("\n");
   const stubs = send.match(/createConversationStub\(\{/g) ?? [];

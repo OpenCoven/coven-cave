@@ -3,6 +3,7 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import test from "node:test";
+import { readChatSendRouteSource } from "../send/chat-send-source.ts";
 
 test("shared Group Chat persists and fences recovery by the original project grants", async () => {
   const root = await mkdtemp(path.join(os.tmpdir(), "cave-group-access-test-"));
@@ -381,8 +382,7 @@ test("an archive from before shared rooms leaves the live room store alone (#670
 
 test("the send route binds the payload and re-checks group authority at every spawn (#6700)", async () => {
   const route = [
-    await readFile(new URL("../send/route.ts", import.meta.url), "utf8"),
-    await readFile(new URL("../send/chat-send-attempt.ts", import.meta.url), "utf8"),
+    readChatSendRouteSource(),
     await readFile(new URL("../send/openclaw-chat-response.ts", import.meta.url), "utf8"),
   ].join("\n");
   assert.match(route,

@@ -1,7 +1,8 @@
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = readChatViewSource();
 const groupChat = await readFile(new URL("./group-chat-view.tsx", import.meta.url), "utf8");
 const quickChat = await readFile(new URL("./quick-chat-thread.tsx", import.meta.url), "utf8");
 const journal = await readFile(new URL("./journal/journal-entries.tsx", import.meta.url), "utf8");

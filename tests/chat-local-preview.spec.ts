@@ -164,3 +164,33 @@ test("a narrow card gives the title its full width and puts the action below", a
   const row = (await card.getByRole("button").boundingBox())!;
   expect(row.height, "a full-size touch target").toBeGreaterThanOrEqual(44);
 });
+
+test("a page's words and picture join the open chat's draft, and nothing is sent", async ({ page }) => {
+  await setup(page);
+  const sent: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "POST" && request.url().includes("/api/chat/send")) sent.push(request.url());
+  });
+  await page.goto("/?mode=chat#chat-s-local-preview", { waitUntil: "domcontentloaded" });
+  await expect(page.locator(".cave-bubble-assistant section").filter({ hasText: "Routing demo" })).toBeVisible({ timeout: 30_000 });
+  const box = page.locator("textarea:visible").last();
+  await box.fill("My own words");
+
+  // What the Browser does when the person chooses to share.
+  const taken = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement("canvas"), { width: 40, height: 30 });
+    canvas.getContext("2d")!.fillRect(0, 0, 40, 30);
+    const picture = await new Promise<Blob>((done) => canvas.toBlob((made) => done(made!), "image/jpeg"));
+    const event = new CustomEvent("cave:chat-add", {
+      cancelable: true,
+      detail: { text: "> quoted from the page", files: [new File([picture], "page.jpg", { type: "image/jpeg" })] },
+    });
+    window.dispatchEvent(event);
+    return event.defaultPrevented;
+  });
+
+  expect(taken).toBe(true);
+  await expect(box).toHaveValue("My own words\n\n> quoted from the page");
+  await expect(page.getByRole("button", { name: "Remove page.jpg" })).toBeVisible();
+  expect(sent).toEqual([]);
+});
