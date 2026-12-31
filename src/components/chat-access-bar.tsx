@@ -10,9 +10,9 @@ import type { AccessFixAction, ChatBuildAccess, ChatGrantUndo } from "@/lib/chat
  * In-place access controls for one chat (#6445).
  *
  * `ChatAccessBar` sits above the composer while the chat is in Explore (or
- * just after a grant made here, to offer Undo). `AccessFixActions` is the
- * error strip's fix row for access refusals. Every action is a deliberate
- * press; granting asks for confirmation first and names exactly what changes.
+ * just after a grant made here, to offer Undo). `AccessFixButtons` and
+ * `AccessFixQuestion` are the failure card's fixes for access refusals. Every
+ * action is a deliberate press; granting asks first and names what changes.
  */
 
 /** What confirming Build does besides the switch, said before it happens (#7104). */
@@ -323,26 +323,8 @@ export function ChatAccessBar({
   );
 }
 
-/** The error strip's fix row for an access refusal. */
-export function AccessFixActions({
-  actions,
-  familiarName,
-  projectName,
-  busy,
-  onGrantWriteAndRetry,
-  onRetryExplore,
-  onRetryBuild,
-  onOpenProjectAccess,
-  grantAccess = "write",
-  exploring = false,
-  buildProjectName = null,
-  buildReachNote = null,
-  onChooseRuntime,
-  onOpenSetup,
-  onContinueWithout,
-  onOpenSandboxGuide,
-  onUpdateCoven,
-}: {
+/** What the failure card needs to offer the fixes for an access refusal. */
+export type AccessFixProps = {
   actions: AccessFixAction[];
   familiarName: string;
   projectName: string | null;
@@ -368,15 +350,43 @@ export function AccessFixActions({
   onRetryExplore: () => void;
   onRetryBuild: () => void;
   onOpenProjectAccess: () => void;
-}) {
-  const [confirming, setConfirming] = useState<"grant" | "build" | null>(null);
+};
+
+/** Which fix is waiting for its answer. A new failure (`seq`) asks again. */
+export function useAccessFixQuestion(seq: number) {
+  const [asked, setAsked] = useState<{ seq: number; fix: "grant" | "build" } | null>(null);
   const grantTriggerRef = useRef<HTMLButtonElement>(null);
   const buildTriggerRef = useRef<HTMLButtonElement>(null);
-  if (actions.length === 0) return null;
+  return {
+    confirming: asked?.seq === seq ? asked.fix : null,
+    setConfirming: (fix: "grant" | "build" | null) => setAsked(fix && { seq, fix }),
+    grantTriggerRef,
+    buildTriggerRef,
+  };
+}
+type AccessFixQuestionState = ReturnType<typeof useAccessFixQuestion>;
+
+/** The ways on from an access refusal, as buttons for the card's own row. */
+export function AccessFixButtons({
+  actions,
+  familiarName,
+  projectName,
+  busy,
+  onRetryExplore,
+  onOpenProjectAccess,
+  grantAccess = "write",
+  exploring = false,
+  onChooseRuntime,
+  onOpenSetup,
+  onContinueWithout,
+  onOpenSandboxGuide,
+  onUpdateCoven,
+  question: { confirming, setConfirming, grantTriggerRef, buildTriggerRef },
+}: AccessFixProps & { question: AccessFixQuestionState }) {
   // The shared Button owns the look (#6618): the first fix is the primary.
   const variant = (index: number) => (index === 0 ? "primary" : "secondary");
   return (
-    <div className="flex flex-wrap items-center gap-1.5 px-5 pb-2 text-xs">
+    <>
       {actions.map((action, index) => {
         switch (action) {
           case "grant-write-retry":
@@ -448,8 +458,28 @@ export function AccessFixActions({
             return null;
         }
       })}
+    </>
+  );
+}
+
+/** The question a grant or Build asks first, below the row that opened it. */
+export function AccessFixQuestion({
+  actions,
+  familiarName,
+  projectName,
+  busy,
+  onGrantWriteAndRetry,
+  onRetryBuild,
+  grantAccess = "write",
+  exploring = false,
+  buildProjectName = null,
+  buildReachNote = null,
+  question: { confirming, setConfirming, grantTriggerRef, buildTriggerRef },
+}: AccessFixProps & { question: AccessFixQuestionState }) {
+  return (
+    <>
       {confirming === "build" && actions.includes("retry-build") ? (
-        <div className="chat-access-question basis-full">
+        <div className="chat-access-question">
           <BuildConfirm
             familiarName={familiarName}
             projectName={buildProjectName}
@@ -468,7 +498,7 @@ export function AccessFixActions({
         </div>
       ) : null}
       {confirming === "grant" && projectName && actions.includes("grant-write-retry") ? (
-        <div className="chat-access-question basis-full">
+        <div className="chat-access-question">
           <GrantConfirm
             familiarName={familiarName}
             projectName={projectName}
@@ -488,6 +518,6 @@ export function AccessFixActions({
           />
         </div>
       ) : null}
-    </div>
+    </>
   );
 }

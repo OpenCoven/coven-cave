@@ -4,7 +4,7 @@ import "@/styles/chat-error-card.css";
 
 import dynamic from "next/dynamic";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { AccessFixActions } from "@/components/chat-access-bar";
+import { AccessFixButtons, AccessFixQuestion, useAccessFixQuestion, type AccessFixProps } from "@/components/chat-access-bar";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { HarnessFixActions } from "@/components/harness-fix-actions";
@@ -14,7 +14,6 @@ import { IconButton } from "@/components/ui/icon-button";
 import { cn } from "@opencoven/ui";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
-import type { AccessFixAction } from "@/lib/chat-access-escape";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { failureDescription, failureFacts, retryNote } from "@/lib/chat-failure-card";
 import type { RecoveryFact } from "@/lib/chat-refusal";
@@ -129,32 +128,11 @@ export function ChatErrorStrip({
 }: {
   message: string;
   /** Access refusal fix row (#6445): actions that can clear it, never one that can't. */
-  accessFix?: {
-    actions: AccessFixAction[];
-    familiarName: string;
-    projectName: string | null;
+  accessFix?: AccessFixProps & {
     /** The actions cover every way out, so the plain Retry (which can only fail again) is hidden. */
     replacesRetry: boolean;
-    busy: boolean;
-    onGrantWriteAndRetry: () => void;
-    onRetryExplore: () => void;
-    onRetryBuild: () => void;
-    onOpenProjectAccess: () => void;
-    /** The level the grant gives (#7104). */
-    grantAccess?: "read" | "write";
     /** The refusal's own words: what was refused, where, and why (#7104). */
     copy?: { title: string; body: string; facts: RecoveryFact[] } | null;
-    /** The chat is in Explore, and the project Build would change (#7104). */
-    exploring?: boolean;
-    buildProjectName?: string | null;
-    buildReachNote?: string | null;
-    /** Neither mode runs here: the runtime menu, or Setup (#7104). */
-    onChooseRuntime?: (from: HTMLElement) => void;
-    onOpenSetup?: () => void;
-    onContinueWithout?: () => void;
-    onOpenSandboxGuide?: () => void;
-    /** Open Settings → About to update Coven (#7104). */
-    onUpdateCoven?: () => void;
   };
   code?: string;
   errorSeq: number;
@@ -243,6 +221,7 @@ export function ChatErrorStrip({
   const titleId = useId();
   const detailsId = useId();
   const [open, setOpen] = useState(false);
+  const question = useAccessFixQuestion(errorSeq);
   // The card says enough on its own; a new error starts closed again.
   useEffect(() => {
     setOpen(false);
@@ -384,26 +363,12 @@ export function ChatErrorStrip({
       </div>
       <div className="cave-chat-error-card__fix" hidden={!(accessFix?.actions.length || usageLimit || harnessFailure || authFailure || runtimeMissing)}>
       {accessFix?.actions.length ? (
-        <AccessFixActions
-          key={errorSeq}
-          actions={accessFix.actions}
-          familiarName={accessFix.familiarName}
-          projectName={accessFix.projectName}
-          busy={accessFix.busy}
-          onGrantWriteAndRetry={accessFix.onGrantWriteAndRetry}
-          onRetryExplore={accessFix.onRetryExplore}
-          onRetryBuild={accessFix.onRetryBuild}
-          onOpenProjectAccess={accessFix.onOpenProjectAccess}
-          grantAccess={accessFix.grantAccess}
-          exploring={accessFix.exploring}
-          buildProjectName={accessFix.buildProjectName}
-          buildReachNote={accessFix.buildReachNote}
-          onChooseRuntime={accessFix.onChooseRuntime}
-          onOpenSetup={accessFix.onOpenSetup}
-          onContinueWithout={accessFix.onContinueWithout}
-          onOpenSandboxGuide={accessFix.onOpenSandboxGuide}
-          onUpdateCoven={accessFix.onUpdateCoven}
-        />
+        <>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <AccessFixButtons {...accessFix} question={question} />
+          </div>
+          <AccessFixQuestion {...accessFix} question={question} />
+        </>
       ) : null}
       {usageLimit && onRetryWithModel ? (
         <UsageLimitFixRow
