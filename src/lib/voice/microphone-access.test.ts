@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -104,9 +103,9 @@ test("iOS Tauri skips macOS preflight even when its webview identifies as Mac", 
     assert.equal(invoked, false);
   } finally {
     if (windowDescriptor) Object.defineProperty(globalThis, "window", windowDescriptor);
-    else delete globalThis.window;
+    else Reflect.deleteProperty(globalThis, "window");
     if (navigatorDescriptor) Object.defineProperty(globalThis, "navigator", navigatorDescriptor);
-    else delete globalThis.navigator;
+    else Reflect.deleteProperty(globalThis, "navigator");
   }
 });
 
