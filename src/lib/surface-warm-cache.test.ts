@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createSurfaceWarmCache } from "./surface-warm-cache.ts";
@@ -69,14 +68,15 @@ test("errors are diagnostic state, never cache data, and a later read retries", 
   const failed = cache.snapshot().entries[0];
   assert.equal(failed.status, "error");
   assert.equal(failed.hasValue, false);
-  assert.equal(failed.error?.message, "offline");
+  assert.ok(failed.error instanceof Error);
+  assert.equal(failed.error.message, "offline");
   assert.equal((await cache.read("schedules")).data, "ready");
   assert.equal(calls, 2);
 });
 
 test("invalidation and abort prevent an old request from repopulating the cache", async () => {
   const pending = Promise.withResolvers();
-  let receivedSignal;
+  let receivedSignal: AbortSignal | undefined;
   const cache = createSurfaceWarmCache();
   cache.defineResource("grimoire", (signal) => {
     receivedSignal = signal;
@@ -85,6 +85,7 @@ test("invalidation and abort prevent an old request from repopulating the cache"
 
   const inFlight = cache.warm("grimoire");
   cache.invalidate("grimoire");
+  assert.ok(receivedSignal);
   assert.equal(receivedSignal.aborted, true);
   pending.resolve("old result");
   await assert.rejects(inFlight, { name: "AbortError" });
