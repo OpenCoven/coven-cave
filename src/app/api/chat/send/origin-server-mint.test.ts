@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-cst0g: a brand-new conversation's origin is server-minted, never
 // client-supplied. The chat surface (/api/chat/send) ignores body.origin, so a
 // caller cannot label a new conversation as a hidden generation
@@ -55,7 +54,7 @@ function send(overrides = {}) {
   }));
 }
 
-function generate(origin, overrides = {}) {
+function generate(origin: string, overrides = {}) {
   return generatePOST(
     new Request(`http://localhost/api/chat/generate/${origin}`, {
       method: "POST",
