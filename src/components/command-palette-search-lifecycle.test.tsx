@@ -1,4 +1,3 @@
-// @ts-nocheck
 import {
   act,
   create,
@@ -43,7 +42,7 @@ let renderer: ReactTestRenderer | undefined;
 let searches: { signal: AbortSignal; resolve: (value: unknown) => void; reject: (reason: unknown) => void }[];
 let globalSearches: typeof searches;
 let corpusSignals: AbortSignal[];
-const props = { onClose: () => {}, familiars: [], sessions: [], onIntent: () => {} };
+const props = { onClose: () => {}, activeFamiliarId: null, familiars: [], sessions: [], onIntent: () => {} };
 const palette = (open: boolean, initialQuery = "needle") =>
   <CommandPalette {...props} open={open} initialQuery={initialQuery} />;
 const render = async (open: boolean, query = "needle") => {
