@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -71,7 +70,7 @@ globalThis.fetch = async (input, init) => {
   const url = String(input);
   if (!url.startsWith("http://127.0.0.1:11434/") && !url.startsWith("http://127.0.0.1:11500/")) return realFetch(input, init);
   if (server === "down") throw new TypeError("fetch failed");
-  const json = (value) => ({ ok: true, status: 200, json: async () => value });
+  const json = (value: unknown) => Response.json(value);
   if (url.endsWith("/api/version")) return json({ version: "0.21.0" });
   if (url.endsWith("/api/tags")) return json({ models: server === "ready" ? [{ name: "qwen3:8b" }] : [{ name: "llama2:7b" }] });
   if (url.endsWith("/api/show")) {
@@ -80,7 +79,7 @@ globalThis.fetch = async (input, init) => {
       ? { capabilities: ["completion", "tools"], model_info: { "qwen3.context_length": 40960 } }
       : { capabilities: ["completion"], model_info: {} });
   }
-  return { ok: false, status: 404, json: async () => ({}) };
+  return Response.json({}, { status: 404 });
 };
 
 const runCalls = async () => (await readFile(log, "utf8").catch(() => ""))
@@ -99,7 +98,7 @@ try {
   await writeFile(path.join(home, "familiars.toml"), '[[familiar]]\nid = "opal"\nworkspace = ' + JSON.stringify(familiarWorkspace));
   const project = await createProject({ name: "Local Codex fixture", root: familiarWorkspace });
   await grantProjectToFamiliar({ familiarId: "opal", projectId: project.id, source: "human", access: "write" });
-  const send = (body) => POST(new Request("http://localhost/api/chat/send", {
+  const send = (body: Record<string, unknown>) => POST(new Request("http://localhost/api/chat/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ familiarId: "opal", prompt: "hello", projectRoot: familiarWorkspace, ...body }),
