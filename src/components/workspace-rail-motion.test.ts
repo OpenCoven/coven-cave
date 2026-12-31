@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source-text guards for the code-rail entrance + tab-switch motion (PR 3, Task 2).
 // Pins the animation className / keyed remount in the component and the CSS
 // @keyframes + reduced-motion override, without which the polish silently rots.
@@ -46,12 +45,12 @@ assert.match(
 );
 assert.match(
   css,
-  /\.workspace-rail__panel\s*\{[^}]*animation:\s*workspace-rail-content-in/s,
+  /\.workspace-rail__panel\s*\{[^}]*animation:\s*workspace-rail-content-in/,
   "panel body runs the entrance animation",
 );
 assert.match(
   css,
-  /\.workspace-rail__body\s*\{[^}]*animation:\s*workspace-rail-content-in/s,
+  /\.workspace-rail__body\s*\{[^}]*animation:\s*workspace-rail-content-in/,
   "rail body content eases in on mount",
 );
 
@@ -62,12 +61,12 @@ assert.ok(rmBlocks.length > 0, "has at least one reduced-motion media block");
 // A rail-specific reduced-motion rule must set animation: none for the hooks.
 assert.match(
   css,
-  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.workspace-rail__panel[^}]*\{[^}]*animation:\s*none/s,
+  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.workspace-rail__panel[^}]*\{[^}]*animation:\s*none/,
   "reduced-motion sets animation:none for .workspace-rail__panel",
 );
 assert.match(
   css,
-  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.workspace-rail__body[^}]*\{[^}]*animation:\s*none/s,
+  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.workspace-rail__body[^}]*\{[^}]*animation:\s*none/,
   "reduced-motion sets animation:none for .workspace-rail__body",
 );
 
