@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The project-file route's read and save against real files (#5795):
  *  - a `.env` file is redacted, and refused for saving, by any spelling of its
@@ -36,6 +35,7 @@ const { projectFileResult, projectFileVersion, projectFileWrite } = await import
     writeFileSync(path.join(dir, name), "API_KEY=supersecret\n");
     const read = projectFileResult(path.join(dir, name));
     assert.equal(read.status, 200, `${name}: ${JSON.stringify(read.body)}`);
+    assert.ok("content" in read.body);
     assert.doesNotMatch(read.body.content, /supersecret/, `${name}: redacted`);
     const save = await projectFileWrite(path.join(dir, name), "API_KEY=overwritten\n");
     assert.equal(save.status, 403, `${name}: ${JSON.stringify(save.body)}`);
@@ -43,7 +43,8 @@ const { projectFileResult, projectFileVersion, projectFileWrite } = await import
     rmSync(path.join(dir, name));
   }
   writeFileSync(path.join(dir, "env.txt"), "not a dotenv\n");
-  assert.equal(projectFileResult(path.join(dir, "env.txt")).body.content, "not a dotenv\n", "other names read as they are");
+  const plain = projectFileResult(path.join(dir, "env.txt")).body;
+  assert.equal("content" in plain && plain.content, "not a dotenv\n", "other names read as they are");
 }
 
 // ── 2. A save that's already on disk settles (#5795) ───────────────────────
@@ -64,7 +65,7 @@ const { projectFileResult, projectFileVersion, projectFileWrite } = await import
   assert.equal(statSync(file).mtimeMs, mtime, "nothing was written");
   const conflicting = await projectFileWrite(file, "three\n", before);
   assert.equal(conflicting.status, 409, "different content from an old version is still a conflict");
-  assert.equal(conflicting.body.conflict, true);
+  assert.equal("conflict" in conflicting.body && conflicting.body.conflict, true);
   assert.equal(readFileSync(file, "utf8"), "two\n");
 }
 
@@ -74,13 +75,13 @@ const { projectFileResult, projectFileVersion, projectFileWrite } = await import
   const { NextRequest } = await import("next/server");
   const dir = path.join(workspace, "repo");
   mkdirSync(dir);
-  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
   git("init", "-q", "-b", "main");
   writeFileSync(path.join(dir, "a.txt"), "base\n");
   git("add", "-A");
   git("commit", "-q", "-m", "base");
   const listed = async () =>
-    (await (await GET(new NextRequest(`http://127.0.0.1/api/changes?${new URLSearchParams({ projectRoot: dir })}`))).json()).files.map((f) => f.path);
+    (await (await GET(new NextRequest(`http://127.0.0.1/api/changes?${new URLSearchParams({ projectRoot: dir })}`))).json()).files.map((f: { path: string }) => f.path);
   assert.deepEqual(await listed(), []);
   const save = await projectFileWrite(path.join(dir, "a.txt"), "saved from the desk\n");
   assert.equal(save.status, 200, JSON.stringify(save.body));
