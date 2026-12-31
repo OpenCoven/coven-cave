@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { after, beforeEach, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync, mkdirSync, rmSync } from "node:fs";
@@ -261,7 +260,7 @@ for (const voiceProvider of ["familiar", "elevenlabs"]) {
     nextFetchResponse = new Response("[]", { status: 200 });
     const reads: string[] = [];
     const readFile = fsPromises.readFile;
-    const mocked = t.mock.method(fsPromises, "readFile", async (...args) => {
+    const mocked = t.mock.method(fsPromises, "readFile", async (...args: Parameters<typeof readFile>) => {
       reads.push(String(args[0]));
       return readFile(...args);
     });
@@ -288,7 +287,7 @@ test("OpenAI mint still receives hydrated familiar identity", async () => {
   nextFetchResponse = new Response(JSON.stringify({ value: "ek_fixture" }));
   const response = await POST(req({ familiarId: FAMILIAR_ID, sessionId: SESSION_ID }));
   assert.equal(response.status, 200);
-  const { session } = JSON.parse(lastFetchCall.init.body);
+  const { session } = JSON.parse(String(lastFetchCall?.init.body));
   assert.match(session.instructions, /You are Hydration sentinel/);
   assert.match(session.instructions, /Your role: test guardian/);
   assert.match(session.instructions, /live voice call/);
