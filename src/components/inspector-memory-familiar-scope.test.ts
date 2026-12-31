@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression guard for the chat-session memory leak: the in-chat inspector's
 // "Files" mode must scope memory files to the active familiar, and the
 // `/api/memory` route must scope at the source. These lock the wiring so a
@@ -7,7 +6,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 
-const read = (rel) => readFileSync(path.join(process.cwd(), rel), "utf8");
+const read = (rel: string) => readFileSync(path.join(process.cwd(), rel), "utf8");
 
 // ── /api/memory route scopes by familiarId at the source ────────────────────
 {
