@@ -1,10 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { ProjectAccessLevel } from "./project-access-levels.ts";
 import { intersectAccessibleProjects } from "./group-chat-projects.ts";
 
-const project = (id, access, root = `/repo/${id}`) => ({
+const project = (id: string, access: ProjectAccessLevel, root = `/repo/${id}`) => ({
   id,
   name: id.toUpperCase(),
   root,
