@@ -28,8 +28,11 @@ struct ChromePalette: Equatable {
     var dangerSoft: Color = Color(uiColor: .systemRed).opacity(0.12)
     var info: Color = Color(uiColor: .systemBlue)
     var textPrimary: Color = .primary
-    var textSecondary: Color = .secondary
-    var textMuted: Color = Color(uiColor: .tertiaryLabel)
+    /// The system's secondary and tertiary labels are about 3.5 and 2 to 1 on
+    /// white, too faint for small text. These keep 4.5 to 1 on every built-in
+    /// background, in light and dark (#7362).
+    var textSecondary: Color = .readable(light: 0x5C5C63, dark: 0xA6A6AD)
+    var textMuted: Color = .readable(light: 0x6B6B70, dark: 0x96969C)
     var border: Color = Color(uiColor: .separator)
     /// `accent` mirrors the asset-catalog accent, so `.tint(accent)` is a no-op
     /// until the desktop publishes `--accent-presence`.
@@ -45,6 +48,16 @@ struct ChromePalette: Equatable {
 
     /// The built-in look used before (and as a backstop after) a theme loads.
     static let fallback = ChromePalette()
+}
+
+private extension Color {
+    static func readable(light: UInt32, dark: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .light ? light : dark
+            return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
 }
 
 extension ChromePalette {
