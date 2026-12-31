@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -9,7 +8,7 @@ import { readFileSync } from "node:fs";
 // bulk ops) are behaviorally tested in src/lib/projects/access-page.test.ts;
 // these pins guard the React wiring and the page's cave-styled shell.
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("./projects-view.tsx");
 const setupGrants = read("../lib/projects/setup-grants.ts");
 const css = read("../styles/projects.css");
