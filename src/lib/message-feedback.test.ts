@@ -1,14 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-const store = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-  },
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
+const store = new Map<string, string>();
+globalThis.window = testWindow({
+  localStorage: memoryStorage(store),
   addEventListener: () => {}, removeEventListener: () => {}, dispatchEvent: () => true,
-};
+});
 const { getFeedback, setFeedback } = await import("./message-feedback.ts");
 assert.equal(getFeedback("m1"), null, "no feedback by default");
 setFeedback("m1", "up");
@@ -20,9 +16,9 @@ assert.equal(getFeedback("m1"), "down", "switching vote overwrites");
 // The analytics mirror stamps the voted message's thread id.
 {
   const { recordFeedbackAnalytics } = await import("./message-feedback.ts");
-  const sent = [];
+  const sent: { url: string; body: Record<string, unknown> }[] = [];
   const realFetch = globalThis.fetch;
-  globalThis.fetch = (url, init) => { sent.push({ url, body: JSON.parse(init.body) }); return Promise.resolve(new Response("{}")); };
+  globalThis.fetch = (url, init) => { sent.push({ url: String(url), body: JSON.parse(String(init?.body)) }); return Promise.resolve(new Response("{}")); };
   recordFeedbackAnalytics("m9", "down", false, { familiarId: "nova", sessionId: "thread-1" });
   recordFeedbackAnalytics("m9", "down", false, { familiarId: "nova", sessionId: "thread-1" }, "incomplete");
   globalThis.fetch = realFetch;
