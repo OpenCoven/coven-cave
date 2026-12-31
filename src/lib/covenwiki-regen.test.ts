@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -21,7 +20,7 @@ import {
 
 const ROOTS = ["docs"];
 
-function manifest(entries, generatedAt = "2026-07-12T00:00:00.000Z") {
+function manifest(entries: Record<string, string>, generatedAt = "2026-07-12T00:00:00.000Z") {
   return buildManifest(
     Object.entries(entries).map(([path, hash]) => ({ path, hash })),
     generatedAt,
@@ -228,6 +227,7 @@ test("citations mode: multiple triggers for one page merge into one action", () 
     { sourceRoots: ROOTS, citationsBySource: BY_SOURCE },
   );
   const overview = plan.actions.find((a) => a.page === "overview");
+  assert.ok(overview);
   assert.deepEqual(overview.sources, ["README.md", "src/session.ts"]);
   assert.equal(overview.reason, "changed, source removed");
   assert.equal(plan.actions.filter((a) => a.page === "overview").length, 1);
@@ -371,7 +371,7 @@ test("isStale is unknown when the manifest or live fingerprint is missing", () =
 // S2 — status report
 
 test("buildWikiStatus reports both fingerprints and generation metadata", () => {
-  const status = buildWikiStatus(wikiManifest(), "5914649ebbbbbbbb", 3);
+  const status = buildWikiStatus(wikiManifest() as unknown as Parameters<typeof buildWikiStatus>[0], "5914649ebbbbbbbb", 3);
   assert.equal(status.slug, "testrepo");
   assert.equal(status.freshness, "stale");
   assert.deepEqual(status.fingerprint, { manifest: "30bbd660aaaaaaaa", live: "5914649ebbbbbbbb" });
@@ -382,7 +382,7 @@ test("buildWikiStatus reports both fingerprints and generation metadata", () => 
 });
 
 test("formatWikiStatus renders freshness, fingerprints, and generatedAt", () => {
-  const lines = formatWikiStatus(buildWikiStatus(wikiManifest(), "30bbd660aaaaaaaa", 2));
+  const lines = formatWikiStatus(buildWikiStatus(wikiManifest() as unknown as Parameters<typeof buildWikiStatus>[0], "30bbd660aaaaaaaa", 2));
   assert.match(lines[0], /^testrepo: fresh/);
   assert.match(lines[1], /manifest=30bbd660aaaaaaaa live=30bbd660aaaaaaaa/);
   assert.match(lines[2], /generatedAt: 2026-07-03T12:09:52Z/);
