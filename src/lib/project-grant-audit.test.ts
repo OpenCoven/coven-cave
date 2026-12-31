@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -163,7 +162,7 @@ test("the check log is left alone — the two answer different questions", async
 test("a store written before this log existed loads as empty, not broken", async () => {
     const { writeFile } = await import("node:fs/promises");
     await writeFile(
-      process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE,
+      process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE!,
       JSON.stringify({
         version: 2,
         projectGrants: [{ familiarId: "nova", projectId: "old", access: "write", source: "human", grantedAt: "2026-01-01T00:00:00.000Z" }],
@@ -219,7 +218,7 @@ test("adding a member logs only the access they did not already hold", async () 
 
   const before = (await listRecentGrantChanges()).length;
   await updateAccessGroup({
-    groupId: readers.id,
+    groupId: readers!.id,
     memberFamiliarIds: ["ada", "brie", "cyd", "dov"],
     actor: "loopback",
   });
@@ -233,7 +232,7 @@ test("removing a member logs the access they lost", async () => {
   const readers = groups.find((g) => g.name === "Readers");
   const before = (await listRecentGrantChanges()).length;
   await updateAccessGroup({
-    groupId: readers.id,
+    groupId: readers!.id,
     memberFamiliarIds: ["ada", "brie", "cyd"],
     actor: "loopback",
   });
@@ -249,7 +248,7 @@ test("a member with a direct grant loses nothing when the group drops them", asy
   const readers = groups.find((g) => g.name === "Readers");
   const before = (await listRecentGrantChanges()).length;
   await updateAccessGroup({
-    groupId: readers.id,
+    groupId: readers!.id,
     memberFamiliarIds: ["ada", "brie"],
     actor: "loopback",
   });
@@ -265,7 +264,7 @@ test("deleting a group logs every member's loss and names the group", async () =
   const groups = await (await import("./project-permissions.ts")).listAccessGroups();
   const readers = groups.find((g) => g.name === "Readers");
   const before = (await listRecentGrantChanges()).length;
-  const deleted = await deleteAccessGroup(readers.id, { actor: "loopback" });
+  const deleted = await deleteAccessGroup(readers!.id, { actor: "loopback" });
   assert.equal(deleted, true);
   const added = (await listRecentGrantChanges()).slice(0, (await listRecentGrantChanges()).length - before);
   const forG1 = added.filter((e) => e.projectId === "g1");
@@ -274,7 +273,7 @@ test("deleting a group logs every member's loss and names the group", async () =
     assert.equal(entry.from, "read");
     assert.equal(entry.to, null);
     assert.equal(entry.kind, "group");
-    assert.equal(entry.groupId, readers.id, "the group that conferred it is named");
+    assert.equal(entry.groupId, readers!.id, "the group that conferred it is named");
   }
 });
 
