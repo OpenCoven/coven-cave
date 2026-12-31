@@ -39,6 +39,7 @@ const FILE_MIME_BY_EXT: Record<string, string> = {
   jsx: "text/jsx",
   md: "text/markdown",
   mjs: "text/javascript",
+  pdf: "application/pdf",
   toml: "application/toml",
   ts: "text/typescript",
   tsx: "text/tsx",
@@ -307,10 +308,18 @@ export function saveChatMediaAttachmentFromFileSync(
   mimeType: string,
 ): string | null {
   const ext = MEDIA_EXT_BY_MIME[mimeType.toLowerCase()];
-  if (!ext) return null;
+  return ext ? copyIntoStoreSync(sourcePath, ext, MAX_ATTACHMENT_MEDIA_BYTES) : null;
+}
+
+/** The same copy for a PDF a familiar sends, under the same caller rules. */
+export function saveChatPdfAttachmentFromFileSync(sourcePath: string): string | null {
+  return copyIntoStoreSync(sourcePath, "pdf", MAX_ATTACHMENT_FILE_BYTES);
+}
+
+function copyIntoStoreSync(sourcePath: string, ext: string, maxBytes: number): string | null {
   try {
     const meta = fs.lstatSync(/* turbopackIgnore: true */ sourcePath);
-    if (!meta.isFile() || meta.size === 0 || meta.size > MAX_ATTACHMENT_MEDIA_BYTES) return null;
+    if (!meta.isFile() || meta.size === 0 || meta.size > maxBytes) return null;
     const root = resolvedRootSync();
     const storedId = `${randomUUID()}.${ext}`;
     if (!SAFE_STORED_ID.test(storedId)) return null;

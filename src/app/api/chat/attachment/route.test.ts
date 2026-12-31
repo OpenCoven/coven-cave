@@ -89,12 +89,57 @@ test("a stored source file is forced to download", async () => {
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), source);
 });
 
+test("a kept PDF comes back whole, and never opens as a page of its own", async () => {
+  const source = Buffer.from("%PDF-1.4 example");
+  const storedId = await saveChatFileAttachment(
+    `data:application/pdf;base64,${source.toString("base64")}`, "application/pdf", "brief.pdf",
+  );
+  assert.ok(storedId, "the store minted a PDF id");
+  const res = await GET(localRequest(`id=${encodeURIComponent(storedId)}`));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/pdf");
+  assert.equal(res.headers.get("content-disposition"), "attachment");
+  assert.match(res.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), source);
+});
+
 test("a non-local request is refused before the store is touched", async () => {
   const res = await GET(
     new Request("http://cave.example.com/api/chat/attachment?id=x", {
       headers: { host: "cave.example.com", origin: "http://evil.example.com" },
     }),
   );
+  assert.equal(res.status, 403);
+});
+
+/** What proxy.ts passes on once a paired phone's credential has been checked. */
+function phoneRequest(id: string): Request {
+  return new Request(`https://cave.example.test/api/chat/attachment?id=${encodeURIComponent(id)}`, {
+    headers: { host: "cave.example.test", "x-coven-cave-mobile-access": "1" },
+  });
+}
+
+test("a paired phone can read a kept PDF, and no other kind of attachment", async () => {
+  const pdf = Buffer.from("%PDF-1.4 for the phone");
+  const pdfId = await saveChatFileAttachment(
+    `data:application/pdf;base64,${pdf.toString("base64")}`, "application/pdf", "brief.pdf",
+  );
+  const res = await GET(phoneRequest(pdfId));
+  assert.equal(res.status, 200);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), pdf);
+
+  const page = await saveChatFileAttachment("data:text/html;base64,PGI+", "text/html", "page.html");
+  const image = await saveChatImageAttachment(`data:image/png;base64,${PIXEL.toString("base64")}`, "image/png");
+  for (const id of [page, image, "../../secret.pdf", "secret.pdf"]) {
+    assert.equal((await GET(phoneRequest(id))).status, 403, id);
+  }
+});
+
+test("a PDF is still refused to a request the phone check has not passed", async () => {
+  const id = await saveChatFileAttachment("data:application/pdf;base64,JVBERg==", "application/pdf", "a.pdf");
+  const res = await GET(new Request(`https://cave.example.test/api/chat/attachment?id=${id}`, {
+    headers: { host: "cave.example.test" },
+  }));
   assert.equal(res.status, 403);
 });
 

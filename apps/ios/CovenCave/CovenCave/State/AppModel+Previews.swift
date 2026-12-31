@@ -712,7 +712,9 @@ extension AppModel {
     /// informational notice. Release builds never carry fixture state.
     func configureToolActivityPreview() {
         let previewOutput = ProcessInfo.processInfo.arguments.contains("--ui-preview-tool-output")
-        connection = previewOutput ? CaveConnection(host: "http://tool-output-preview.invalid") : nil
+        let previewPDF = ProcessInfo.processInfo.arguments.contains(ChatPDFPreview.argument)
+        connection = previewOutput ? CaveConnection(host: "http://tool-output-preview.invalid")
+            : previewPDF ? CaveConnection(host: "http://chat-pdf-preview.invalid") : nil
         familiars = [
             Self.previewCodeFamiliar,
         ]
@@ -733,6 +735,10 @@ extension AppModel {
             familiarId: "nyx",
             text: "Fixed — the summary was reading the first line of a pretty-printed payload."
         )
+        if previewPDF {
+            reply.text = "I read the brief. These are the files I used."
+            reply.pdfs = ChatPDFPreview.pdfs
+        }
         if previewOutput, let connection {
             reply.toolOutputReference = ToolOutputReference(sessionId: "ui-preview-tool-activity", connection: connection)
         }

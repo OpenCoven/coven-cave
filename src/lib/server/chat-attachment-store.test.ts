@@ -170,6 +170,25 @@ test("a generic source file round-trips through the durable store", async () => 
   assert.deepEqual(read.data, source, "the source bytes come back unchanged");
 });
 
+test("a PDF is kept, however the browser labelled it", async () => {
+  const bytes = Buffer.from("%PDF-1.4 example");
+  for (const mime of ["application/pdf", "application/octet-stream"]) {
+    const storedId = await saveChatFileAttachment(
+      `data:${mime};base64,${bytes.toString("base64")}`, mime, "Brief.PDF",
+    );
+    assert.ok(storedId, `${mime} is kept`);
+    assert.match(storedId, /\.pdf$/);
+    const read = await readChatImageAttachment(storedId);
+    assert.equal(read.mimeType, "application/pdf");
+    assert.deepEqual(read.data, bytes);
+  }
+  assert.equal(
+    await saveChatFileAttachment(`data:text/html;base64,${bytes.toString("base64")}`, "text/html", "brief.pdf"),
+    null,
+    "a web page can't be kept under a PDF name",
+  );
+});
+
 test("a generic source file cannot spoof its stored extension", async () => {
   const archive = Buffer.from("PK fake archive");
   const dataUrl = `data:application/zip;base64,${archive.toString("base64")}`;

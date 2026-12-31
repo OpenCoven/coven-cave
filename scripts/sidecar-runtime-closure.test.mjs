@@ -83,6 +83,9 @@ try {
   await write(projectRoot, "marketplace/marketplace.json", "{}\n");
   await write(projectRoot, "marketplace/plugins/example/plugin.json", "{}\n");
   await write(projectRoot, "public/pdf.worker.min.mjs", "pdf worker\n");
+  await write(projectRoot, "public/pdfjs/cmaps.bin", "maps\n");
+  await write(projectRoot, "public/pdfjs/jbig2.wasm", "decoder\n");
+  await write(projectRoot, "public/pdfjs/openjpeg.wasm", "decoder\n");
   await write(projectRoot, "public/sandbox/react-runtime.js", "runtime\n");
   await write(projectRoot, "public/sandbox/tailwind.js", "tailwind\n");
   await write(projectRoot, "workflows/example.yaml", "id: example\n");

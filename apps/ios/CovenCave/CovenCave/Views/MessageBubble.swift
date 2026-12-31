@@ -37,6 +37,7 @@ struct MessageBubble: View {
     var toolOutputScope: ToolOutputScope? = nil
     var attributionClient: CaveClient? = nil
     var onShowToolOutput: ((ActivityStep) -> Void)? = nil
+    var onOpenPDF: ((ChatPDF) -> Void)? = nil
 
     /// Horizontal offset while swiping right to reply.
     @State private var replyDrag: CGFloat = 0
@@ -266,6 +267,7 @@ struct MessageBubble: View {
                     attachmentImages
                         .contextMenu { messageActions }
                 }
+                if isUser { pdfCards }
                 if let timeline {
                     // Keep row geometry and tool state mounted. Only earlier
                     // prose WebViews may unload outside the viewport; nesting
@@ -307,6 +309,8 @@ struct MessageBubble: View {
                     bubble(projection)
                         .contextMenu { messageActions }
                 }
+                // A familiar's files follow the words that introduce them.
+                if !isUser { pdfCards }
                 // The runtime, model, control and activity trail, folded into
                 // one Run details disclosure like the web (#6045).
                 if !isUser {
@@ -442,6 +446,15 @@ struct MessageBubble: View {
         VStack(alignment: isUser ? .trailing : .leading, spacing: 4) {
             ForEach(message.attachmentDataUrls, id: \.self) { dataURL in
                 MessageAttachmentImage(dataURL: dataURL)
+            }
+        }
+    }
+
+    @ViewBuilder private var pdfCards: some View {
+        if let onOpenPDF, let pdfs = message.pdfs, !pdfs.isEmpty {
+            ForEach(Array(pdfs.enumerated()), id: \.offset) { _, pdf in
+                ChatPDFCard(pdf: pdf) { onOpenPDF(pdf) }
+                    .contextMenu { messageActions }
             }
         }
     }
@@ -718,6 +731,7 @@ extension MessageBubble: Equatable {
             && lhs.chrome == rhs.chrome
             && lhs.toolOutputScope == rhs.toolOutputScope
             && (lhs.onShowToolOutput == nil) == (rhs.onShowToolOutput == nil)
+            && (lhs.onOpenPDF == nil) == (rhs.onOpenPDF == nil)
             && (lhs.onDelete == nil) == (rhs.onDelete == nil)
             && (lhs.onSuggestion == nil) == (rhs.onSuggestion == nil)
             && (lhs.onRetry == nil) == (rhs.onRetry == nil)
