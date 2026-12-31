@@ -216,7 +216,9 @@ struct ChatView: View {
     private var composerPlaceholder: String {
         // Large text leaves room for one word before the hint is cut (#7362).
         if dynamicTypeSize.isAccessibilitySize { return "Message…" }
-        return "Message \(thread.isGroup ? "the group" : headerIdentity)…"
+        if thread.isGroup { return "Message the group…" }
+        // A long name would be cut, and the header already shows it in full.
+        return headerIdentity.count > 20 ? "Message…" : "Message \(headerIdentity)…"
     }
 
     /// What `/` and `@` open, kept out of the placeholder so it never has to be
@@ -889,7 +891,7 @@ struct ChatView: View {
         guard let state = presentedSessionModelState else {
             if thread.isGroup { return "Per familiar" }
             // A read that failed says so instead of loading for ever (#7362).
-            return modelPickerProvenance == "unavailable" ? "Model unavailable" : "Loading…"
+            return presentedModelPickerProvenance == "unavailable" ? "Model not loaded" : "Loading…"
         }
         if state.effectiveModel.isEmpty { return "Runtime default (not reported yet)" }
         return state.effectiveModel
@@ -1626,9 +1628,21 @@ struct ChatView: View {
             FloatingAction(id: "files", systemImage: "folder", label: "Files") { showFileImporter = true },
             FloatingAction(id: "dictation", systemImage: "mic.fill", label: "Dictate") { startDictation() },
             FloatingAction(id: "commands", systemImage: "command", label: "Commands") { showCommands = true },
+        ] + mentionAction + [
             FloatingAction(id: "connectors", systemImage: "link", label: "Connectors") { showConnectors = true },
             FloatingAction(id: "send-later", systemImage: "clock", label: "Send later") { openSendLater() },
         ]
+    }
+
+    /// `@` by touch, where it opens something: it types the mark, which opens
+    /// the same menu a keyboard would.
+    private var mentionAction: [FloatingAction] {
+        guard thread.isGroup || fileMentionRoot != nil else { return [] }
+        return [FloatingAction(id: "mention", systemImage: "at",
+                               label: thread.isGroup ? "Mention someone" : "Project file") {
+            draft += draft.isEmpty || draft.last?.isWhitespace == true ? "@" : " @"
+            composerFocused = true
+        }]
     }
 
     /// The connectors on for this chat (#5845), as chips above the composer.
@@ -2588,6 +2602,8 @@ struct ChatView: View {
             return (.failed, nil)
         }
         guard let request = modelRequests.beginLoad(for: target) else { return (.superseded, nil) }
+        // Trying again: the last failure no longer describes what is happening.
+        if sessionModelState == nil { modelPickerProvenance = nil }
         do {
             let response = try await fetchModelState(
                 client: client,

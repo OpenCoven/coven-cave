@@ -63,10 +63,16 @@ final class MessageBoxTextSizeUITests: XCTestCase {
     }
 
     @MainActor
-    func testHintNamesTheFamiliarAndTheMenusStayAnnounced() {
+    func testHintNamesTheFamiliarAndFilesOpenByTouch() {
         let app = launchChat(size: "L")
         let message = app.descendants(matching: .any).matching(identifier: "Message").firstMatch
         XCTAssertEqual(message.placeholderValue, "Message Nyx…")
         capture("Message box hint")
+        app.buttons["Attach or run a tool"].tap()
+        let file = app.buttons["Project file"].firstMatch
+        XCTAssertTrue(file.waitForExistence(timeout: 5))
+        capture("Attach menu")
+        file.tap()
+        XCTAssertEqual(message.value as? String, "@", "the mark is typed, so its menu opens")
     }
 }

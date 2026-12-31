@@ -25,13 +25,13 @@ assert.match(chatView, /"Explain something to me"/);
 assert.doesNotMatch(chatView, /"What tasks need attention\?"|"Work on the next priority"|app\.tasks/,
   "conversation starters do not depend on task dashboards");
 assert.doesNotMatch(chatView, /"Board unavailable"|"Load the live board"|"New Messages"/);
-// The placeholder names who hears the message and is short enough never to be
-// cut (#7362). What `/` and `@` open is the field's hint (#5879), and `@` is
+// The placeholder names who hears the message and falls back to one word
+// when a long name or large text would cut it (#7362). What `/` and `@` open is the field's hint (#5879), and `@` is
 // named only where it opens something: familiars in a group, files in a project
 // chat (#6104).
 assert.match(
   chatView,
-  /if dynamicTypeSize\.isAccessibilitySize \{ return "Message…" \}\s*return "Message \\\(thread\.isGroup \? "the group" : headerIdentity\)…"/,
+  /if dynamicTypeSize\.isAccessibilitySize \{ return "Message…" \}\s*if thread\.isGroup \{ return "Message the group…" \}[\s\S]{0,120}return headerIdentity\.count > 20 \? "Message…" : "Message \\\(headerIdentity\)…"/,
 );
 assert.match(
   chatView,
