@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -43,7 +42,7 @@ const baseQuery = {
   presentation: "top",
 };
 
-function request(payload, overrides = {}) {
+function request(payload: unknown, overrides: { headers?: Record<string, string>; signal?: AbortSignal } = {}) {
   return new Request("http://localhost/api/search", {
     method: "POST",
     headers: { "content-type": "application/json", ...(overrides.headers ?? {}) },
