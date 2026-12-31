@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureTone } from "./chat-failure-card.ts";
+import { failureDescription, failureTone } from "./chat-failure-card.ts";
 
 test("a card that waits on you is amber, and a reply that failed is red (#7205)", () => {
   for (const code of ["harness_auth_required", "runtime_signed_out", "harness_usage_limit", "project_root_required", "project_root_unconfirmed",
@@ -14,4 +14,23 @@ test("a card that waits on you is amber, and a reply that failed is red (#7205)"
 
 test("a code Cave has no words for reads as a failure, since no fix is known", () => {
   assert.equal(failureTone("brand_new_problem"), "failure");
+});
+
+test("the card says at most two sentences, and the rest waits in Details (#7205)", () => {
+  assert.deepEqual(failureDescription("Codex closed before it finished.", { retry: true }), {
+    text: "Codex closed before it finished. Your message is ready to send again.", more: null,
+  });
+  assert.deepEqual(failureDescription("Codex closed before it finished.", { retry: false }), { text: "Codex closed before it finished.", more: null });
+  // Two sentences already say what stopped and what to do.
+  assert.deepEqual(failureDescription("Codex CLI failed to start. Check its installation and try again.", { retry: true }), {
+    text: "Codex CLI failed to start. Check its installation and try again.", more: null,
+  });
+  assert.deepEqual(failureDescription("Coven isn’t here. Install it. Restart Cave (~/.coven stays). Then retry.", { retry: true }), {
+    text: "Coven isn’t here. Install it.", more: "Restart Cave (~/.coven stays). Then retry.",
+  });
+});
+
+test("version numbers, paths and commands don't end a sentence", () => {
+  const outdated = "Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports. Update it the way it was installed (for Homebrew: `brew upgrade --cask antigravity-cli`), then retry.";
+  assert.deepEqual(failureDescription(outdated, { retry: true }), { text: outdated, more: null });
 });
