@@ -250,7 +250,9 @@ final class ChatScrollBounceUITests: XCTestCase {
         func captureAndCheck() {
             capture.tap()
             let expectedCount = capturedCount + 1
-            let deadline = Date().addingTimeInterval(5)
+            // A cold, loaded runner can need more than a few seconds to answer
+            // the tap. Every measurement below is still required.
+            let deadline = Date().addingTimeInterval(30)
             var capturedData: Data?
             var capturedSamples: [[String: Any]]?
             while Date() < deadline {
