@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   classifyDaemonConnectionTravelCadence,
@@ -121,7 +120,7 @@ for (const [name, input, expected] of [
     { targetMode: "unconfigured-hub", responseStatus: 0, reason: "missing URL" },
     "misconfigured",
   ],
-]) {
+] as const) {
   assert.equal(classifyDaemonFailureAvailability(input), expected, name);
 }
 
@@ -354,7 +353,7 @@ for (const [name, target] of [
   ["missing target mode", {}],
   ["unknown target mode", { mode: "remote" }],
   ["unconfigured hub target", { mode: "unconfigured-hub" }],
-]) {
+] as const) {
   assert.equal(
     classifyDaemonStatusPoll({
       responseStatus: 200,
@@ -420,7 +419,7 @@ for (const [name, input] of [
       },
     },
   ],
-]) {
+] as const) {
   assert.equal(classifyDaemonStatusPoll(input).kind, "unavailable", name);
 }
 
