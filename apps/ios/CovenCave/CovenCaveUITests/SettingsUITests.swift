@@ -49,14 +49,12 @@ final class SettingsUITests: XCTestCase {
     func testEveryGroupIsReachableAtTheLargestText() {
         let app = launchSettings(size: "AccessibilityXXXL")
         capture("Settings at the largest text")
-        let theme = app.buttons["Theme"].firstMatch
-        reveal(theme, in: app)
-        XCTAssertTrue(theme.exists)
-        capture("The theme row at the largest text")
-        for name in ["Export all chats", "Familiar permissions", "Connectors"] {
+        // In page order: a row that has scrolled away leaves the hierarchy.
+        for name in ["Export all chats", "Theme", "Familiar permissions", "Connectors"] {
             let row = app.buttons[name].firstMatch
             reveal(row, in: app)
             XCTAssertTrue(row.exists, name)
+            if name == "Theme" { capture("The theme row at the largest text") }
         }
         for name in ["Terms of Service", "Privacy"] {
             let link = app.descendants(matching: .any)[name].firstMatch
