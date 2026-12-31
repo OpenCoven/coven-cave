@@ -211,36 +211,23 @@ struct NewChatView: View {
             }
             if let error = app.familiarsError {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
             }
             if availableFamiliars.isEmpty {
                 Text("No familiars available. Connect to your Cave in Settings, then refresh access.")
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
             }
             ForEach(availableFamiliars.filter { fixedFamiliarId == nil || $0.id == fixedFamiliarId }) { familiar in
-                Button { toggle(familiar.id) } label: {
-                    HStack(spacing: 12) {
-                        AvatarView(
-                            familiar: familiar,
-                            source: app.client?.familiarAvatarSource(for: familiar),
-                            size: 40,
-                            showStatus: true
-                        )
-                        VStack(alignment: .leading, spacing: 4) {
-                            Text(familiar.displayName).font(.body).foregroundStyle(.primary)
-                            if let role = familiar.role, !role.isEmpty {
-                                Text(role).font(.caption).foregroundStyle(.secondary)
-                            }
-                        }
-                        Spacer()
-                        Image(systemName: selected.contains(familiar.id) ? "checkmark.circle.fill" : "circle")
-                            .foregroundStyle(selected.contains(familiar.id) ? chrome.accent : chrome.textSecondary)
-                    }
-                    .frame(minHeight: 44)
+                if fixedFamiliarId == nil {
+                    Button { toggle(familiar.id) } label: { familiarRow(familiar) }
+                        .buttonStyle(.plain)
+                        .accessibilityAddTraits(selected.contains(familiar.id) ? [.isSelected] : [])
+                } else {
+                    // Already decided, so it is shown rather than dimmed.
+                    familiarRow(familiar)
+                        .accessibilityElement(children: .combine)
+                        .accessibilityAddTraits(.isSelected)
                 }
-                .buttonStyle(.plain)
-                .disabled(fixedFamiliarId != nil)
-                .accessibilityAddTraits(selected.contains(familiar.id) ? [.isSelected] : [])
             }
             ForEach(selectedFamiliarIds.filter { id in !availableFamiliars.contains { $0.id == id } }, id: \.self) { id in
                 Label("\(id) is unavailable. Refresh access or choose another familiar.", systemImage: "person.crop.circle.badge.exclamationmark")
@@ -249,6 +236,28 @@ struct NewChatView: View {
                 }
             }
         }
+    }
+
+    private func familiarRow(_ familiar: Familiar) -> some View {
+        HStack(spacing: 12) {
+            AvatarView(
+                familiar: familiar,
+                source: app.client?.familiarAvatarSource(for: familiar),
+                size: 40,
+                showStatus: true
+            )
+            VStack(alignment: .leading, spacing: 4) {
+                Text(familiar.displayName).font(.body).foregroundStyle(chrome.textPrimary)
+                if let role = familiar.role, !role.isEmpty {
+                    Text(role).font(.caption).foregroundStyle(chrome.textSecondary)
+                }
+            }
+            Spacer()
+            Image(systemName: selected.contains(familiar.id) ? "checkmark.circle.fill" : "circle")
+                .foregroundStyle(selected.contains(familiar.id) ? chrome.accent : chrome.textSecondary)
+        }
+        .frame(minHeight: 44)
+        .contentShape(Rectangle())
     }
 
     private func toggle(_ id: String) {

@@ -101,4 +101,25 @@ final class NewChatUITests: XCTestCase {
         screenshot.lifetime = .keepAlways
         add(screenshot)
     }
+
+    @MainActor
+    func testTheChosenFamiliarIsShownNotDimmed() {
+        continueAfterFailure = true
+        for mode in ["light", "dark"] {
+            let app = launchContextualNewChat(extraArguments: ["-cave.appearance", mode])
+            let screenshot = XCTAttachment(screenshot: app.screenshot())
+            screenshot.name = "New chat with its familiar chosen in \(mode)"
+            screenshot.lifetime = .keepAlways
+            add(screenshot)
+            // The row is read out as one, so measure where the role is drawn: the
+            // lower half, between the picture and the tick.
+            assertReadable(in: app) {
+                let rows = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", "Code familiar"))
+                    .allElementsBoundByIndex.map(\.frame).filter { !$0.isEmpty }
+                guard let row = rows.max(by: { $0.width < $1.width }), row.width > 200 else { return [("the role", [])] }
+                return [("the role", [CGRect(x: row.minX + 56, y: row.midY + 2, width: row.width - 110, height: row.height / 2 - 2)])]
+            }
+            app.terminate()
+        }
+    }
 }
