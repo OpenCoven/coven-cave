@@ -413,10 +413,10 @@ struct MessageBubble: View {
                               tint: justCopied ? .green : nil) {
                 UIPasteboard.general.string = projection.copyText
                 Haptics.tap()
-                withAnimation(.snappy(duration: 0.18)) { justCopied = true }
+                withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.18)) { justCopied = true }
                 Task {
                     try? await Task.sleep(for: .seconds(1.4))
-                    withAnimation(.snappy(duration: 0.18)) { justCopied = false }
+                    withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.18)) { justCopied = false }
                 }
             }
             if let onRetry {
