@@ -2359,6 +2359,7 @@ export const SUITES = {
     "scripts/ios-select-simulator.test.mjs",
     "scripts/ios-app-store-assets.test.mjs",
     "scripts/ios-chat-project-contract.test.mjs",
+    "scripts/ios-chat-states.test.mjs",
     "scripts/ios-chat-familiars-home.test.mjs",
     "scripts/ios-chat-only.test.mjs",
     "scripts/ios-chat-entrypoints.test.mjs",

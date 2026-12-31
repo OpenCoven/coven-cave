@@ -87,7 +87,7 @@ struct MessageProseView: View {
                 // While the newest reply gathers itself, surface one rotating
                 // grimoire tip (design's thinking-hint card).
                 if isLast {
-                    GrimoireHintCard()
+                    GrimoireHintCard(chrome: chrome)
                 }
             }
         } else if let paragraph = nativeParagraph(projection) {

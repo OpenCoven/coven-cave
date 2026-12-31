@@ -62,14 +62,9 @@ struct PermissionsView: View {
 
     @ViewBuilder private var content: some View {
         if loading && grants.isEmpty && proposals.isEmpty {
-            ProgressView().controlSize(.large)
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatStateView.loading("Loading permissions…")
         } else if let loadError {
-            ContentUnavailableView {
-                Label("Couldn’t load permissions", systemImage: "exclamationmark.triangle")
-            } description: { Text(loadError) } actions: {
-                Button("Retry") { Task { await load() } }.buttonStyle(.borderedProminent)
-            }
+            ChatStateView.failed("Couldn’t load permissions", detail: loadError) { Task { await load() } }
         } else {
             switch pane {
             case .access: accessPane
@@ -97,14 +92,36 @@ struct PermissionsView: View {
                 ForEach(accessFamiliars) { familiar in
                     familiarAccessCard(familiar)
                 }
-                if accessFamiliars.isEmpty {
-                    ContentUnavailableView("No familiars", systemImage: "person.2")
-                }
+                if accessFamiliars.isEmpty { noFamiliars }
             }
             .padding(16)
             .readableWidth(680)
         }
         .background(chrome.bgBase)
+    }
+
+    /// An empty list has four causes, and only one of them is "none yet".
+    @ViewBuilder private var noFamiliars: some View {
+        if let error = app.familiarsError {
+            ChatStateView.failed("Couldn’t load familiars", detail: error, retry: refreshFamiliars)
+        } else if !app.familiarsLoaded {
+            ChatStateView.loading("Loading familiars…")
+        } else if scopedFamiliarId != nil {
+            ChatStateView.empty("This familiar is no longer available", symbol: "person.2",
+                                detail: "It may have been removed on your computer.",
+                                actionTitle: "Refresh", action: refreshFamiliars)
+        } else {
+            ChatStateView.empty("No familiars yet", symbol: "person.2",
+                                detail: "Add one in Cave on your computer, then refresh.",
+                                actionTitle: "Refresh", action: refreshFamiliars)
+        }
+    }
+
+    private func refreshFamiliars() {
+        Task {
+            await app.loadFamiliars()
+            await load()
+        }
     }
 
     private var accessFamiliars: [Familiar] {
@@ -407,7 +424,7 @@ struct PermissionsView: View {
                 selectedFamiliarId = app.familiars.first?.id
             }
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.plainReason
         }
         loading = false
     }

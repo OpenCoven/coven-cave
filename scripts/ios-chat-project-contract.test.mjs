@@ -655,7 +655,7 @@ assert.match(
 );
 assert.match(
   home,
-  /Button\("New chat"\) \{ presentGeneralNewChat\(\) \}/,
+  /actionTitle: "New chat"\) \{ presentGeneralNewChat\(\) \}/,
   "the no-context empty action must preserve explicit general New Chat",
 );
 assert.match(
