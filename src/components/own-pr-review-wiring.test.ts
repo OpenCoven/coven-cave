@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5930: GitHub rejects APPROVE and REQUEST_CHANGES from a pull request's
 // author ("Can not approve your own pull request"). Both review surfaces ask
 // the routes whether you wrote the PR, offer Comment only when you did, and
@@ -8,7 +7,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const composer = read("./github-card-composer.tsx");
 const card = read("./github-card.tsx");
 const panel = read("./code-session-pr-panel.tsx");
