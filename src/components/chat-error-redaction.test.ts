@@ -84,7 +84,7 @@ assert.match(
 );
 // Details render only the facts, and the facts get counts, validated lines, the
 // code and fixed copy: nothing from the failed turn itself (#7205).
-const given = errorStrip.slice(errorStrip.indexOf("const facts = failureFacts({"), errorStrip.indexOf("const readyLine"));
+const given = errorStrip.slice(errorStrip.indexOf("const facts = failureFacts({"), errorStrip.indexOf("const note = modelFix"));
 assert.ok(given.length > 150, "the facts are found");
 const details = errorStrip.slice(errorStrip.indexOf("<div id={detailsId}"), errorStrip.indexOf(">View activity<"));
 assert.ok(details.length > 200, "the details block is found");

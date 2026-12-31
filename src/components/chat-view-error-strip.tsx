@@ -16,7 +16,7 @@ import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
-import { failureFacts } from "@/lib/chat-failure-card";
+import { failureDescription, failureFacts, retryNote } from "@/lib/chat-failure-card";
 import type { RecoveryFact } from "@/lib/chat-refusal";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
@@ -339,19 +339,27 @@ export function ChatErrorStrip({
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
     ...(modelFix.stay ? [`Stay on ${stayLabel} keeps this chat where it is and uses ${modelFix.stay.model || `${stayLabel}’s default model`}.`] : []),
   ] : shown.tips;
+  const description = failureDescription(shown.body, { retry: showRetry });
   // Only counts, fixed copy and validated lines go in: nothing from the turn.
   const facts = failureFacts({
     reasons: refusalWords ? refusalWords.facts : shown.facts,
-    more: null,
+    more: description.more,
     nothingRan: refusalShown,
     process: safeSteps,
     hiddenSteps: hiddenFailures,
     tips,
     code: shown.code,
   });
-  const readyLine = draftWaiting
-    ? "Your last message is ready to send again. What you’re typing now stays here."
-    : "Your message is ready to send again.";
+  const note = modelFix
+    ? modelFix.state === "failed"
+      ? `The switch to ${moveLabel} wasn’t saved, so nothing was sent. Try again.`
+      : [
+          modelFix.move ? (modelFix.stay ? `${moveLabel} can run it.` : `The message box is already set to ${moveLabel}.`) : "",
+          draftWaiting ? "What you’re typing now stays here." : "",
+        ].filter(Boolean).join(" ")
+    : showRetry
+      ? retryNote({ draftWaiting: Boolean(draftWaiting), runtime: runtimeChanged ? currentRuntime : null })
+      : null;
   // Retry leads only when nothing else here can fix the cause first.
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
@@ -369,20 +377,8 @@ export function ChatErrorStrip({
         {/* Only the words are live: buttons that change state stay quiet. */}
         <div role="alert">
           <p id={titleId} className="cave-chat-error-card__title">{shown.title}</p>
-          <p>{shown.body}</p>
-          {showRetry ? (
-            <p className="cave-chat-error-card__note">
-              {readyLine}
-              {runtimeChanged ? ` This chat now uses ${currentRuntime}, so Retry will use that.` : null}
-            </p>
-          ) : null}
-          {modelFix ? (
-            <p className="cave-chat-error-card__note">
-              {modelFix.state === "failed" ? `The switch to ${moveLabel} wasn’t saved, so nothing was sent. Try again.`
-                : modelFix.move ? `${modelFix.stay ? `${moveLabel} can run it.` : `The message box is already set to ${moveLabel}.`} ${readyLine}`
-                  : readyLine}
-            </p>
-          ) : null}
+          <p>{description.text}</p>
+          {note ? <p className="cave-chat-error-card__note">{note}</p> : null}
         </div>
         <IconButton icon="ph:x-bold" size="sm" aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />
       </div>
