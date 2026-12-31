@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -83,7 +82,7 @@ assert.equal(isValidRepo(""), false, "empty rejected");
   assert.equal((await loadSubscriptions()).enabled, true, "reads recover after the file is restored");
 }
 
-const pr = (number, created_at) => ({
+const pr = (number: number, created_at: string) => ({
   number,
   title: `PR ${number}`,
   html_url: `https://github.com/o/r/pull/${number}`,
@@ -116,7 +115,7 @@ const pr = (number, created_at) => ({
 }
 
 // ── diffCompletedRuns ────────────────────────────────────────────────────────
-const run = (id, updated_at, conclusion = "success") => ({
+const run = (id: number, updated_at: string, conclusion = "success") => ({
   id,
   name: "CI",
   html_url: `https://github.com/o/r/actions/runs/${id}`,
