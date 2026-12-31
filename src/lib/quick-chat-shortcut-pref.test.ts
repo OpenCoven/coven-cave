@@ -1,12 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
 
-const sent = [];
+const sent: Record<string, unknown>[] = [];
 globalThis.fetch = async (_url, init) => {
-  sent.push(JSON.parse(init?.body ?? "{}"));
-  return { ok: true, status: 200, json: async () => ({ preferences: null }) };
+  sent.push(JSON.parse(String(init?.body ?? "{}")));
+  return Response.json({ preferences: null });
 };
 
 const {
@@ -25,7 +24,7 @@ test("the shortcut is off until the person turns it on", () => {
 });
 
 test("the toggle saves what the shell actually registered", async () => {
-  const asked = [];
+  const asked: boolean[] = [];
   assert.equal(await setQuickChatShortcutEnabled(true, async (enabled) => { asked.push(enabled); return true; }), true);
   assert.deepEqual(asked, [true], "the shell is asked before anything is saved");
   assert.equal(readQuickChatShortcutEnabled(), true);
