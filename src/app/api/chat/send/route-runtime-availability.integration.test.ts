@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { createHook } from "node:async_hooks";
@@ -67,7 +66,7 @@ const previousCodexBin = process.env.CODEX_BIN;
 process.env.CODEX_BIN = pinnedCodex;
 
 
-function assertNoFabricatedAssistantResponse(body, events) {
+function assertNoFabricatedAssistantResponse(body: string, events: { kind?: string }[]) {
   assert.doesNotMatch(
     body,
     /installed but not authenticated/i,
@@ -318,7 +317,8 @@ try {
     const { clearCopilotCapabilityProbeCache } = await import("@/lib/server/copilot-capability-probe");
     const { REGISTRY_RUNTIMES } = await import("@/lib/runtime-registry.gen");
     const copilotRuntime = REGISTRY_RUNTIMES.find((runtime) => runtime.id === "copilot");
-    const copilotAdapter = copilotRuntime?.adapterManifest?.adapters?.find(
+    const manifest = copilotRuntime?.adapterManifest as { adapters?: { id: string; executable: string }[] } | undefined;
+    const copilotAdapter = manifest?.adapters?.find(
       (adapter) => adapter.id === "copilot",
     );
     assert.ok(copilotAdapter, "the accepted Copilot manifest supplies the direct launch fixture");
