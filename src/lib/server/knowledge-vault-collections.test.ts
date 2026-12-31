@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -126,6 +125,7 @@ try {
   assert.doesNotThrow(
     () =>
       buildPromptWithKnowledgeVault("User prompt", [], [
+        // @ts-expect-error a raw meta can hold a number where text belongs
         { id: "typo", meta: { name: "C", summary: 2026 }, count: 0 },
       ]),
     "the pure prompt builder tolerates raw unsanitized metas from direct callers",
