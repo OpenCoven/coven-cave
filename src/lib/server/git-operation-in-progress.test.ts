@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Paused git operations, detected on real repositories (#5781). Committing
  * from the desk mid-rebase landed inside the rebase and rewrote the branch.
@@ -19,8 +18,8 @@ let count = 0;
 function conflictingRepo() {
   const repo = path.join(scratch, `repo-${count++}`);
   mkdirSync(repo);
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GIT_EDITOR: "true" } });
-  const gitFails = (...args) => assert.throws(() => git(...args), undefined, `git ${args.join(" ")} stops on the conflict`);
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GIT_EDITOR: "true" } });
+  const gitFails = (...args: string[]) => assert.throws(() => git(...args), `git ${args.join(" ")} stops on the conflict`);
   git("init", "-q", "-b", "main");
   git("config", "user.email", "test@example.com");
   git("config", "user.name", "Test");
