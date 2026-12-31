@@ -90,7 +90,10 @@ final class EmptyChatUITests: XCTestCase {
         for id in ["menu", "chats", "search", "new chat", "settings"] {
             let button = app.buttons["Navigation rail \(id)"].firstMatch
             XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, id)
-            XCTAssertLessThanOrEqual(button.frame.maxX, window.minX + 80, "\(id) stays in the rail")
+            // One column, wherever the camera area makes the rail start.
+            XCTAssertLessThanOrEqual(button.frame.width, 80, "\(id) stays in the rail")
+            XCTAssertEqual(button.frame.midX, settings.frame.midX, accuracy: 1, "\(id) stays in the rail")
+            XCTAssertGreaterThanOrEqual(button.frame.minX, window.minX, id)
             // The drawing, not the target, is what used to spill: compare the
             // pixels just outside the button with the rail's own background.
             XCTAssertFalse(drawsOutside(button, id: id), "\(id) is drawn inside its button")
