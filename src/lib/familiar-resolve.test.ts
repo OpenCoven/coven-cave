@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { resolveFamiliar } from "./familiar-resolve.ts";
 import { DEFAULT_FAMILIAR_GLYPH } from "./familiar-glyph.ts";
@@ -68,7 +67,7 @@ const base = {
 // BOTH a workspace avatar AND a Cave-local upload: the most recently written
 // one is primary and the other remains available as fallback.
 const UPLOAD = "data:image/png;base64,AAA";
-const upload = (updatedAt) => ({ dataUrl: UPLOAD, mime: "image/png", updatedAt });
+const upload = (updatedAt: string) => ({ dataUrl: UPLOAD, mime: "image/png", updatedAt });
 
 // Newer Cave-local upload wins.
 {
