@@ -115,15 +115,31 @@ function grantable(action: RefusedAction): action is RefusedAction & { projectId
     && Boolean(action.projectId) && Boolean(action.projectName);
 }
 
-/** The title and explanation for a refusal, led by its first action. */
-export function refusalCopy(refusal: TurnRefusal, familiar: string): { title: string; body: string } {
+/** One labelled line in a card's Details. */
+export type RecoveryFact = { label: string; text: string };
+
+/** The title and explanation for a refusal, led by its first action. Setting
+ * names, paths and reasons wait in the facts, for Details (#7205). */
+export function refusalCopy(refusal: TurnRefusal, familiar: string): { title: string; body: string; facts: RecoveryFact[] } {
   const [first] = refusal.actions;
   const more = refusal.actions.length - 1;
   const tail = more > 0 ? `, and ${more} more action${more === 1 ? "" : "s"}` : "";
   const title = first.reason === "runtime-sandbox"
     ? `Codex’s own sandbox refused a ${NOUN[first.operation]}${where(first, familiar)}${tail}`
     : `${refusal.runtime} couldn’t ${PHRASE[first.operation]}${where(first, familiar)}${tail}`;
-  return { title, body: refusalBody(first, refusal.runtime, familiar) };
+  return { title, body: refusalBody(first, refusal.runtime, familiar), facts: refusalFacts(first) };
+}
+
+function refusalFacts(action: RefusedAction): RecoveryFact[] {
+  switch (action.reason) {
+    case "runtime-sandbox":
+      return [
+        { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
+        { label: "Why", text: CODEX_SANDBOX_SENTENCE },
+      ];
+    default:
+      return [];
+  }
 }
 
 function refusalBody(action: RefusedAction, runtime: string, familiar: string): string {
@@ -149,7 +165,7 @@ function refusalBody(action: RefusedAction, runtime: string, familiar: string): 
     case "outside-projects":
       return `That folder isn’t one of ${familiar}’s projects. Add it in Projects to give access, or continue without it.`;
     case "runtime-sandbox":
-      return `${CODEX_SANDBOX_SENTENCE} Change that setting and retry, or continue without it.`;
+      return `Codex is set to read only. Change its sandbox setting and retry, or continue without this ${NOUN[action.operation]}.`;
   }
 }
 
