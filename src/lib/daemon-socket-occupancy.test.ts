@@ -1,6 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import type { Socket } from "node:net";
 import { test } from "node:test";
 import { inspectDaemonAddress, reportsDaemonAddressInUse } from "./daemon-socket-occupancy.ts";
 
@@ -11,10 +11,10 @@ function fakeSocket() {
       this.destroyed = true;
     },
   });
-  return socket;
+  return socket as unknown as Socket;
 }
 
-function connectError(code) {
+function connectError(code: string) {
   return Object.assign(new Error(`connect ${code}`), { code });
 }
 
