@@ -45,3 +45,23 @@ test("Details is labelled facts, with no line saying there is nothing more (#720
   ]);
   expect(JSON.stringify(renderer!.toJSON())).not.toContain("no more detail");
 });
+
+test("nothing a failed step read, wrote or was called reaches the card, open or closed", async () => {
+  await show({
+    failingTurn: {
+      tools: [{ id: "t1", name: "secret-tool", input: "cat /Users/me/.ssh/id", output: "sk-live-output", status: "error", durationMs: 1200 }],
+      progress: [
+        { id: "p1", label: "secret-label", detail: "sk-live-detail", status: "error" },
+        { id: "runtime-process", label: "Runtime", detail: "Exit code 1; the runtime did not emit an error message.", status: "error" },
+      ],
+    },
+  });
+  const secrets = /secret-tool|\.ssh|sk-live|secret-label/;
+  expect(JSON.stringify(renderer!.toJSON())).not.toMatch(secrets);
+  await press("Details");
+  expect(JSON.stringify(renderer!.toJSON())).not.toMatch(secrets);
+  expect(Object.fromEntries(facts())).toMatchObject({
+    Runtime: "It closed with exit code 1 and gave no reason.",
+    Steps: "2 steps failed. Cave hides what failed steps read and wrote because it can contain project files or keys.",
+  });
+});
