@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral tests for image blocks (cave-djuvt) — the `<coven:image>` marker
 // protocol behind the chat image carousel.
 import assert from "node:assert/strict";
@@ -199,6 +198,7 @@ test("slice: fenced markers stay literal example text", () => {
   const text = "```\n<coven:image src=\"" + PNG + "\" />\n```";
   const pieces = sliceImageBlocks(text);
   assert.equal(pieces.filter((p) => p.kind === "carousel").length, 0);
+  assert.ok(pieces[0].kind === "text");
   assert.equal(pieces[0].text, text);
 });
 
