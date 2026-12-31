@@ -18,8 +18,11 @@ enum ProbeFailure: Int, Equatable, Comparable, Sendable {
     case refused = 4
     /// An HTTP server answered, but the body wasn't the Cave API.
     case wrongServer = 5
+    /// The address answered with a server error: Cave is starting or its
+    /// service is down, or Tailscale answered for a Cave that is closed.
+    case notReady = 6
     /// This phone has no network at all.
-    case offline = 6
+    case offline = 7
 
     static func < (lhs: ProbeFailure, rhs: ProbeFailure) -> Bool {
         lhs.rawValue < rhs.rawValue
@@ -31,7 +34,8 @@ enum ProbeFailure: Int, Equatable, Comparable, Sendable {
         switch self {
         case .offline: return "This device is offline."
         case .dnsFailure: return "Can’t find that name. Is Tailscale on?"
-        case .refused: return "Found the computer, but Cave isn’t open there."
+        case .refused: return "Found the computer, but Cave may not be open there."
+        case .notReady: return "Your computer answered, but Cave isn’t ready there."
         case .timeout: return "No answer yet. Is your computer awake?"
         case .tlsFailure: return "Can’t connect securely to that address."
         case .wrongServer: return "Something answered, but it isn’t Cave."
@@ -53,7 +57,7 @@ enum ProbeFailure: Int, Equatable, Comparable, Sendable {
             self = .dnsFailure
         case .timedOut:
             self = .timeout
-        case .cannotConnectToHost, .networkConnectionLost:
+        case .cannotConnectToHost:
             self = .refused
         case .secureConnectionFailed, .serverCertificateUntrusted,
              .serverCertificateHasBadDate, .serverCertificateHasUnknownRoot,
@@ -140,7 +144,7 @@ struct ConnectionDiagnosis: Equatable, Sendable {
             )
         case .refused:
             return ConnectionDiagnosis(
-                title: "Cave isn’t open on your computer",
+                title: "Cave may not be open",
                 message: "This device reached your computer, but Cave didn’t answer there.",
                 guidance: "Open Cave on your computer. If it’s already open, scan a new code from “Open on phone”.",
                 systemImage: "bolt.horizontal.circle"
@@ -158,6 +162,13 @@ struct ConnectionDiagnosis: Equatable, Sendable {
                 message: "Your computer answered, but not with a secure connection. The address may be out of date.",
                 guidance: "Scan a new code from “Open on phone” to get the current address.",
                 systemImage: "lock.trianglebadge.exclamationmark"
+            )
+        case .notReady:
+            return ConnectionDiagnosis(
+                title: "Cave isn’t ready",
+                message: "Your computer answered, but Cave there is closed, starting or having a problem.",
+                guidance: "Open Cave on your computer. If it’s already open, restart it.",
+                systemImage: "hourglass"
             )
         case .wrongServer:
             return ConnectionDiagnosis(

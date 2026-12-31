@@ -12,12 +12,12 @@ const src = await read("apps/ios/CovenCave/CovenCave/Views/ConnectionView.swift"
 // --- Scan-first hierarchy: scan hero leads, manual entry folds behind a link --
 assert.match(
   src,
-  /switch scanAccess \{\s*case \.ready: scanHeroButton\s*case \.cameraOff: cameraOffNote\s*case \.unsupported: cannotScanNote\s*\}/,
+  /switch scanAccess \{\s*case \.ready: scanHeroButton\s*case \.cameraOff: cameraOffNote\s*case \.cameraRestricted: linkNote\([^\n]*\)\s*case \.unsupported: linkNote\([^\n]*\)\s*\}/,
   "scanning leads, and a camera that is off or missing says so",
 );
 assert.match(
   src,
-  /if manualEntry \|\| scanAccess == \.unsupported \{[\s\S]*?manualSection[\s\S]*?\} else \{\s*manualEntryLink\s*\}/,
+  /if manualEntry \|\| scanAccess\.needsLink \{[\s\S]*?manualSection[\s\S]*?\} else \{\s*manualEntryLink\s*\}/,
   "manual entry should stay folded behind a link until asked for (or no camera)",
 );
 assert.match(

@@ -466,16 +466,16 @@ extension AppModel {
         }
         return surfaces
     }
-    private func pairingMessage() -> String {
+    func pairingMessage() -> String {
         if CaveConnection.isManagedDeviceCredential(CaveConnection.accessToken) {
             return DeviceAccessStatus.revoked.message
         }
         if managedPairingBaseURL != nil {
-            return "This desktop requires approval. Request access below and approve it on the desktop."
+            return "Your computer needs to allow this device first."
         }
         return CaveConnection.accessToken == nil
-            ? "This desktop requires pairing. Scan its QR code or paste its invite link."
-            : "Your pairing has expired. Open Cave on the desktop → “Open on phone” and scan the QR code (or paste the invite link) to pair again."
+            ? "This device isn’t paired with your computer yet."
+            : "This device’s access has run out, so it needs to be paired again."
     }
 
     func handleSurfaceError(_ error: Error) -> String {
@@ -1161,6 +1161,7 @@ extension AppModel {
             return .managedPairingRequired
         }
         if http.statusCode == 401 || http.statusCode == 403 { return .unauthorized }
+        if (500..<600).contains(http.statusCode) { return .failed(.notReady) }
         guard (200..<300).contains(http.statusCode),
               (try? JSONDecoder().decode(FamiliarsResponse.self, from: data)) != nil
         else { return .failed(.wrongServer) }

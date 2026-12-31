@@ -77,10 +77,11 @@ struct ConnectionView: View {
                         switch scanAccess {
                         case .ready: scanHeroButton
                         case .cameraOff: cameraOffNote
-                        case .unsupported: cannotScanNote
+                        case .cameraRestricted: linkNote("The camera is restricted on this device. Copy the link shown with the code, then paste it here.")
+                        case .unsupported: linkNote("This device can’t scan codes. Copy the link shown with the code, then paste it here.")
                         }
 
-                        if manualEntry || scanAccess == .unsupported {
+                        if manualEntry || scanAccess.needsLink {
                             manualSection
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else {
@@ -174,10 +175,15 @@ struct ConnectionView: View {
                 }
             }
             .sheet(isPresented: $showScanner) {
-                QRScannerSheet { payload in
+                QRScannerSheet(onScan: { payload in
                     showScanner = false
                     apply(payload)
-                }
+                }, onUnavailable: {
+                    showScanner = false
+                    manualEntry = true
+                    app.showToast("The camera isn’t available. Paste the link instead.",
+                                  systemImage: "camera", style: .warning)
+                })
                 .ignoresSafeArea()
             }
             // Debounced live reachability preview: every edit re-keys this
@@ -204,12 +210,12 @@ struct ConnectionView: View {
             .alert("Couldn't confirm it's you", isPresented: $approvalFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("That failed or was cancelled, so this device is still paired as before.")
+                Text("That failed or was cancelled, so nothing was changed.")
             }
             .alert("Passcode needed", isPresented: $approvalUnavailable) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Turn on a passcode for this device before you pair it with another computer.")
+                Text("Turn on a passcode for this device before you change how it’s paired.")
             }
         }
     }
@@ -238,7 +244,7 @@ struct ConnectionView: View {
                     .font(.title.weight(.bold))
                     .foregroundStyle(chrome.textPrimary)
                     .accessibilityAddTraits(.isHeader)
-                Text("In Cave on your computer, choose “Open on phone”. It shows a code for this \(UIDevice.current.model).")
+                Text("In Cave on your computer, choose “Open on phone”, the phone button at the top. It shows a code for this \(UIDevice.current.model).")
                     .font(.callout)
                     .foregroundStyle(chrome.textSecondary)
                     .multilineTextAlignment(.center)
@@ -334,8 +340,8 @@ struct ConnectionView: View {
         }
     }
 
-    private var cannotScanNote: some View {
-        Text("This device can’t scan codes. Copy the link shown with the code, then paste it here.")
+    private func linkNote(_ text: String) -> some View {
+        Text(text)
             .font(.footnote)
             .foregroundStyle(chrome.textSecondary)
             .multilineTextAlignment(.center)
@@ -731,7 +737,7 @@ struct ConnectionView: View {
             return (.authorized, lease)
         }
         let outcome = await appLock.requestApproval(
-            reason: "Confirm it's you to pair with another computer"
+            reason: PairingApprovalPolicy.reason
         )
         guard outcome == .authorized, !Task.isCancelled else { return (outcome, nil) }
         let lease = await app.configure(host: intent.host, token: intent.token)
