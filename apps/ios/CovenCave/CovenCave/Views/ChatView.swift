@@ -1899,7 +1899,7 @@ struct ChatView: View {
                     }
                     Button(action: send) {
                         CircularIcon(systemImage: "arrow.up", weight: .bold)
-                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted)
+                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted.opacity(0.5))
                             .background(canSend ? chrome.accent : chrome.bgRaised, in: Circle())
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
