@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 import { generateArtifactCode, parseSseFrame } from "./canvas-generate.ts";
@@ -52,7 +51,7 @@ const encoder = new TextEncoder();
 // Mirror the real wire shape: /api/chat/send prefixes every frame with an
 // "id: N" line (resume cursor). The generator must parse these, not just
 // bare "data:" frames (cave-am2b).
-const responseFor = (frames) => new Response(
+const responseFor = (frames: unknown[]) => new Response(
   new ReadableStream({
     start(controller) {
       frames.forEach((frame, i) => controller.enqueue(encoder.encode(`id: ${i + 1}\ndata: ${JSON.stringify(frame)}\n\n`)));
@@ -63,12 +62,12 @@ const responseFor = (frames) => new Response(
 );
 
 try {
-  let sentBody = null;
+  let sentBody: Record<string, unknown> = {};
   let streamed: string[] = [];
   let sentUrl = null;
   globalThis.fetch = async (url, init) => {
    sentUrl = String(url);
-   sentBody = JSON.parse(init.body);
+   sentBody = JSON.parse(String(init?.body));
    return responseFor([
      { kind: "session", sessionId: "canvas-session" },
      { kind: "assistant_chunk", text: "```html\n<!doctype html><html></html>\n```" },
@@ -207,7 +206,7 @@ try {
   );
 
   globalThis.fetch = async (_url, init) => {
-   sentBody = JSON.parse(init.body);
+   sentBody = JSON.parse(String(init?.body));
     return responseFor([
       { kind: "assistant_chunk", text: "Here is some prose without a complete preview." },
       { kind: "done" },
