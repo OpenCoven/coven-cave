@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -64,7 +63,7 @@ test("scaleForInventory follows the IA §3 thresholds", () => {
 });
 
 test("budgets and word targets cover every scale", () => {
-  for (const scale of ["compact", "small", "medium", "large"]) {
+  for (const scale of ["compact", "small", "medium", "large"] as const) {
     assert.equal(PAGE_BUDGETS[scale].length, 2);
     assert.equal(WORD_TARGETS[scale].length, 2);
     assert.ok(PAGE_BUDGETS[scale][0] <= PAGE_BUDGETS[scale][1]);
