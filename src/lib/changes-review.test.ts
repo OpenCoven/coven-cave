@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { buildChangesReviewPrompt, REVIEW_FILE_LIST_CAP } from "./changes-review.ts";
+import { buildChangesReviewPrompt, REVIEW_FILE_LIST_CAP, type ReviewChangedFile } from "./changes-review.ts";
 
-const files = [
+const files: ReviewChangedFile[] = [
   { path: "src/a.ts", status: "modified", insertions: 12, deletions: 3 },
   { path: "src/b.ts", status: "added", insertions: 40, deletions: 0 },
   { path: "docs/x.md", status: "deleted", insertions: 0, deletions: 18 },
@@ -32,7 +31,7 @@ assert.match(
 );
 
 // Cap: a huge working tree lists the first N files and says how many were cut.
-const many = Array.from({ length: REVIEW_FILE_LIST_CAP + 25 }, (_, i) => ({
+const many = Array.from({ length: REVIEW_FILE_LIST_CAP + 25 }, (_, i): ReviewChangedFile => ({
   path: `src/f${i}.ts`,
   status: "modified",
 }));
