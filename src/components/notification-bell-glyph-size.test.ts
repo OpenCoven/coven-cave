@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The bell trigger's glyph must be sized deliberately, on both axes, and the
 // desktop top chrome must normalise it like every other control in that bar.
 //
@@ -11,10 +10,6 @@ import { readFileSync } from "node:fs";
 
 const source = readFileSync(new URL("./notification-bell.tsx", import.meta.url), "utf8");
 const iconSource = readFileSync(new URL("../lib/icon.tsx", import.meta.url), "utf8");
-const chromeCss = readFileSync(
-  new URL("../styles/globals/desktop-chrome.css", import.meta.url),
-  "utf8",
-);
 
 assert.match(
   source,
