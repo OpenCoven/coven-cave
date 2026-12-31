@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { buildServer } from "../scripts/build-server.mjs";
@@ -655,7 +654,7 @@ assert.match(src, /server\.headersTimeout = 80_000/, "headersTimeout exceeds kee
     `${stateBlock[0]}\n${streamingBlock[0]}\nexport { PTY_FRAME_MAX_BYTES, PTY_WS_BUFFERED_AMOUNT_LIMIT, queuePtyOutput };`,
     { loader: "ts", format: "esm", target: "node24" },
   );
-  (globalThis as typeof globalThis & { WebSocket: { OPEN: number } }).WebSocket = { OPEN: 1 };
+  Object.assign(globalThis, { WebSocket: { OPEN: 1 } });
   const streamModule = await import(
     `data:text/javascript;base64,${Buffer.from(transformed.code).toString("base64")}`,
   );
@@ -745,7 +744,9 @@ assert.match(src, /server\.headersTimeout = 80_000/, "headersTimeout exceeds kee
 // The packaged server is generated during the build. Check its emitted PTY
 // credential gate without depending on a pre-existing artifact in the checkout.
 {
-  const generated = (await buildServer({ write: false })).outputFiles[0].text;
+  const [bundle] = (await buildServer({ write: false })).outputFiles ?? [];
+  assert.ok(bundle, "the server build produced a file");
+  const generated = bundle.text;
   assert.match(generated, /function isPtyAuthRequired\(\) \{\s*return Boolean\(accessToken\(\) \|\| SIDECAR_TOKEN\);\s*\}/,
     "the packaged server requires PTY authentication when either credential is configured");
   assert.match(generated,
