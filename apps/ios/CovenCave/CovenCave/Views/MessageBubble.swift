@@ -2,7 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MessageBubble: View {
-    @ScaledMetric(relativeTo: .body) private var footerRoom: CGFloat = 44
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let message: DisplayMessage
     var isGroup: Bool
     /// Resolved by the installed parent, including when equality is evaluated.
@@ -379,7 +379,14 @@ struct MessageBubble: View {
                     // Room for that line while the reply runs: the newest text
                     // stays clear of the message box as it lands, and nothing
                     // moves when the reply finishes.
-                    Color.clear.frame(height: footerRoom).accessibilityHidden(true)
+                    VStack(alignment: .leading, spacing: 4) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Text(timestampText).font(.caption).padding(.top, 6)
+                        }
+                        Color.clear.frame(height: 44)
+                    }
+                    .hidden()
+                    .accessibilityHidden(true)
                 }
 
                 if !isUser, isLast, !message.streaming, !projection.suggestions.isEmpty, let onSuggestion {
