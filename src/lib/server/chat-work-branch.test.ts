@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/server/chat-work-branch.ts (cave-9q24): per-conversation
  * work-branch capture — the per-session PR-attribution signal that keeps the
@@ -34,7 +33,7 @@ const scratch = mkdtempSync(path.join(tmpdir(), "chat-work-branch-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 const repo = path.join(scratch, "repo");
-function git(...args) {
+function git(...args: string[]) {
   return execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
 }
 execFileSync("git", ["init", "-q", "-b", "feat/session-branch", repo], { encoding: "utf8" });
