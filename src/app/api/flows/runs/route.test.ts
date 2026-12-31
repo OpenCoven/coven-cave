@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm } from "node:fs/promises";
 import path from "node:path";
@@ -87,7 +86,7 @@ try {
   const { POST, PATCH, DELETE: deleteFlowRuns } = await import("./route.ts");
   const { POST: recordWorkflowRun, DELETE: deleteWorkflowRuns } = await import("../../workflows/runs/route.ts");
   const { loadInbox } = await import("../../../../lib/cave-inbox.ts");
-  const request = (method, body, family = "flows") => new Request(`http://localhost/api/${family}/runs`, {
+  const request = (method: string, body: Record<string, unknown>, family = "flows") => new Request(`http://localhost/api/${family}/runs`, {
     method, headers: { "content-type": "application/json", host: "localhost" },
     body: JSON.stringify(body),
   });
@@ -110,6 +109,7 @@ try {
   }
   let items = (await loadInbox()).items;
   assert.equal(items.length, 1, "repeated terminal PATCH produces one actionable parent item");
+  assert.ok(items[0].link?.ref);
   assert.equal(new URL(items[0].link.ref, "http://localhost").searchParams.get("flowRun"), run.id);
   await PATCH(request("PATCH", { id: run.id, status: "succeeded" }));
   assert.equal((await loadInbox()).items[0].status, "done", "success resolves stale attention quietly");
@@ -125,7 +125,7 @@ try {
   for (const [route, remove, scopeParam, scopeId, rest] of [
     ["flows", deleteFlowRuns, "flowId", "mission-flow", 2],
     ["workflows", deleteWorkflowRuns, "workflowId", "one", 1],
-  ]) {
+  ] as const) {
     const wipe = (query = "", headers = { host: "localhost" }) =>
       remove(new Request(`http://localhost/api/${route}/runs${query}`, { method: "DELETE", headers }));
     assert.equal((await wipe("?all=1", { host: "remote.example" })).status, 403);
