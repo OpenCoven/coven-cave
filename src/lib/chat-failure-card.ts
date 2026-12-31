@@ -32,3 +32,13 @@ export function failureDescription(body: string, { retry }: { retry: boolean }):
   if (retry && sentences.length === 1) sentences.push(READY);
   return { text: sentences.slice(0, 2).join(" "), more: sentences.slice(2).join(" ") || null };
 }
+
+/** Said beside Retry only when it changes something: another runtime will run
+ *  the message, or the message box holds other text. */
+export function retryNote({ draftWaiting, runtime }: { draftWaiting: boolean; runtime: string | null }): string | null {
+  const note = [
+    runtime ? `This chat now uses ${runtime}, so Retry will use that.` : draftWaiting ? "Retry sends your last message." : "",
+    draftWaiting ? "What you’re typing now stays here." : "",
+  ].filter(Boolean).join(" ");
+  return note || null;
+}
