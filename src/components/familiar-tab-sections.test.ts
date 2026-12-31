@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +11,7 @@ import { readFileSync } from "node:fs";
 // data rule the prototype violated (hash-generated versions, invented stats).
 
 const SECTIONS = ["skills", "identity", "mcp", "memory"];
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const css = read("../styles/familiar-tab.css");
 
 test("the shared card language survives in familiar-tab.css", () => {
