@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -7,7 +6,7 @@ import { readFileSync } from "node:fs";
 // message and the countdown bar side by side. The bar squeezed the message,
 // which clipped it and Undo with it, and was squeezed to nothing itself.
 const css = readFileSync(new URL("../../styles/globals/shared-pickers-and-toasts.css", import.meta.url), "utf8");
-const rule = (selector) => {
+const rule = (selector: string) => {
   const start = css.indexOf(`\n${selector} {`);
   assert.ok(start >= 0, `${selector} rule exists`);
   return css.slice(start, css.indexOf("}", start) + 1);
