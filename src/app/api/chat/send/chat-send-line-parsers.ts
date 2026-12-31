@@ -10,7 +10,7 @@ import {
 import type { AssistantFilter } from "@/lib/chat-assistant-filter";
 import type { createBoundarySentinel } from "@/lib/chat-boundary-sentinel";
 import { modelRejectionInError } from "@/lib/chat-model-state";
-import { refusalCopy } from "@/lib/chat-refusal";
+import { refusalCopy, refusalMessage } from "@/lib/chat-refusal";
 import type { ChatResponseMetadata } from "@/lib/chat-response-metadata";
 import type { ChatRuntimeActivity } from "@/lib/chat-runtime-activity";
 import { runtimeIdentityForLaunch, withReportedRuntimeModel } from "@/lib/chat-runtime-identity";
@@ -681,9 +681,10 @@ export function createChatSendLineParser(ctx: ChatSendLineParserContext): (rawLi
             }
             state.agyQuietEnds = [];
             // Name the action and the project, never the path (#7104, #6356).
-            const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
+            const familiarName = binding.display_name?.trim() || body.familiarId;
+            const copy = refusalCopy(refusal, familiarName);
             state.agyRefusalTitle = copy.title;
-            const message = `${copy.title}. ${copy.body}`;
+            const message = refusalMessage(refusal, familiarName);
             pushProgress("agy-permission", copy.title, "error", message);
             push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
           } else {
@@ -1113,9 +1114,10 @@ export function createChatSendLineParser(ctx: ChatSendLineParserContext): (rawLi
             state.claudeWriteDenied = true;
             // Name the action and the project, never the path (#7104, #6356).
             const refusal = turnRefusal(runtimeDisplayLabel("claude"), claudeReportedRefusals(ev), refusalContext(), { ended: false });
-            const copy = refusal ? refusalCopy(refusal, binding.display_name?.trim() || body.familiarId) : null;
-            const message = copy
-              ? `${copy.title}. ${copy.body}`
+            const familiarName = binding.display_name?.trim() || body.familiarId;
+            const copy = refusal ? refusalCopy(refusal, familiarName) : null;
+            const message = refusal
+              ? refusalMessage(refusal, familiarName)
               : "The runtime blocked a file or shell action. Review this familiar's project access, then retry.";
             pushProgress("runtime-write-denied", copy?.title ?? "Write blocked by runtime permissions", "error", message);
             push({ kind: "error", code: "write_permission_denied", message, harness: binding.harness, ...(refusal ? { refusal } : {}) });
