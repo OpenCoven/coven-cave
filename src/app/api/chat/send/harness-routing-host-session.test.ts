@@ -1,19 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import {
-  buildPromptWithAttachments,
-  IMAGE_ATTACHMENTS_UNSUPPORTED_NOTE,
-  MAX_ATTACHMENT_IMAGE_BYTES,
-  normalizeChatAttachments,
-} from "../../../../lib/chat-attachments.ts";
-import {
-  flattenToolResultContent,
-  formatToolInputValue,
-  formatToolPayload,
-  ToolCallTracker,
-  toPersistedTools,
-} from "../../../../lib/chat-tool-events.ts";
 import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
