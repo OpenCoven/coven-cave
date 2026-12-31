@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral test for the inbox bulk-action helper (cave-uu2d): one locked
 // load→save cycle applies read/unread/dismiss/done/delete to many items —
 // the manageability layer behind /api/inbox/bulk. Runs against a throwaway
@@ -41,6 +40,7 @@ try {
   {
     const file = await loadInbox();
     const p = file.items.find((i) => i.id === pending.id);
+    assert.ok(p);
     assert.equal(p.readAt, null, "pending reminder untouched by read-all");
   }
 
