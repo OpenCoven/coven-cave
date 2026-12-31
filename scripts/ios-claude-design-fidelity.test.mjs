@@ -647,8 +647,8 @@ assert.match(
 );
 assert.match(
   messageBubble,
-  /if !isUser, !message\.streaming \{\s*ResponseRunDetailsView\(message: message, sentAt: timestampText\)/,
-  "the bubble renders the shared disclosure under finished assistant replies",
+  /if !isUser, !message\.streaming \|\| message\.runtimeIdentity\?\.validated\(\) != nil \{\s*ResponseRunDetailsView\(message: message, sentAt: timestampText\)/,
+  "the bubble renders the shared disclosure under finished replies, and running ones whose runtime is known",
 );
 assert.doesNotMatch(messageBubble, /responseModelStatus|responseControlStatus/, "the stacked rows and the separate controls block are gone");
 assert.doesNotMatch(messageBubble, /summaryTitle: "Run details"/, "the tools chip no longer shares the Run details name");

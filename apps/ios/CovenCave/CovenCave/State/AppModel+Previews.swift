@@ -736,6 +736,12 @@ extension AppModel {
         if previewOutput, let connection {
             reply.toolOutputReference = ToolOutputReference(sessionId: "ui-preview-tool-activity", connection: connection)
         }
+        if ProcessInfo.processInfo.arguments.contains("--ui-preview-refused-settings") {
+            reply.desiredModel = "openai/gpt-6-astra"
+            reply.modelApplicationState = "unsupported"
+            reply.requestedControls = ["effort": "high", "speed": "fast"]
+            reply.rejectedControlFamilies = ["effort", "speed"]
+        }
         if ProcessInfo.processInfo.arguments.contains("--ui-preview-reported-runtime") {
             // Display-only fixture values from the Claude HTTP canary. The
             // distinct request and familiar configuration must not replace

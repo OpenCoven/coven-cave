@@ -174,7 +174,7 @@ final class ChatResponseControlsTests: XCTestCase {
         ])
         XCTAssertNil(controls.lines[2].label, "the reason is a note, not a labeled row")
         XCTAssertEqual(controls.summary, "Run details · runtime not recorded · model unsupported · 4 unverified · 2 rejected")
-        XCTAssertEqual(controls.attention, "Model not supported")
+        XCTAssertEqual(controls.attention, "Model not supported · 2 settings not used", "one problem never hides another")
         func attention(state: String?, rejected: [String]) -> String? {
             ChatRunDetails.build(identity: nil, requested: nil, desired: "openai/gpt-6-astra", forwarded: nil, confirmed: nil,
                                  state: state, source: nil, reason: nil, rejectedControlFamilies: rejected).attention

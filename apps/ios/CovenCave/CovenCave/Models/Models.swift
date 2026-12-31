@@ -368,10 +368,11 @@ struct ChatRunDetails: Equatable {
     /// what was asked. Missing or unverified evidence is not a problem with the
     /// reply, so it stays in the details (#7362).
     var attention: String? {
-        if facts.contains("model failed") { return "Model not applied" }
-        if facts.contains("model unsupported") { return "Model not supported" }
-        if rejected > 0 { return rejected == 1 ? "1 setting not used" : "\(rejected) settings not used" }
-        return nil
+        var parts: [String] = []
+        if facts.contains("model failed") { parts.append("Model not applied") }
+        if facts.contains("model unsupported") { parts.append("Model not supported") }
+        if rejected > 0 { parts.append(rejected == 1 ? "1 setting not used" : "\(rejected) settings not used") }
+        return parts.isEmpty ? nil : parts.joined(separator: " · ")
     }
     /// Every row as "Label: value" text.
     var lineTexts: [String] { lines.map(\.text) }

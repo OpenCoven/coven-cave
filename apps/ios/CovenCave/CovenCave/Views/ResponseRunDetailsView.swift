@@ -9,10 +9,12 @@ import SwiftUI
 ///
 /// The rows come from `ChatRunDetails.build`, the same rules as the web's
 /// `src/lib/chat-run-details.ts`, so both platforms read the same trail.
-struct ResponseRunDetailsView<Actions: View>: View {
+struct ResponseRunDetailsView<Actions: View, Check: View>: View {
     let message: DisplayMessage
     let sentAt: String
     @ViewBuilder var actions: () -> Actions
+    /// Shown with the open details: the reply's source check, when it has one.
+    @ViewBuilder var check: () -> Check
 
     @Environment(AppModel.self) private var app
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -45,7 +47,16 @@ struct ResponseRunDetailsView<Actions: View>: View {
     var body: some View {
         let details = self.details
         VStack(alignment: .leading, spacing: 4) {
-            if dynamicTypeSize.isAccessibilitySize {
+            if details.attention != nil {
+                // The warning has the width to itself, so it is never squeezed
+                // between the time and the actions.
+                summaryButton(details).padding(.leading, 6)
+                HStack(spacing: 0) {
+                    time
+                    Spacer(minLength: 0)
+                    actions()
+                }
+            } else if dynamicTypeSize.isAccessibilitySize {
                 // Larger words get their own line; the controls keep theirs.
                 time.padding(.top, 6)
                 HStack(spacing: 0) {
@@ -61,7 +72,10 @@ struct ResponseRunDetailsView<Actions: View>: View {
                 }
             }
             if expanded {
-                rows(details)
+                VStack(alignment: .leading, spacing: 0) {
+                    rows(details)
+                    check().padding(.leading, 14)
+                }
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
             }
         }
@@ -92,6 +106,7 @@ struct ResponseRunDetailsView<Actions: View>: View {
                     Text(attention)
                         .font(.caption.weight(.medium))
                         .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
                 }
             }
             .foregroundStyle(.secondary)
@@ -101,6 +116,8 @@ struct ResponseRunDetailsView<Actions: View>: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(details.summary)
+        // Voice Control answers to the words on screen as well.
+        .accessibilityInputLabels(details.attention.map { [$0, "Run details"] } ?? ["Run details"])
         .accessibilityValue(expanded ? "Expanded" : "Collapsed")
         .accessibilityHint(expanded ? "Hides the run details." : "Shows the run details.")
     }
@@ -127,6 +144,7 @@ struct ReplyActionButton: View {
     let systemImage: String
     let label: String
     var tint: Color? = nil
+    var identifier: String? = nil
     let action: () -> Void
 
     var body: some View {
@@ -139,5 +157,6 @@ struct ReplyActionButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+        .accessibilityIdentifier(identifier ?? label)
     }
 }

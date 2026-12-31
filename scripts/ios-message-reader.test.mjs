@@ -33,7 +33,7 @@ assert.match(
 // keeps the whole width and does not narrow when a reply finishes.
 assert.match(
   messageBubble,
-  /if canOpenReader\(projection\) \{\s*ReplyActionButton\([^)]*label: "Open response in reader"\) \{\s*onOpenReader\?\(projection\.visible\)/,
+  /if canOpenReader\(projection\) \{\s*ReplyActionButton\([^)]*?label: "Open response in reader",\s*identifier: "Message bubble \\\(message\.id\)"\) \{\s*onOpenReader\?\(projection\.visible\)/,
   "the reader button should be directly accessible under every finished reply",
 );
 assert.doesNotMatch(messageProse, /onOpenReader|canOpenReader/, "the prose does not reserve room for a reader button");

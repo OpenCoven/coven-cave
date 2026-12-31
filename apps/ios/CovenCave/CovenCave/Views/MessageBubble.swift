@@ -43,8 +43,6 @@ struct MessageBubble: View {
 
     /// Brief "copied" confirmation on the action row (design: copy → check).
     @State private var justCopied = false
-    /// The source check is asked for, not offered under every reply (#7362).
-    @State private var showsReplySource = false
     private var isUser: Bool { message.role == .user }
 
     /// Compact send time under the bubble — time only for today, with an
@@ -93,11 +91,6 @@ struct MessageBubble: View {
                 Haptics.tap()
             } label: {
                 Label("Forward to familiar", systemImage: "arrowshape.turn.up.right")
-            }
-        }
-        if replySource != nil, !showsReplySource {
-            Button { showsReplySource = true } label: {
-                Label("Check reply source", systemImage: "checkmark.seal")
             }
         }
         if let onRetry {
@@ -369,17 +362,18 @@ struct MessageBubble: View {
 
                 // One line under a finished reply: the time, its run details
                 // (#6045) and its actions (#7362).
-                if !isUser, !message.streaming {
+                // A reply still running shows it too, once its runtime has said
+                // what it is.
+                if !isUser, !message.streaming || message.runtimeIdentity?.validated() != nil {
                     ResponseRunDetailsView(message: message, sentAt: timestampText) {
-                        replyActions(projection)
+                        if !message.streaming { replyActions(projection) }
+                    } check: {
+                        if let replySource {
+                            ReplySourceView(client: replySource.client, source: replySource.source,
+                                            turn: replySource.turn, text: message.text)
+                                .id(ReplySourceKey(scope: replySource.source, turn: replySource.turn, text: message.text))
+                        }
                     }
-                }
-
-                if showsReplySource, let replySource {
-                    ReplySourceView(client: replySource.client, source: replySource.source,
-                                    turn: replySource.turn, text: message.text)
-                        .id(ReplySourceKey(scope: replySource.source, turn: replySource.turn, text: message.text))
-                        .padding(.leading, 14)
                 }
 
                 if !isUser, isLast, !message.streaming, !projection.suggestions.isEmpty, let onSuggestion {
@@ -410,7 +404,8 @@ struct MessageBubble: View {
     }
 
     /// The latest reply can be copied and regenerated from here; every reply
-    /// opens in the reader. The long-press menu carries all of them.
+    /// opens in the reader, whose identifier says which reply it belongs to.
+    /// The long-press menu carries all of them.
     @ViewBuilder private func replyActions(_ projection: AssistantResponseProjection) -> some View {
         if isLast, !message.isError, !projection.visible.isEmpty {
             ReplyActionButton(systemImage: justCopied ? "checkmark" : "doc.on.doc",
@@ -432,7 +427,8 @@ struct MessageBubble: View {
             }
         }
         if canOpenReader(projection) {
-            ReplyActionButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Open response in reader") {
+            ReplyActionButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Open response in reader",
+                              identifier: "Message bubble \(message.id)") {
                 onOpenReader?(projection.visible)
                 Haptics.tap()
             }
@@ -850,6 +846,7 @@ private struct ReplySourceView: View {
                 checking = true
                 status = nil
             }
+            .frame(minHeight: 44)
             .disabled(checking || requesting)
             if let status { Text(status) }
             if let citation {

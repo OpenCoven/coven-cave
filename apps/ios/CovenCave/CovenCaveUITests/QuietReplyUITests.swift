@@ -75,4 +75,21 @@ final class QuietReplyUITests: XCTestCase {
         }
         capture("Finished reply footer at the largest text")
     }
+
+    @MainActor
+    func testRefusedChoicesAreWrittenOutWithRoomToRead() {
+        for size in ["L", "AccessibilityXXXL"] {
+            let app = launchReply(extraArguments: ["--ui-preview-refused-settings",
+                                                   "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategory\(size)"])
+            let details = runDetails(in: app)
+            XCTAssertTrue(details.exists)
+            let window = app.windows.firstMatch.frame
+            XCTAssertLessThanOrEqual(details.frame.maxX, window.maxX)
+            XCTAssertGreaterThan(details.frame.width, 200, "the warning is written out at \(size), not only an icon")
+            XCTAssertLessThanOrEqual(details.frame.maxY, app.buttons["Copy reply"].frame.minY + 1,
+                                     "the warning has its own line at \(size)")
+            capture("Refused settings at \(size)")
+            app.terminate()
+        }
+    }
 }
