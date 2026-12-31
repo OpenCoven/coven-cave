@@ -52,7 +52,7 @@ struct ChatStateView: View {
         } actions: {
             if let actionTitle, let action {
                 Button(action: action) {
-                    Text(actionTitle).foregroundStyle(chrome.bgBase).frame(minHeight: 32)
+                    Text(actionTitle).foregroundStyle(chrome.bgBase).frame(minWidth: 34, minHeight: 34)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)

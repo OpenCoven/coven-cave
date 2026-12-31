@@ -588,6 +588,7 @@ struct TypingIndicator: View {
 /// real affordance of this app. Italic serif per the design; rotation pauses
 /// under Reduce Motion (a single static hint instead).
 struct GrimoireHintCard: View {
+    let chrome: ChromePalette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = Int.random(in: 0..<GrimoireHintCard.hints.count)
     @State private var visible = true
@@ -609,7 +610,7 @@ struct GrimoireHintCard: View {
                 .padding(.top, 2)
             Text(Self.hints[index])
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
