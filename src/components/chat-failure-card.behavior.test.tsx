@@ -27,6 +27,8 @@ async function show(props: Partial<CardProps> = {}) {
 }
 const all = (match: (node: Node) => boolean) => (renderer!.root.findAll(match) as Node[]).filter((node) => typeof node.type === "string");
 const label = (node: Node | string): string => typeof node === "string" ? node : node.children.map(label).join("");
+/** What the card announces: its words, never its buttons. */
+const words = () => all((node) => node.props.role === "alert")[0].children.map(label);
 const press = (name: string) => act(async () => { all((node) => node.type === "button" && label(node) === name)[0].props.onClick(); });
 /** Details as [label, text] pairs, in reading order. */
 const facts = () => {
@@ -64,4 +66,25 @@ test("nothing a failed step read, wrote or was called reaches the card, open or 
     Runtime: "It closed with exit code 1 and gave no reason.",
     Steps: "2 steps failed. Cave hides what failed steps read and wrote because it can contain project files or keys.",
   });
+});
+
+test("the card's words are a title and at most two sentences (#7205)", async () => {
+  await show();
+  expect(words()).toEqual(["The reply stopped early", "Codex closed before it finished. Your message is ready to send again."]);
+});
+
+test("Retry's note is kept for a chat that moved to another runtime, or a waiting draft", async () => {
+  await show({ currentHarness: "claude", draftWaiting: true });
+  expect(words()).toEqual([
+    "The reply stopped early",
+    "Codex closed before it finished. Your message is ready to send again.",
+    "This chat now uses Claude Code, so Retry will use that. What you’re typing now stays here.",
+  ]);
+});
+
+test("a long server message keeps its first two sentences, and Details has the rest", async () => {
+  await show({ code: "familiar_unavailable", message: "Nova is not set up here. Pick another familiar. Settings lists them all. Nova returns after a sync." });
+  expect(words()[1]).toBe("Nova is not set up here. Pick another familiar.");
+  await press("Details");
+  expect(Object.fromEntries(facts()).More).toBe("Settings lists them all. Nova returns after a sync.");
 });
