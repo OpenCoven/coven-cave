@@ -24,13 +24,7 @@ import {
 const DEFAULT_BTN =
   "focus-ring inline-flex shrink-0 items-center gap-1 rounded-md border border-[var(--border-hairline)] bg-[var(--bg-base)]/50 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-secondary)] transition-colors hover:bg-[var(--bg-raised)] hover:text-[var(--text-primary)] disabled:opacity-40";
 
-export function HarnessFixActions({
-  failure,
-  busy = false,
-  onUseHarness,
-  buttonClassName,
-  className,
-}: {
+type HarnessFixProps = {
   failure: HarnessFailure;
   /** Disables the buttons while the host is already switching/retrying. */
   busy?: boolean;
@@ -38,8 +32,25 @@ export function HarnessFixActions({
   onUseHarness?: (harnessId: string) => void | Promise<void>;
   /** Host-supplied button chrome so the row matches the surrounding surface. */
   buttonClassName?: string;
-  className?: string;
-}) {
+};
+
+/** Whether this failure has any button to offer. */
+function hasHarnessFix({ failure, onUseHarness }: Pick<HarnessFixProps, "failure" | "onUseHarness">): boolean {
+  return Boolean((onUseHarness && harnessSwitchTargets(failure).length) || harnessFixCommand(failure));
+}
+
+/** The buttons in a row of their own. */
+export function HarnessFixActions({ className, ...props }: HarnessFixProps & { className?: string }) {
+  if (!hasHarnessFix(props)) return null;
+  return (
+    <span className={`flex flex-wrap items-center gap-1 ${className ?? ""}`}>
+      <HarnessFixButtons {...props} />
+    </span>
+  );
+}
+
+/** The buttons alone, for a host with its own row (#7205). */
+export function HarnessFixButtons({ failure, busy = false, onUseHarness, buttonClassName }: HarnessFixProps) {
   const targets = onUseHarness ? harnessSwitchTargets(failure) : [];
   const command = harnessFixCommand(failure);
   const [copied, setCopied] = useState(false);
@@ -51,12 +62,10 @@ export function HarnessFixActions({
     [],
   );
 
-  if (targets.length === 0 && !command) return null;
-
   const btn = buttonClassName ?? DEFAULT_BTN;
 
   return (
-    <span className={`flex flex-wrap items-center gap-1 ${className ?? ""}`}>
+    <>
       {targets.map((target) => (
         <button
           key={target.id}
@@ -89,6 +98,6 @@ export function HarnessFixActions({
           {copied ? "Copied" : "Copy fix command"}
         </button>
       ) : null}
-    </span>
+    </>
   );
 }
