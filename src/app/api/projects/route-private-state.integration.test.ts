@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -38,7 +37,7 @@ try {
     const res = await GET(new Request("http://127.0.0.1/api/projects?familiarId=private-reader"));
     assert.equal(res.status, 200);
     const body = await res.json();
-    const listed = new Map(body.projects.map((project) => [project.id, project]));
+    const listed = new Map<string, { privateState?: boolean; access?: string }>(body.projects.map((project: { id: string }) => [project.id, project]));
     assert.equal(listed.get(home.id)?.privateState, true, "the folder holding Cave's private state is marked");
     assert.equal(listed.get(app.id)?.privateState, undefined, "other folders carry no mark");
     assert.equal(listed.get(home.id)?.access, "read");
