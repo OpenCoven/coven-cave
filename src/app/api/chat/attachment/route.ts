@@ -4,7 +4,7 @@
 // 404s outside Next's own resolver.
 import { NextResponse } from "next/server.js";
 
-import { rejectNonLocalRequest } from "@/lib/server/api-security";
+import { rejectNonLocalOrMobileRequest, rejectNonLocalRequest } from "@/lib/server/api-security";
 import {
   ChatAttachmentStoreError,
   isValidChatAttachmentId,
@@ -22,15 +22,18 @@ export const runtime = "nodejs";
  * `<img src="/api/...">`: in the packaged app the sidecar gates `/api/*` on a
  * header only the patched fetch carries, and a native image load 401s into
  * WebKit's broken-image glyph (cave-wgc2).
+ *
+ * A paired phone may read PDFs and nothing else (#7352): it already sees the
+ * chat they belong to. Other kinds stay on the computer that runs Cave.
  */
 export async function GET(req: Request) {
-  const forbidden = rejectNonLocalRequest(req);
+  const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";
+  const forbidden = id.endsWith(".pdf") ? rejectNonLocalOrMobileRequest(req) : rejectNonLocalRequest(req);
   if (forbidden) return forbidden;
 
   // An id is a filename inside the store, so anything but the exact shape the
   // store mints is a path-deny — same 403 wording as the other byte-serving
   // routes (see /api/research/generations/media).
-  const id = new URL(req.url).searchParams.get("id")?.trim() ?? "";
   if (!isValidChatAttachmentId(id)) {
     return NextResponse.json({ ok: false, error: "path not allowed" }, { status: 403 });
   }

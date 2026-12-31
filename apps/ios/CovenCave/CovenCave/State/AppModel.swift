@@ -2453,7 +2453,8 @@ final class AppModel {
         self.coreResourceClientFactory = coreResourceClientFactory
         #if DEBUG
         self.clientSession = clientSession ?? NativeActivityRecoveryPreview.sessionIfRequested()
-            ?? ToolOutputPreview.sessionIfRequested() ?? ChatSendPreview.sessionIfRequested()
+            ?? ToolOutputPreview.sessionIfRequested() ?? ChatPDFPreview.sessionIfRequested()
+            ?? ChatSendPreview.sessionIfRequested()
         #else
         self.clientSession = clientSession
         #endif

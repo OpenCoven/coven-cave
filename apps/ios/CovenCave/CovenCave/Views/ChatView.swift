@@ -121,6 +121,7 @@ struct ChatView: View {
     @State private var showFileImporter = false
     @State private var responseReader: ResponseReaderItem?
     @State private var toolOutputTarget: ToolOutputTarget?
+    @State private var pdfTarget: ChatPDFTarget?
 
     private var toolOutputScope: ToolOutputScope {
         ToolOutputScope(threadId: thread.id, familiarIds: thread.familiarIds,
@@ -577,11 +578,18 @@ struct ChatView: View {
                     .id(target.id)
             }
         }
-        .onChange(of: toolOutputScope) { _, _ in toolOutputTarget = nil }
+        .caveSheet(item: $pdfTarget) { target in
+            if target.scope == toolOutputScope { PDFReaderView(target: target).id(target.id) }
+        }
+        .onChange(of: toolOutputScope) { _, _ in
+            toolOutputTarget = nil
+            pdfTarget = nil
+        }
         .onChange(of: thread.messages.map(\.id)) { _, ids in
             if let target = toolOutputTarget, !ids.contains(target.messageId) {
                 toolOutputTarget = nil
             }
+            if let target = pdfTarget, !ids.contains(target.messageId) { pdfTarget = nil }
         }
         .caveFullScreenCover(item: $voiceCall) { model in
             LiveVoiceCallView(model: model,
@@ -1374,6 +1382,10 @@ struct ChatView: View {
                                   messageId: message.id, reference: outputReference,
                                   step: step, scope: outputScope, client: outputClient
                               )
+                          },
+                          onOpenPDF: { pdf in
+                              pdfTarget = ChatPDFTarget(messageId: message.id, pdf: pdf,
+                                                        scope: outputScope, client: outputClient)
                           })
                 .equatable()
                 // New bubbles settle in with a soft rise-and-fade

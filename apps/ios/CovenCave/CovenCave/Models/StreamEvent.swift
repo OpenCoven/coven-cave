@@ -31,6 +31,8 @@ enum StreamEvent {
     case user(text: String)
     case runtimeIdentity(ChatRuntimeIdentity)
     case reasoning(ChatReasoningBlock)
+    /// A PDF the familiar sent. Other kinds of attachment stay unknown.
+    case pdf(ChatPDF)
     case assistantChunk(text: String)
     case assistantReplace(text: String, correction: TextOffsetCorrection? = nil)
     case progress(id: String?, label: String, detail: String?, status: String?, durationMs: Int?)
@@ -60,6 +62,9 @@ enum StreamEvent {
         case "reasoning":
             guard let block = ChatReasoningBlock.decode(obj["block"]) else { return .unknown(kind: kind) }
             return .reasoning(block)
+        case "attachment":
+            guard let pdf = ChatPDF.decode(obj["attachment"]) else { return .unknown(kind: kind) }
+            return .pdf(pdf)
         case "assistant_chunk":
             return .assistantChunk(text: obj["text"] as? String ?? "")
         case "assistant_replace":

@@ -66,6 +66,7 @@ final class ChatRetryDispatchTests: XCTestCase {
                     familiarId: "nova",
                     text: "The original reply",
                     isError: true,
+                    pdfs: [ChatPDF(name: "first-try.pdf")],
                     requestedModel: "chosen-model",
                     runtimeIdentity: .init(schemaVersion: 1, harness: "claude", version: "2.1.288", model: "claude-opus-5-5"),
                     reasoningBlocks: [summary]
@@ -95,6 +96,7 @@ final class ChatRetryDispatchTests: XCTestCase {
         XCTAssertTrue(thread.messages[1].streaming)
         XCTAssertNotNil(original[1].reasoningBlocks?.first?.validated)
         XCTAssertNil(thread.messages[1].runtimeIdentity, "A new attempt cannot claim the previous runtime report.")
+        XCTAssertNil(thread.messages[1].pdfs, "The previous attempt's files must not join the retry's.")
         XCTAssertNil(thread.messages[1].reasoningBlocks, "The previous attempt's summaries must not survive into the retry.")
         current = false
         await task.value
@@ -145,6 +147,7 @@ final class ChatRetryDispatchTests: XCTestCase {
                 XCTAssertTrue(thread.messages[1].streaming)
                 XCTAssertNil(thread.messages[1].runtimeIdentity)
                 XCTAssertNil(thread.messages[1].reasoningBlocks)
+                XCTAssertNil(thread.messages[1].pdfs)
                 return false
             },
             persistAfterRollback: { true }, onChange: {}

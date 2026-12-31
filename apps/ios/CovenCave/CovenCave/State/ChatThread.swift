@@ -40,6 +40,9 @@ struct DisplayMessage: Identifiable, Codable, Hashable {
     var createdAt: Date = Date()
     /// Image attachments sent with this (user) message, as `data:` URLs.
     var attachmentDataUrls: [String] = []
+    /// PDFs the desktop keeps for this message. Optional so earlier snapshots
+    /// decode.
+    var pdfs: [ChatPDF]? = nil
     /// Composed while the desktop was unreachable; waiting for reconnect.
     /// Optional so messages persisted before offline compose still decode.
     var queued: Bool?
@@ -158,6 +161,7 @@ extension DisplayMessage {
             familiarId: role == .assistant ? familiarId : nil,
             text: turn.text,
             isError: turn.isError ?? false,
+            pdfs: turn.pdfs.flatMap { $0.items.isEmpty ? nil : $0.items },
             reasoningEffort: turn.reasoningEffort,
             responseSpeed: turn.responseSpeed,
             modelControls: turn.modelControls,
@@ -208,6 +212,7 @@ extension DisplayMessage {
             sendPrompt: message.sendPrompt,
             isError: message.isError,
             attachmentDataUrls: message.attachmentDataUrls,
+            pdfs: message.pdfs,
             reasoningEffort: message.reasoningEffort,
             responseSpeed: message.responseSpeed,
             modelControls: message.modelControls,
@@ -725,6 +730,7 @@ final class ChatThread: Identifiable, Hashable {
                         $0.activity = nil
                         $0.runtimeIdentity = nil
                         $0.reasoningBlocks = nil
+                        $0.pdfs = nil
                     }
                 }
 
@@ -1561,6 +1567,7 @@ final class ChatThread: Identifiable, Hashable {
             $0.text = ""; $0.isError = false; $0.streaming = true; $0.activity = nil
             $0.runtimeIdentity = nil
             $0.reasoningBlocks = nil
+            $0.pdfs = nil
         }
         let retryPlaceholder = messages[idx]
         updatedAt = Date()
@@ -1759,6 +1766,8 @@ final class ChatThread: Identifiable, Hashable {
     ) -> (messages: [DisplayMessage], absentForSession: [String: Set<String>]) {
         var adoptions: [String: String] = [:]
         var matchedBy: [String: Set<String>] = [:]
+        // Each session keeps its own copy of a message; one may lack the file.
+        var savedPDFs: [String: [ChatPDF]] = [:]
         var absentFrom: [String: Set<String>] = [:]
         var projectedInto: [String: Set<String>] = [:]
         var insertions: [(anchorId: String?, familiarId: String, turn: ChatTurn)] = []
@@ -1782,6 +1791,7 @@ final class ChatThread: Identifiable, Hashable {
                 let local = projection[p]
                 if Self.turn(transcript.turns[t], is: local.message) {
                     adoptions[local.id] = transcript.turns[t].id
+                    savedPDFs[local.id] = ChatPDF.better(savedPDFs[local.id], transcript.turns[t].pdfs?.items)
                     matchedBy[local.id, default: []].insert(transcript.familiarId)
                     lastMatchedId = local.id
                     p += 1
@@ -1810,6 +1820,7 @@ final class ChatThread: Identifiable, Hashable {
                                            turn: transcript.turns[t + k]))
                     }
                     adoptions[local.id] = transcript.turns[t + skipped].id
+                    savedPDFs[local.id] = ChatPDF.better(savedPDFs[local.id], transcript.turns[t + skipped].pdfs?.items)
                     matchedBy[local.id, default: []].insert(transcript.familiarId)
                     lastMatchedId = local.id
                     p += 1
@@ -1866,6 +1877,7 @@ final class ChatThread: Identifiable, Hashable {
                 if let id = adoptions[message.id] {
                     kept.serverTurnId = id
                 }
+                kept.pdfs = ChatPDF.better(savedPDFs[message.id], kept.pdfs)
                 if kept.toolOutputReference == nil, kept.role == .assistant,
                    let familiarId = kept.familiarId, matched.contains(familiarId) {
                     kept.toolOutputReference = toolOutputReferences[familiarId]
@@ -2451,6 +2463,11 @@ final class ChatThread: Identifiable, Hashable {
             flush(coalescer, into: messageId, onChange: onChange)
             mutate(messageId) { $0.reasoningBlocks = ChatReasoningBlock.merging($0.reasoningBlocks, block) }
             onChange()
+        case .pdf(let pdf):
+            mutate(messageId) {
+                if $0.pdfs?.contains(pdf) != true { $0.pdfs = ($0.pdfs ?? []) + [pdf] }
+            }
+            onChange()
         case .assistantChunk(let chunk):
             // Coalesce tokens: buffer chunk text and flush to the message on a
             // short cadence instead of mutating the (observed) messages array +
@@ -2819,6 +2836,7 @@ final class ChatThread: Identifiable, Hashable {
             // after the phone disconnected (or every tool after app restart).
             $0.activity = ActivityFold.steps(fromTools: reply.tools)
             $0.reasoningBlocks = reply.reasoningBlocks?.compactMap(\.validated)
+            $0.pdfs = reply.pdfs.flatMap { $0.items.isEmpty ? nil : $0.items }
         }
         return .completed
     }

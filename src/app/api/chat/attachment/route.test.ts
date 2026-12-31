@@ -112,6 +112,37 @@ test("a non-local request is refused before the store is touched", async () => {
   assert.equal(res.status, 403);
 });
 
+/** What proxy.ts passes on once a paired phone's credential has been checked. */
+function phoneRequest(id: string): Request {
+  return new Request(`https://cave.example.test/api/chat/attachment?id=${encodeURIComponent(id)}`, {
+    headers: { host: "cave.example.test", "x-coven-cave-mobile-access": "1" },
+  });
+}
+
+test("a paired phone can read a kept PDF, and no other kind of attachment", async () => {
+  const pdf = Buffer.from("%PDF-1.4 for the phone");
+  const pdfId = await saveChatFileAttachment(
+    `data:application/pdf;base64,${pdf.toString("base64")}`, "application/pdf", "brief.pdf",
+  );
+  const res = await GET(phoneRequest(pdfId));
+  assert.equal(res.status, 200);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), pdf);
+
+  const page = await saveChatFileAttachment("data:text/html;base64,PGI+", "text/html", "page.html");
+  const image = await saveChatImageAttachment(`data:image/png;base64,${PIXEL.toString("base64")}`, "image/png");
+  for (const id of [page, image, "../../secret.pdf", "secret.pdf"]) {
+    assert.equal((await GET(phoneRequest(id))).status, 403, id);
+  }
+});
+
+test("a PDF is still refused to a request the phone check has not passed", async () => {
+  const id = await saveChatFileAttachment("data:application/pdf;base64,JVBERg==", "application/pdf", "a.pdf");
+  const res = await GET(new Request(`https://cave.example.test/api/chat/attachment?id=${id}`, {
+    headers: { host: "cave.example.test" },
+  }));
+  assert.equal(res.status, 403);
+});
+
 test("ids the store could not have minted are a path-deny", async () => {
   for (const bad of ["", "..%2F..%2Fetc%2Fpasswd", "not-a-uuid.png", "x".repeat(200)]) {
     const res = await GET(localRequest(`id=${bad}`));

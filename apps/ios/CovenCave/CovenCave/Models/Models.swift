@@ -687,9 +687,11 @@ struct ChatTurn: Identifiable, Codable, Hashable {
     /// Conversation-tree parent. The reply for an interrupted delivery is
     /// adopted only when this points at the exact run-owned user turn.
     var parentId: String?
+    var pdfs: ChatTurnPDFs? = nil
 
     enum CodingKeys: String, CodingKey {
         case id, role, text, reasoning, reasoningBlocks, tools
+        case pdfs = "attachments"
         case createdAt
         case isError
         case usage
