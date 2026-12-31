@@ -15,6 +15,8 @@ struct SettingsView: View {
     /// Light/Dark used both to preview the theme swatches and as the mode pushed
     /// to the desktop. Seeded from the desktop's published mode on appear.
     @State private var pushMode: ColorScheme = .dark
+    @State private var showsThemes = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private let presentedModally: Bool
 
     init(presentedModally: Bool = false) {
@@ -29,18 +31,18 @@ struct SettingsView: View {
         return "\(version) (\(build))"
     }
 
-    /// Top level mirrors the design handoff's settings IA: profile hero, then
-    /// Appearance / Wards / Chats / Legal groups and a centered
-    /// mono brand footer. Connection plumbing (address, re-check, disconnect)
+    /// Profile hero, then one short group for each thing a person comes to
+    /// change: Chats, Appearance, Access, Security, Legal (#7362). Every row says
+    /// what it is and its value; one plain line under a group says the rest. Connection plumbing (address, re-check, disconnect)
     /// lives one level down behind the hero.
     var body: some View {
         NavigationStack {
             Form {
                 heroSection
+                chatsSection
                 appearanceSection
                 wardsSection
                 securitySection
-                chatsSection
                 legalSection
             }
             .themedListBackground()
@@ -81,7 +83,7 @@ struct SettingsView: View {
             .alert("Couldn't change the theme", isPresented: $themeError) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Your desktop didn't confirm the change. Check the connection and try again.")
+                Text("Your computer didn’t confirm the change. Check the connection and try again.")
             }
             .alert("Couldn't confirm it's you", isPresented: $securityAuthFailed) {
                 Button("OK", role: .cancel) {}
@@ -123,9 +125,9 @@ struct SettingsView: View {
                         HStack(spacing: 6) {
                             Circle().fill(statusTint).frame(width: 7, height: 7)
                             Text(statusLine)
-                                .font(.footnote.monospaced())
-                                .foregroundStyle(.secondary)
-                                .lineLimit(1)
+                                .font(.footnote)
+                                .foregroundStyle(chrome.textSecondary)
+                                .lineLimit(2)
                                 .truncationMode(.middle)
                         }
                     }
@@ -152,9 +154,9 @@ struct SettingsView: View {
         switch app.connectionState {
         case .connected: return app.connection?.host ?? "Connected"
         case .checking: return "Checking…"
-        case .degraded: return "Recovering…"
+        case .degraded: return "Reconnecting…"
         case .projectContextRequired: return "Project access needed"
-        case .unreachable: return "Unreachable"
+        case .unreachable: return "Can’t reach your computer"
         case .needsAuth: return "Needs pairing"
         case .unconfigured: return "Not set up"
         }
@@ -177,39 +179,10 @@ struct SettingsView: View {
     /// The headline feature: pick any of the desktop's named themes from the
     /// phone. Selecting one publishes it to the desktop (`PUT /api/theme`), which
     /// adopts it and re-publishes the resolved palette — so both the Mac and this
-    /// phone re-theme together within a couple of seconds. The trailing row
-    /// overrides light/dark on this phone alone.
+    /// phone re-theme together within a couple of seconds. The grid stays folded
+    /// under the current theme's name; the first row is this phone's own choice.
     private var appearanceSection: some View {
         Section {
-            Picker("Mode", selection: $pushMode) {
-                Label("Light", systemImage: "sun.max.fill").tag(ColorScheme.light)
-                Label("Dark", systemImage: "moon.fill").tag(ColorScheme.dark)
-            }
-            .pickerStyle(.segmented)
-            .listRowBackground(chrome.bgRaised.opacity(0.4))
-            .onChange(of: pushMode) { _, scheme in
-                let mode = scheme == .light ? "light" : "dark"
-                // Only push when this is a genuine flip away from the desktop's
-                // current mode (not the initial sync from `publishedMode`), and
-                // only if a theme is already active to carry into the new mode.
-                guard mode != app.publishedMode, let id = app.publishedThemeId else { return }
-                Haptics.tap()
-                push(themeId: id, mode: mode)
-            }
-
-            ThemeGrid(
-                mode: pushMode,
-                selectedId: app.publishedThemeId,
-                isBusy: app.publishingTheme
-            ) { id in
-                let mode = pushMode == .light ? "light" : "dark"
-                guard id != app.publishedThemeId || mode != app.publishedMode else { return }
-                Haptics.tap()
-                push(themeId: id, mode: mode)
-            }
-            .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
-            .listRowBackground(Color.clear)
-
             Picker(selection: $appearanceRaw) {
                 ForEach(AppearanceMode.allCases) { mode in
                     Label(mode.label, systemImage: mode.icon).tag(mode.rawValue)
@@ -217,11 +190,72 @@ struct SettingsView: View {
             } label: {
                 Label("On this phone", systemImage: "iphone")
             }
+            Button {
+                withAnimation(reduceMotion ? nil : .snappy(duration: 0.2)) { showsThemes.toggle() }
+            } label: {
+                HStack(spacing: 8) {
+                    Label("Theme", systemImage: "paintpalette")
+                        .foregroundStyle(chrome.textPrimary)
+                    Spacer(minLength: 8)
+                    if app.publishingTheme {
+                        ProgressView().controlSize(.small)
+                    } else if let name = currentThemeName {
+                        Text(name).foregroundStyle(chrome.textSecondary)
+                    }
+                    Image(systemName: "chevron.down")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(chrome.textSecondary)
+                        .rotationEffect(.degrees(showsThemes ? 180 : 0))
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isButton)
+            .accessibilityLabel("Theme")
+            .accessibilityValue([currentThemeName, showsThemes ? "Expanded" : "Collapsed"].compactMap { $0 }.joined(separator: ", "))
+
+            if showsThemes {
+                Picker("Light or dark theme", selection: $pushMode) {
+                    Label("Light", systemImage: "sun.max.fill").tag(ColorScheme.light)
+                    Label("Dark", systemImage: "moon.fill").tag(ColorScheme.dark)
+                }
+                .pickerStyle(.segmented)
+                .onChange(of: pushMode) { _, scheme in
+                    let mode = scheme == .light ? "light" : "dark"
+                    // Only push when this is a genuine flip away from the desktop's
+                    // current mode (not the initial sync from `publishedMode`), and
+                    // only if a theme is already active to carry into the new mode.
+                    guard mode != app.publishedMode, let id = app.publishedThemeId else { return }
+                    Haptics.tap()
+                    push(themeId: id, mode: mode)
+                }
+
+                ThemeGrid(
+                    mode: pushMode,
+                    selectedId: app.publishedThemeId,
+                    isBusy: app.publishingTheme
+                ) { id in
+                    let mode = pushMode == .light ? "light" : "dark"
+                    guard id != app.publishedThemeId || mode != app.publishedMode else { return }
+                    Haptics.tap()
+                    push(themeId: id, mode: mode)
+                }
+                .listRowInsets(EdgeInsets(top: 12, leading: 16, bottom: 12, trailing: 16))
+            }
         } header: {
             Text("Appearance")
         } footer: {
-            Text("Theme re-paints your Cave desktop **and** this phone within a few seconds. “Match desktop” follows its light/dark mode; Light or Dark fixes this phone only.")
+            Text(showsThemes
+                ? "A theme changes Cave on your computer and this phone."
+                : "Light or dark is for this phone. A theme also changes your computer.")
         }
+    }
+
+    private var currentThemeName: String? {
+        ThemeRoster.all.first { $0.id == app.publishedThemeId }?.name
     }
 
     private func push(themeId: String, mode: String) {
@@ -248,9 +282,9 @@ struct SettingsView: View {
                     .foregroundStyle(.primary)
             }
         } header: {
-            Text("Wards")
+            Text("Access")
         } footer: {
-            Text("Per-familiar project access, and the GitHub and Asana logins your desktop holds. Permission changes from the phone require the desktop opt-in.")
+            Text("What each familiar can open, and the accounts your computer is signed in to.")
         }
     }
 
@@ -297,11 +331,11 @@ struct SettingsView: View {
             Text("Security")
         } footer: {
             if appLock.canUseDeviceAuthentication {
-                Text("Unlock guards the app itself on cold start and after being away 60 seconds or more. Approvals re-confirm it's you before changing or disconnecting your paired desktop. Your device passcode always works as a fallback.")
+                Text("Unlock asks when Cave opens or you’ve been away a minute. Approvals ask before you change or disconnect your computer. Your passcode always works too.")
             } else if appLock.approvalEnabled {
-                Text("Approvals remain required, but device authentication is unavailable. Protected pairing changes are disabled until you turn on a device passcode.")
+                Text("Approvals are still on, but this phone has no passcode. Turn one on to change or disconnect your computer.")
             } else {
-                Text("Turn on a passcode (Settings → Face ID & Passcode, or Touch ID & Passcode) to enable app lock and approvals.")
+                Text("Set a passcode in the iPhone or iPad Settings app to use these.")
             }
         }
     }
@@ -343,7 +377,7 @@ struct SettingsView: View {
         } header: {
             Text("Chats")
         } footer: {
-            Text("Get notified when a familiar finishes replying while you're away. Export saves every chat as Markdown in a .zip.")
+            Text("Notifications tell you when a reply finishes while you’re away. Export saves every chat as Markdown in one .zip.")
         }
     }
 
@@ -351,20 +385,8 @@ struct SettingsView: View {
 
     private var legalSection: some View {
         Section {
-            HStack(spacing: 0) {
-                iconShelfLink(
-                    "Terms of Service",
-                    systemImage: "doc.text.fill",
-                    url: "https://opencoven.ai/terms"
-                )
-                iconShelfLink(
-                    "Privacy",
-                    systemImage: "hand.raised.fill",
-                    url: "https://opencoven.ai/privacy"
-                )
-            }
-            .frame(maxWidth: .infinity)
-            .padding(.vertical, 4)
+            legalLink("Terms of Service", systemImage: "doc.text", url: "https://opencoven.ai/terms")
+            legalLink("Privacy", systemImage: "hand.raised", url: "https://opencoven.ai/privacy")
         } header: {
             Text("Legal")
         } footer: {
@@ -377,23 +399,23 @@ struct SettingsView: View {
     }
 
     @ViewBuilder
-    private func iconShelfLink(_ label: String, systemImage: String, url: String) -> some View {
+    private func legalLink(_ label: String, systemImage: String, url: String) -> some View {
         if let destination = URL(string: url) {
             Link(destination: destination) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 17, weight: .semibold))
-                    .foregroundStyle(chrome.textPrimary)
-                    .frame(width: 44, height: 44)
-                    .background(
-                        chrome.bgElevated,
-                        in: RoundedRectangle(cornerRadius: 13, style: .continuous)
-                    )
-                    .contentShape(Rectangle())
+                HStack {
+                    Label(label, systemImage: systemImage)
+                        .foregroundStyle(chrome.textPrimary)
+                    Spacer(minLength: 8)
+                    Image(systemName: "arrow.up.forward")
+                        .font(.footnote.weight(.semibold))
+                        .foregroundStyle(chrome.textSecondary)
+                        .accessibilityHidden(true)
+                }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .frame(maxWidth: .infinity, minHeight: 52)
             .accessibilityLabel(label)
-            .accessibilityHint("Opens \(label)")
+            .accessibilityHint("Opens in your browser")
         }
     }
 }
@@ -429,7 +451,7 @@ private struct ConnectionSettingsView: View {
                     }
                 }
             } footer: {
-                Text("Connected over your Tailscale network with a paired Cave access token.")
+                Text("Cave reaches your computer over your private Tailscale network.")
             }
 
             Section {
@@ -455,9 +477,9 @@ private struct ConnectionSettingsView: View {
                           || editingHost == app.connection?.host
                           || appLock.isAuthenticating)
             } header: {
-                Text("Desktop address")
+                Text("Computer address")
             } footer: {
-                Text("Change this if your desktop's Tailscale name changes.")
+                Text("Change this only if your computer’s Tailscale name changes.")
             }
 
             Section {
@@ -522,11 +544,11 @@ private struct ConnectionSettingsView: View {
             case .checking:
                 Label("Checking…", systemImage: "clock").foregroundStyle(.secondary)
             case .degraded:
-                Label("Recovering…", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").foregroundStyle(.orange)
+                Label("Reconnecting…", systemImage: "arrow.trianglehead.2.clockwise.rotate.90").foregroundStyle(.orange)
             case .projectContextRequired:
                 Label("Project access", systemImage: "folder.badge.questionmark").foregroundStyle(.orange)
             case .unreachable:
-                Label("Unreachable", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
+                Label("Can’t reach it", systemImage: "exclamationmark.triangle.fill").foregroundStyle(.orange)
             case .needsAuth:
                 Label("Needs pairing", systemImage: "qrcode.viewfinder").foregroundStyle(.orange)
             case .unconfigured:
@@ -602,14 +624,14 @@ private struct ThemeSwatchCard: View {
                             .foregroundStyle(accent)
                             .background(Circle().fill(background).padding(1))
                             .padding(6)
-                            .transition(.scale.combined(with: .opacity))
+                            .transition(.opacity)
                     }
                 }
 
                 Text(theme.name)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
                     .foregroundStyle(isSelected ? .primary : .secondary)
-                    .lineLimit(1)
+                    .multilineTextAlignment(.leading)
                     .padding(.top, 6)
             }
         }
