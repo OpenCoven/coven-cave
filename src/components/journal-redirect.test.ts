@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Journal lives in the Grimoire (Memories → Journal tab). Both prior homes
 // — the top-level Journal page and the Settings → Familiars studio tab — are
 // retired. These pins hold the redirect seams (mode remap, palette
@@ -7,7 +6,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const ctx = read("../lib/familiar-studio-context.tsx");
 
