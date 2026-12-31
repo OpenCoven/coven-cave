@@ -1,11 +1,10 @@
-// @ts-nocheck
 // Home suggested-prompt pills: deterministic heuristic over real state (open
 // board tasks + active project name), padded from curated starters. Never
 // empty, never throws — the row must always render something useful.
 import assert from "node:assert/strict";
 import { buildHomeSuggestions } from "./home-suggestions.ts";
 
-const card = (id, title, status, updatedAt) => ({ id, title, status, updatedAt });
+const card = (id: string, title: string, status: string, updatedAt: string) => ({ id, title, status, updatedAt });
 
 // Open tasks (inbox/backlog) surface first, newest first, capped at 2.
 const withTasks = buildHomeSuggestions({
