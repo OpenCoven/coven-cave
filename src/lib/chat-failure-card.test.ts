@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureDescription, failureTone, retryNote } from "./chat-failure-card.ts";
+import { failureDescription, failureFacts, failureTone, retryNote } from "./chat-failure-card.ts";
 
 test("a card that waits on you is amber, and a reply that failed is red (#7205)", () => {
   for (const code of ["harness_auth_required", "runtime_signed_out", "harness_usage_limit", "project_root_required", "project_root_unconfirmed",
@@ -43,4 +43,37 @@ test("Retry's note appears only when it will do something you might not expect",
     retryNote({ draftWaiting: true, runtime: "Claude Code" }),
     "This chat now uses Claude Code, so Retry will use that. What you’re typing now stays here.",
   );
+});
+
+const nothing = { reasons: [], more: null, nothingRan: false, process: [], hiddenSteps: 0, tips: [], code: null };
+
+test("Details is a list of labelled facts, reason first and code last", () => {
+  assert.deepEqual(failureFacts({
+    reasons: [{ label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" }],
+    more: "Restart Cave.",
+    nothingRan: false,
+    process: ["It closed with exit code 1 and gave no reason."],
+    hiddenSteps: 2,
+    tips: ["Retry.", "Pick another runtime below the message box."],
+    code: "runtime_process_failed",
+  }), [
+    { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
+    { label: "More", text: "Restart Cave." },
+    { label: "Runtime", text: "It closed with exit code 1 and gave no reason." },
+    { label: "Steps", text: "2 steps failed. Cave hides what failed steps read and wrote because it can contain project files or keys." },
+    { label: "Try", text: "Retry. Pick another runtime below the message box." },
+    { label: "Code", text: "runtime_process_failed", code: true },
+  ]);
+});
+
+test("one failed step is counted in the singular", () => {
+  assert.match(failureFacts({ ...nothing, hiddenSteps: 1 })[0].text, /^One step failed\. /);
+});
+
+test("a send refused before anything ran says that", () => {
+  assert.deepEqual(failureFacts({ ...nothing, nothingRan: true }), [{ label: "What ran", text: "Nothing. The reason is above." }]);
+});
+
+test("with nothing to add there are no facts, and no line saying so (#7205)", () => {
+  assert.deepEqual(failureFacts(nothing), []);
 });
