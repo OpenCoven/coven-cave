@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Minimalism-initiative invariants (epic cave-6pe, design language §8).
 // Repo-wide source scans that keep the quieting work from regressing:
 //
@@ -19,9 +18,9 @@ const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 // No entries — the chat-view.tsx debt from cave-6pe.7 was repaid. Add a file
 // here only for claim-gated coordination cases, with a bead reference.
-const ACCENT_WHITE_ALLOWLIST = new Set([]);
+const ACCENT_WHITE_ALLOWLIST = new Set<string>([]);
 
-function* walk(dir) {
+function* walk(dir: string): Generator<string> {
   for (const entry of readdirSync(dir)) {
     const full = path.join(dir, entry);
     if (statSync(full).isDirectory()) yield* walk(full);
@@ -29,9 +28,9 @@ function* walk(dir) {
   }
 }
 
-const offendersWhite = [];
-const offendersStateInk = [];
-const offendersScope = [];
+const offendersWhite: string[] = [];
+const offendersStateInk: string[] = [];
+const offendersScope: string[] = [];
 
 for (const file of walk(SRC)) {
   const src = readFileSync(file, "utf8");
