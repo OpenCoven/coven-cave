@@ -498,7 +498,7 @@ struct ServerSessionRow: View {
                 ChatStatusCaption(status: status, names: familiar?.displayName ?? "")
                 Label("On another device", systemImage: "desktopcomputer")
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
             }
         }
@@ -511,7 +511,7 @@ struct ServerSessionRow: View {
     private var title: some View {
         HStack(spacing: 6) {
             Text(session.title.isEmpty ? "Untitled chat" : session.title)
-                .font(.headline)
+                .font(.body)
                 .foregroundStyle(chrome.textPrimary)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .layoutPriority(1)
@@ -530,10 +530,11 @@ struct ServerSessionRow: View {
     @ViewBuilder
     private var relativeTime: some View {
         if let date = caveParseISO(session.updatedAt) ?? caveParseISO(session.createdAt) {
-            Text(date, format: .relative(presentation: .numeric))
+            Text(ChatListText.time(date))
                 .font(.caption)
                 .foregroundStyle(chrome.textSecondary)
                 .lineLimit(1)
+                .accessibilityLabel("Last active \(date.formatted(.relative(presentation: .numeric)))")
         }
     }
 }

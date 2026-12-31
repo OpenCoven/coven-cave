@@ -472,7 +472,7 @@ struct ChatsHomeView: View {
                 Label(showArchived ? "Hide archived" : "Show archived (\(snapshot.archivedCount))", systemImage: "archivebox")
             }
         } label: {
-            filterMenuLabel(showArchived ? "With archived" : "Archived hidden", symbol: "archivebox", active: showArchived)
+            filterMenuLabel(showArchived ? "With archived" : "Archive", symbol: "archivebox", active: showArchived)
         }
         .accessibilityLabel("Archive visibility")
         .accessibilityValue(showArchived ? "Including archived" : "Archived hidden")
@@ -507,7 +507,7 @@ struct ChatsHomeView: View {
                     } else {
                         EditorialSurfaceTitle(
                             title: "Chats",
-                            detail: visibleConversationLabel(snapshot.entries.count),
+                            detail: visibleConversationLabel(snapshot),
                             large: true
                         )
                     }
@@ -515,7 +515,7 @@ struct ChatsHomeView: View {
                 }
             }
             if dynamicTypeSize.isAccessibilitySize || sizeClass == .regular,
-               let detail = visibleConversationLabel(snapshot.entries.count) {
+               let detail = visibleConversationLabel(snapshot) {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(chrome.textPrimary)
@@ -561,7 +561,7 @@ struct ChatsHomeView: View {
             .pickerStyle(.inline)
         } label: {
             filterMenuLabel(
-                familiarFilter.map(familiarDisplayName) ?? "All familiars",
+                familiarFilter.map(familiarDisplayName) ?? "Familiar",
                 symbol: "person.2", active: familiarFilter != nil
             )
         }
@@ -589,7 +589,7 @@ struct ChatsHomeView: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    let label = statusFilter.map { "\($0.chipLabel), \(snapshot.statusCounts[$0] ?? 0)" } ?? "All chats"
+                    let label = statusFilter.map { "\($0.chipLabel), \(snapshot.statusCounts[$0] ?? 0)" } ?? "Status"
                     filterMenuLabel(label, symbol: "line.3.horizontal.decrease.circle", active: statusFilter != nil)
                 }
                 .accessibilityLabel("Filter by status")
@@ -629,15 +629,19 @@ struct ChatsHomeView: View {
         .accessibilityIdentifier("Chat filters")
     }
 
+    /// An unused filter is one short word, so all four fit a phone at ordinary
+    /// text sizes; one in use names its choice and gains its symbol (#7362).
     private func filterMenuLabel(_ title: String, symbol: String, active: Bool, showsChevron: Bool = true) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).accessibilityHidden(true)
+        HStack(spacing: 5) {
+            if active || !showsChevron { Image(systemName: symbol).accessibilityHidden(true) }
             Text(title).lineLimit(1)
-            if showsChevron { Image(systemName: "chevron.down").accessibilityHidden(true) }
+            if showsChevron {
+                Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true)
+            }
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(active ? chrome.accent : chrome.textSecondary)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 11)
         .frame(minHeight: 44)
         .fixedSize(horizontal: true, vertical: false)
         .chatSurface(.control, in: Capsule(), active: active)
@@ -686,7 +690,8 @@ struct ChatsHomeView: View {
             }
             .pickerStyle(.inline)
         } label: {
-            filterMenuLabel(current, symbol: projectFilter.map(projectFilterSymbol) ?? "square.grid.2x2", active: active)
+            filterMenuLabel(active ? current : "Project",
+                            symbol: projectFilter.map(projectFilterSymbol) ?? "square.grid.2x2", active: active)
         }
         .accessibilityLabel("Filter by project")
         .accessibilityValue(current)
@@ -780,11 +785,15 @@ struct ChatsHomeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func visibleConversationLabel(_ count: Int) -> String? {
+    /// How many chats are listed, and how many are stopped on you.
+    /// The second count is the Needs you filter's own, never a guess.
+    private func visibleConversationLabel(_ snapshot: ChatListSnapshot) -> String? {
+        let count = snapshot.entries.count
         guard count > 0 else { return nil }
-        return count == 1
-            ? "1 conversation"
-            : "\(count) conversations"
+        let listed = count == 1 ? "1 conversation" : "\(count) conversations"
+        let waiting = snapshot.statusCounts[.needsYou] ?? 0
+        guard waiting > 0, statusFilter == nil else { return listed }
+        return "\(listed) · \(waiting) need\(waiting == 1 ? "s" : "") you"
     }
 
     private var dockControlSize: CGFloat {
@@ -859,6 +868,10 @@ struct ChatsHomeView: View {
                 }
                 .accessibilityIdentifier("Chat row \(entry.id)")
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                // Every divider starts under the words, past the picture. Left
+                // to itself the list starts each one at that row's first text,
+                // which a status pill or icon moves (#7362).
+                .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
                 .listRowBackground(rowBackground(for: entry))
                 // A tinted field is its own card: separators would cut
                 // through its rounded edges.
@@ -1288,6 +1301,8 @@ private struct ThreadOpenRecoveryView: View {
 }
 
 struct ThreadRow: View {
+    /// The picture's 48 points and the 12 after it: where the words start.
+    static let textInset: CGFloat = 60
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1310,7 +1325,9 @@ struct ThreadRow: View {
     // The native list uses a neutral selection floor, not an accent-filled
     // surface. Its selected ink must follow that floor in light and dark.
     private var primaryColor: Color { chrome.textPrimary }
-    private var secondaryColor: Color { chrome.textPrimary }
+    // Unread and selected rows keep full-strength ink; a chat already read steps
+    // back, so what is new stands out without another colour (#7362).
+    private var secondaryColor: Color { isSelected || hasUnread ? chrome.textPrimary : chrome.textSecondary }
     private var accentColor: Color { isSelected ? chrome.textPrimary : chrome.accent }
     private var hasUnread: Bool {
         guard let seen = app.seenBoundary(for: thread) else { return false }
@@ -1348,7 +1365,7 @@ struct ThreadRow: View {
                     // A persisted unsent draft outranks the last-message
                     // preview (standard messenger affordance — makes drafts
                     // discoverable from the list).
-                    (Text("Draft: ").foregroundStyle(accentColor)
+                    (Text("Draft: ").foregroundStyle(accentColor).fontWeight(.semibold)
                         + Text(draftText.replacingOccurrences(of: "\n", with: " ")))
                         .font(.subheadline)
                         .foregroundStyle(secondaryColor)
@@ -1396,7 +1413,7 @@ struct ThreadRow: View {
     private var title: some View {
         HStack(spacing: 6) {
             Text(thread.title)
-                .font(.headline)
+                .font(hasUnread ? .headline : .body)
                 .foregroundStyle(primaryColor)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .layoutPriority(1)
@@ -1425,7 +1442,7 @@ struct ThreadRow: View {
     }
 
     private var relativeTime: some View {
-        Text(activityDate, format: .relative(presentation: .numeric))
+        Text(ChatListText.time(activityDate))
             .font(.caption)
             .foregroundStyle(secondaryColor)
             .lineLimit(1)
@@ -1436,7 +1453,7 @@ struct ThreadRow: View {
         guard let last = lastMessage else { return "Tap to start chatting" }
         if last.streaming && last.text.isEmpty { return "…" }
         let prefix = last.role == .user ? "\(app.operatorDisplayName): " : ""
-        return prefix + last.text.replacingOccurrences(of: "\n", with: " ")
+        return prefix + ChatListText.preview(last.text)
     }
 }
 
