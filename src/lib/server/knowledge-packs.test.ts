@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -132,9 +131,10 @@ try {
   assert.equal(secondProject.created.length, 0, "project seed is idempotent");
   assert.ok(secondProject.skipped.length >= 6, "existing project files are skipped");
 
-  const cfg = await loadConfig();
-  assert.ok(cfg.marketplace.knowledgePacks.some((entry) => entry.id === "worldbuilding" && entry.target === "vault"));
-  assert.ok(cfg.marketplace.knowledgePacks.some((entry) => entry.id === "worldbuilding" && entry.target === "project" && entry.root === projectRoot));
+  const { knowledgePacks } = (await loadConfig()).marketplace;
+  assert.ok(knowledgePacks);
+  assert.ok(knowledgePacks.some((entry) => entry.id === "worldbuilding" && entry.target === "vault"));
+  assert.ok(knowledgePacks.some((entry) => entry.id === "worldbuilding" && entry.target === "project" && entry.root === projectRoot));
 
   await assert.rejects(() => packs.seedKnowledgePack({ packId: "../x", target: "vault" }), /invalid pack id/);
   await assert.rejects(() => packs.seedKnowledgePack({ packId: "worldbuilding", target: "project", projectRoot, subfolder: ".." }), /invalid subfolder/);
