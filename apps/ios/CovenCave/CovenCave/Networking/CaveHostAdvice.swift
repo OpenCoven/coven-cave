@@ -26,11 +26,11 @@ enum CaveHostAdvice: Equatable {
         case .hasSpace:
             return "That has a space — paste just the address."
         case .loopback:
-            return "That address is this phone, not your desktop. Use the desktop’s Tailscale address (100.x or *.ts.net) from “Open on phone”."
+            return "That address is this device, not your computer. Use the one from “Open on phone”; it starts with 100. or ends in .ts.net."
         case .lanAddress:
-            return "That looks like a Wi‑Fi-only address — it works just while both devices share a network. Prefer the Tailscale address so it works anywhere."
+            return "That address only works while both devices share a network. The one from “Open on phone” works anywhere."
         case .mdnsLocal:
-            return "“.local” names often don’t resolve from iPhones. Prefer the Tailscale address from “Open on phone”."
+            return "Names ending in .local often don’t work here. Use the address from “Open on phone”."
         }
     }
 

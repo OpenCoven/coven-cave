@@ -58,7 +58,7 @@ final class DevicePairingModel {
         do {
             let initial: PendingDeviceAccess
             if create {
-                message = "Requesting desktop access…"
+                message = "Asking your computer…"
                 initial = try await client.request(installationID: installationID(), label: label)
                 // Preserve a returned secret even if the view was just dismissed.
                 // This does not activate it; resuming still requires /status.
@@ -106,7 +106,7 @@ final class DevicePairingModel {
         } catch {
             guard generation == presentationGeneration else { return nil }
             if Task.isCancelled || error is CancellationError {
-                message = "Approval waiting paused. Resume to check the desktop's decision."
+                message = "Paused. Resume to see whether your computer allowed it."
             } else if !create,
                       let refusal = error as? DeviceAccessError,
                       refusal == .refused(401) || refusal == .refused(403),

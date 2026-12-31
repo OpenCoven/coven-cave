@@ -21,7 +21,7 @@ final class ConnectionDiagnosisTests: XCTestCase {
 
     func testRefusedCodesClassify() {
         XCTAssertEqual(ProbeFailure(classifying: URLError(.cannotConnectToHost)), .refused)
-        XCTAssertEqual(ProbeFailure(classifying: URLError(.networkConnectionLost)), .refused)
+        XCTAssertEqual(ProbeFailure(classifying: URLError(.networkConnectionLost)), .transport)
     }
 
     func testTLSCodesClassify() {
@@ -44,7 +44,7 @@ final class ConnectionDiagnosisTests: XCTestCase {
         )
         XCTAssertEqual(
             ConnectionFailureDisposition.classify(URLError(.networkConnectionLost)),
-            .reconnect(.refused)
+            .reconnect(.transport)
         )
         XCTAssertEqual(
             ConnectionFailureDisposition.classify(CaveError.transport("socket closed")),
@@ -102,22 +102,22 @@ final class ConnectionDiagnosisTests: XCTestCase {
     }
 
     func testOfflineOutranksEverything() {
-        for other: ProbeFailure in [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer] {
+        for other: ProbeFailure in [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .notReady] {
             XCTAssertEqual(max(ProbeFailure.offline, other), .offline)
         }
     }
 
     // MARK: - Diagnosis copy
 
-    func testNilFailureKeepsTheGenericCopyVerbatim() {
+    func testNilFailureUsesTheGenericCopy() {
         let generic = ConnectionDiagnosis.diagnosis(for: nil)
         XCTAssertEqual(generic, .generic)
-        XCTAssertEqual(generic.title, "Tailscale disconnected?")
-        XCTAssertEqual(generic.message, "Couldn’t reach the desktop. Is it on the tailnet and running?")
+        XCTAssertEqual(generic.title, "Can’t reach your computer")
+        XCTAssertTrue(generic.guidance.contains("Tailscale"))
     }
 
     func testEveryFailureGetsDistinctActionableCopy() {
-        let failures: [ProbeFailure] = [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .offline]
+        let failures: [ProbeFailure] = [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .notReady, .offline]
         let diagnoses = failures.map { ConnectionDiagnosis.diagnosis(for: $0) }
         XCTAssertEqual(Set(diagnoses.map(\.title)).count, failures.count, "every failure class tells its own story")
         for diagnosis in diagnoses {
@@ -130,13 +130,49 @@ final class ConnectionDiagnosisTests: XCTestCase {
 
     func testKeyDiagnosesNameTheirCause() {
         XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .offline).title.localizedCaseInsensitiveContains("offline"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .dnsFailure).message.localizedCaseInsensitiveContains("magicdns"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .refused).message.localizedCaseInsensitiveContains("port"))
-        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .wrongServer).message.localizedCaseInsensitiveContains("isn’t the Cave"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .dnsFailure).message.contains("Tailscale"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .refused).title.contains("may not be open"))
+        XCTAssertTrue(ConnectionDiagnosis.diagnosis(for: .wrongServer).title.contains("isn’t Cave"))
+    }
+
+    /// Someone pairing for the first time should not need networking words (#7362).
+    func testPairingUsesPlainWords() {
+        let failures: [ProbeFailure?] = [nil, .transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .notReady, .offline]
+        var copy = failures.map(ConnectionDiagnosis.diagnosis(for:)).flatMap { [$0.title, $0.message, $0.guidance] }
+        copy += failures.compactMap { $0?.previewLine }
+        copy += [DeviceAccessStatus.pending, .allowed, .denied, .revoked, .expired].map(\.message)
+        copy += [DeviceAccessError.secureTailnetRequired, .legacyDesktop, .disabled, .invalidResponse, .refused(403), .storage]
+            .compactMap(\.errorDescription)
+        copy += [CaveHostAdvice.hasSpace, .loopback, .lanAddress, .mdnsLocal].map(\.message)
+        for text in copy {
+            for word in ["MagicDNS", "tailnet", "handshake", "resolve", "scheme", "Serve", "legacy", "listening", "invalid"] {
+                XCTAssertFalse(text.localizedCaseInsensitiveContains(word), "“\(word)” in: \(text)")
+            }
+        }
+    }
+
+    /// The security prompt must be true when the same computer is paired again.
+    func testTheApprovalPromptDoesNotNameAnotherComputer() {
+        XCTAssertFalse(PairingApprovalPolicy.reason.localizedCaseInsensitiveContains("another"))
+    }
+
+    @MainActor
+    func testTheReasonForPairingUsesPlainWords() {
+        let message = AppModel().pairingMessage()
+        for word in ["QR", "invite", "desktop", "token"] { XCTAssertFalse(message.contains(word), message) }
+    }
+
+    func testACameraThatIsOffIsNotAMissingScanner() {
+        typealias Access = QRScannerSheet.Access
+        XCTAssertEqual(Access.resolve(supported: true, camera: .authorized), .ready)
+        XCTAssertEqual(Access.resolve(supported: true, camera: .notDetermined), .ready, "asked when the button is tapped")
+        XCTAssertEqual(Access.resolve(supported: true, camera: .denied), .cameraOff)
+        XCTAssertEqual(Access.resolve(supported: true, camera: .restricted), .cameraRestricted)
+        XCTAssertEqual(Access.resolve(supported: false, camera: .authorized), .unsupported)
     }
 
     func testPreviewLinesAreDistinctAndNonEmpty() {
-        let failures: [ProbeFailure] = [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .offline]
+        let failures: [ProbeFailure] = [.transport, .timeout, .dnsFailure, .tlsFailure, .refused, .wrongServer, .notReady, .offline]
         let lines = failures.map(\.previewLine)
         XCTAssertEqual(Set(lines).count, failures.count)
         for line in lines {
