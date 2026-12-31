@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Source pins for the code reading path (cave-f6mu9). The model logic is
 // covered behaviorally in src/lib/code-reading.test.ts; what these guard is
@@ -9,7 +8,7 @@ import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = (rel) => readFile(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFile(new URL(rel, import.meta.url), "utf8");
 
 const bubble = await read("./message-bubble.tsx");
 const wiring = await read("./message-dom-wiring.ts");
