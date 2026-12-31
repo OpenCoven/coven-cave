@@ -77,16 +77,15 @@ test("Retry's note is kept for a chat that moved to another runtime, or a waitin
   await show({ currentHarness: "claude", draftWaiting: true });
   expect(words()).toEqual([
     "The reply stopped early",
-    "Codex closed before it finished. Your message is ready to send again.",
+    "Codex closed before it finished.",
     "This chat now uses Claude Code, so Retry will use that. What you’re typing now stays here.",
   ]);
 });
 
-test("a long server message keeps its first two sentences, and Details has the rest", async () => {
-  await show({ code: "familiar_unavailable", message: "Nova is not set up here. Pick another familiar. Settings lists them all. Nova returns after a sync." });
-  expect(words()[1]).toBe("Nova is not set up here. Pick another familiar.");
-  await press("Details");
-  expect(Object.fromEntries(facts()).More).toBe("Settings lists them all. Nova returns after a sync.");
+test("a long server message stays whole, so its instruction is never hidden", async () => {
+  const message = "Nova is not set up here. Its folder moved. In Projects, pick the new folder, then retry.";
+  await show({ code: "familiar_unavailable", message });
+  expect(words()[1]).toBe(message);
 });
 
 const row = () => all((node) => node.props.className === "cave-chat-error-card__actions");
@@ -96,6 +95,8 @@ test("a signed-out runtime says so once, with every way on in one row (#7205)", 
   await show({ code: "runtime_signed_out", message: "Codex CLI is signed out. Run `codex login` in a terminal to sign in, then retry.", harnessId: "codex" });
   expect(words()).toEqual(["Sign in to continue", "Codex isn’t signed in. Sign in, then retry."]);
   expect(buttons()).toEqual([["Sign in to Codex", "Copy command", "Retry", "Details"]]);
+  await press("Details");
+  expect(Object.fromEntries(facts()).Command).toBe("codex login");
 });
 
 test("a command in the card's words is set as code, not in backticks", async () => {

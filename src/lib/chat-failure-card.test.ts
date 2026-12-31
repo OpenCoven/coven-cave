@@ -16,23 +16,24 @@ test("a code Cave has no words for reads as a failure, since no fix is known", (
   assert.equal(failureTone("brand_new_problem"), "failure");
 });
 
-test("the card says at most two sentences, and the rest waits in Details (#7205)", () => {
-  assert.deepEqual(failureDescription("Codex closed before it finished.", { retry: true }), {
-    text: "Codex closed before it finished. Your message is ready to send again.", more: null,
-  });
-  assert.deepEqual(failureDescription("Codex closed before it finished.", { retry: false }), { text: "Codex closed before it finished.", more: null });
+test("Cave adds a sentence only when the message has room for one (#7205)", () => {
+  assert.equal(failureDescription("Codex closed before it finished.", { ready: true }), "Codex closed before it finished. Your message is ready to send again.");
+  assert.equal(failureDescription("Codex closed before it finished.", { ready: false }), "Codex closed before it finished.");
   // Two sentences already say what stopped and what to do.
-  assert.deepEqual(failureDescription("Codex CLI failed to start. Check its installation and try again.", { retry: true }), {
-    text: "Codex CLI failed to start. Check its installation and try again.", more: null,
-  });
-  assert.deepEqual(failureDescription("Coven isn’t here. Install it. Restart Cave (~/.coven stays). Then retry.", { retry: true }), {
-    text: "Coven isn’t here. Install it.", more: "Restart Cave (~/.coven stays). Then retry.",
-  });
+  const start = "Codex CLI failed to start. Check its installation and try again.";
+  assert.equal(failureDescription(start, { ready: true }), start);
 });
 
-test("version numbers, paths and commands don't end a sentence", () => {
-  const outdated = "Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports. Update it the way it was installed (for Homebrew: `brew upgrade --cask antigravity-cli`), then retry.";
-  assert.deepEqual(failureDescription(outdated, { retry: true }), { text: outdated, more: null });
+test("a longer message is never cut, since its last sentence can be the way on", () => {
+  const overlap = "Nova can write to Coven home (~/.coven) through Coders. That folder contains Cave’s private state. In Projects, change every listed grant to Read, then retry.";
+  assert.equal(failureDescription(overlap, { ready: true }), overlap);
+});
+
+test("version numbers, paths and commands don't count as sentences", () => {
+  assert.equal(
+    failureDescription("Antigravity CLI 1.5.2 is older than 1.5.22 (see ~/.agy/settings.json)", { ready: true }),
+    "Antigravity CLI 1.5.2 is older than 1.5.22 (see ~/.agy/settings.json) Your message is ready to send again.",
+  );
 });
 
 test("Retry's note appears only when it will do something you might not expect", () => {
@@ -45,12 +46,11 @@ test("Retry's note appears only when it will do something you might not expect",
   );
 });
 
-const nothing = { reasons: [], more: null, nothingRan: false, process: [], hiddenSteps: 0, tips: [], code: null };
+const nothing = { reasons: [], nothingRan: false, process: [], hiddenSteps: 0, tips: [], code: null };
 
 test("Details is a list of labelled facts, reason first and code last", () => {
   assert.deepEqual(failureFacts({
     reasons: [{ label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" }],
-    more: "Restart Cave.",
     nothingRan: false,
     process: ["It closed with exit code 1 and gave no reason."],
     hiddenSteps: 2,
@@ -58,7 +58,6 @@ test("Details is a list of labelled facts, reason first and code last", () => {
     code: "runtime_process_failed",
   }), [
     { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
-    { label: "More", text: "Restart Cave." },
     { label: "Runtime", text: "It closed with exit code 1 and gave no reason." },
     { label: "Steps", text: "2 steps failed. Cave hides what failed steps read and wrote because it can contain project files or keys." },
     { label: "Try", text: "Retry. Pick another runtime below the message box." },
