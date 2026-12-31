@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The send route authorizes the project, then reads the familiar's grants
 // again for the turn's scope (#6445). Projects can revoke the grant between
 // those two reads. The turn must then be refused the way a revoked project
@@ -59,7 +58,7 @@ await saveConfig({ familiars: { sage: { harness: "codex" } } });
 const project = await createProject({ name: "Revoked mid-send", root: projectRoot });
 await grantProjectToFamiliar({ familiarId: "sage", projectId: project.id, source: "human", access: "write" });
 
-const send = async (body) => {
+const send = async (body: { permissionMode: string }) => {
   const response = await POST(new Request("http://localhost/api/chat/send", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ familiarId: "sage", prompt: "Synthetic admission fixture", projectRoot, ...body }),
