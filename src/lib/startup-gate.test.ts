@@ -1,10 +1,9 @@
-// @ts-nocheck
 // #5649: non-urgent loaders wait out app load; the gate opens shortly after the
 // first transcript paints, or after a ceiling, and then stays open.
 import assert from "node:assert/strict";
 import test from "node:test";
 
-globalThis.window = globalThis;
+Object.assign(globalThis, { window: globalThis });
 const gate = await import("./startup-gate.ts");
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
