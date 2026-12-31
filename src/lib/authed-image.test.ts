@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { needsAuthedImageFetch } from "./authed-image.ts";
@@ -48,7 +48,7 @@ import { needsAuthedImageFetch } from "./authed-image.ts";
   const had = "window" in globalThis;
   const prev = globalThis.window;
   try {
-    globalThis.window = { location: { href: "https://app.local/home", origin: "https://app.local" } };
+    globalThis.window = testWindow({ location: { href: "https://app.local/home", origin: "https://app.local" } });
 
     assert.equal(
       needsAuthedImageFetch("/api/familiars/cody/avatar?v=1&format=png"),
@@ -72,7 +72,7 @@ import { needsAuthedImageFetch } from "./authed-image.ts";
     );
   } finally {
     if (had) globalThis.window = prev;
-    else delete globalThis.window;
+    else Reflect.deleteProperty(globalThis, "window");
   }
 }
 
@@ -144,7 +144,7 @@ assert.doesNotMatch(
 // --- call-site wiring -------------------------------------------------------
 // The central familiar avatar and every direct render site must route their
 // /api-backed source through the primitive, not a raw <img src="/api/...">.
-function read(rel) {
+function read(rel: string) {
   return readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 }
 
