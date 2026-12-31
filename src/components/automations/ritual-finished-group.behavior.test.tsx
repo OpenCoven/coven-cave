@@ -1,4 +1,3 @@
-// @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { InboxItem } from "@/lib/cave-inbox";
@@ -57,15 +56,15 @@ test("opening lists a page at a time, each with Open and Dismiss", () => {
   expect(toggle().props["aria-expanded"]).toBe(true);
   const rows = () => renderer.root.findAll((node: { props: { className?: string }; type: unknown }) => node.type === "li" && node.props.className === "rituals-overview__need-row");
   expect(rows()).toHaveLength(RITUAL_FINISHED_PAGE);
-  const more = buttons().find((button: never) => text(button).startsWith("Show "));
+  const more = buttons().find((button) => text(button).startsWith("Show "))!;
   expect(text(more)).toBe("Show 5 more of 5");
   act(() => more.props.onClick());
   expect(rows()).toHaveLength(RITUAL_FINISHED_PAGE + 5);
-  expect(buttons().some((button: never) => text(button).startsWith("Show "))).toBe(false);
+  expect(buttons().some((button) => text(button).startsWith("Show "))).toBe(false);
 
   act(() => byLabel("Dismiss Nova finished: chat 2").props.onClick());
   expect(handlers.onDismiss).toHaveBeenCalledWith(items[2]);
-  const open = buttons().find((button: never) => text(button).includes("Nova finished: chat 4") && !text(button).startsWith("Finished"));
+  const open = buttons().find((button) => text(button).includes("Nova finished: chat 4") && !text(button).startsWith("Finished"))!;
   act(() => open.props.onClick());
   expect(handlers.onSelect).toHaveBeenCalledWith(items[4]);
 });

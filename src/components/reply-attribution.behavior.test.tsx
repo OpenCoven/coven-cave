@@ -1,6 +1,5 @@
 import { LiveRegionProvider } from "./ui/live-region";
 import { createHash } from "node:crypto";
-// @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, it, vi } from "vitest";
 import { AUTHOR_CHECK_FAILED, AUTHOR_OLDER_THAN_RECORDS, AUTHOR_TEXT_DIFFERS, AUTHOR_UNCONFIRMED } from "@/lib/reply-authorship";

@@ -1,5 +1,4 @@
 import { createElement } from "react";
-// @ts-expect-error -- This repository uses react-test-renderer without its declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { SETUP_BACKGROUNDED_EVENT } from "@/lib/setup-events";
@@ -100,7 +99,7 @@ test("suppressing setup persists across visits and leaves execution gated", asyn
   expect(context.open).toBe(true);
   await act(async () => context.suppressGuide());
   expect(context.open).toBe(false);
-  await act(async () => renderer.unmount());
+  await act(async () => renderer!.unmount());
   await mount();
   expect(context.open).toBe(false);
   expect(context.suppressed).toBe(true);

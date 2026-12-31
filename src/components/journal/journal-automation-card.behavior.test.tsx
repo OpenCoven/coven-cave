@@ -1,4 +1,3 @@
-// @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Switch } from "@opencoven/ui/components/ui/switch";
