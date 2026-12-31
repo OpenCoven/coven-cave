@@ -8,7 +8,7 @@ vi.mock("@/styles/chat-error-card.css", () => ({}));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce() {} }) }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
-type Node = { type: unknown; props: Record<string, unknown> & { onClick(): void }; children: Array<Node | string> };
+type Node = { type: unknown; props: Record<string, unknown> & { onClick(): void }; children: Array<Node | string>; findAll(match: (node: Node) => boolean): Node[] };
 type CardProps = ComponentProps<typeof ChatErrorStrip>;
 
 let renderer: ReactTestRenderer | undefined;
@@ -90,7 +90,7 @@ test("a long server message keeps its first two sentences, and Details has the r
 });
 
 const row = () => all((node) => node.props.className === "cave-chat-error-card__actions");
-const buttons = () => row().map((group) => (group.children.filter((child) => typeof child !== "string") as Node[]).map(label));
+const buttons = () => row().map((group) => group.findAll((node) => node.type === "button").map(label));
 
 test("a signed-out runtime says so once, with every way on in one row (#7205)", async () => {
   await show({ code: "runtime_signed_out", message: "Codex CLI is signed out. Run `codex login` in a terminal to sign in, then retry.", harnessId: "codex" });

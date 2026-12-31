@@ -45,7 +45,7 @@ assert.match(
   "only a validated launch record is shown; every unrecognized step detail is counted, not rendered",
 );
 
-const errorStrip = source.slice(source.indexOf("function ChatErrorStrip"), source.indexOf("function AuthFixRow"));
+const errorStrip = source.slice(source.indexOf("function ChatErrorStrip"), source.indexOf("function SignInButtons"));
 assert.doesNotMatch(errorStrip, /<pre className=\{pre\}>\{t\.(?:input|output)\}<\/pre>/, "raw tool I/O is not rendered");
 assert.doesNotMatch(errorStrip, /<pre className=\{pre\}>\{p\.(?:detail|label)\}<\/pre>/, "raw progress detail is not rendered");
 
@@ -84,7 +84,7 @@ assert.match(
 );
 // Details render only the facts, and the facts get counts, validated lines, the
 // code and fixed copy: nothing from the failed turn itself (#7205).
-const given = errorStrip.slice(errorStrip.indexOf("const facts = failureFacts({"), errorStrip.indexOf("const note = modelFix"));
+const given = /const facts = failureFacts\(\{[\s\S]*?\n  \}\);/.exec(errorStrip)?.[0] ?? "";
 assert.ok(given.length > 150, "the facts are found");
 const details = errorStrip.slice(errorStrip.indexOf("<div id={detailsId}"), errorStrip.indexOf(">View activity<"));
 assert.ok(details.length > 200, "the details block is found");

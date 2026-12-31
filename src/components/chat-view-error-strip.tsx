@@ -7,7 +7,7 @@ import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { AccessFixButtons, AccessFixQuestion, useAccessFixQuestion, type AccessFixProps } from "@/components/chat-access-bar";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
-import { HarnessFixActions } from "@/components/harness-fix-actions";
+import { HarnessFixButtons } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
@@ -15,7 +15,7 @@ import { cn } from "@opencoven/ui";
 import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
-import { failureDescription, failureFacts, retryNote } from "@/lib/chat-failure-card";
+import { failureDescription, failureFacts, retryNote, signInWords, usageLimitWords } from "@/lib/chat-failure-card";
 import type { RecoveryFact } from "@/lib/chat-refusal";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
@@ -79,6 +79,11 @@ export function safeRuntimeProcessDetail(step: ErrorStripStep): string | null {
   } catch {
     return null;
   }
+}
+
+/** `command` in fixed copy, set as code. */
+function withCode(text: string) {
+  return text.split("`").map((part, index) => (index % 2 ? <code key={index}>{part}</code> : part));
 }
 
 /** The failure card between the transcript and the composer (#7062): what went
@@ -299,7 +304,7 @@ export function ChatErrorStrip({
     [message, code],
   );
 
-  // Shared fix rows take button classes, so they match the card's own buttons.
+  // Some fixes are bare buttons that take classes, so they match the card's own buttons.
   // The shared Button owns the look (#6618); its class names alone are only
   // markers, so build the same classes it renders: small is its compact
   // density, merged as it merges them, so its outline replaces the base's
@@ -318,7 +323,15 @@ export function ChatErrorStrip({
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
     ...(modelFix.stay ? [`Stay on ${stayLabel} keeps this chat where it is and uses ${modelFix.stay.model || `${stayLabel}’s default model`}.`] : []),
   ] : shown.tips;
-  const description = failureDescription(shown.body, { retry: showRetry });
+  const signIn = harnessFailure ? null : authFailure;
+  const signInHere = code === "harness_auth_required" || code === "runtime_signed_out";
+  const description = failureDescription(
+    refusalWords ? shown.body
+      : signIn ? signInWords(signIn, { window: signInHere && opensSignInWindow(signIn), remote: code === "harness_auth_remote_required" })
+        : usageLimit && onRetryWithModel ? usageLimitWords(usageLimitModel ? runtimeModelLabel(usageLimitModel, modelOptions ?? []) ?? usageLimitModel : "the Harness default model")
+          : shown.body,
+    { retry: showRetry },
+  );
   // Only counts, fixed copy and validated lines go in: nothing from the turn.
   const facts = failureFacts({
     reasons: refusalWords ? refusalWords.facts : shown.facts,
@@ -329,7 +342,11 @@ export function ChatErrorStrip({
     tips,
     code: shown.code,
   });
-  const note = modelFix
+  const pickProject = !harnessFailure && !authFailure && !runtimeMissing && pickProjectOptions ? onPickProject : undefined;
+  const noProjects = Boolean(pickProject && !pickProjectOptions?.length);
+  const note = noProjects
+    ? pickProjectEmptyLabel ?? "This familiar has no projects yet. Add a folder to give it one."
+    : modelFix
     ? modelFix.state === "failed"
       ? `The switch to ${moveLabel} wasn’t saved, so nothing was sent. Try again.`
       : [
@@ -356,95 +373,61 @@ export function ChatErrorStrip({
         {/* Only the words are live: buttons that change state stay quiet. */}
         <div role="alert">
           <p id={titleId} className="cave-chat-error-card__title">{shown.title}</p>
-          <p>{description.text}</p>
+          <p>{withCode(description.text)}</p>
           {note ? <p className="cave-chat-error-card__note">{note}</p> : null}
         </div>
         <IconButton icon="ph:x-bold" size="sm" aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />
       </div>
-      <div className="cave-chat-error-card__fix" hidden={!(accessFix?.actions.length || usageLimit || harnessFailure || authFailure || runtimeMissing)}>
-      {accessFix?.actions.length ? (
-        <>
-          <div className="flex flex-wrap items-center gap-1.5">
-            <AccessFixButtons {...accessFix} question={question} />
-          </div>
-          <AccessFixQuestion {...accessFix} question={question} />
-        </>
-      ) : null}
-      {usageLimit && onRetryWithModel ? (
-        <UsageLimitFixRow
-          model={usageLimitModel ?? null}
-          harnessId={harnessId ?? null}
-          modelOptions={modelOptions ?? []}
-          modelInventory={modelInventory}
-          busy={busy}
-          onPickModel={onRetryWithModel}
-          onManageUsage={onManageUsage}
-          buttonClassName={btn}
-          primaryClassName={primaryBtn}
-        />
-      ) : null}
-      {harnessFailure ? (
-        <HarnessFixActions
-          failure={harnessFailure}
-          busy={busy}
-          onUseHarness={onUseHarness}
-          buttonClassName={btn}
-        />
-      ) : null}
-      {!harnessFailure && authFailure ? (
-        <AuthFixRow
-          failure={authFailure}
-          canConnect={code === "harness_auth_required" || code === "runtime_signed_out"}
-          onRemote={code === "harness_auth_remote_required"}
-          onChooseRuntime={onChooseRuntime}
-          authFamiliarId={authFamiliarId}
-          buttonClassName={btn}
-        />
-      ) : null}
-      {!harnessFailure && !authFailure && runtimeMissing ? (
-        <p>Open Setup to install or repair it, then retry.</p>
-      ) : null}
-      </div>
-      {!harnessFailure && !authFailure && !runtimeMissing && onPickProject && pickProjectOptions ? (
-        <div className="cave-chat-error-card__actions">
-          {pickProjectOptions.length ? (
-            <>
-              <span className="min-w-0">Run this chat in:</span>
-              <select
-                className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
-                defaultValue=""
-                disabled={busy}
-                aria-label="Pick a project to run this chat in"
-                onChange={(event) => {
-                  if (event.target.value) onPickProject(event.target.value);
-                }}
-              >
-                <option value="" disabled>
-                  Pick a project…
-                </option>
-                {pickProjectOptions.map((option) => (
-                  <option key={option.id} value={option.id}>
-                    {option.name}
-                  </option>
-                ))}
-              </select>
-            </>
-          ) : (
-            <>
-              <span className="min-w-0">
-                {pickProjectEmptyLabel ?? "This familiar has no projects yet. Add a folder to give it one."}
-              </span>
-              {onRegisterProject ? (
-                <button type="button" onClick={onRegisterProject} className={primaryBtn}>
-                  <Icon name="ph:folders-bold" width={11} aria-hidden />
-                  Add a folder…
-                </button>
-              ) : null}
-            </>
-          )}
-        </div>
-      ) : null}
       <div className="cave-chat-error-card__actions">
+        {accessFix ? <AccessFixButtons {...accessFix} question={question} /> : null}
+        {usageLimit && onRetryWithModel ? (
+          <UsageLimitButtons
+            model={usageLimitModel ?? null}
+            harnessId={harnessId ?? null}
+            modelOptions={modelOptions ?? []}
+            modelInventory={modelInventory}
+            busy={busy}
+            onPickModel={onRetryWithModel}
+            onManageUsage={onManageUsage}
+            buttonClassName={btn}
+            primaryClassName={primaryBtn}
+          />
+        ) : null}
+        {harnessFailure ? (
+          <HarnessFixButtons failure={harnessFailure} busy={busy} onUseHarness={onUseHarness} buttonClassName={btn} />
+        ) : null}
+        {signIn ? (
+          <SignInButtons
+            failure={signIn}
+            canConnect={signInHere}
+            onChooseRuntime={onChooseRuntime}
+            authFamiliarId={authFamiliarId}
+            buttonClassName={btn}
+          />
+        ) : null}
+        {pickProject && pickProjectOptions?.length ? (
+          <select
+            className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
+            defaultValue=""
+            disabled={busy}
+            aria-label="Pick a project to run this chat in"
+            onChange={(event) => {
+              if (event.target.value) pickProject(event.target.value);
+            }}
+          >
+            <option value="" disabled>
+              Pick a project…
+            </option>
+            {pickProjectOptions.map((option) => (
+              <option key={option.id} value={option.id}>
+                {option.name}
+              </option>
+            ))}
+          </select>
+        ) : null}
+        {noProjects && onRegisterProject ? (
+          <Button size="sm" variant="primary" leadingIcon="ph:folders-bold" onClick={onRegisterProject}>Add a folder…</Button>
+        ) : null}
         {onAddProject ? (
           <Button size="sm" variant="primary" leadingIcon="ph:folders-bold" loading={addingProject} onClick={onAddProject}>
             {addingProject ? "Adding…" : (addProjectLabel ?? "Add project")}
@@ -501,6 +484,7 @@ export function ChatErrorStrip({
           Details
         </Button>
       </div>
+      {accessFix ? <AccessFixQuestion {...accessFix} question={question} /> : null}
       {open ? (
         <div id={detailsId} className="cave-chat-error-card__details">
           {facts.length ? (
@@ -530,12 +514,12 @@ export function ChatErrorStrip({
  *  the runtime's own notice can carry a tracking URL (#5938). */
 export const CLAUDE_USAGE_SETTINGS_URL = "https://claude.ai/settings/usage";
 
-/** Usage-limit fix row (#5938): the plan allowance for the selected model is
+/** Usage-limit fixes (#5938): the plan allowance for the selected model is
  *  spent, so a plain Retry would re-send the exhausted model. Offer a one-turn
  *  switch to another model from the runtime's inventory (the exhausted id is
  *  left out) or to the runtime default. Renders only Cave's own copy and
  *  model ids; the provider's notice never reaches this row. */
-export function UsageLimitFixRow({
+export function UsageLimitButtons({
   model,
   harnessId,
   modelOptions,
@@ -561,7 +545,6 @@ export function UsageLimitFixRow({
   const { announce } = useAnnouncer();
   const [open, setOpen] = useState(false);
   const anchorRef = useRef<HTMLButtonElement | null>(null);
-  const exhaustedModel = model ? runtimeModelLabel(model, modelOptions) ?? model : "the Harness default model";
   const otherModels = useMemo(
     () => modelOptions.filter((option) => option.id !== model),
     [modelOptions, model],
@@ -573,11 +556,7 @@ export function UsageLimitFixRow({
     onPickModel(id);
   };
   return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        You&apos;ve used up the quota for {exhaustedModel}. Pick another model for this message, or try
-        again after the limit resets.
-      </span>
+    <>
       <button
         ref={anchorRef}
         type="button"
@@ -611,24 +590,21 @@ export function UsageLimitFixRow({
           Manage usage
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
 
-/** Runtime sign-in fix row: start the CLI's interactive login in a dedicated
+/** Runtime sign-in fixes: start the CLI's interactive login in a dedicated
  *  terminal, then let the user retry the unchanged message. */
-export function AuthFixRow({
+export function SignInButtons({
   failure,
   canConnect,
-  onRemote = false,
   onChooseRuntime,
   authFamiliarId,
   buttonClassName,
 }: {
   failure: HarnessAuthFailure;
   canConnect: boolean;
-  /** The runtime runs on another computer, so signing in here can't help. */
-  onRemote?: boolean;
   /** The way on when Cave knows no sign-in command for the runtime (#7104). */
   onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
@@ -639,23 +615,7 @@ export function AuthFixRow({
   const [connecting, setConnecting] = useState(false);
   const runtime = failure.harnessLabel ?? "The runtime";
   return (
-    <div className="flex flex-wrap items-center gap-2 px-5 pb-2 text-[length:var(--text-xs)]">
-      <span className="min-w-0">
-        {failure.kind === "configuration" ? (
-          <>{runtime} needs its API key or credentials repaired in this familiar&apos;s Vault. Retry after saving.</>
-        ) : <>{runtime} isn&apos;t signed in{onRemote ? " on this chat’s remote computer" : ""}.</>}
-        {failure.kind === "login" && failure.loginCommand ? (
-          <>
-            {" "}Run{" "}
-            <code className="rounded bg-[var(--bg-base)]/40 px-1 py-0.5 font-mono text-[length:var(--text-2xs)]">
-              {failure.loginCommand}
-            </code>{" "}
-            {onRemote ? "there" : "to sign in"}, then retry.
-          </>
-        ) : failure.kind === "login" ? (
-          " Sign in from a terminal, then retry."
-        ) : null}
-      </span>
+    <>
       {failure.kind === "configuration" && authFamiliarId ? (
         <HarnessAuthVaultButton familiarId={authFamiliarId} className={buttonClassName} />
       ) : null}
@@ -684,6 +644,6 @@ export function AuthFixRow({
           Choose another runtime
         </button>
       ) : null}
-    </div>
+    </>
   );
 }
