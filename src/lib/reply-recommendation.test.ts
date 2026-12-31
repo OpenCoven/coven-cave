@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildRecommendationInstruction,
@@ -51,7 +50,7 @@ assert.match(instruction, /Sage: Deployed to staging\./, "transcript labels the 
 
 // Only the last few turns are included, and each is clipped.
 const many = Array.from({ length: 12 }, (_, i) => ({
-  role: i % 2 === 0 ? "user" : "assistant",
+  role: i % 2 === 0 ? "user" as const : "assistant" as const,
   text: `turn number ${i}`,
 }));
 const trimmed = buildRecommendationInstruction({ messages: many, familiarName: null });
