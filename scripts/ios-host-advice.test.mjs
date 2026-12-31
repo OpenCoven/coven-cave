@@ -25,12 +25,12 @@ assert.match(
 // --- Loopback: this phone, not the desktop -------------------------------------
 assert.match(
   advice,
-  /case \.loopback:[\s\S]*?this phone, not your desktop/,
+  /case \.loopback:[\s\S]*?this device, not your computer/,
   "loopback advice explains the address points at the phone itself",
 );
 assert.match(
   advice,
-  /100\.x or \*\.ts\.net/,
+  /starts with 100\. or ends in \.ts\.net/,
   "loopback advice points at the Tailscale address as the fix",
 );
 

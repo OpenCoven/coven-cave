@@ -5,11 +5,11 @@ enum DeviceAccessStatus: String, Codable, Sendable {
 
     var message: String {
         switch self {
-        case .pending: return "Awaiting desktop approval. Open Settings → Phone on your desktop and allow this request."
-        case .allowed: return "Desktop access allowed."
-        case .denied: return "The desktop denied this request. Request access again to ask for approval."
-        case .revoked: return "Desktop access was revoked or is no longer allowed. Request access again on your Tailscale network."
-        case .expired: return "This request expired. Request access again and approve it on the desktop within five minutes."
+        case .pending: return "On your computer, open Cave’s Settings → Phone and allow this device."
+        case .allowed: return "Your computer allowed this device."
+        case .denied: return "Your computer said no to this request. You can ask again."
+        case .revoked: return "Your computer no longer allows this device. Request access again with Tailscale on."
+        case .expired: return "This request ran out. Ask again and allow it on your computer within five minutes."
         }
     }
 }
@@ -75,17 +75,17 @@ enum DeviceAccessError: LocalizedError, Equatable {
     var errorDescription: String? {
         switch self {
         case .secureTailnetRequired:
-            return "Request access requires the desktop's HTTPS Tailscale Serve address."
+            return "To request access, use the secure address from “Open on phone”. It starts with https."
         case .legacyDesktop:
-            return "This desktop does not support access requests. Scan its QR code or paste its invite link instead."
+            return "This computer’s Cave can’t take access requests. Scan its code or paste its link instead."
         case .disabled:
-            return "Desktop approval isn't enabled. Scan the desktop's legacy QR code or paste its invite link instead."
+            return "Access requests are off on your computer. Scan its code or paste its link instead."
         case .invalidResponse:
-            return "The desktop returned an invalid access response. Retry or update the desktop."
+            return "Your computer sent an answer Cave couldn’t read. Try again, or update Cave there."
         case .refused(let status):
-            return "The desktop refused the access request (HTTP \(status)). Check its Tailscale access settings."
+            return "Your computer refused the request (error \(status)). Check its Tailscale access settings."
         case .storage:
-            return "Couldn't save device access securely. Unlock this iPhone and retry."
+            return "Couldn’t save access securely. Unlock this device and try again."
         }
     }
 }
