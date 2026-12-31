@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -66,9 +65,11 @@ try {
   // Unknown pin kinds are dropped on read (forward-compat).
   await writeStitchThread({
     ...thread,
+    // @ts-expect-error a newer Cave may have saved a kind this one doesn't know
     pins: [pin, { ...pin, id: "p-bad", kind: "rss" }],
   });
   const reread = await readStitchThread(thread.id);
+  assert.ok(reread);
   assert.equal(reread.pins.length, 1);
 
   // Delete.
