@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   FONT_OPTIONS,
@@ -92,15 +91,15 @@ assert.equal(
 
 // Stacks chain the font var onto the slot fallback.
 assert.equal(
-  fontStack(fontOptionById("eb-garamond")),
+  fontStack(fontOptionById("eb-garamond")!),
   `var(--font-eb-garamond), ${SERIF_FALLBACK}`,
 );
 assert.equal(
-  fontStack(fontOptionById("inter")),
+  fontStack(fontOptionById("inter")!),
   `var(--font-inter), ${SANS_FALLBACK}`,
 );
 assert.equal(
-  fontStack(fontOptionById("jetbrains-mono")),
+  fontStack(fontOptionById("jetbrains-mono")!),
   `var(--font-jetbrains-mono), ${MONO_FALLBACK}`,
 );
 
