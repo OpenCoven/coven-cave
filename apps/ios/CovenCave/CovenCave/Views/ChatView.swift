@@ -25,6 +25,7 @@ private struct EmptyChatSuggestion: Identifiable {
 }
 
 struct ChatView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -213,10 +214,18 @@ struct ChatView: View {
     /// The composer placeholder says how to reach the menus, and mentions
     /// `@` only where it opens one.
     private var composerPlaceholder: String {
-        if thread.isGroup { return "Write a message… / for commands, @ to mention" }
-        return fileMentionRoot == nil
-            ? "Write a message… / for commands"
-            : "Write a message… / for commands, @ for files"
+        // Large text leaves room for one word before the hint is cut (#7362).
+        if dynamicTypeSize.isAccessibilitySize { return "Message…" }
+        if thread.isGroup { return "Message the group…" }
+        // A long name would be cut, and the header already shows it in full.
+        return headerIdentity.count > 20 ? "Message…" : "Message \(headerIdentity)…"
+    }
+
+    /// What `/` and `@` open, kept out of the placeholder so it never has to be
+    /// cut. The Commands row in the attach menu is the same choice by touch.
+    private var composerHint: String {
+        if thread.isGroup { return "Type / for commands or @ to mention someone" }
+        return fileMentionRoot == nil ? "Type / for commands" : "Type / for commands or @ for files"
     }
 
     // A voice call targets a single familiar, so the call button only appears
@@ -880,10 +889,20 @@ struct ChatView: View {
             return pendingModelOverride
         }
         guard let state = presentedSessionModelState else {
-            return thread.isGroup ? "Per familiar" : "Loading…"
+            if thread.isGroup { return "Per familiar" }
+            // A read that failed says so instead of loading for ever (#7362).
+            return presentedModelPickerProvenance == "unavailable" ? "Model not loaded" : "Loading…"
         }
         if state.effectiveModel.isEmpty { return "Runtime default (not reported yet)" }
         return state.effectiveModel
+    }
+
+    /// The message box names the model alone; the provider in front of it is in
+    /// the details card and in what VoiceOver reads.
+    private var composerModelLabel: String {
+        let label = sessionModelLabel
+        if label.hasPrefix("Runtime default") { return "Default model" }
+        return label.split(separator: "/").last.map(String.init) ?? label
     }
 
     private var chatPresence: (color: Color, label: String) {
@@ -1609,9 +1628,21 @@ struct ChatView: View {
             FloatingAction(id: "files", systemImage: "folder", label: "Files") { showFileImporter = true },
             FloatingAction(id: "dictation", systemImage: "mic.fill", label: "Dictate") { startDictation() },
             FloatingAction(id: "commands", systemImage: "command", label: "Commands") { showCommands = true },
+        ] + mentionAction + [
             FloatingAction(id: "connectors", systemImage: "link", label: "Connectors") { showConnectors = true },
             FloatingAction(id: "send-later", systemImage: "clock", label: "Send later") { openSendLater() },
         ]
+    }
+
+    /// `@` by touch, where it opens something: it types the mark, which opens
+    /// the same menu a keyboard would.
+    private var mentionAction: [FloatingAction] {
+        guard thread.isGroup || fileMentionRoot != nil else { return [] }
+        return [FloatingAction(id: "mention", systemImage: "at",
+                               label: thread.isGroup ? "Mention someone" : "Project file") {
+            draft += draft.isEmpty || draft.last?.isWhitespace == true ? "@" : " @"
+            composerFocused = true
+        }]
     }
 
     /// The connectors on for this chat (#5845), as chips above the composer.
@@ -1751,6 +1782,30 @@ struct ChatView: View {
         Haptics.tap()
     }
 
+    private var composerModelButton: some View {
+        Button(action: toggleSessionDetails) {
+            HStack(spacing: 5) {
+                Image(systemName: "slider.horizontal.3")
+                Text(composerModelLabel)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+            }
+            .font(.caption.weight(.medium))
+            // A secondary line: it grows, but leaves the message the most room.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .foregroundStyle(chrome.textSecondary)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 44)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.glassPress)
+        .accessibilityIdentifier("Composer session controls")
+        .accessibilityLabel("Model and session controls")
+        .accessibilityValue(sessionModelLabel)
+    }
+
     private var composerBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !pendingImages.isEmpty {
@@ -1764,6 +1819,7 @@ struct ChatView: View {
             }
             TextField(composerPlaceholder, text: $draft, axis: .vertical)
                 .accessibilityLabel("Message")
+                .accessibilityHint(composerHint)
                 .font(.body)
                 .lineLimit(1...6)
                 .padding(.vertical, 8)
@@ -1806,6 +1862,11 @@ struct ChatView: View {
                     return .handled
                 }
 
+            // One row while the words fit. At accessibility sizes the model gets
+            // its own line, so its name is read instead of squeezed out.
+            if dynamicTypeSize.isAccessibilitySize {
+                composerModelButton
+            }
             HStack(spacing: 8) {
                 CircularIconButton(systemImage: showActionMenu ? "xmark" : "plus",
                                    active: showActionMenu,
@@ -1814,33 +1875,16 @@ struct ChatView: View {
                     showActionMenu.toggle()
                 }
 
-                Button(action: toggleSessionDetails) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "slider.horizontal.3")
-                        Text(sessionModelLabel)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                    }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(chrome.textPrimary)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
+                if !dynamicTypeSize.isAccessibilitySize {
+                    composerModelButton
                 }
-                .buttonStyle(.glassPress)
-                .accessibilityIdentifier("Composer session controls")
-                .accessibilityLabel("Model and session controls")
-                .accessibilityValue(sessionModelLabel)
 
                 Spacer(minLength: 0)
 
                 if dictation.isRecording {
                     Button { dictation.stop() } label: {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 14, weight: .bold))
+                        CircularIcon(systemImage: "stop.fill", weight: .bold)
                             .foregroundStyle(chrome.textPrimary)
-                            .frame(width: ChatChrome.control, height: ChatChrome.control)
                             .background(chrome.dangerSoft, in: Circle())
                             .symbolEffect(.pulse, isActive: !reduceMotion)
                             .frame(minWidth: 44, minHeight: 44)
@@ -1854,10 +1898,8 @@ struct ChatView: View {
                         startDictation()
                     }
                     Button(action: send) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted)
-                            .frame(width: ChatChrome.control, height: ChatChrome.control)
+                        CircularIcon(systemImage: "arrow.up", weight: .bold)
+                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted.opacity(0.5))
                             .background(canSend ? chrome.accent : chrome.bgRaised, in: Circle())
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
@@ -2560,6 +2602,8 @@ struct ChatView: View {
             return (.failed, nil)
         }
         guard let request = modelRequests.beginLoad(for: target) else { return (.superseded, nil) }
+        // Trying again: the last failure no longer describes what is happening.
+        if sessionModelState == nil { modelPickerProvenance = nil }
         do {
             let response = try await fetchModelState(
                 client: client,
