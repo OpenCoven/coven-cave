@@ -1,4 +1,5 @@
 use super::*;
+use tauri::webview::{PermissionKind, PermissionResponse};
 
 #[derive(Debug, Serialize, Clone)]
 pub(super) struct BrowserTitleEvent {
@@ -86,6 +87,7 @@ fn ensure_browser(
         // Let an actual click inside the visible child focus it instead.
         .focused(false)
         .background_color(tauri::webview::Color(12, 12, 14, 255)) // dark bg — no white flash
+        .on_permission_request(|_, kind| page_permission(kind))
         .on_page_load(
         move |webview, payload| {
             let sequence = tracker_for_load
@@ -829,4 +831,32 @@ pub(super) fn schedule_scope_reconcile(
         schedule_browser_reconcile(app.clone(), state.clone(), label);
     }
     Ok(())
+}
+
+/// A web page never gets the camera or the microphone. Without an answer,
+/// macOS hands both to any page once Cave itself may use them.
+fn page_permission(kind: PermissionKind) -> PermissionResponse {
+    match kind {
+        PermissionKind::Camera | PermissionKind::Microphone => PermissionResponse::Deny,
+        _ => PermissionResponse::Default,
+    }
+}
+
+#[cfg(test)]
+mod permission_tests {
+    use super::*;
+
+    #[test]
+    fn a_page_never_gets_the_camera_or_microphone() {
+        for kind in [PermissionKind::Camera, PermissionKind::Microphone] {
+            assert_eq!(page_permission(kind), PermissionResponse::Deny, "{kind:?}");
+        }
+    }
+
+    #[test]
+    fn other_requests_keep_the_answer_the_system_gives() {
+        for kind in [PermissionKind::Geolocation, PermissionKind::Notifications] {
+            assert_eq!(page_permission(kind), PermissionResponse::Default, "{kind:?}");
+        }
+    }
 }
