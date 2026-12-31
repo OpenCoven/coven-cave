@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile } from "node:fs/promises";
 import { realpathSync } from "node:fs";
@@ -437,12 +436,12 @@ assert.equal(
   await mkdir(folded);
   const typedFolded = path.join(realParent, "folded");
   const nativeBefore = realpathSync.native;
-  const fold = (value) => {
+  const fold = (value: unknown) => {
     const text = String(value);
     return text === typedFolded || text.startsWith(typedFolded + path.sep) ? folded + text.slice(typedFolded.length) : text;
   };
   const { mock } = await import("node:test");
-  mock.method(realpathSync, "native", (value, ...rest) => nativeBefore(fold(value), ...rest));
+  mock.method(realpathSync, "native", (value: string) => nativeBefore(fold(value)));
   try {
     assert.deepEqual(
       runtimeGrantDirs({ spawnRoot: folded, grantedProjectRoots: [typedFolded, extra] }),
@@ -463,7 +462,7 @@ assert.equal(
   for (const scope of [
     { kind: "local", root: repo, permissionMode: "full", runtimeLimits: [limit] },
     { kind: "local", root: repo, permissionMode: "full", allowedProjectRoots: [docs], runtimeLimits: [limit] },
-  ]) {
+  ] as Parameters<typeof buildRuntimeScopePreamble>[0][]) {
     const preamble = buildRuntimeScopePreamble(scope);
     assert.ok(preamble.split("\n").includes(`- ${limit}`), preamble);
   }
