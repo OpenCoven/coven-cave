@@ -1,19 +1,18 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("@/components/ui/popover", () => ({
-  Popover: ({ children }: { children: unknown }) => <>{children}</>,
-  PopoverBody: ({ children }: { children: unknown }) => <>{children}</>,
-  PopoverItem: ({ children, onSelect }: { children: unknown; onSelect: () => void }) => (
+  Popover: ({ children }: { children: ReactNode }) => <>{children}</>,
+  PopoverBody: ({ children }: { children: ReactNode }) => <>{children}</>,
+  PopoverItem: ({ children, onSelect }: { children: ReactNode; onSelect: () => void }) => (
     <button type="button" data-popover-item onClick={onSelect}>{children}</button>
   ),
-  PopoverLabel: ({ children }: { children: unknown }) => <span>{children}</span>,
+  PopoverLabel: ({ children }: { children: ReactNode }) => <span>{children}</span>,
   PopoverSeparator: () => <hr />,
 }));
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, ...props }: { children: unknown }) => createElement("button", props, children),
+  Button: ({ children, ...props }: { children: ReactNode }) => createElement("button", props, children),
 }));
 vi.mock("@/components/directory-picker-modal", () => ({ DirectoryPickerModal: () => null }));
 vi.mock("@/components/project-avatar", () => ({ ProjectAvatar: () => <span /> }));
@@ -50,6 +49,8 @@ describe("ProjectPickerPopover expansion focus", () => {
       id: `project-${index}`,
       name: `Project ${index}`,
       root: `/projects/${index}`,
+      createdAt: "2026-01-01T00:00:00.000Z",
+      updatedAt: "2026-01-01T00:00:00.000Z",
     }));
     let renderer!: ReactTestRenderer;
     await act(async () => {
