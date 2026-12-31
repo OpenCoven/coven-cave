@@ -41,13 +41,13 @@ const routeStatsFile = path.join(nextDir, "diagnostics", "route-bundle-stats.jso
 // chunks. After splitting non-conversation surfaces: 2,452,293 bytes across 20
 // chunks. 2,800 KiB preserves ~17% growth headroom without allowing the old
 // 4.57 MiB graph back in unnoticed.
-const MAX_HOME_BYTES = (Number(process.env.BUNDLE_MAX_HOME_KB) || 2800) * 1024;
-const MAX_SHELL_BYTES = (Number(process.env.BUNDLE_MAX_SHELL_KB) || 650) * 1024;
-// Lowered 2400→1200 KiB after migrating Shiki to shiki/core + JS regex engine
-// (40 explicit languages, stubbing unused bare `shiki`) and replacing
-// @uiw/codemirror-extensions-langs with lazy per-language CodeMirror loaders
-// (largest remaining chunk: 732 KiB).
-const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 1200) * 1024;
+// Wave 5 Stage 7 ratchet (2026-12-30, origin/main 6ccacb547): measured 1,687 KiB
+// home JS, 435 KiB shell JS, 741 KiB largest chunk across both macOS and Linux
+// CI. Tightened to 1,950 / 500 / 860 KiB (~13%–14% headroom) so Waves 1–5
+// code-splitting gains stay banked without tripping on ordinary feature work.
+const MAX_HOME_BYTES = (Number(process.env.BUNDLE_MAX_HOME_KB) || 1950) * 1024;
+const MAX_SHELL_BYTES = (Number(process.env.BUNDLE_MAX_SHELL_KB) || 500) * 1024;
+const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 860) * 1024;
 // CSS budgets (#3264). ROOT CSS is what EVERY route pays (measured via the
 // minimal _not-found route, which only loads the root layout's styles);
 // HOME CSS is the complete first-load stylesheet set for `/`. The Phase A
@@ -238,8 +238,12 @@ const MAX_CHUNK_BYTES = (Number(process.env.BUNDLE_MAX_CHUNK_KB) || 1200) * 1024
 // Measured on this branch: root 439 → 375 KiB (−64 KiB), home 487 → 423 KiB
 // (−64 KiB); 500 / 600 KiB preserves ~25%–30% growth headroom while locking in
 // the reduction.
-const MAX_ROOT_CSS_BYTES = (Number(process.env.BUNDLE_MAX_ROOT_CSS_KB) || 500) * 1024;
-const MAX_HOME_CSS_BYTES = (Number(process.env.BUNDLE_MAX_HOME_CSS_KB) || 600) * 1024;
+// LOWERED root 500→430 / home 600→490 (2026-12-30, Wave 5 Stage 7 ratchet):
+// measured 371 KiB root CSS and 421 KiB home CSS on origin/main 6ccacb547
+// across both macOS and Linux CI; 430 / 490 KiB preserves ~13.7% / ~14.1%
+// headroom while permanently banking the Waves 1–5 CSS gains.
+const MAX_ROOT_CSS_BYTES = (Number(process.env.BUNDLE_MAX_ROOT_CSS_KB) || 430) * 1024;
+const MAX_HOME_CSS_BYTES = (Number(process.env.BUNDLE_MAX_HOME_CSS_KB) || 490) * 1024;
 
 if (!existsSync(chunksDir)) {
   console.error(

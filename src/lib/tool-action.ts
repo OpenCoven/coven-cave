@@ -218,7 +218,7 @@ export function describeToolCall(name: string, input?: string | null, projectRoo
 
   if (kind === "mcp") {
     const mcp = mcpToolName(name);
-    const verb = `Use ${mcp?.server ?? "a connected tool"}`;
+    const verb = `Use ${mcp ? toolServerLabel(mcp.server) : "a connected tool"}`;
     const target = mcp?.tool ? words(mcp.tool) : "";
     return { kind, category, verb, plural: verb, label: verb, target, title: target ? `${verb}: ${target}` : verb, paths: [], unnamedFiles: 0 };
   }
@@ -241,6 +241,15 @@ export function describeToolCall(name: string, input?: string | null, projectRoo
   else target = files || (kind === "read" || kind === "list" ? clip(raw) : "");
   const { verb, one, many } = WORDS[kind];
   return { kind, category, verb: target ? verb : one, plural: many, label: one, target, title: target ? `${verb} ${target}` : one, paths, unnamedFiles };
+}
+
+/** Names whose capitals a plain first letter would get wrong. */
+const SERVER_NAMES: Record<string, string> = { github: "GitHub", gitlab: "GitLab", openai: "OpenAI", hubspot: "HubSpot", posthog: "PostHog", youtube: "YouTube" };
+
+/** A connected tool's server as a name: `cua_repl` reads "Cua repl" (#7260). */
+export function toolServerLabel(server: string): string {
+  const plain = words(server);
+  return SERVER_NAMES[plain] ?? (plain ? plain[0]!.toUpperCase() + plain.slice(1) : server);
 }
 
 function words(name: string): string {

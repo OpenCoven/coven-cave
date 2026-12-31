@@ -62,13 +62,13 @@ assert.match(
 );
 assert.match(
   source,
-  /const proposed = tool\.status !== "ok";[\s\S]*?\{proposed \? null : \(\s*<span className="cave-edit-card__stat">[\s\S]*?\{proposed \? "Proposed changes" : "Code changes"\}/,
+  /const proposed = tool\.status !== "ok";[\s\S]*?\{proposed \? null : \(\s*<span className="cave-edit-card__stat">[\s\S]*?title: proposed \? "Proposed changes" : "Code changes"/,
   "an edit that didn't succeed shows no line counts and calls its diff proposed (#7104)",
 );
 assert.match(styles, /\.cave-review-modal/, "review modal styling exists");
 assert.match(
   source,
-  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*\{action\.verb\} \{base\}[\s\S]*<ToolDurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*<\/DisclosurePanel>/,
+  /if \(isEditTool\) \{[\s\S]*<DisclosurePanel className="cave-tool-block cave-edit-card"[\s\S]*\{action\.verb\} \{base\}[\s\S]*<ToolDurationText durationMs=\{tool\.durationMs\} \/>[\s\S]*Code changes[\s\S]*text: inputDiff[\s\S]*<\/DisclosurePanel>/,
   "edit cards should use the same expandable tool details pattern and include the code diff in chat",
 );
 

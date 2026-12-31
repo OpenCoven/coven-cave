@@ -1,5 +1,6 @@
 import type { ModelApplicationState, ModelScope } from "./chat-model-state.ts";
 import type { ModelControlValues } from "./model-control-capabilities.ts";
+import type { ClaudeFastResult } from "./claude-fast-mode.ts";
 import type { ChatAttentionReason } from "./chat-attention-marker.ts";
 import { normalizeRuntimeIdentity, type ChatRuntimeIdentity } from "./chat-runtime-identity.ts";
 import type {
@@ -41,6 +42,9 @@ export type ChatResponseMetadata = {
   promptGuidanceControls?: ModelControlValues;
   /** Controls the provider/runtime accepted for this completed attempt. */
   appliedControls?: ModelControlValues;
+  /** How a Claude turn that asked for Fast really ran. Absent when Claude
+   * reported no speed. */
+  claudeFast?: ClaudeFastResult;
   /** Capability families rejected before a runtime launch. */
   rejectedControlFamilies?: string[];
   openclawAgentId?: string;

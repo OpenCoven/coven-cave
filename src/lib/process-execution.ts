@@ -1,12 +1,19 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { StringDecoder } from "node:string_decoder";
 import { stripAnsi } from "./ansi.ts";
-import { redactSecretText } from "./secret-redaction.ts";
+import {
+  dropSecretTextStart,
+  redactArrivedSecretTokens,
+  redactMidTokenText,
+  redactSecretText,
+} from "./secret-redaction.ts";
 
 const DEFAULT_TERMINATION_GRACE_MS = 1_000;
 const TRUNCATION_MARKER = "[earlier output truncated]\n";
 const TRUNCATION_MARKER_BYTES = Buffer.byteLength(TRUNCATION_MARKER);
 const REDACTION_CONTEXT_BYTES = 4 * 1024;
+// A colour or title control sequence whose end has not arrived.
+const PARTIAL_ANSI_RE = /\u001b(?:\[[0-?]*[ -/]*|\](?:(?!\u001b\\)[^\u0007])*)?$/;
 
 function utf8Tail(value: string, maxBytes: number): string {
   let start = value.length;
@@ -31,6 +38,7 @@ function utf8Tail(value: string, maxBytes: number): string {
 export class BoundedProcessOutput {
   private rawValue = "";
   private truncated = false;
+  private midToken = false;
   private readonly maxBytes: number;
   private readonly redact: boolean;
   private readonly decoder = new StringDecoder("utf8");
@@ -51,12 +59,34 @@ export class BoundedProcessOutput {
     );
     const nextValue = this.rawValue + decoded;
     const rawBudget = this.maxBytes + REDACTION_CONTEXT_BYTES;
-    if (Buffer.byteLength(nextValue) <= rawBudget) {
+    // Redacted output is trimmed in larger steps, because each trim rescans it.
+    if (Buffer.byteLength(nextValue) <= rawBudget * (this.redact ? 2 : 1)) {
       this.rawValue = nextValue;
       return;
     }
     this.truncated = true;
-    this.rawValue = utf8Tail(nextValue, rawBudget);
+    this.rawValue = this.redact
+      ? this.dropRedactedStart(nextValue, rawBudget)
+      : utf8Tail(nextValue, rawBudget);
+  }
+
+  /** Trim without separating the rest of a secret from what marks it as one. */
+  private dropRedactedStart(value: string, maxBytes: number): string {
+    // Leave a control sequence that is still arriving for the next trim.
+    const partial = PARTIAL_ANSI_RE.exec(value.slice(-REDACTION_CONTEXT_BYTES));
+    const settled = value.length - (partial?.[0].length ?? 0);
+    const text = redactArrivedSecretTokens(stripAnsi(value.slice(0, settled)))
+      + value.slice(settled);
+    const start = text.length - utf8Tail(text, maxBytes).length;
+    if (start === 0) return text;
+    const kept = dropSecretTextStart(text, start);
+    this.midToken = kept.midToken;
+    return kept.text;
+  }
+
+  private redactedText(): string {
+    const text = stripAnsi(this.rawValue);
+    return this.midToken ? redactMidTokenText(text) : redactSecretText(text);
   }
 
   text(): string {
@@ -65,7 +95,7 @@ export class BoundedProcessOutput {
       this.finished = true;
     }
     const sanitized = this.redact
-      ? redactSecretText(stripAnsi(this.rawValue))
+      ? this.redactedText()
       : stripAnsi(this.rawValue);
     if (!this.truncated && Buffer.byteLength(sanitized) <= this.maxBytes) {
       return sanitized;

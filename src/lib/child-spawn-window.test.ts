@@ -50,7 +50,7 @@ const CHILD_PROCESS_EXPORTS = new Set([
  */
 const FORWARDS_CALLER_OPTIONS = new Map([
   [
-    "lib/opencoven-tools-resolve.ts:30",
+    "lib/opencoven-tools-resolve.ts:31",
     "default NpmPrefixExecFile impl; the type requires windowsHide: true from callers",
   ],
 ]);

@@ -21,6 +21,7 @@ export type VisibleFamiliarRosterEntry = {
   memory_freshness?: string;
   emoji?: string;
   icon?: string;
+  order?: string;
 };
 
 export type VisibleFamiliarRosterResult =
@@ -67,7 +68,18 @@ export async function loadVisibleFamiliarRoster(): Promise<VisibleFamiliarRoster
     target.mode === "hub"
       ? (res.data ?? [])
       : filterInstallSeedFamiliars(res.data ?? [], explicitIds);
-  const visibleRoster = daemonRoster.filter((familiar) => !removedIds.has(familiar.id));
+  // Older daemons do not pass `order` through. familiars.toml is already read
+  // above, so fill it from there; a daemon value always wins.
+  const declaredOrders = new Map(
+    declaredEntries.filter((entry) => entry.order).map((entry) => [entry.id.toLowerCase(), entry.order!]),
+  );
+  const visibleRoster = daemonRoster
+    .filter((familiar) => !removedIds.has(familiar.id))
+    .map((familiar) => {
+      if (familiar.order) return familiar;
+      const order = declaredOrders.get(familiar.id.toLowerCase());
+      return order ? { ...familiar, order } : familiar;
+    });
   const rosterIds = new Set(visibleRoster.map((familiar) => familiar.id.toLowerCase()));
   const declaredOnly: VisibleFamiliarRosterEntry[] = declaredEntries
     .filter((entry) => !rosterIds.has(entry.id.toLowerCase()) && !removedIds.has(entry.id))
@@ -77,6 +89,7 @@ export async function loadVisibleFamiliarRoster(): Promise<VisibleFamiliarRoster
       role: entry.role ?? "Familiar",
       ...(entry.description ? { description: entry.description } : {}),
       ...(entry.emoji ? { emoji: entry.emoji } : {}),
+      ...(entry.order ? { order: entry.order } : {}),
     }));
 
   return {

@@ -1,4 +1,5 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -18,10 +19,17 @@ const styles = [
 const assistantTurnRule = styles.match(/\.cave-turn-assistant\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 const assistantContentRule = styles.match(/\.cave-turn-content\s*\{(?<body>[^}]*)\}/)?.groups?.body ?? "";
 const source = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-helpers.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+  readChatViewSource(),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
 ].join("\n");
 const sessionHeader = readFileSync(new URL("./chat-session-header.tsx", import.meta.url), "utf8");
 
@@ -296,7 +304,7 @@ assert.match(
   /project_root_required\|project_not_registered\|project_access_denied\|projectRoot is required/,
   "every repairable project launch rejection routes to the accessible-project picker",
 );
-const pickProjectFix = source.slice(source.indexOf("function handlePickProjectFix("), source.indexOf("// CHAT-D6-01: edit-and-resend"));
+const pickProjectFix = source.slice(source.indexOf("function handlePickProjectFix("), source.indexOf("// Branch navigator:"));
 assert.match(pickProjectFix, /setProjectIdDraft\(projectId\);[\s\S]*restoreAttachments\(failed\.attachments\)[\s\S]*setRestoreNotice\(/,
   "picking a project from the strip adopts it and gives the message back for review");
 assert.doesNotMatch(pickProjectFix, /sendRaw|retryFailedSend|retryLastSend/, "picking a project never sends (#7104)");

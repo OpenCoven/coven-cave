@@ -729,7 +729,7 @@ assert.match(
 
 assert.match(
   source,
-  /import \{ DebugPane \} from "@\/components\/debug-pane"/,
+  /(?:import \{ DebugPane \} from "@\/components\/debug-pane"|import\("@\/components\/debug-pane"\)\.then\(\(m\) => m\.DebugPane\))/,
   "ChatView imports the real DebugPane once its props accept stream health",
 );
 assert.doesNotMatch(
@@ -879,7 +879,7 @@ assert.match(
 // The menu branches live in the shared use-inline-slash-menus hook; chat's
 // onComposerKey delegates to its dispatcher. Semantics pin the hook, ordering
 // pins chat's handler.
-const composerKey = source.match(/const onComposerKey = [\s\S]*?\n  \};/)?.[0] ?? "";
+const composerKey = source.match(/const onComposerKey = \(e: React\.KeyboardEvent<HTMLTextAreaElement>\) => \{[\s\S]*?\n  \};/)?.[0] ?? "";
 const slashBranch = menusHookSource.match(/if \(slashSuggestions\.length > 0 \|\| skillCommandRows\.length > 0\) \{[\s\S]*?\n      \}/)?.[0] ?? "";
 
 assert.match(

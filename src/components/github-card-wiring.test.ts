@@ -5,15 +5,24 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-view-segment-splitters.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const card = readFileSync(new URL("./github-card.tsx", import.meta.url), "utf8");
 const renderedText = readFileSync(new URL("../lib/chat-rendered-text.ts", import.meta.url), "utf8");
 
 // chat-view: imports and render paths.
 assert.match(
   chatView,
-  /import \{ sliceGitHubBlocks, unfurlUserMessage, descriptorUrl \} from "@\/lib\/github-blocks"/,
-  "chat-view imports the github-blocks lib",
+  /import \{ sliceGitHubBlocks, descriptorUrl \} from "@\/lib\/github-blocks"/,
+  "chat-view segment splitter imports sliceGitHubBlocks and descriptorUrl",
+);
+assert.match(
+  chatView,
+  /import \{ unfurlUserMessage, descriptorUrl \} from "@\/lib\/github-blocks"/,
+  "chat-view imports unfurlUserMessage and descriptorUrl",
 );
 assert.match(chatView, /import \{ GitHubCard \} from "@\/components\/github-card"/, "chat-view imports GitHubCard");
 assert.match(chatView, /function splitSegmentsForGitHub\(/, "has the segments→github splitter");

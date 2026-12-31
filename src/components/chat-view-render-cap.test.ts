@@ -1,10 +1,11 @@
 // @ts-nocheck
 // Browsing and find keep a hard group mounting budget. Pure range behavior
 // lives in chat-transcript-window.test.ts; these pins cover React/DOM wiring.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const src = readChatViewSource();
 
 assert.match(
   src,
@@ -87,7 +88,7 @@ assert.match(
   "paging preserves a surviving overlapping turn's viewport position",
 );
 assert.match(src, /el\.scrollTop = Math\.max\(0, el\.scrollHeight - anchor\)/, "fold fallback keeps bottom distance");
-assert.match(src, /\[captureReleasedScrollAnchor, transcriptWindowStart, foldOpen\]/, "opening, closing and paging restore anchors");
+assert.match(src, /\[captureReleasedScrollAnchor, (?:scrollRef, )?transcriptWindowStart, foldOpen\]/, "opening, closing and paging restore anchors");
 for (const label of ["Show earlier turns", "Show newer turns"]) {
   assert.ok(src.includes(label), `${label} remains reachable by an explicit control`);
 }

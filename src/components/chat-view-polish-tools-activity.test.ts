@@ -186,26 +186,13 @@ assert.match(
 
 assert.match(
   source,
-  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*action\.verb[\s\S]*<ToolInputView input=\{tool\.input\}[\s\S]*<ToolOutput status=\{tool\.status\} output=\{output\} \/>[\s\S]*function ToolOutput[\s\S]*toolReadableFields\(output\) \? <ToolInputView input=\{output\} \/>[\s\S]*<SyntaxBlock text=\{prettyToolOutput\(output\)\}/,
-  "ToolBlock keeps payloads collapsed, renders readable input fields, and pretty-prints output",
+  /function ToolBlock[\s\S]*<DisclosurePanel[\s\S]*data-default-collapsed="true"[\s\S]*summary=[\s\S]*action\.verb[\s\S]*bodyMounted \? <ToolCardBody /,
+  "ToolBlock keeps payloads collapsed and hands the open card its body (chat-tool-card.tsx, #7260)",
 );
 assert.match(
   source,
   /const output = tool\.output \?\? \(fetchedOutput\.status === "ready" \? fetchedOutput\.text : undefined\);/,
   "ToolBlock renders a fetched output when the transcript omitted it (#5581)",
-);
-
-// JSON tool input is converted to a human-readable labelled field list, with
-// the raw JSON available behind a toggle.
-assert.match(
-  source,
-  /function ToolInputView[\s\S]*toolReadableFields\(input\)[\s\S]*showRaw \? <SyntaxBlock text=\{input\}/,
-  "ToolInputView renders readable fields by default and raw JSON on toggle",
-);
-assert.match(
-  source,
-  /function ToolFieldList[\s\S]*field\.label[\s\S]*field\.value/,
-  "ToolFieldList renders each readable field's humanised label and value",
 );
 
 // Tool rows are color-coded by category for quick visual inspection.
@@ -228,7 +215,7 @@ assert.match(source, /triggerProps=\{\{ className: "cave-tool-summary cave-tool-
 assert.doesNotMatch(
   [
     source.match(/function ToolGroup[\s\S]*?function ToolRunGroup/)?.[0] ?? "",
-    source.match(/function ToolBlock[\s\S]*?function ToolInputView/)?.[0] ?? "",
+    source.match(/function ToolBlock[\s\S]*?$/)?.[0] ?? "",
   ].join("\n"),
   /<DisclosurePanel[^>]*\s(?:open|defaultOpen)(?:=\{true\}|\s|>)/,
   "Tool-use disclosures must not default open",

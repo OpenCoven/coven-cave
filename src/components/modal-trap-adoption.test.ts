@@ -6,7 +6,7 @@ const FILES = [
   "command-palette.tsx",
   "board-inspector.tsx",
   "onboarding-bootstrap-overlay.tsx",
-  "github-view.tsx",
+  "github-view/github-profile-popover.tsx",
   "github-action-popover.tsx",
   "ui/modal.tsx",
   "notification-bell.tsx",

@@ -14,7 +14,12 @@ import { fileURLToPath } from "node:url";
 const read = (relativePath: string) =>
   readFileSync(fileURLToPath(new URL(relativePath, import.meta.url)), "utf8");
 
-const source = read("./chat-view.tsx");
+const source = [
+  read("./chat-view.tsx"),
+  read("./chat-view/chat-composer-dock.tsx"),
+  read("./chat-view/chat-header.tsx"),
+].join("\n");
+const metaLineSource = read("./chat-view/chat-view-meta-line.tsx");
 const pill = read("./composer-context-pill.tsx");
 const activityCss = read("../styles/cave-chat/activity.css");
 const transcriptCss = read("../styles/cave-chat/transcript.css");
@@ -41,17 +46,17 @@ assert.ok(controlRowMatch, "expected the composer control row in ChatView");
 
 const controlRow = controlRowMatch[0];
 
-// #5954 E-b2: one Tools menu, placed by width. Desktop (≥1024px) puts it in
-// the action cluster where the context meter sat; narrower layouts keep the
-// floating tab and its phone rest-state geometry unchanged.
+// #5954 E-b2: one Tools menu, placed by width. From tablet width (≥768px) it
+// sits in the action cluster where the context meter sat; phones keep the
+// floating tab and its rest-state geometry unchanged.
 const actionsMenuMatch = source.match(/const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*?\n  \);/);
 assert.ok(actionsMenuMatch, "the Tools menu is built once");
 const actionsMenu = actionsMenuMatch[0];
 assert.match(actionsMenu, /triggerVariant="tools"/, "the grouped actions cascade is the Tools control");
-assert.match(edgeActions, /\{isMobile \? composerActionsMenu : null\}/, "narrow layouts keep the floating Tools tab");
+assert.match(edgeActions, /\{composerOnEdge \? composerActionsMenu : null\}/, "phones keep the floating Tools tab");
 assert.match(
   controlRow,
-  /<div className="cave-composer-control-row">\s*<div className="cave-composer-utility-row">\s*\{isMobile \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
+  /<div className="cave-composer-control-row">\s*<div className="cave-composer-utility-row">\s*\{composerOnEdge \? \(\s*<ComposerContextMeter[\s\S]*?\/>\s*\) : composerActionsMenu\}/,
   "desktop puts Tools in the action cluster, where the meter was",
 );
 assert.match(
@@ -79,13 +84,21 @@ assert.doesNotMatch(source, /<ComposerLinkedWorkActions\b/, "ChatView should not
 // composer loses the floating tab's reserved line.
 assert.match(
   source,
-  /className="cave-composer-footer-band__cluster">\s*\{chatContextControls\}\s*\{!isMobile \? \(\s*<ComposerContextMeter/,
+  /className="cave-composer-footer-band__cluster">\s*\{chatContextControls\}\s*\{!composerOnEdge \? \(\s*<ComposerContextMeter/,
   "desktop's context meter sits in the chips row",
+);
+// The edge tabs are phone geometry: a narrow desktop window or a tablet
+// (768–1023px) has room for the desktop action row and gets it.
+assert.match(source, /const composerOnEdge = useIsPhone\(\);/, "only phone widths float Tools and the mode tabs on the panel edge");
+assert.match(
+  readFileSync(new URL("../lib/use-viewport.ts", import.meta.url), "utf8"),
+  /const PHONE_QUERY = "\(max-width: 767px\)";[\s\S]*export function useIsPhone\(\): boolean \{\s*return useMediaQuery\(PHONE_QUERY\);/,
+  "the phone hook matches the phone-only CSS breakpoint",
 );
 assert.match(css, /\.cave-composer-edge-actions:empty \{\s*display: none;/, "an empty edge row takes no space");
 assert.match(
   css,
-  /@media \(min-width: 1024px\) \{\s*\.cave-chat-linear \.cave-composer-dock:not\(:has\(\.cave-composer-edge-actions:not\(:empty\)\)\) \{\s*padding-top: var\(--space-3\);/,
+  /@media \(min-width: 768px\) \{\s*\.cave-chat-linear \.cave-composer-dock:not\(:has\(\.cave-composer-edge-actions:not\(:empty\)\)\) \{\s*padding-top: var\(--space-3\);/,
   "with nothing overhanging the panel, the dock drops the tab's headroom",
 );
 
@@ -234,12 +247,12 @@ assert.doesNotMatch(
 // aria-live region. The row is no longer one — the live region was narrowed to
 // the meta text span that actually changes.
 assert.doesNotMatch(
-  source,
+  metaLineSource,
   /className=\{`cave-chat-meta-line[^`]*`\}[^>]*aria-live/,
   "the meta-line row is not an aria-live region, so inline controls are not announced",
 );
 assert.match(
-  source,
+  metaLineSource,
   /className="cave-chat-meta-line__meta(?: [^"]*)?"[^>]*aria-live="polite"/,
   "the live region is the meta text span",
 );

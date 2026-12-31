@@ -29,7 +29,7 @@ test("roster membership changes publish the workspace familiar-refresh event", a
 
 test("external board writers invalidate a warmed board landing before navigation", async () => {
   const writers = [
-    "../components/chat-view.tsx",
+    "../components/chat-view/chat-send-controller.ts",
     "../components/task-link-picker.tsx",
     "../components/thread-signals-section.tsx",
     "../lib/chat-task-handoff.ts",

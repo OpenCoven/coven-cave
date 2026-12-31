@@ -26,7 +26,7 @@ type ToolDiagnostic = Pick<
   path?: string | null;
   executablePath?: string | null;
   packagePath?: string | null;
-  installCommand?: string;
+  installCommand?: string | null;
 };
 
 const NPM_LATEST_CHECK_ERRORS = new Set<NpmLatestCheckError>([
@@ -38,6 +38,7 @@ const NPM_LATEST_CHECK_ERRORS = new Set<NpmLatestCheckError>([
 ]);
 const DISCOVERY_ERRORS = new Set<NonNullable<OpenCovenToolProbe["error"]>>([
   "version-probe-failed",
+  "version-probe-timeout",
   "launcher-unreadable",
 ]);
 const SEMVER = /^\d+\.\d+\.\d+(?:[-+][0-9A-Za-z.-]+)?$/;

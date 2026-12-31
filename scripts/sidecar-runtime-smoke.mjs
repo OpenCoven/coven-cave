@@ -18,6 +18,11 @@ import {
 } from "./copy-pdf-worker.mjs";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
+// One tool server the Marketplace offers and one it has withdrawn. This script
+// only runs on a packaged build, so src/lib/marketplace-catalog.test.ts checks both
+// names on every pull request.
+const OFFERED_PLUGIN = "fetch";
+const WITHDRAWN_PLUGIN = "github";
 const stagedSidecarRoot = path.join(root, "src-tauri", "resources", "server");
 const bundledNode = path.join(
   root,
@@ -616,17 +621,23 @@ async function main() {
     const promptPack = await promptPackResponse.json();
     assert.ok(promptPack.ok && promptPack.prompts.length > 0, "packaged prompt pack content must not be empty");
 
+    const refusedInstallResponse = await fetch(`${baseUrl}/api/marketplace/install`, {
+      method: "POST",
+      headers: authenticatedHeaders(baseUrl, "application/json"),
+      body: JSON.stringify({ id: WITHDRAWN_PLUGIN }),
+    });
+    assert.equal(refusedInstallResponse.status, 409, "packaged marketplace must refuse a withdrawn tool server");
     const installResponse = await fetch(`${baseUrl}/api/marketplace/install`, {
       method: "POST",
       headers: authenticatedHeaders(baseUrl, "application/json"),
-      body: JSON.stringify({ id: "github" }),
+      body: JSON.stringify({ id: OFFERED_PLUGIN }),
     });
     assert.equal(installResponse.status, 200, "packaged marketplace install must verify its pinned payload");
     assert.equal((await installResponse.json()).ok, true);
     const uninstallResponse = await fetch(`${baseUrl}/api/marketplace/uninstall`, {
       method: "POST",
       headers: authenticatedHeaders(baseUrl, "application/json"),
-      body: JSON.stringify({ id: "github" }),
+      body: JSON.stringify({ id: OFFERED_PLUGIN }),
     });
     assert.equal(uninstallResponse.status, 200, "packaged marketplace uninstall must resolve the retained catalog");
     assert.equal((await uninstallResponse.json()).ok, true);

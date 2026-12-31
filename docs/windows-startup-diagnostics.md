@@ -18,6 +18,18 @@ not yet available, a different executable, or denied foreground activation keeps
 the existing diagnostic path. No foreign process is stopped or adopted. The
 bounded wait does not promise activation of older builds that lack the marker.
 
+## Closing Cave and the Coven service
+
+Every process Cave starts belongs to a kill-on-close Job Object, so nothing is
+left behind when Cave closes or is ended from Task Manager. The local Coven
+service is the one exception: Chat and the terminal use it too, so it keeps
+running, as on macOS and Linux (#7281).
+
+The sidecar starts Coven through a private launch mode of the Cave executable,
+which asks Windows to leave the job. Only a process that asks explicitly can
+leave; ordinary tools and their descendants cannot. If an outer job forbids it,
+Coven still starts and stops with that job.
+
 ## Failures and retained evidence
 
 Windows setup errors are handled inside the Tauri setup callback, before an

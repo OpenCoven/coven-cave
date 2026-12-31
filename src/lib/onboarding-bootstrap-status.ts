@@ -162,11 +162,21 @@ export function summarizeOnboardingBootstrap(
       actionLabel: "Retry setup",
     };
   }
+  if ((state.status === "complete" || state.complete) && state.localService === "stopped") {
+    return {
+      tone: "warning",
+      label: "Local service stopped",
+      detail: "Setup is finished, but Cave’s local service isn’t running. Open setup to start it.",
+      actionLabel: "Open setup",
+    };
+  }
   if (state.status === "complete" || state.complete) {
     return {
       tone: "success",
       label: "Complete",
-      detail: "Local components, Cave defaults, and the local service are ready.",
+      detail: state.localService === "unknown"
+        ? "Setup is finished. The local service didn’t answer in time."
+        : "Local components, Cave defaults, and the local service are ready.",
       actionLabel: "View setup",
     };
   }

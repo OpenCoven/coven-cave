@@ -94,7 +94,7 @@ for (const [file, count] of [
   ["src/components/canvas-editor.tsx", 3],
   ["src/components/artifact-comments.tsx", 1],
   ["src/components/github-stream.tsx", 1],
-  ["src/components/chat-familiar-capabilities.tsx", 3],
+  ["src/components/chat-familiar-capabilities.tsx", 2],
   ["src/components/chat-artifact-viewer.tsx", 1],
 ]) {
   assert.equal((read(file).match(/cave-action-primary/g) ?? []).length, count, `${file} uses the shared primary`);

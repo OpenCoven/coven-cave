@@ -9,7 +9,9 @@ export type NativeUpdateCheckResult =
   | { kind: "available"; update: NativeUpdateHandle }
   | { kind: "current" };
 
-type Listener = (snapshot: NativeUpdateSnapshot) => void;
+/** `source` is the surface whose own release caused the change, if one did. A
+ *  surface that reacts to its own release checks again for what it let go. */
+type Listener = (snapshot: NativeUpdateSnapshot, source: symbol | null) => void;
 
 /**
  * Latest-result guard for a mounted updater surface. Coordinator snapshots can
@@ -97,18 +99,18 @@ export class NativeUpdateCoordinator {
     return this.checkEpoch;
   }
 
-  private notify(): void {
+  private notify(source: symbol | null = null): void {
     const snapshot = { update: this.update, actionActive: this.actionOwner !== null };
-    for (const listener of this.listeners) listener(snapshot);
+    for (const listener of this.listeners) listener(snapshot, source);
   }
 
-  private async replaceCurrent(replacement: NativeUpdateHandle | null): Promise<void> {
+  private async replaceCurrent(replacement: NativeUpdateHandle | null, source: symbol | null = null): Promise<void> {
     const previous = this.update;
     const changed = previous !== replacement;
     this.update = replacement;
     if (!replacement) this.owners.clear();
     if (changed && previous) await releasePreparedUpdate(previous);
-    if (changed) this.notify();
+    if (changed) this.notify(source);
   }
 
   async adopt(
@@ -189,7 +191,7 @@ export class NativeUpdateCoordinator {
   async release(owner: symbol): Promise<void> {
     this.owners.delete(owner);
     if (this.actionOwner === owner) return;
-    if (this.owners.size === 0 && this.update) await this.replaceCurrent(null);
+    if (this.owners.size === 0 && this.update) await this.replaceCurrent(null, owner);
   }
 
   async invalidate(update: NativeUpdateHandle): Promise<void> {

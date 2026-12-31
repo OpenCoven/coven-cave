@@ -14,10 +14,10 @@ import {
   ToolCallTracker,
   toPersistedTools,
 } from "../../../../lib/chat-tool-events.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const chatRoute = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
 const modelHelpers = await readFile(
@@ -36,10 +36,10 @@ const boardRoute = await readFile(
   new URL("../../board/enrich-steps/route.ts", import.meta.url),
   "utf8",
 );
-const chatView = await readFile(
-  new URL("../../../../components/chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatView = [
+  await readFile(new URL("../../../../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../../../../components/chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+].join("\n");
 assert.match(
   chatRoute,
   /isTrustedChatHarness\(binding\.harness\)/,
@@ -165,6 +165,11 @@ assert.match(
   capabilityProbes,
   /export const covenRunSupportsSpeed = cachedCovenRunHelpProbe\(covenRunSupportsSpeedFlag\)/,
   "the Speed probe is a cached coven run --help probe",
+);
+assert.match(
+  harnessAdapters,
+  /export function covenRunSupportsFastModeFlag\(helpText: string\): boolean \{[\s\S]*?--fast-mode\(\?!\[\\w-\]\)/,
+  "the --fast-mode probe parses coven run --help the same way",
 );
 assert.match(
   chatRoute,
@@ -807,7 +812,7 @@ assert.match(
 
 assert.match(
   chatRoute,
-  /if \(!isPost && \(binding\.harness !== "claude" \|\| claudeEnvelopeToolsEnabled\)\) \{\s*boundarySentinel\?\.observe\(name, rest\);/,
+  /if \(!isPost && \(binding\.harness !== "claude" \|\| (?:state\.)?claudeEnvelopeToolsEnabled\)\) \{\s*boundarySentinel\?\.observe\(name, rest\);/,
   "pre_tool_use hooks should feed the boundary sentinel only while their Claude envelope profile remains verified",
 );
 

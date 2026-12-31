@@ -1,5 +1,6 @@
 "use client";
 
+import { RosterRecoveryButton } from "@/components/roster-recovery-button";
 import { Badge } from "@opencoven/ui/components/ui/badge";
 import { ListRow } from "@opencoven/ui/components/ui/list-row";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -53,11 +54,12 @@ export function FirstUseNudge() {
   );
 }
 
-export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, onUseDefaults, onStartChat, onFamiliarsChange, onOpenCommands }: {
+export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, onUseDefaults, onStartChat, onFamiliarsChange, onStartCoven, onOpenCommands }: {
   familiars: Familiar[]; rosterStatus: "loading" | "ready" | "failed"; canShow?: boolean;
   onUseDefaults: (defaults: FirstUseDefaults) => void;
   onStartChat?: (defaults: FirstUseDefaults, draft: string) => boolean | void | Promise<boolean | void>;
   onFamiliarsChange?: () => void;
+  onStartCoven?: () => Promise<unknown>;
   onOpenCommands?: () => void;
 }) {
   const firstUse = useFirstUse();
@@ -226,7 +228,7 @@ export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, 
   const message = error || firstUse.error;
   const timedOut = Boolean(message && /timed?\s*out|timeout/i.test(message));
   const actorName = known.find((entry) => entry.id === payload?.state.defaults?.actingFamiliarId)?.display_name ?? payload?.state.defaults?.actingFamiliarId;
-  const rosterNotice = rosterStatus === "failed" ? "Couldn’t load your familiars." : summonedId ? "Waiting for your summoned familiar to appear in the roster." : null;
+  const rosterNotice = rosterStatus === "failed" ? onStartCoven ? "Coven isn’t running on this computer. Start it to load your familiars." : "Couldn’t load your familiars." : summonedId ? "Waiting for your summoned familiar to appear in the roster." : null;
   const hasPicker = known.length > 0 || (rosterStatus === "ready" && !summonedId);
   const stepLabels = ["Connect an assistant", "Choose a project", "Start a conversation"];
   if (summoning && open && canShow) return <SetupSummoningCircle open existingIds={known.map(entry => entry.id)} onCreated={setSummonedId} onClose={() => { setSummoning(false); onFamiliarsChange?.(); }} />;
@@ -277,7 +279,7 @@ export function FirstUseGuide({ familiars: known, rosterStatus, canShow = true, 
             </div>
             {view === "assistant" && (hasPicker ?
               <FirstUseAssistantPicker familiars={known} selectedId={actorId} busy={disabled || stale} onSelect={id => { selectActor(id); void chooseAssistant(id); }} onSummon={() => setSummoning(true)} /> :
-              rosterNotice ? <div className="first-use-error"><p role="status">{rosterNotice}</p><Button onClick={onFamiliarsChange}>Retry</Button></div> :
+              rosterNotice ? <div className="first-use-error"><p role="status">{rosterNotice}</p><RosterRecoveryButton onStartCoven={rosterStatus === "failed" ? onStartCoven : undefined} onRetry={onFamiliarsChange} /></div> :
               <p role="status">Checking for familiars…</p>)}
             {view === "project" ? <>
               {projects.projects.length > 0 || projectId ? <div className="first-use-project-field">

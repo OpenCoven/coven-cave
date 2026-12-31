@@ -7,20 +7,101 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
-### Security
+## [0.5.28] - 2026-12-25
 
-- **Marketplace tool servers lock their dependencies too** (#7147). Each
-  `npx` and `uvx` server now resolves its dependencies as they were on 17
-  December 2026, not whatever is newest each time it starts. **Copy each tool
-  server's command again** from the Familiar **MCP** tab: a command copied
-  before this release still fetches the newest dependencies on every start.
-  Desktop Commander moves to 0.3.5, which clears 8 of its 10 known
+> Chats say plainly what ran, why it stopped and what to do next. You can open files, see diffs and commit without leaving a chat, and projects get shared Sources.
+
+Patch release on top of v0.5.27. Headline: **chats are clearer about what
+happened**. Tool calls read the same for every runtime, a stopped run says why,
+and a blocked message offers a way on (#7179, #7226, #7227, #7230, #7231).
+**Files and commits open over the chat** (#7209, #7214), **Back and Forward
+return to where you were** (#7229), and **each project gets a Sources tab** for
+familiars with Full access (#7058). The Coven theme takes the OpenCoven UI v2
+colours (#7181).
+
+### Added
+- **Project Sources** (#7058). Each project has a shared set of notes and
+  links. Only familiars with Full access to the project can read or add to it.
+- **Open any file from a chat** (#7209). A file that a familiar names, reads or
+  changes opens over the conversation, with its diff when it has one.
+- **Commit from a chat** (#7214). The git chip opens a sheet where you stage
+  files, write a message and commit. It never pushes.
+- **A speed switch for Codex models** (#7232). Thinking and speed share one
+  panel in the message box. The switch appears when the model lists speeds.
+- **Usage this month** (#6763). The chat usage chip shows tokens per day, and
+  no longer needs a plan limit to appear.
+- **Storage by area** (#6760). Settings → General shows how much space each of
+  Cave's folders uses.
+- **Drag the familiar cards** on the start page with a mouse or pen (#7211).
+
+### Changed
+- **Tool calls in plain words** (#7226, #7227). Every runtime shows the action,
+  its target and its result the same way. A call that was refused or cancelled
+  says so, and an unclear one says "Outcome unknown".
+- **Stopped and blocked runs** (#7179, #7230, #7231). Chat says why a run
+  stopped and offers a next step that can work. Choosing a project no longer
+  sends your message, and switching to Build asks first.
+- **One run summary** (#6973, #6977, #6978, #6984). The chat header shows calls
+  and working time in one place, and a turn's activity is one block of rows.
+- **Chat terminal** (#7207). Drag to resize it. A lost connection says why and
+  offers **Reconnect**, and a running command is kept while you're away.
+- **Coven theme** (#7181). The default theme uses the OpenCoven UI v2 colours
+  in dark and light.
+- **Familiar pages** (#7208, #7222). Analytics has page tabs, summary cards and
+  a half-width Activity view, and every familiar tab shares one card style.
+- **Tasks** (#7216). Tasks are grouped by status only. A project picker
+  remembers its choice for each familiar.
+- **Project cards in Chat** (#7211, #6904). Projects are folding cards in the
+  chat rail and the Chats list.
+- **Research** (#7225, #7213). Research v0.2.6 checks every spoken turn and
+  cleans up titles. Social threads and infographics are hidden for now, and
+  saved ones are kept.
+- **Voices** (#7220). Local voices read a little slower and pause longer
+  between sentences.
+- **Calmer menus and views** (#6974, #7218). "Start a coven with…" is a
+  submenu, and X Comms always uses its compact view.
+- **Fewer GitHub requests** (#7176). Queue and Work share a 60-second cache, so
+  they use much less of your hourly GitHub allowance.
+
+### Fixed
+- **Back and Forward** (#7229). They retrace your steps in order, including
+  chats, tabs and filters, and survive Settings and a reload.
+- **Skills on a phone** (#7222). The Skills list can be reached and scrolled.
+- **Background pictures** (#7211). Your chosen picture shows on the start page
+  again.
+- **Mac window** (#7224). The empty band above the avatars and sidebar is gone
+  in full screen.
+- **Replies keep their text as they finish** (#6967). A streamed reply no
+  longer collapses and redraws at the end.
+- **Latest pill** (#6972). It's centred, so it no longer covers the Show and
+  Hide buttons.
+- **Long chats on iPhone** (#6966). A chat stays on the latest reply when older
+  messages finish loading late.
+- **Active roles reach the familiar** (#6819). A role you switch on now shapes
+  new chats. Only the first 1,500 characters of each role are used.
+- **Unknown outcomes are shown** (#7005). Recent outcomes lists a proposal whose
+  result can't be determined, and says to check the file. It was left out before.
+
+### Security
+- **Marketplace tool servers lock their dependencies too** (#7150, #7154). Each
+  `npx` and `uvx` server now uses its dependencies as they were on 17 December
+  2026, not whatever is newest each time it starts. **Copy each tool server's
+  command again** from the Familiar **MCP** tab: a command copied before this
+  release still fetches the newest ones. Cave marks each server whose command
+  changed. Desktop Commander moves to 0.3.5, which clears 8 of its 10 known
   high-severity advisories.
-- **The GitHub, E2B and Browserbase tool servers are withdrawn** (#7147).
-  Their publishers archived them, and each holds an account token or key
-  while depending on code with known high-severity flaws that won't be fixed.
-  Cave refuses new installs and says why. Removing one in Cave clears Cave's
-  record only, so delete its entry from your runtime's MCP config too.
+- **The GitHub, E2B and Browserbase tool servers are withdrawn** (#7150). Their
+  publishers archived them, and each holds an account token or key while
+  depending on code with known high-severity flaws that won't be fixed. Cave
+  refuses new installs and says why. Removing one in Cave clears Cave's record
+  only, so delete its entry from your runtime's MCP config too.
+
+### Internal
+- **Development server** (#7234). Stops a reconnect loop that used up memory,
+  and warns when memory grows too far.
+- **Tests and cleanup** (#6751, #6951, #7144, #7145, #7146, #7228, #7240,
+  #7241). Isolates test data, steadies the split-view and packaged-app tests,
+  removes unused analytics code and refreshes the README screenshots.
 
 ## [0.5.27] - 2026-12-22
 

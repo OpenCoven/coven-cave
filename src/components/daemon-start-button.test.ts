@@ -36,7 +36,7 @@ assert.match(
   "Workspace automatic and manual starts should share one flow with explicit intent",
 );
 
-const chat = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = await readFile(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8");
 for (const id of ["daemon-offline", "daemon-start-error"]) {
   const banner = workspace.slice(workspace.indexOf(`id: "${id}"`));
   assert.match(banner.slice(0, 650), /label: "Open setup",\s*onClick: openDaemonSetup/,

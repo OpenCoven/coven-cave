@@ -11,7 +11,10 @@ const settings = read("./familiar-tab-settings.tsx");
 const projectsView = read("./projects-view.tsx");
 const workspace = read("./workspace.tsx");
 const boardInspector = read("./board-inspector.tsx");
-const chatView = read("./chat-view.tsx");
+const chatView = [
+  read("./chat-view.tsx"),
+  read("./chat-view/chat-overlays.tsx"),
+].join("\n");
 const events = read("../lib/familiar-projects-events.ts");
 const chatEvents = read("../lib/chat-tab-events.ts");
 const css = read("../styles/familiar-tab.css");

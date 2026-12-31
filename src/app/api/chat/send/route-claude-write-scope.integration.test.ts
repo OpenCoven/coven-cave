@@ -82,9 +82,15 @@ if (noPermission) {
   assert.equal(refused.status,200,refused.body);
   const refusal = refused.events.find(e=>e.kind === "error" && e.code === "scoped_write_unavailable");
   assert.ok(refusal,refused.body);
-  assert.doesNotMatch(refusal.message,/Update Coven/,"no released Coven has the flag, so updating can't help");
-  assert.equal(refusal.fix,undefined,"nor is an update offered");
-  assert.match(refusal.message,/runtime that can enforce project write access/);
+  // Coven 0.5.0 and later apply write scope on a Mac, so the update is offered
+  // there. Elsewhere no Coven does, and the refusal says so (#6393).
+  if (process.platform === "darwin") {
+    assert.match(refusal.message,/Update Coven/);
+    assert.equal(refusal.fix,"update-coven");
+  } else {
+    assert.match(refusal.message,/only on a Mac/);
+    assert.equal(refusal.fix,undefined,"no update is offered where none helps");
+  }
   assert.doesNotMatch(refusal.message,/Switch Access to Read-only/);
   await assert.rejects(access(log),"a caller that didn't opt in must never receive a model launch");
   await assert.rejects(access(path.join(process.env.COVEN_CAVE_HOME,"claude-authority")),"a Coven that can't use authority files never gets any written");
@@ -281,6 +287,37 @@ if (noPermission) {
   assert.equal((await calls()).length,beforeGone + 1);
   assert.ok(!(await calls()).at(-1).scope.writableRoots.some(root=>root.endsWith("gone-folder")),"the missing folder is not in the write scope");
   await revokeProjectFromFamiliar({familiarId:"sage",projectId:gone.id});
+  // #7173: skill folders stay locked inside a folder the familiar can write to,
+  // so the prompt names every one the launch locks there, and only those.
+  const agentsRoot = path.join(home, ".agents");
+  await mkdir(path.join(agentsRoot, "skills"), { recursive: true });
+  const agentsProject = await createProject({ name: "Agents", root: agentsRoot });
+  await grantProjectToFamiliar({familiarId:"sage",projectId:agentsProject.id,source:"human",access:"write"});
+  const lockedLines = (launch) => {
+    const lines = launch.argv.at(-1).split("\n");
+    const start = lines.findIndex(line => line.startsWith("- Locked folders inside the writable roots above"));
+    if (start < 0) return [];
+    const end = lines.findIndex((line, index) => index > start && !line.startsWith("  - "));
+    return lines.slice(start + 1, end).map(line => line.replace(/^ {2}- /, "").replace(/ \(read-only\)$/, ""));
+  };
+  await send();
+  const agentsLaunch = (await calls()).at(-1);
+  const inWritableRoot = agentsLaunch.scope.protectedRoots.filter(locked =>
+    agentsLaunch.scope.writableRoots.some(root => locked.startsWith(`${root}${path.sep}`)));
+  assert.deepEqual(inWritableRoot,[await realpath(path.join(agentsRoot,"skills"))]);
+  assert.deepEqual(lockedLines(agentsLaunch),inWritableRoot,"the prompt names exactly what the launch locks");
+  // Claude keeps more of its own read-only, which the launch's list never names.
+  const { CLAUDE_SANDBOX_BOUNDARY } = await import("@/lib/claude-write-scope");
+  assert.ok(agentsLaunch.argv.at(-1).split("\n").includes(`- ${CLAUDE_SANDBOX_BOUNDARY}`),"a Build turn is told about Claude's own locked files");
+  for (const name of [".claude/skills",".claude/hooks",".claude/agents",".claude/commands",".claude/settings.json",".claude/settings.local.json",".mcp.json",".git/hooks",".git/config",".gitmodules",".vscode",".zshrc"]) {
+    assert.ok(CLAUDE_SANDBOX_BOUNDARY.includes(name),name);
+  }
+  await send({permissionMode:"read"});
+  assert.deepEqual(lockedLines((await calls()).at(-1)),[],"a read-only turn has nothing to add");
+  assert.ok(!(await calls()).at(-1).argv.at(-1).includes(CLAUDE_SANDBOX_BOUNDARY));
+  await revokeProjectFromFamiliar({familiarId:"sage",projectId:agentsProject.id,source:"human"});
+  await send();
+  assert.deepEqual(lockedLines((await calls()).at(-1)),[],"a locked folder outside every writable root is not listed here");
   await grantProjectToFamiliar({familiarId:"sage",projectId:project.id,source:"human",access:"read"});
   const before = (await calls()).length;
   const readPrimary = await send();

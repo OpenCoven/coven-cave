@@ -506,6 +506,20 @@ console.log("marketplace-catalog.test.ts: ok");
     if (server.command === "uvx") assert.match(args, /^--exclude-newer \d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ --from \S/, id + " must lock its Python dependencies");
   }
 }
+
+// The packaged build's smoke test installs a real server, and runs only at
+// nightly and release. Catch a withdrawal that breaks it here.
+{
+  const smoke = readFileSync(new URL("../../scripts/sidecar-runtime-smoke.mjs", import.meta.url), "utf8");
+  const refusal = (constant) => {
+    const name = smoke.split(`const ${constant} = "`)[1]?.split('"')[0];
+    const plugin = productionMarketplace.plugins.find((entry) => entry.name === name);
+    assert.ok(plugin, constant + " must name a Marketplace entry");
+    return marketplaceInstallRefusal(plugin)?.code ?? null;
+  };
+  assert.equal(refusal("OFFERED_PLUGIN"), null, "the smoke test must install a server the Marketplace still offers");
+  assert.equal(refusal("WITHDRAWN_PLUGIN"), "withdrawn", "the smoke test must try a server the Marketplace withdrew");
+}
 assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");
 
 // A copied command that is out of date says so plainly, and hedges only when

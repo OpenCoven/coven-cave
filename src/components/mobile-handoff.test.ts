@@ -29,10 +29,16 @@ const shellResponsiveCss = await readFile(
 const mobileStub = await readFile(new URL("../../src-tauri/frontend-stub/index.html", import.meta.url), "utf8");
 const tauriConfig = await readFile(new URL("../../src-tauri/tauri.conf.json", import.meta.url), "utf8");
 const tauriLib = await readFile(new URL("../../src-tauri/src/tauri_setup.rs", import.meta.url), "utf8");
-const desktopReachabilityRust = await readFile(
-  new URL("../../src-tauri/src/desktop_reachability.rs", import.meta.url),
-  "utf8",
-);
+const desktopReachabilityRust = (
+  await Promise.all([
+    readFile(new URL("../../src-tauri/src/desktop_reachability/mod.rs", import.meta.url), "utf8"),
+    readFile(new URL("../../src-tauri/src/desktop_reachability/tailscale.rs", import.meta.url), "utf8"),
+    readFile(new URL("../../src-tauri/src/desktop_reachability/launch_agent.rs", import.meta.url), "utf8"),
+    readFile(new URL("../../src-tauri/src/desktop_reachability/process.rs", import.meta.url), "utf8"),
+    readFile(new URL("../../src-tauri/src/desktop_reachability/daemon.rs", import.meta.url), "utf8"),
+    readFile(new URL("../../src-tauri/src/desktop_reachability/tests.rs", import.meta.url), "utf8"),
+  ])
+).join("\n");
 
 assert.match(topBar, /onOpenMobileHandoff/, "TopBar should accept a mobile handoff opener");
 assert.match(topBar, /ph:device-mobile/, "TopBar should render a mobile-phone icon");

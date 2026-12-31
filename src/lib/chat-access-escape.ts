@@ -60,12 +60,17 @@ export function parseAccessBlockerFix(value: unknown): AccessBlockerFix | null {
 /**
  * The send route's refusal for a Claude Build turn when the installed Coven
  * has no `--write-scope` (#6393). One copy, so the model-state report and the
- * refusal say the same thing.
+ * refusal say the same thing. Coven 0.5.0 and later have it, and apply it on a
+ * Mac only, so an update is offered where it is the way on.
  */
-export function claudeBuildUnavailableMessage(permissionForwarding: boolean): string {
-  return permissionForwarding
-    ? "Full access is unavailable for Claude on this runtime. Choose a runtime that can enforce project write access, then retry."
-    : "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry.";
+export function claudeBuildUnavailable(input: { permissionForwarding: boolean; onMac: boolean }): { message: string; fix?: AccessBlockerFix } {
+  if (input.permissionForwarding && !input.onMac) {
+    return { message: "Claude can change files from Chat only on a Mac for now. Explore still works here. To make changes, choose another runtime for this familiar." };
+  }
+  return {
+    message: "This runtime cannot safely apply project write access. Update Coven and restart Cave, then retry.",
+    fix: "update-coven",
+  };
 }
 
 /**
@@ -79,14 +84,13 @@ export function chatBuildAccessFor(input: {
   localBinding: boolean;
   writeScopeSupported: boolean;
   permissionForwarding: boolean;
+  onMac: boolean;
 }): ChatBuildAccess {
   if (input.harness !== "claude" || !input.localBinding || input.writeScopeSupported) return { available: true };
   return {
     available: false,
     code: "scoped_write_unavailable",
-    message: claudeBuildUnavailableMessage(input.permissionForwarding),
-    // Without forwarding, the installed Coven is too old: updating it clears this.
-    ...(input.permissionForwarding ? {} : { fix: "update-coven" as const }),
+    ...claudeBuildUnavailable(input),
   };
 }
 

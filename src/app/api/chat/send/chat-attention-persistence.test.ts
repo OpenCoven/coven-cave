@@ -18,16 +18,16 @@ import { protectApproveMarkers } from "../../../../lib/approve-blocks.ts";
 import { projectLegacyAssistantText } from "../../../../lib/server/legacy-reasoning-projection.ts";
 import { splitReasoning } from "../../../../lib/chat-reasoning.ts";
 import { extractChatAttentionMarker, extractIncompleteChatAttentionMarker } from "../../../../lib/chat-attention-marker.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 const route = [
-  await readFile(new URL("./route.ts", import.meta.url), "utf8"),
-  await readFile(new URL("./chat-send-helpers.ts", import.meta.url), "utf8"),
+  readChatSendRouteSource(),
   await readFile(new URL("./openclaw-chat-response.ts", import.meta.url), "utf8"),
 ].join("\n");
-const chatView = await readFile(
-  new URL("../../../../components/chat-view.tsx", import.meta.url),
-  "utf8",
-);
+const chatView = [
+  await readFile(new URL("../../../../components/chat-view.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../../../../components/chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const renderedText = await readFile(
   new URL("../../../../lib/chat-rendered-text.ts", import.meta.url),
   "utf8",

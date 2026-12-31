@@ -3,7 +3,10 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const component = readFileSync(new URL("./user-chat-avatar.tsx", import.meta.url), "utf8");
-const chat = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 const group = readFileSync(new URL("./group-chat-view.tsx", import.meta.url), "utf8");
 
 assert.match(component, /useUserProfile\(/, "component subscribes to the server profile store");

@@ -9,12 +9,20 @@
 // rebinds a harness), an optimistic flip reconciled by a refetch,
 // menuitemradio semantics in every popover, and capability-driven control
 // chips that never invent a knob the send route could not deliver.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const chip = readFileSync(new URL("./composer-runtime-chip.tsx", import.meta.url), "utf8");
 const logo = readFileSync(new URL("./runtime-logo.tsx", import.meta.url), "utf8");
-const chatView = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readChatViewSource(),
+  readFileSync(new URL("./chat-view/chat-header.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-composer-dock.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-overlays.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-recovery-actions.ts", import.meta.url), "utf8"),
+].join("\n");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/composer-runtime-chip.css", import.meta.url), "utf8");
 const contextPill = readFileSync(new URL("./composer-context-pill.tsx", import.meta.url), "utf8");
@@ -171,7 +179,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*?triggerVariant="tools"[\s\S]*?className="cave-composer-edge-actions">\s*\{isMobile \? composerActionsMenu : null\}[\s\S]*?\) : composerActionsMenu\}/,
+  /const composerActionsMenu = \(\s*<ComposerActionsMenu[\s\S]*?triggerVariant="tools"[\s\S]*?className="cave-composer-edge-actions">\s*\{composerOnEdge \? composerActionsMenu : null\}[\s\S]*?\) : composerActionsMenu\}/,
   "the chat options trigger is always visible, session or not — on the edge for narrow layouts, in the action cluster on desktop (#5954)",
 );
 assert.match(

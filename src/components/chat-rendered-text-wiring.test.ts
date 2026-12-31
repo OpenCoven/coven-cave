@@ -1,12 +1,17 @@
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
-const view = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const view = readChatViewSource();
 
 assert.match(
   view,
-  /import \{[\s\S]*?chatTurnVisibleText,[\s\S]*?extractChatRenderedText,[\s\S]*?\} from "@\/lib\/chat-rendered-text";/,
-  "ChatView imports the shared rendered-text projection",
+  /import \{[\s\S]*?chatTurnVisibleText[\s\S]*?\} from "@\/lib\/chat-rendered-text";/,
+  "ChatView imports chatTurnVisibleText from the shared rendered-text projection",
+);
+assert.match(
+  view,
+  /import \{[\s\S]*?extractChatRenderedText[\s\S]*?\} from "@\/lib\/chat-rendered-text";/,
+  "ChatView imports extractChatRenderedText from the shared rendered-text projection",
 );
 assert.match(
   view,

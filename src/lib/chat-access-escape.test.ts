@@ -4,7 +4,7 @@ import {
   buildReachNote,
   accessRefusalActions,
   chatBuildAccessFor,
-  claudeBuildUnavailableMessage,
+  claudeBuildUnavailable,
   GrantChangeError,
   grantProjectAccess,
   isAccessRefusalCode,
@@ -200,15 +200,23 @@ test("a refused grant change surfaces the server's reason and changes nothing lo
 });
 
 test("only a local Claude binding without Coven write scope reports Build unavailable", () => {
-  const claude = { harness: "claude", localBinding: true, writeScopeSupported: false, permissionForwarding: true };
-  assert.deepEqual(chatBuildAccessFor(claude), {
-    available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(true),
-  });
-  // A Coven too old to apply write scope: updating it is the way on (#7104).
-  assert.deepEqual(chatBuildAccessFor({ ...claude, permissionForwarding: false }), {
-    available: false, code: "scoped_write_unavailable", message: claudeBuildUnavailableMessage(false), fix: "update-coven",
-  });
-  assert.match(claudeBuildUnavailableMessage(false), /Update Coven and restart Cave/);
+  const claude = { harness: "claude", localBinding: true, writeScopeSupported: false, permissionForwarding: true, onMac: true };
+  // Coven 0.4.10 runs Explore but can't apply write scope; 0.5.0 and later can,
+  // so on a Mac the update is the way on (#6393).
+  const update = chatBuildAccessFor(claude);
+  assert.deepEqual(update, { available: false, code: "scoped_write_unavailable", ...claudeBuildUnavailable({ permissionForwarding: true, onMac: true }) });
+  assert.equal(update.available === false && update.fix, "update-coven");
+  assert.match(update.available === false ? update.message : "", /Update Coven/);
+  // Coven applies write scope on a Mac only, so elsewhere no update helps.
+  const elsewhere = claudeBuildUnavailable({ permissionForwarding: true, onMac: false });
+  assert.equal(elsewhere.fix, undefined);
+  assert.match(elsewhere.message, /only on a Mac/);
+  assert.match(elsewhere.message, /Explore still works/);
+  assert.doesNotMatch(elsewhere.message, /Update Coven/);
+  // A Coven too old for Explore as well: updating it is the first step anywhere (#7104).
+  for (const onMac of [true, false]) {
+    assert.equal(claudeBuildUnavailable({ permissionForwarding: false, onMac }).fix, "update-coven");
+  }
   assert.deepEqual(chatBuildAccessFor({ ...claude, writeScopeSupported: true }), { available: true });
   assert.deepEqual(chatBuildAccessFor({ ...claude, localBinding: false }), { available: true }, "SSH bindings keep the send route's own decision");
   assert.deepEqual(chatBuildAccessFor({ ...claude, harness: "codex" }), { available: true });

@@ -12,6 +12,8 @@
 /** Surface header and toolbar bands that keep their controls clear of toasts.
  *  Other surfaces keep the stack's default position under the shell band. */
 export const TOAST_CLEARANCE_HEADER_SELECTOR = [
+  // The app update bar carries its actions on the right, above every header.
+  ".shell-update-bar",
   ".ui-surface-toolbar",
   ".ui-view-header",
   ".surface-compact-header",

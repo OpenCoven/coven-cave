@@ -18,7 +18,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const src = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const src = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-transcript.tsx", import.meta.url), "utf8"),
+].join("\n");
 
 // ── 1. The transcript subtree is a memo component ───────────────────────────
 assert.match(

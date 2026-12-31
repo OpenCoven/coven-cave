@@ -33,7 +33,7 @@ test("About update recovery stays reachable in a narrow coarse-pointer pane", as
     { timeout: 30_000 },
   );
 
-  const notice = page.getByRole("region", { name: "Notifications" }).locator(".shell-banner").filter({ hasText: "v9.9.9" });
+  const notice = page.getByRole("region", { name: "App update" }).locator(".shell-banner").filter({ hasText: "v9.9.9" });
   const notesButton = notice.getByRole("button", { name: "Release notes" });
   await notesButton.click();
   const notes = notice.getByRole("region", { name: "Release notes" });

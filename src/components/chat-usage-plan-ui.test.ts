@@ -1,8 +1,13 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const chatView = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chatView = [
+  readChatViewSource(),
+  await readFile(new URL("./chat-view/chat-view-meta-line.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
+].join("\n");
 const chip = await readFile(new URL("./chat-usage-chip.tsx", import.meta.url), "utf8");
 const route = await readFile(new URL("../app/api/chat/usage/route.ts", import.meta.url), "utf8").catch(() => "");
 

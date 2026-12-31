@@ -5,7 +5,11 @@ import { fileURLToPath } from "node:url";
 import { describe, it } from "node:test";
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..", "..");
-const view = readFileSync(path.join(root, "src/components/github-view.tsx"), "utf8");
+const view = [
+  readFileSync(path.join(root, "src/components/github-view.tsx"), "utf8"),
+  readFileSync(path.join(root, "src/components/github-view/github-item-actions.tsx"), "utf8"),
+  readFileSync(path.join(root, "src/components/github-view/github-item-detail.tsx"), "utf8"),
+].join("\n");
 const listCss = readFileSync(path.join(root, "src/styles/board/github-list.css"), "utf8");
 const detailCss = readFileSync(path.join(root, "src/styles/board/github-detail.css"), "utf8");
 

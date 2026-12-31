@@ -2,7 +2,10 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const chat = readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8");
+const chat = [
+  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readFileSync(new URL("./chat-view/chat-slash-commands.ts", import.meta.url), "utf8"),
+].join("\n");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 
 assert.match(chat, /command === "\/diagram"/, "chat intercepts /diagram");

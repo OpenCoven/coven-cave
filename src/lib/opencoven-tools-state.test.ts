@@ -44,6 +44,13 @@ const cases: Array<{
     copy: "Version unreadable",
   },
   {
+    name: "a slow version read asks for another check, not a repair",
+    input: { ...base, current: null, compatible: false, packageVerified: true, discoveryError: "version-probe-timeout" },
+    state: "version-timeout",
+    action: null,
+    copy: "too long to answer",
+  },
+  {
     name: "unverified installation cannot appear compatible",
     input: { ...base, packageVerified: false },
     state: "unverified",

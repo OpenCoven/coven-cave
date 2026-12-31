@@ -16,11 +16,11 @@ import {
 } from "../../../../lib/chat-tool-events.ts";
 import { buildCopilotStreamArgs } from "../../../../lib/copilot-stream.ts";
 import { prepareCopilotChatRouting, resolveCopilotChatRouting } from "./copilot-routing.ts";
+import { readChatSendRouteSource } from "./chat-send-source.ts";
 
-const chatRoute = await readFile(
-  new URL("./route.ts", import.meta.url),
-  "utf8",
-);
+const chatRoute = [
+  readChatSendRouteSource(),
+].join("\n");
 const streamEvents = await readFile(
   new URL("../../../../lib/stream-events.ts", import.meta.url),
   "utf8",
@@ -230,7 +230,7 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /case "end":\s*if \(event\.sessionId\) grokSessionId = event\.sessionId;/,
+  /case "end":\s*if \(event\.sessionId\) (?:state\.)?grokSessionId = event\.sessionId;/,
   "Grok end events must retain the native session id even when Cave is resuming a stable conversation id",
 );
 assert.match(
@@ -301,12 +301,12 @@ assert.match(
 );
 assert.match(
   chatRoute,
-  /kind: "assistant_replace", text: assistantText/,
+  /kind: "assistant_replace", text: (?:state\.)?assistantText/,
   "an authoritative Copilot full frame replaces divergent streamed text in the live and persisted turn",
 );
 assert.match(
   chatRoute,
-  /if \(correctedText === previousAssistantText\) \{[\s\S]*?\} else if \(correctedText === `\$\{previousAssistantText\}\$\{text\}`\) \{[\s\S]*?kind: "assistant_chunk", text[\s\S]*?\} else \{[\s\S]*?kind: "assistant_replace", text: assistantText/,
+  /if \(correctedText === previousAssistantText\) \{[\s\S]*?\} else if \(correctedText === `\$\{previousAssistantText\}\$\{text\}`\) \{[\s\S]*?kind: "assistant_chunk", text[\s\S]*?\} else \{[\s\S]*?kind: "assistant_replace", text: (?:state\.)?assistantText/,
   "a boundary-only Copilot message update replaces the live transcript instead of being dropped",
 );
 

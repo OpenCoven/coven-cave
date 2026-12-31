@@ -176,7 +176,8 @@ test("a denied first send says its files must be added again, and keeps newer ty
   });
   await page.goto("/");
   const composer = await openMainComposer(page);
-  await composer.locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
+  // The file input sits beside the message box, not inside it.
+  await page.getByTestId("chat-main").locator('input[type="file"]').first().setInputFiles({ name: "facts.txt", mimeType: "text/plain", buffer: Buffer.from("two facts") });
   await expect(composer.getByText("facts.txt")).toBeVisible();
   await composer.getByRole("textbox", { name: "Message", exact: true }).fill("Check the facts");
   await composer.getByRole("button", { name: "Send message", exact: true }).click();

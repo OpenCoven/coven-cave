@@ -1,5 +1,6 @@
 "use client";
 
+import { RosterRecoveryButton } from "@/components/roster-recovery-button";
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { Icon } from "@/lib/icon";
 import { useSlashSearchShortcut } from "@/lib/use-slash-search-shortcut";
@@ -61,6 +62,7 @@ type AgentsViewProps = {
   familiarsError?: string | null;
   /** Retry a failed roster load. */
   onRetryFamiliars?: () => void;
+  onStartCoven?: () => Promise<unknown>;
 };
 
 function familiarMatches(familiar: Familiar, query: string): boolean {
@@ -87,6 +89,7 @@ export function FamiliarsView({
   onFamiliarCreated,
   familiarsError,
   onRetryFamiliars,
+  onStartCoven,
 }: AgentsViewProps) {
   useDateTimePrefs(); // subscribe: re-render when the date/time density pref changes
   const [createOpen, setCreateOpen] = useState(hasSummonPending);
@@ -401,16 +404,12 @@ export function FamiliarsView({
                 icon="ph:plugs"
                 headline="Can't reach your familiars"
                 subtitle={
-                  daemonRunning
-                    ? "The roster didn't load. Your familiars are safe — retry in a moment."
-                    : "The daemon is offline, so the roster can't be read. Your familiars are safe — start the daemon, then retry."
+                  onStartCoven
+                    ? "Coven isn’t running on this computer. Your familiars are safe. Start it to load them."
+                    : "The roster didn't load. Your familiars are safe — retry in a moment."
                 }
                 actions={
-                  onRetryFamiliars ? (
-                    <Button variant="primary" leadingIcon="ph:arrow-clockwise" onClick={onRetryFamiliars}>
-                      Retry
-                    </Button>
-                  ) : undefined
+                  <RosterRecoveryButton onStartCoven={onStartCoven} onRetry={onRetryFamiliars} />
                 }
               />
             ) : (

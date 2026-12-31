@@ -3,10 +3,14 @@ import { test } from "node:test";
 import {
   OPEN_COVEN_TOOLS,
   checkNpmLatestVersion,
+  checkNpmLatestVersionPatiently,
+  copyableInstallCommand,
   composeOpenCovenToolStatus,
   npmLaunchCommandForPath,
   npmViewLaunchCommandForPath,
   openCovenToolReadinessStatuses,
+  probeOpenCovenBinaryAt,
+  withPatientVersionRead,
 } from "./opencoven-tools-status.ts";
 
 const checkedAt = new Date("2026-07-12T16:00:00.000Z");
@@ -194,4 +198,74 @@ test("npm found only via the refreshed environment runs the query with that envi
     [refreshedEnv],
     "the registry query runs with the same environment that located npm",
   );
+});
+
+test("a latest check that runs out of time is repeated with a long wait (#7282)", async () => {
+  const calls: Array<{ args: string[]; timeout: number }> = [];
+  const run = (failure: object) => checkNpmLatestVersionPatiently(OPEN_COVEN_TOOLS[0], {
+    platform: "linux",
+    env: () => ({ NODE_ENV: "test" }),
+    resolveNpmPath: async () => "/opt/npm",
+    execFile: async (_command, args, options) => {
+      calls.push({ args, timeout: options.timeout });
+      if (calls.length === 1) throw Object.assign(new Error("npm failed"), failure);
+      return { stdout: '"0.5.0"' };
+    },
+  });
+  const slow = await run({ killed: true, signal: "SIGTERM" });
+  assert.equal(slow.status, "verified");
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1]!.timeout >= 30_000, "long enough for a 25-second npm");
+  assert.ok(calls[1]!.args.includes("--fetch-retries=0"));
+
+  calls.length = 0;
+  const refused = await run({ code: 1, stderr: "ECONNREFUSED" });
+  assert.equal(refused.status, "failed");
+  assert.equal(calls.length, 1, "only a timeout is repeated");
+});
+
+test("a version read that runs out of time is repeated once with more time (#7282)", async () => {
+  const timeouts: Array<number | undefined> = [];
+  const timedOut = { ...verifiedProbe("0.4.0"), version: null, error: "version-probe-timeout" as const };
+  const recovered = await withPatientVersionRead(async (timeoutMs) => {
+    timeouts.push(timeoutMs);
+    return timeouts.length === 1 ? timedOut : verifiedProbe("0.4.0");
+  });
+  assert.equal(recovered.version, "0.4.0");
+  assert.equal(timeouts.length, 2);
+  assert.ok(timeouts[1]! > 5_000);
+
+  let reads = 0;
+  const broken = await withPatientVersionRead(async () => {
+    reads += 1;
+    return { ...timedOut, error: "version-probe-failed" as const };
+  });
+  assert.equal(broken.error, "version-probe-failed");
+  assert.equal(reads, 1, "a broken launcher is not waited for");
+});
+
+test("a real slow launcher is told apart from a broken one", { skip: process.platform === "win32" }, async () => {
+  const { mkdtemp, rm, writeFile } = await import("node:fs/promises");
+  const root = await mkdtemp((await import("node:path")).join((await import("node:os")).tmpdir(), "coven-slow-"));
+  try {
+    const env = { NODE_ENV: "test", PATH: process.env.PATH } as NodeJS.ProcessEnv;
+    await writeFile(`${root}/slow`, "#!/bin/sh\nexec sleep 20\n", { mode: 0o755 });
+    await writeFile(`${root}/broken`, "#!/bin/sh\nexit 3\n", { mode: 0o755 });
+    const slow = await probeOpenCovenBinaryAt(OPEN_COVEN_TOOLS[0], `${root}/slow`, env, { timeoutMs: 300 });
+    const broken = await probeOpenCovenBinaryAt(OPEN_COVEN_TOOLS[0], `${root}/broken`, env, { timeoutMs: 10_000 });
+    assert.equal(slow.error, "version-probe-timeout");
+    assert.equal(broken.error, "version-probe-failed");
+  } finally {
+    await rm(root, { recursive: true, force: true });
+  }
+});
+
+test("the copied command is offered only when it updates the Coven Cave uses (#7282)", () => {
+  const tool = OPEN_COVEN_TOOLS[0];
+  const posix = { root: "/home/a/.local/share/cave/toolchain", platform: "linux" as const };
+  assert.equal(copyableInstallCommand(tool, `${posix.root}/npm/bin/coven`, posix), null);
+  assert.equal(copyableInstallCommand(tool, "/usr/local/bin/coven", posix), tool.installCommand);
+  assert.equal(copyableInstallCommand(tool, null, posix), tool.installCommand);
+  const windows = { root: "C:\\Users\\a\\Cave\\toolchain", platform: "win32" as const };
+  assert.equal(copyableInstallCommand(tool, "c:\\users\\a\\cave\\toolchain\\npm\\coven.cmd", windows), null);
 });

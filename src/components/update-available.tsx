@@ -388,7 +388,6 @@ export function UpdateBannerTrigger() {
     // so the banner offers a native retry first and only escalates to the browser release page if
     // the subsequent check is still `native-unavailable`.
     const nativeRetryFailed = new Set<string>();
-
     const runCheck = () => {
       if (busy) return;
       void resolveUpdate(owner).then((r) => {
@@ -457,7 +456,7 @@ export function UpdateBannerTrigger() {
                   id: BANNER_ID,
                   severity: "info",
                   title: `Preparing update v${r.version}…`,
-                  cta: { label: "Cancel", onClick: requestCancel },
+                  cta: { label: "Cancel", onClick: requestCancel, quiet: true },
                   onDismiss: requestCancel,
                 });
                 void prepareNativeUpdate(
@@ -471,7 +470,7 @@ export function UpdateBannerTrigger() {
                         phase === "verifying"
                           ? `Verifying update v${r.version}…`
                           : `Downloading update v${r.version}… ${pct}%`,
-                      cta: { label: "Cancel", onClick: requestCancel },
+                      cta: { label: "Cancel", onClick: requestCancel, quiet: true },
                       onDismiss: requestCancel,
                     });
                   },
@@ -578,8 +577,10 @@ export function UpdateBannerTrigger() {
       });
     };
 
-    const unsubscribe = nativeUpdateCoordinator.subscribe(() => {
-      if (cancelled || busy) return;
+    const unsubscribe = nativeUpdateCoordinator.subscribe((_snapshot, source) => {
+      // Letting go of a dismissed update is this banner's own doing. Checking
+      // again would find the same update, let go of it, and never stop.
+      if (cancelled || busy || source === owner) return;
       dismissBanner(BANNER_ID);
       runCheck();
     });

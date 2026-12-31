@@ -1,11 +1,12 @@
 // @ts-nocheck
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { toolArgDetail, toolArgSummary } from "../lib/tool-arg-summary.ts";
 import { toolInputAsDiff } from "../lib/tool-input-diff.ts";
 
 const source = [
-  readFileSync(new URL("./chat-view.tsx", import.meta.url), "utf8"),
+  readChatViewSource(),
   readFileSync(new URL("./chat-view-mobile-chrome.tsx", import.meta.url), "utf8"),
   readFileSync(new URL("./chat-view-tool-blocks.tsx", import.meta.url), "utf8"),
 ].join("\n");
@@ -302,7 +303,7 @@ assert.equal(
 // progress detail uses the Claude Code `Name(arg)` shape.
 assert.match(
   source,
-  /function ToolBlock[\s\S]*?const action = describeToolCall\(tool\.name, tool\.input, railRoot\)[\s\S]*?Tool name: <code>\{tool\.name\}<\/code>[\s\S]*?summary=\{<>[\s\S]*?cave-tool-name[^>]*>\{action\.verb\}<[\s\S]*?\{action\.target \?[\s\S]*?cave-tool-target[\s\S]*?\{action\.target\}/,
+  /function ToolBlock[\s\S]*?const action = describeToolCall\(tool\.name, tool\.input, railRoot\)[\s\S]*?summary=\{<>[\s\S]*?cave-tool-name[^>]*>\{action\.verb\}<[\s\S]*?\{action\.target \?[\s\S]*?cave-tool-target[\s\S]*?\{action\.target\}/,
   "ToolBlock's row reads as an action and its target (#7104); the runtime's own tool name stays in the open card",
 );
 assert.match(
@@ -408,11 +409,11 @@ const bigLines = bigDiff.split("\n");
 assert.ok(bigLines.length <= 401, "diff output is capped near 400 lines");
 assert.match(bigLines[bigLines.length - 1], /more lines truncated/, "capped diff ends with a truncation marker");
 
-// ToolBlock routes the Input section through toolInputAsDiff with diff chrome,
-// otherwise through ToolInputView (readable fields + raw-JSON toggle).
+// ToolBlock gives an edit's card its diff; every other card draws its request
+// from the arguments (chat-tool-card.tsx).
 assert.match(
   source,
-  /function ToolBlock[\s\S]*?const inputDiff = toolInputAsDiff\(tool\.name, tool\.input\)[\s\S]*?inputDiff \? \([\s\S]*?<SyntaxBlock text=\{inputDiff\} lang="diff" \/>[\s\S]*?<ToolInputView input=\{tool\.input\} \/>/,
+  /function ToolBlock[\s\S]*?const inputDiff = toolInputAsDiff\(tool\.name, tool\.input\)[\s\S]*?if \(isEditTool\)[\s\S]*?<ToolCardBody[^>]*?diff=\{\{[^}]*text: inputDiff \}\}[\s\S]*?<ToolCardBody /,
   "ToolBlock Input renders the structured diff when available, readable fields otherwise",
 );
 

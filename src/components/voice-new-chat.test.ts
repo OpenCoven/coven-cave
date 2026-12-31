@@ -2,6 +2,7 @@
 // docs/superpowers/specs/2026-07-18-voice-new-chat-design.md).
 // Behavior lives in tested libs (start-voice-chat, dictation-controller,
 // voice-chat-create); these pins keep the React/threading wiring intact.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -12,7 +13,12 @@ const pendingChatAction = read("../lib/pending-chat-action.ts");
 const chatSurface = read("./chat-surface.tsx");
 const chatRouter = read("./chat-router.tsx");
 const plusMenu = read("./composer-add-menu.tsx");
-const chatView = read("./chat-view.tsx");
+const chatView = [
+  readChatViewSource(),
+  read("./chat-view/chat-composer-dock.tsx"),
+  read("./chat-view/chat-header.tsx"),
+  read("./chat-view/chat-overlays.tsx"),
+].join("\n");
 const startVoiceChat = read("../lib/voice/start-voice-chat.ts");
 
 test("pending-chat-action: open kind carries autoVoice", () => {
@@ -102,7 +108,7 @@ test("chat-view: direct voice call button works pre-session by creating the conv
   // handled before the session is ever promoted onto the view.
   assert.match(
     chatView,
-    /const openVoiceCall = useCallback\(async \(\) => \{[\s\S]*?const launch = projectLaunchRef\.current;[\s\S]*?if \(!launch\.ready\)[\s\S]*?if \(sessionId\) \{[\s\S]*?setVoiceCallOpen\(true\);[\s\S]*?if \(voiceCallPending\) return;[\s\S]*?setVoiceCallPending\(true\);[\s\S]*?startVoiceConversation\(requestedFamiliarId, launch\.root\)[\s\S]*?if \(familiarIdRef\.current !== requestedFamiliarId\) return;[\s\S]*?onVoiceSessionCreated\?\.\(result\.sessionId\)/,
+    /const openVoiceCall = (?:useCallback\()?async \(\) => \{[\s\S]*?const launch = projectLaunchRef\.current;[\s\S]*?if \(!launch\.ready\)[\s\S]*?if \(sessionId\) \{[\s\S]*?setVoiceCallOpen\(true\);[\s\S]*?if \(voiceCallPending\) return;[\s\S]*?setVoiceCallPending\(true\);[\s\S]*?startVoiceConversation\(requestedFamiliarId, launch\.root\)[\s\S]*?if \(familiarIdRef\.current !== requestedFamiliarId\) return;[\s\S]*?onVoiceSessionCreated\?\.\(result\.sessionId\)/,
   );
 });
 

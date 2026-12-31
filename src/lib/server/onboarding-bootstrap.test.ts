@@ -11,6 +11,7 @@ import {
 import {
   bootstrapRunFailureState,
   ensureDaemon,
+  onboardingBootstrapLiveStatus,
   persistOnboardingBootstrapState,
   safePersistedState,
 } from "./onboarding-bootstrap.ts";
@@ -222,6 +223,37 @@ test("diagnostic probe failures do not erase the daemon failure", async () => {
   if (result.ok) return;
   assert.equal(result.diagnostics?.service?.code, "spawn_failed");
   assert.equal(result.diagnostics?.applicationData.exists, null);
+});
+
+test("a finished setup reports the local service as it is now (#7281)", async () => {
+  const saved = createOnboardingBootstrapState(true);
+  saved.complete = true;
+  saved.status = "complete";
+  saved.stages = saved.stages.map((stage) => ({ ...stage, status: "complete" as const, detail: "Cave’s local service is running." }));
+  const read = (reading: "running" | "stopped" | "unknown") =>
+    onboardingBootstrapLiveStatus({ status: async () => saved, readService: async () => reading });
+
+  const stopped = await read("stopped");
+  assert.equal(stopped.localService, "stopped");
+  assert.equal(stopped.stages[2]!.status, "failed");
+  assert.match(stopped.stages[2]!.detail, /isn’t running/);
+  assert.equal(stopped.complete, true, "a stopped service does not bring first-run setup back");
+  assert.equal(saved.stages[2]!.status, "complete", "the saved run is left alone");
+  assert.equal("localService" in safePersistedState(stopped), false, "a reading is never saved");
+
+  const unknown = await read("unknown");
+  assert.doesNotMatch(unknown.stages[2]!.detail, /isn’t running/, "a slow answer is not a stopped service");
+  assert.equal((await read("running")).stages[2]!.status, "complete");
+});
+
+test("an unfinished setup is not probed", async () => {
+  const state = createOnboardingBootstrapState(true);
+  state.status = "running";
+  const result = await onboardingBootstrapLiveStatus({
+    status: async () => state,
+    readService: async () => { throw new Error("must not run"); },
+  });
+  assert.equal(result, state);
 });
 
 console.log("server onboarding-bootstrap.test.ts: ok");

@@ -31,7 +31,7 @@ const needsYou = await read("./needs-you-popover.tsx");
 assert.doesNotMatch(needsYou, /title=\{count > 0 \? `Needs you, \$\{count\} · ⇧⌘A` : "Needs you · ⇧⌘A"\}/, "NeedsYouPopover no longer renders ⇧⌘A verbatim");
 assert.match(needsYou, /title=\{platformizeHint\(count > 0 \? `Needs you, \$\{count\} · ⇧⌘A` : "Needs you · ⇧⌘A", keys\)\}/, "NeedsYouPopover platformizes the inbox shortcut");
 
-const chatView = await read("./chat-view.tsx");
+const chatView = `${await read("./chat-view.tsx")}\n${await read("./chat-view/chat-header.tsx")}`;
 assert.doesNotMatch(chatView, /title="Find in conversation \(⌘F\)"/, "ChatView no longer hard-codes the find hint");
 assert.match(chatView, /platformizeHint\("Find in conversation \(⌘F\)", keys\)/, "ChatView platformizes the find hint");
 
@@ -55,7 +55,10 @@ const settingsProfile = await read("./settings-profile.tsx");
 assert.doesNotMatch(settingsProfile, /settings-profile__shortcut">⌘S save</, "ProfileSection no longer hard-codes ⌘S save");
 assert.match(settingsProfile, /platformizeHint\("⌘S save", keys\)/, "ProfileSection platformizes the save hint");
 
-const githubView = await read("./github-view.tsx");
+const githubView = [
+  await read("./github-view/github-comments-checks.tsx"),
+  await read("./github-view.tsx"),
+].join("\n");
 assert.doesNotMatch(githubView, /placeholder="Reply… \(⌘↵ to send\)"|title="Refresh \(⌘R\)"/, "GitHubView no longer hard-codes its reply and refresh hints");
 assert.match(githubView, /platformizeHint\("Reply… \(⌘↵ to send\)", keys\)[\s\S]*platformizeHint\("Refresh \(⌘R\)", keys\)/, "GitHubView platformizes the reply placeholder and refresh title");
 

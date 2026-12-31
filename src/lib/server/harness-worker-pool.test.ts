@@ -60,6 +60,7 @@ test("buildWarmWorkerPolicyKey changes whenever any security, model, grant, or e
   assert.equal(baseline, buildWarmWorkerPolicyKey(basePolicy()));
   assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ model: "claude-opus-4-5" })));
   assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ speed: "fast" })));
+  assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ fastMode: true })), "a worker started without fast mode never serves a turn that asked for it, or the other way round");
   assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ permission: "read-only" })));
   assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ writeScopeDigest: "scope-digest-2" })));
   assert.notEqual(baseline, buildWarmWorkerPolicyKey(basePolicy({ addDirs: ["/tmp/extra"] })));

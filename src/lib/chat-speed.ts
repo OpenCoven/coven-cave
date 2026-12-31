@@ -3,6 +3,7 @@
 // person picks another, kept per chat, and only what the model lists.
 
 import {
+  CLAUDE_FAST_MODE_CONTROL_PARAMETER,
   CODEX_SPEED_CONTROL_PARAMETER,
   isClaudeSpeedWord,
   type ModelControlCapability,
@@ -19,6 +20,8 @@ export type ChatSpeedValue = {
   description?: string;
   /** Show the cost before the first use. */
   mayCostMore?: boolean;
+  /** What it costs, where that differs from SPEED_COST_NOTE. */
+  cost?: string;
 };
 
 /** `speed` in GET /api/chat/model-state. Shared with the iPhone app (#7168). */
@@ -34,20 +37,27 @@ export type ChatSpeedPick = { value: string; label: string };
  * allowance or credits". */
 export const SPEED_COST_NOTE = "It can use more of your plan’s allowance or credits.";
 
+/** From Claude Code's fast mode page: subscriptions pay for it with usage
+ * credits only, and turning it on mid-chat bills the conversation again. */
+export const CLAUDE_FAST_COST_NOTE =
+  "It costs more. On a Claude plan it’s paid from usage credits, even if your plan has usage left. Turning it on partway through a chat also charges for the conversation so far.";
+
 const STANDARD: ChatSpeedValue = { value: STANDARD_SPEED, label: "Standard" };
 
 export function isSpeedControl(capability: ModelControlCapability): boolean {
-  return capability.parameter === CODEX_SPEED_CONTROL_PARAMETER;
+  return capability.parameter === CODEX_SPEED_CONTROL_PARAMETER ||
+    capability.parameter === CLAUDE_FAST_MODE_CONTROL_PARAMETER;
 }
 
 /** The speeds this chat can use, or null when there is only one. */
 export function chatSpeedFrom(capabilities: readonly ModelControlCapability[]): ChatSpeed | null {
   const control = capabilities.find(isSpeedControl);
   if (!control?.values.length) return null;
+  const cost = control.parameter === CLAUDE_FAST_MODE_CONTROL_PARAMETER ? { cost: CLAUDE_FAST_COST_NOTE } : {};
   return {
     label: "Speed",
     defaultValue: STANDARD_SPEED,
-    values: [STANDARD, ...control.values.map((option) => ({ ...option, mayCostMore: true }))],
+    values: [STANDARD, ...control.values.map((option) => ({ ...option, mayCostMore: true, ...cost }))],
   };
 }
 
@@ -79,7 +89,7 @@ export function speedDetail(option: ChatSpeedValue): string {
   const does = option.description
     ? `Codex describes ${option.label} as “${option.description.replace(/\.$/, "")}”.`
     : `Replies at ${option.label} speed.`;
-  return option.mayCostMore ? `${does} ${SPEED_COST_NOTE}` : does;
+  return option.mayCostMore ? `${does} ${option.cost ?? SPEED_COST_NOTE}` : does;
 }
 
 /** The controls to send: the message's own thinking level, but the speed the

@@ -1,6 +1,7 @@
 // @ts-nocheck
 // First-fetch loading skeletons: surfaces must not flash their empty states
 // while the initial data fetch is still in flight.
+import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -110,7 +111,7 @@ assert.match(
 // More surfaces converted from a bare "Loading…" string to the shared skeleton.
 for (const [file, label] of [
   ["./github-view.tsx", "GitHub activity"],
-  ["./board-inspector.tsx", "Board inspector linked context"],
+  ["./board-inspector/board-inspector-integrations.tsx", "Board inspector linked context"],
   ["./project-tree.tsx", "Project tree"],
   ["./journal/journal-entries.tsx", "Journal entries pane"],
 ]) {
@@ -123,7 +124,7 @@ for (const [file, label] of [
 // the transcript synchronously (skeleton state) while the new thread's history
 // fetch is in flight, and only for actual switches — same-session reloads
 // (settle refetch / retry) revalidate behind the visible transcript.
-const chatView = read("./chat-view.tsx");
+const chatView = readChatViewSource();
 assert.match(
   chatView,
   /const isThreadSwitch = currentSessionRef\.current !== sessionId;\s*\n\s*currentSessionRef\.current = sessionId;/,

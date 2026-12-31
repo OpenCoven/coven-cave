@@ -182,6 +182,7 @@ pub(super) fn spawn_sidecar_supervisor(app: tauri::AppHandle) {
                 SUPERVISOR_POLL_INTERVAL,
                 &mut recovery_episode,
                 &mut suppress_timed_out_startup_terminal,
+                SupervisorWait::Delay,
             ) {
                 record_cancelled_recovery_episode(&app, recovery_episode.take());
                 return;
@@ -293,6 +294,7 @@ pub(super) fn spawn_sidecar_supervisor(app: tauri::AppHandle) {
                     budget.cooldown(),
                     &mut recovery_episode,
                     &mut suppress_timed_out_startup_terminal,
+                    SupervisorWait::Cooldown,
                 ) {
                     record_cancelled_recovery_episode(&app, recovery_episode.take());
                     return;
@@ -315,6 +317,7 @@ pub(super) fn spawn_sidecar_supervisor(app: tauri::AppHandle) {
                 delay,
                 &mut recovery_episode,
                 &mut suppress_timed_out_startup_terminal,
+                SupervisorWait::Delay,
             ) {
                 record_cancelled_recovery_episode(&app, recovery_episode.take());
                 return;
@@ -601,16 +604,9 @@ fn sleep_with_recovery_measurement(
     total: Duration,
     episode: &mut Option<RecoveryMeasurementEpisode>,
     suppress_timed_out_startup_terminal: &mut bool,
+    wait: SupervisorWait,
 ) -> bool {
-    const SLICE: Duration = Duration::from_millis(250);
-    let mut waited = Duration::ZERO;
-    while waited < total {
-        if is_stopping(app) {
-            return false;
-        }
-        let step = SLICE.min(total - waited);
-        std::thread::sleep(step);
-        waited += step;
+    let interrupted = || {
         #[cfg(target_os = "windows")]
         let terminal_precedes_deadline = episode.as_ref().is_some_and(|current| {
             supervised_startup_terminal_completed_at(app).is_some_and(|completed_at| {
@@ -619,7 +615,10 @@ fn sleep_with_recovery_measurement(
         });
         #[cfg(not(target_os = "windows"))]
         let terminal_precedes_deadline = false;
-        if terminal_precedes_deadline {
+        if terminal_precedes_deadline
+            || (matches!(wait, SupervisorWait::Cooldown)
+                && wait.is_over(sidecar_liveness(app), startup_in_progress(app)))
+        {
             return true;
         }
         if rotate_timed_out_recovery_episode(app, episode) {
@@ -628,10 +627,60 @@ fn sleep_with_recovery_measurement(
                 *suppress_timed_out_startup_terminal = true;
             }
             #[cfg(not(target_os = "windows"))]
-            let _ = suppress_timed_out_startup_terminal;
+            let _ = &mut *suppress_timed_out_startup_terminal;
+        }
+        false
+    };
+    wait_in_slices(total, || is_stopping(app), std::thread::sleep, interrupted)
+}
+
+/// What the supervisor is waiting for, and so what may end the wait early.
+#[cfg_attr(not(desktop), allow(dead_code))]
+#[derive(Clone, Copy)]
+enum SupervisorWait {
+    /// A poll or a retry delay, which always runs its full length.
+    Delay,
+    /// The long quiet after a spent burst. A manual Retry can bring the sidecar
+    /// back meanwhile, and nothing would watch it until the quiet ended.
+    Cooldown,
+}
+
+#[cfg_attr(not(desktop), allow(dead_code))]
+impl SupervisorWait {
+    fn is_over(self, liveness: SidecarLiveness, startup_running: bool) -> bool {
+        match self {
+            Self::Delay => false,
+            Self::Cooldown => {
+                recovery_observation(true, liveness, startup_running)
+                    == RecoveryObservation::Recovered
+            }
         }
     }
-    !is_stopping(app)
+}
+
+/// Wait for `total`, in steps short enough to notice a stop or an interruption.
+/// Returns whether the supervisor should keep running.
+#[cfg_attr(not(desktop), allow(dead_code))]
+fn wait_in_slices(
+    total: Duration,
+    is_stopping: impl Fn() -> bool,
+    mut sleep: impl FnMut(Duration),
+    mut interrupted: impl FnMut() -> bool,
+) -> bool {
+    const SLICE: Duration = Duration::from_millis(250);
+    let mut waited = Duration::ZERO;
+    while waited < total {
+        if is_stopping() {
+            return false;
+        }
+        let step = SLICE.min(total - waited);
+        sleep(step);
+        waited += step;
+        if interrupted() {
+            return true;
+        }
+    }
+    !is_stopping()
 }
 
 #[cfg(desktop)]
@@ -664,7 +713,7 @@ fn startup_in_progress(app: &tauri::AppHandle) -> bool {
 }
 
 #[cfg(desktop)]
-#[derive(Debug, PartialEq, Eq)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
 enum SidecarLiveness {
     Alive,
     Dead,
@@ -1006,6 +1055,65 @@ mod tests {
             "after cooling off the sidecar gets another burst — never written off"
         );
         assert_eq!(budget.bursts(), 1, "and the crash count stays visible");
+    }
+
+    /// Seconds a wait lasts when a manual Retry starts at 10s and is ready at 14s.
+    fn waited_through_manual_retry(wait: SupervisorWait) -> Duration {
+        let elapsed = std::cell::Cell::new(Duration::ZERO);
+        let keep_running = wait_in_slices(
+            Duration::from_secs(900),
+            || false,
+            |step| elapsed.set(elapsed.get() + step),
+            || {
+                let seconds = elapsed.get().as_secs();
+                let liveness = if seconds < 10 {
+                    SidecarLiveness::Dead
+                } else {
+                    SidecarLiveness::Alive
+                };
+                wait.is_over(liveness, (10..14).contains(&seconds))
+            },
+        );
+        assert!(keep_running);
+        elapsed.get()
+    }
+
+    #[test]
+    fn a_successful_manual_retry_ends_the_cooldown() {
+        assert_eq!(
+            waited_through_manual_retry(SupervisorWait::Cooldown),
+            Duration::from_secs(14),
+            "the sidecar must be watched again as soon as it is ready"
+        );
+        assert_eq!(
+            waited_through_manual_retry(SupervisorWait::Delay),
+            Duration::from_secs(900),
+            "ordinary delays keep their length"
+        );
+    }
+
+    #[test]
+    fn a_cooldown_without_recovery_runs_its_full_length() {
+        for liveness in [SidecarLiveness::Dead, SidecarLiveness::Unknown] {
+            let elapsed = std::cell::Cell::new(Duration::ZERO);
+            assert!(wait_in_slices(
+                Duration::from_secs(900),
+                || false,
+                |step| elapsed.set(elapsed.get() + step),
+                || SupervisorWait::Cooldown.is_over(liveness, false),
+            ));
+            assert_eq!(elapsed.get(), Duration::from_secs(900));
+        }
+    }
+
+    #[test]
+    fn stopping_the_app_ends_a_cooldown_at_once() {
+        assert!(!wait_in_slices(
+            Duration::from_secs(900),
+            || true,
+            |_| panic!("a stopping app must not wait"),
+            || false,
+        ));
     }
 
     #[test]

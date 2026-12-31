@@ -8,20 +8,19 @@ import {
   useState,
   type MouseEvent as ReactMouseEvent,
 } from "react";
-import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { Modal } from "@/components/ui/modal";
 import { SyntaxBlock } from "@/components/message-bubble";
 import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
+import { ToolCardBody, toolStatusIcon, type PendingToolOutput } from "@/components/chat-tool-card";
 import { ChatToolRunDisclosure } from "@/components/chat-tool-run-disclosure";
 import { Icon } from "@/lib/icon";
-import { normalizeToolActivity } from "@/lib/chat-activity";
 import { isToolActive, toolStatusCounts, toolStatusLabel, type ToolStatus } from "@/lib/chat-tool-state";
 import { batchLabel, formatBatchDuration, toolActivitySummary, toolBatches, turnSkills, type ToolBatch } from "@/lib/chat-tool-batches";
 import { groupConsecutiveTools } from "@/lib/turn-segments";
-import { APPROVAL_NOT_SHOWN, describeToolCall, toolReportedBy } from "@/lib/tool-action";
+import { describeToolCall } from "@/lib/tool-action";
 import { toolVisual } from "@/lib/tool-visual";
-import { toolReadableFields, prettyToolOutput, type ReadableField } from "@/lib/tool-readable";
+import { toolResultPreview } from "@/lib/tool-result";
 import { toolInputAsDiff, toolTargetFile, toolTargetPath } from "@/lib/tool-input-diff";
 import { diffStat } from "@/lib/tool-edit-stat";
 import { useToolOutput } from "@/lib/use-tool-output";
@@ -417,33 +416,17 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
   const outputOmitted = tool.output === undefined && (tool.outputChars ?? 0) > 0;
   const fetchedOutput = useToolOutput(tool, outputOpen && outputOmitted);
   const output = tool.output ?? (fetchedOutput.status === "ready" ? fetchedOutput.text : undefined);
-  const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
-  const provenance = (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Source</div>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-        {toolReportedBy(activity)}
-      </p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Tool name: <code>{tool.name}</code></p>
-      <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{APPROVAL_NOT_SHOWN}</p>
-    </div>
+  const pending: PendingToolOutput | null = outputOpen && output === undefined && outputOmitted
+    ? { status: fetchedOutput.status === "error" ? "error" : "loading", retry: tool.outputSessionId ? fetchedOutput.retry : undefined }
+    : null;
+  // A closed row says what came back, when that fits on a line (#7260).
+  const preview = useMemo(() => toolResultPreview(output, { category: visual.category, status: tool.status }), [output, visual.category, tool.status]);
+  const outcome = (
+    <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
+      <Icon name={toolStatusIcon(tool.status)} width={12} aria-hidden />
+      {toolStatusLabel(tool.status)}
+    </span>
   );
-  const omittedOutputState = outputOpen && output === undefined && outputOmitted ? (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Output</div>
-      {fetchedOutput.status === "error" ? (
-        <p role="alert" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">
-          {tool.outputSessionId ? <>Couldn&apos;t load this output.{" "}
-            <CovenButton variant="link" density="compact" onClick={fetchedOutput.retry}>
-              Retry
-            </CovenButton>
-          </> : "Reload this chat to load its saved output."}
-        </p>
-      ) : (
-        <p role="status" className="text-[length:var(--text-xs)] text-[var(--text-muted)]">Loading output…</p>
-      )}
-    </div>
-  ) : null;
   // Codex-style inline edit card: a mutation tool (Edit/Write/MultiEdit/
   // NotebookEdit, i.e. `isEditTool`) stays visible in the transcript as a
   // compact details summary, and expands to the structured code diff. Review
@@ -470,20 +453,13 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
               </span>
             )}
           </span>
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
+          {outcome}
           <ToolDurationText durationMs={tool.durationMs} />
+          {preview && proposed ? <span className="cave-tool-preview">{preview}</span> : null}
         </>}>
         {bodyMounted ? (
-          <>
-            {provenance}
-            <div className="cave-tool-io mt-2">
-              <div className="cave-tool-io-label">{proposed ? "Proposed changes" : "Code changes"}</div>
-              <SyntaxBlock text={inputDiff} lang="diff" />
-            </div>
-            {omittedOutputState ?? <ToolOutput status={tool.status} output={output} />}
-          </>
+          <ToolCardBody tool={tool} category={visual.category} output={output} pending={pending} projectRoot={railRoot}
+            diff={{ title: proposed ? "Proposed changes" : "Code changes", text: inputDiff }} />
         ) : null}
       </DisclosurePanel>
     );
@@ -506,99 +482,12 @@ export function ToolBlock({ tool }: { tool: ToolEvent }) {
         <span className="cave-tool-name">{action.verb}</span>{" "}
         {action.target ? <span className="cave-tool-target" title={action.paths[0] ?? action.target}>{action.target}</span> : null}
         <span className="cave-tool-summary__meta">
-          <span className="cave-tool-status" data-status={toolStatusTone(tool.status)}>
-            {toolStatusLabel(tool.status)}
-          </span>
+          {outcome}
           <ToolDurationText durationMs={tool.durationMs} />
         </span>
+        {preview ? <span className="cave-tool-preview">{preview}</span> : null}
       </>}>
-      {bodyMounted ? provenance : null}
-      {bodyMounted && tool.input ? (
-        <div className="cave-tool-io mt-2">
-          <div className="cave-tool-io-label">Input</div>
-          {inputDiff ? (
-            <SyntaxBlock text={inputDiff} lang="diff" />
-          ) : (
-            <ToolInputView input={tool.input} />
-          )}
-        </div>
-      ) : null}
-      {bodyMounted ? omittedOutputState ?? <ToolOutput status={tool.status} output={output} /> : null}
+      {bodyMounted ? <ToolCardBody tool={tool} category={visual.category} output={output} pending={pending} projectRoot={railRoot} /> : null}
     </DisclosurePanel>
-  );
-}
-
-/** Why a call has no output to show, in terms of what happened to it. */
-function missingOutputText(status: ToolStatus): string {
-  if (status === "approval-requested") return "Waiting for approval. It hasn't run yet.";
-  if (isToolActive(status)) return "No output yet.";
-  if (status === "rejected" || status === "policy-rejected" || status === "user-rejected") return "This action was refused, so it has no output.";
-  if (status === "cancelled") return "This action was cancelled before it returned anything.";
-  if (status === "unknown") return "The runtime never reported a result, so Cave can't tell whether this ran.";
-  return "The runtime reported no output for this action.";
-}
-
-/** A call's result. A JSON object reads as labelled fields, like its input. */
-function ToolOutput({ status, output }: { status: ToolStatus; output: string | undefined }) {
-  // Why a call was refused or failed is a sentence to read, not code to scroll.
-  const message = status !== "ok" && !isToolActive(status) && !output?.trim().includes("\n");
-  return (
-    <div className="cave-tool-io mt-2">
-      <div className="cave-tool-io-label">Output</div>
-      {!output?.trim() ? <p className="text-[length:var(--text-xs)] text-[var(--text-muted)]">{missingOutputText(status)}</p>
-        : toolReadableFields(output) ? <ToolInputView input={output} />
-        : message ? <p className="text-[length:var(--text-xs)] text-[var(--text-secondary)] [overflow-wrap:anywhere]">{output.trim()}</p>
-        : <SyntaxBlock text={prettyToolOutput(output)} />}
-    </div>
-  );
-}
-
-/**
- * Readable tool input: a labelled field list (`File: …`, `Find: …`) derived
- * from the JSON payload, with the raw JSON one toggle away for auditing. Falls
- * back to the raw SyntaxBlock when the payload is not a JSON object (bare
- * command lines, arrays, truncated blobs).
- */
-export function ToolInputView({ input }: { input: string }) {
-  const fields = useMemo(() => toolReadableFields(input), [input]);
-  const [showRaw, setShowRaw] = useState(false);
-  if (!fields) return <SyntaxBlock text={input} />;
-  return (
-    <div className="cave-tool-input">
-      {showRaw ? <SyntaxBlock text={input} /> : <ToolFieldList fields={fields} />}
-      <button
-        type="button"
-        className="cave-tool-raw-toggle focus-ring"
-        aria-pressed={showRaw}
-        onClick={() => setShowRaw((v) => !v)}
-      >
-        <Icon name={showRaw ? "ph:list-bullets" : "ph:code"} width={11} aria-hidden />
-        {showRaw ? "Readable" : "Raw JSON"}
-      </button>
-    </div>
-  );
-}
-
-export function ToolFieldList({ fields }: { fields: ReadableField[] }) {
-  return (
-    <dl className="cave-tool-fields">
-      {fields.map((field) => (
-        <div
-          key={field.key}
-          className="cave-tool-field"
-          data-kind={field.kind}
-          data-multiline={field.multiline ? "true" : undefined}
-        >
-          <dt className="cave-tool-field-label">{field.label}</dt>
-          <dd className="cave-tool-field-value">
-            {field.multiline ? (
-              <SyntaxBlock text={field.value} lang={field.kind === "json" ? "json" : undefined} />
-            ) : (
-              <span className="cave-tool-field-inline">{field.value}</span>
-            )}
-          </dd>
-        </div>
-      ))}
-    </dl>
   );
 }

@@ -41,6 +41,9 @@ export type RuntimeScope =
       /** Narrow instruction/asset roots advertised by the runtime. These are
        * readable so a skill can be followed, but never writable project roots. */
       readOnlyResourceRoots?: string[];
+      /** Folders the launch keeps read-only although a writable root contains
+       * them (#7173: a Claude familiar's own skill folders). */
+      lockedRoots?: string[];
       /** Limits the runtime keeps of its own that Cave's access doesn't reach,
        * one line each (#6824: Codex's sandbox under Full access). */
       runtimeLimits?: string[];
@@ -226,7 +229,8 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
         "- Do not access files outside the listed roots.",
       ].join("\n");
     }
-    if (allowedProjectRoots.length > 0 || readOnlyResourceRoots.length > 0) {
+    const lockedRoots = uniqueAllowedProjectRoots(scope.root, scope.lockedRoots);
+    if (allowedProjectRoots.length > 0 || readOnlyResourceRoots.length > 0 || lockedRoots.length > 0) {
       const access = scope.projectRootAccess;
       // Only annotate when the caller actually threaded per-root levels
       // through — omitting `projectRootAccess` keeps prior behavior (and
@@ -269,6 +273,13 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
               "- Runtime resources are read-only — read their instructions and assets, but do not edit, create, delete, commit, push, or run commands inside them.",
             ]
           : []),
+        ...(lockedRoots.length > 0
+          ? [
+              "- Locked folders inside the writable roots above:",
+              ...lockedRoots.map(({ root }) => `  - ${root} (read-only)`),
+              "- You can read a locked folder, but every write there fails, and project access can't change that. When work needs a change there, say which file and what change, and ask the person to make it.",
+            ]
+          : []),
         "- Do not read, edit, create, delete, commit, push, or run commands against files outside those listed roots.",
         ...runtimeLimitLines(scope.runtimeLimits),
       ].join("\n");
@@ -291,6 +302,15 @@ export function buildRuntimeScopePreamble(scope: RuntimeScope): string {
 
 function runtimeLimitLines(limits: string[] | undefined): string[] {
   return (limits ?? []).map((limit) => limit.trim()).filter(Boolean).map((limit) => `- ${limit}`);
+}
+
+/** The protected folders that sit inside a root this launch can write to. */
+export function lockedRootsWithin(protectedRoots: readonly string[], writableRoots: readonly string[]): string[] {
+  const writable = writableRoots.map((root) => realpathNativeOrResolve(root));
+  return protectedRoots.filter((locked) => {
+    const identity = realpathNativeOrResolve(locked);
+    return writable.some((root) => isPathWithinRoot(root, identity));
+  });
 }
 
 // One entry per directory, compared by on-disk identity so an alias of the

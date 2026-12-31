@@ -713,6 +713,37 @@ describe("StreamingTurnResponse", () => {
     expect(textContent(tool)).toBe("Updated activity detail");
   });
 
+  // #6588 (c): Run details and the activity used to be two disclosures under
+  // one reply. They are one block; neither loses a line.
+  it("puts the activity and the run's details behind one disclosure", async () => {
+    const metadata = { harness: "codex", runtime: "local", runtimeIdentity: { schemaVersion: 1 as const, harness: "codex" } };
+    const names = (view: ReactTestRenderer) => view.root
+      .findAll((node) => node.type === "button" && String(node.props.className).includes("ui-disclosure__trigger"))
+      .map((node) => textContent(node));
+
+    const both = await render(response({
+      model: model({ status: "complete" }), activityDetails: <div>Tool payload</div>, runDetails: metadata,
+    }));
+    expect(names(both)).toHaveLength(1);
+    expect(names(both)[0]).toMatch(/^Run details\s*1 activity update · codex · not confirmed: /);
+    const block = both.root.find((node) => node.type === "div" && node.props["data-turn-run-details"] === true);
+    expect(block.props["data-turn-activity"]).toBe(true);
+    expect(textContent(both.root)).not.toContain("Tool payload");
+    await act(async () => { block.findByType("button").props.onClick({ defaultPrevented: false }); });
+    const opened = textContent(both.root);
+    expect(opened).toContain("Tool payload");
+    expect(opened.indexOf("Tool payload")).toBeLessThan(opened.indexOf("Runtime"));
+
+    const detailsOnly = await render(response({ model: model({ status: "complete" }), runDetails: metadata }));
+    expect(names(detailsOnly)).toHaveLength(1);
+    expect(names(detailsOnly)[0]).toMatch(/^Run details\s*codex · not confirmed: /);
+    expect(detailsOnly.root.findAll((node) => node.props["data-turn-activity"] === true)).toHaveLength(0);
+
+    const activityOnly = await render(response({ model: model({ status: "complete" }), activityDetails: <div>Tool payload</div> }));
+    expect(names(activityOnly)).toHaveLength(1);
+    expect(names(activityOnly)[0]).toMatch(/^Run details\s*1 activity update/);
+  });
+
   it("keeps reasoning mounted while tools stay lazy in live, completed, and reloaded turns", async () => {
     const props = {
       reasoningContent: <details open><summary>Reasoning summary</summary>Inspect the marker.</details>,

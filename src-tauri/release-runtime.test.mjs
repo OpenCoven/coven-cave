@@ -327,7 +327,7 @@ test("Windows bundles explicitly bootstrap WebView2 before onboarding can render
 });
 
 test("macOS reachability daemon uses the managed Piper runtime", async () => {
-  const daemon = await readNativeHost("desktop_reachability.rs");
+  const daemon = await readNativeHost("desktop_reachability/daemon.rs");
 
   assert.match(
     daemon,
@@ -1278,6 +1278,8 @@ test("Windows startup PRs compile native code without release authority", async 
   // Runtime generation retention (#5981) must run on Windows for every PR.
   assert.match(workflow, /Invoke-NativeTest 'sidecar_archive::tests' 24/);
   assert.match(workflow, /Invoke-NativeTest 'sidecar_runtime_retention::tests' 5/);
+  // Closing Cave leaves only the shared Coven service running (#7281).
+  assert.match(workflow, /Invoke-NativeTest 'windows_process_job::outside_job_tests' 3/);
   // Declined or failed msiexec recovery (#5981) must compile and run on Windows for every PR.
   assert.match(workflow, /Invoke-NativeTest 'windows_update_recovery::tests' 7/);
   assert.match(workflow, /if \(\$testExitCode -ne 0\) \{ throw/);
