@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import path from "node:path";
@@ -18,13 +17,13 @@ const WRITE = /\b(?:replaceState|pushState)\s*\(/g;
 const NULL_WRITE = /\b(?:replaceState|pushState)\s*\(\s*null\b/;
 
 const entries = await readdir(ROOT, { recursive: true, withFileTypes: true });
-const offenders = [];
+const offenders: string[] = [];
 const exemptCounts = new Map();
 let scanned = 0;
 for (const entry of entries) {
   if (!entry.isFile() || !/\.(?:ts|tsx|mts|js|jsx|mjs)$/.test(entry.name)) continue;
   if (/\.(?:test|spec)\.[^.]+$/.test(entry.name)) continue;
-  const file = path.relative(process.cwd(), path.join(entry.parentPath ?? entry.path, entry.name)).split(path.sep).join("/");
+  const file = path.relative(process.cwd(), path.join(entry.parentPath, entry.name)).split(path.sep).join("/");
   if (file === HELPER) continue;
   scanned++;
   const source = await readFile(file, "utf8");
