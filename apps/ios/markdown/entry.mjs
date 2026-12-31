@@ -192,6 +192,9 @@ function applyAccent(accent) {
 // (px + em both scale) for the reader's own size control; reader mode adds page
 // padding so the full-screen scroll view isn't edge-to-edge.
 const LARGE_TEXT_SIZE = 28;
+// The reader's own size control multiplies the phone's text size. Together they
+// stop here, where a phone line still holds a word or two.
+const LARGEST_READER_TEXT = 64;
 function applyStyle(opts = {}) {
   const { fontScale = 1, theme = "dark", reader = false, accent = null, textSize = null } = opts || {};
   applyTheme(theme);
@@ -200,7 +203,8 @@ function applyStyle(opts = {}) {
   const sized = Number.isFinite(size) && size > 0;
   document.body.style.fontSize = sized ? `${size}px` : "";
   document.documentElement.classList.toggle("large-text", sized && size >= LARGE_TEXT_SIZE);
-  document.body.style.zoom = fontScale && fontScale !== 1 ? String(fontScale) : "";
+  const scale = sized && fontScale > 1 ? Math.min(fontScale, Math.max(1, LARGEST_READER_TEXT / size)) : fontScale;
+  document.body.style.zoom = scale && scale !== 1 ? String(scale) : "";
   document.body.style.padding = reader ? "18px 18px 80px" : "";
 }
 

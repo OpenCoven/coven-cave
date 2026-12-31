@@ -27,9 +27,14 @@ final class MarkdownTextSizeTests: XCTestCase {
         coordinator.onHeight = { reported = $0 }
         let markdown = "# Heading\n\nA paragraph with enough words to wrap at every size.\n\n```swift\nlet a = 1\n```"
 
-        func apply(_ size: CGFloat) {
-            coordinator.apply(markdown: markdown, streaming: false, fontScale: 1, theme: .dark,
+        func apply(_ size: CGFloat, readerScale: CGFloat = 1) {
+            coordinator.apply(markdown: markdown, streaming: false, fontScale: readerScale, theme: .dark,
                               accentHex: nil, reader: false, textSize: size)
+        }
+        func zoom() async throws -> Double {
+            let value = try await webView.callAsyncJavaScript(
+                "return parseFloat(document.body.style.zoom || '1')", arguments: [:], in: nil, contentWorld: .page)
+            return try XCTUnwrap(value as? Double)
         }
         func measured() async throws -> [Double] {
             let value = try await webView.callAsyncJavaScript("""
@@ -64,5 +69,12 @@ final class MarkdownTextSizeTests: XCTestCase {
         XCTAssertEqual(Double(reported), large[3], accuracy: 0.5, "the bubble receives the new height")
         XCTAssertEqual(recorder.snapshot()["markdown.render.settled"]?.count, 1,
                        "a text size change is a restyle, not another render")
+
+        apply(53, readerScale: 1.8)
+        let capped = try await zoom()
+        XCTAssertEqual(capped, 64.0 / 53.0, accuracy: 0.01, "the reader's own size control stops where a line holds a word")
+        apply(17, readerScale: 1.8)
+        let full = try await zoom()
+        XCTAssertEqual(full, 1.8, accuracy: 0.01, "and is untouched at ordinary sizes")
     }
 }
