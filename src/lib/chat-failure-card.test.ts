@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { failureDescription, failureTone } from "./chat-failure-card.ts";
+import { failureDescription, failureTone, retryNote } from "./chat-failure-card.ts";
 
 test("a card that waits on you is amber, and a reply that failed is red (#7205)", () => {
   for (const code of ["harness_auth_required", "runtime_signed_out", "harness_usage_limit", "project_root_required", "project_root_unconfirmed",
@@ -33,4 +33,14 @@ test("the card says at most two sentences, and the rest waits in Details (#7205)
 test("version numbers, paths and commands don't end a sentence", () => {
   const outdated = "Antigravity CLI 1.5.2 is older than 1.5.22, the oldest version Cave supports. Update it the way it was installed (for Homebrew: `brew upgrade --cask antigravity-cli`), then retry.";
   assert.deepEqual(failureDescription(outdated, { retry: true }), { text: outdated, more: null });
+});
+
+test("Retry's note appears only when it will do something you might not expect", () => {
+  assert.equal(retryNote({ draftWaiting: false, runtime: null }), null);
+  assert.equal(retryNote({ draftWaiting: true, runtime: null }), "Retry sends your last message. What you’re typing now stays here.");
+  assert.equal(retryNote({ draftWaiting: false, runtime: "Claude Code" }), "This chat now uses Claude Code, so Retry will use that.");
+  assert.equal(
+    retryNote({ draftWaiting: true, runtime: "Claude Code" }),
+    "This chat now uses Claude Code, so Retry will use that. What you’re typing now stays here.",
+  );
 });
