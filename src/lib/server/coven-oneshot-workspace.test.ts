@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A one-shot run's cwd comes from a familiar id in a request body, so the
 // workspace it resolves must stay inside the real familiars root unless the
 // owner declared it in familiars.toml (#6374). These cases run against real
@@ -43,8 +42,9 @@ try {
     "a workspace inside the root resolves to its real path (macOS: /private/tmp, not the /tmp alias)",
   );
   if (realRoot !== familiars) {
+    const resolved = await resolveFamiliarWorkspace("nova");
     assert.ok(
-      !(await resolveFamiliarWorkspace("nova")).startsWith(familiars + path.sep),
+      resolved && !resolved.startsWith(familiars + path.sep),
       "the alias spelling of the root never reaches the spawn cwd",
     );
   }
