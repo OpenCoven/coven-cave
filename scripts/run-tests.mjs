@@ -2086,6 +2086,7 @@ export const SUITES = {
     "src/lib/server/daemon-event-watcher.test.ts",
     "src/lib/server/familiar-roster-watch.test.ts",
     "src/lib/server/board-file-watch.test.ts",
+    "src/lib/canvas-preview-document.test.ts",
     "src/lib/daemon-mobile-gateway-failure.test.ts",
     "src/lib/escalations-types.test.ts",
     "src/lib/knowledge-pack-types.test.ts",
