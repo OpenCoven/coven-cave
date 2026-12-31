@@ -1,4 +1,3 @@
-// @ts-nocheck
 // SSH preflight must validate the host the same way familiar-runtime does and
 // must never let request data reach ssh as anything but the validated host.
 import assert from "node:assert/strict";
@@ -12,7 +11,7 @@ const runtimeLib = await readFile(
 
 // Host validation mirrors familiar-runtime's SAFE_SSH_HOST_RE so a host that
 // passes preflight is exactly a host that can be saved on a familiar.
-const hostReFrom = (text) =>
+const hostReFrom = (text: string) =>
   text.match(/SAFE_SSH_HOST_RE = (\/[^/]+\/)/)?.[1] ?? null;
 assert.equal(
   hostReFrom(source),
