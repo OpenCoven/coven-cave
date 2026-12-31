@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -33,6 +32,7 @@ test("provider vault-key lookup is immutable", () => {
   assert.equal(Object.isFrozen(VOICE_VAULT_KEY_BY_PROVIDER), true);
   assert.throws(
     () => {
+      // @ts-expect-error the table is read-only, and must stay so at run time
       VOICE_VAULT_KEY_BY_PROVIDER.openai = "GOOGLE_API_KEY";
     },
     TypeError,
