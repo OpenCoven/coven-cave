@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Regression guard for the cave-CONFIG.json write race (2026-07-03 settings
 // audit). saveConfig / installMarketplacePlugin / uninstallMarketplacePlugin /
@@ -29,6 +28,7 @@ try {
     config.saveConfig({ defaults: { harness: "codex" } }),
   ]);
   let cfg = await config.loadConfig();
+  assert.ok(cfg.addons);
   assert.equal(cfg.addons.github, true, "the addons write survived a concurrent defaults write");
   assert.equal(cfg.defaults.harness, "codex", "the defaults write survived a concurrent addons write");
 
@@ -40,6 +40,7 @@ try {
     config.upsertRoleConfig("role-x", "nova", true),
   ]);
   cfg = await config.loadConfig();
+  assert.ok(cfg.addons);
   assert.equal(cfg.addons.github, true, "earlier addons.github still present after fan-out");
   assert.equal(cfg.addons.browser, true, "addons.browser write survived the fan-out");
   assert.equal(cfg.familiars.nova?.color, "#abcdef", "familiar color write survived the fan-out");
@@ -53,6 +54,7 @@ try {
     config.uninstallMarketplacePlugin("plug-a"),
   ]);
   cfg = await config.loadConfig();
+  assert.ok(cfg.addons);
   assert.equal(cfg.addons.code, true, "unrelated addons write survived a concurrent uninstall");
   assert.equal(cfg.marketplace.installed["plug-a"], undefined, "uninstall took effect");
 
