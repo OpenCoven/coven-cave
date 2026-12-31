@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { mkdtempSync, writeFileSync, rmSync } from "node:fs";
@@ -51,20 +50,20 @@ console.log("grok-bin tests passed");
 const scratch = mkdtempSync(path.join(tmpdir(), "cave-grok-supplied-env-"));
 try {
   const require = createRequire(import.meta.url);
-  const exports = {};
+  const exports = {} as typeof import("./grok-bin.ts");
   const compiled = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022 } }).outputText;
   const forbidden = () => { throw new Error("supplied environment must not rediscover global PATH"); };
   vm.runInNewContext(compiled, {
     exports,
-    require: (id) => id === "./coven-bin" ? { covenSpawnEnv: forbidden, refreshCovenSpawnEnv: forbidden }
+    require: (id: string) => id === "./coven-bin" ? { covenSpawnEnv: forbidden, refreshCovenSpawnEnv: forbidden }
       : id === "node:child_process" ? { execFileSync: forbidden } : require(id),
     process: { platform: process.platform, env: {} },
   });
-  assert.equal(exports.grokBin({ PATH: scratch }), "grok", "an absent optional CLI stays absent without blocking discovery");
+  assert.equal(exports.grokBin({ PATH: scratch } as unknown as NodeJS.ProcessEnv), "grok", "an absent optional CLI stays absent without blocking discovery");
   const name = process.platform === "win32" ? "grok.exe" : "grok";
   const binary = path.join(scratch, name);
   writeFileSync(binary, "fixture", { mode: 0o755 });
-  assert.equal(exports.grokBin({ PATH: scratch }), binary, "the exact supplied PATH is used when a CLI becomes available");
+  assert.equal(exports.grokBin({ PATH: scratch } as unknown as NodeJS.ProcessEnv), binary, "the exact supplied PATH is used when a CLI becomes available");
 } finally {
   rmSync(scratch, { recursive: true, force: true });
 }
