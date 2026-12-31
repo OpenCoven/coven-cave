@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MessageBubble: View {
+    @ScaledMetric(relativeTo: .body) private var footerRoom: CGFloat = 44
     let message: DisplayMessage
     var isGroup: Bool
     /// Resolved by the installed parent, including when equality is evaluated.
@@ -374,6 +375,11 @@ struct MessageBubble: View {
                                 .id(ReplySourceKey(scope: replySource.source, turn: replySource.turn, text: message.text))
                         }
                     }
+                } else if !isUser {
+                    // Room for that line while the reply runs: the newest text
+                    // stays clear of the message box as it lands, and nothing
+                    // moves when the reply finishes.
+                    Color.clear.frame(height: footerRoom).accessibilityHidden(true)
                 }
 
                 if !isUser, isLast, !message.streaming, !projection.suggestions.isEmpty, let onSuggestion {
