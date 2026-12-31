@@ -1,4 +1,4 @@
-// @ts-nocheck
+import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test } from "vitest";
 
@@ -22,13 +22,13 @@ function TitledSurface({ title, shown = true }: { title: string; shown?: boolean
   return shown ? <h1 className="surface-compact-title">{title}</h1> : <p>{title} without its title</p>;
 }
 
-function render(node) {
+function render(node: ReactNode) {
   act(() => {
     renderer = create(node);
   });
 }
 
-function update(node) {
+function update(node: ReactNode) {
   act(() => renderer!.update(node));
 }
 
