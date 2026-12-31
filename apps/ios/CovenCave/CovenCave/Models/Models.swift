@@ -364,6 +364,15 @@ struct ChatRunDetails: Equatable {
 
     /// The closed disclosure's whole text, as a screen reader hears it.
     var summary: String { (["Run details"] + facts).joined(separator: " · ") }
+    /// What a reader needs to act on, in a few plain words; nil when the run did
+    /// what was asked. Missing or unverified evidence is not a problem with the
+    /// reply, so it stays in the details (#7362).
+    var attention: String? {
+        if facts.contains("model failed") { return "Model not applied" }
+        if facts.contains("model unsupported") { return "Model not supported" }
+        if rejected > 0 { return rejected == 1 ? "1 setting not used" : "\(rejected) settings not used" }
+        return nil
+    }
     /// Every row as "Label: value" text.
     var lineTexts: [String] { lines.map(\.text) }
 

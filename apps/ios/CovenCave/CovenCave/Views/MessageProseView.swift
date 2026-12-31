@@ -12,7 +12,6 @@ struct MessageProseView: View {
     /// Historical messages retain lightweight geometry, including for
     /// VoiceOver; their WebKit content mounts when the message approaches.
     var deferOffscreenMessage = false
-    var onOpenReader: ((String) -> Void)? = nil
     var onContentHeightChange: (() -> Void)? = nil
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.chrome) private var chrome
@@ -62,10 +61,6 @@ struct MessageProseView: View {
         })
     }
 
-    private func canOpenReader(_ projection: AssistantResponseProjection) -> Bool {
-        !isUser && !message.streaming && !message.isError && !projection.visible.isEmpty && onOpenReader != nil
-    }
-
     private func rendersMarkdown(_ projection: AssistantResponseProjection) -> Bool {
         guard !message.isError, !projection.visible.isEmpty, !markdownFailed else { return false }
         if isUser { return MarkdownDetect.hasMarkdown(message.text) }
@@ -100,16 +95,14 @@ struct MessageProseView: View {
                 .textSelection(.enabled)
                 .foregroundStyle(chrome.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.trailing, canOpenReader(projection) ? 44 : 0)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(maxWidth: .infinity, minHeight: canOpenReader(projection) ? 56 : 0, alignment: .leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
                 .background(bubbleBackground, in: bubbleShape)
                 .overlay {
                     bubbleShape.strokeBorder(message.isError ? chrome.danger : chrome.borderHairline,
                                              lineWidth: contrast == .increased ? 1.5 : 0.6)
                         .allowsHitTesting(false)
                 }
-                .overlay(alignment: .topTrailing) { readerControl(projection) }
                 .onGeometryChange(for: CGFloat.self) { $0.size.height } action: { _ in
                     onContentHeightChange?()
                 }
@@ -134,16 +127,13 @@ struct MessageProseView: View {
                         .frame(height: mdHeight > 1 ? mdHeight : nil, alignment: .topLeading)
                 }
             }
-                .padding(.trailing, canOpenReader(projection) ? 44 : 0)
                 .padding(.horizontal, 14).padding(.vertical, 10)
-                .frame(minHeight: canOpenReader(projection) ? 56 : 0)
                 .background(bubbleBackground, in: bubbleShape)
                 .overlay {
                     bubbleShape.strokeBorder(message.isError ? chrome.danger : chrome.borderHairline,
                                              lineWidth: contrast == .increased ? 1.5 : 0.6)
                         .allowsHitTesting(false)
                 }
-                .overlay(alignment: .topTrailing) { readerControl(projection) }
                 .overlay(alignment: .bottomTrailing) {
                     if message.streaming && !isUser { StreamingDot().padding(6) }
                 }
@@ -167,29 +157,6 @@ struct MessageProseView: View {
                         StreamingDot().padding(6)
                     }
                 }
-        }
-    }
-
-    @ViewBuilder private func readerControl(_ projection: AssistantResponseProjection) -> some View {
-        if canOpenReader(projection) {
-            Button {
-                onOpenReader?(projection.visible)
-                Haptics.tap()
-            } label: {
-                Image(systemName: "arrow.up.left.and.arrow.down.right")
-                    .font(.caption2.weight(.semibold))
-                    .foregroundStyle(.secondary)
-                    .padding(7)
-                    .glassFill(.control, in: Circle())
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .padding(6)
-            .accessibilityLabel("Open response in reader")
-            // Preserve the real reader action identity when the message owns
-            // an explicit accessibility container instead of inheriting IDs.
-            .accessibilityIdentifier("Message bubble \(message.id)")
         }
     }
 

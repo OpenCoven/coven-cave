@@ -149,6 +149,8 @@ final class ChatResponseControlsTests: XCTestCase {
                                           state: nil, source: nil, reason: nil)
         XCTAssertEqual(legacy.summary, "Run details · runtime not recorded · 3 unverified")
         XCTAssertEqual(legacy.unverified, 3)
+        XCTAssertNil(legacy.attention, "missing evidence is not a problem with the reply (#7362)")
+        XCTAssertNil(saved.attention, "a choice still waiting is not a refused one")
 
         // Controls sit between the model rows and the activity rows, sorted by
         // family; rejected ones count, forwarded or requested ones are gaps,
@@ -172,6 +174,14 @@ final class ChatResponseControlsTests: XCTestCase {
         ])
         XCTAssertNil(controls.lines[2].label, "the reason is a note, not a labeled row")
         XCTAssertEqual(controls.summary, "Run details · runtime not recorded · model unsupported · 4 unverified · 2 rejected")
+        XCTAssertEqual(controls.attention, "Model not supported")
+        func attention(state: String?, rejected: [String]) -> String? {
+            ChatRunDetails.build(identity: nil, requested: nil, desired: "openai/gpt-6-astra", forwarded: nil, confirmed: nil,
+                                 state: state, source: nil, reason: nil, rejectedControlFamilies: rejected).attention
+        }
+        XCTAssertEqual(attention(state: "failed", rejected: []), "Model not applied")
+        XCTAssertEqual(attention(state: "applied", rejected: ["effort"]), "1 setting not used")
+        XCTAssertEqual(attention(state: "applied", rejected: ["effort", "speed"]), "2 settings not used")
     }
 
     func testRuntimeIdentitySeparatesReportsFromSelectedModelsAndSurvivesHistory() throws {
