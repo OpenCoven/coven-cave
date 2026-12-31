@@ -69,6 +69,12 @@ const TITLE_FAMILIES: [RegExp, string][] = [
   [/model|inference_route/, "That model can’t be used here"],
 ];
 
+/** The title written for this code, if there is one. */
+export function chatErrorTitle(code: string | null): string | null {
+  if (!code) return null;
+  return TITLES[code] ?? TITLE_FAMILIES.find(([pattern]) => pattern.test(code))?.[1] ?? null;
+}
+
 const MODEL_TIP = "Pick another model below the message box.";
 const RUNTIME_TIP = "Pick another runtime below the message box.";
 
@@ -205,7 +211,7 @@ export function describeChatError(input: {
   const code = bridge.code ?? (transport ? null : input.code ?? null);
   // Older servers name the runtime only inside the sentence.
   const runtime = (input.harness ? runtimeDisplayLabel(input.harness) : null) ?? /^(.{2,40}?)(?: CLI)? exited with an error/.exec(bridge.text)?.[1] ?? "The runtime";
-  const title = (code && (TITLES[code] ?? TITLE_FAMILIES.find(([pattern]) => pattern.test(code))?.[1]))
+  const title = chatErrorTitle(code)
     ?? (bridge.refused || transport ? NOT_SENT : "Something interrupted this chat");
   return {
     title,
