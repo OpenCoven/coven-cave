@@ -17,6 +17,14 @@ test("a crashed runtime is explained without codes, exit numbers or jargon", () 
     assert.ok(copy.tips.length >= 2);
   }
 });
+test("a crash says why Cave keeps its text private in Details, not on the card (#7205)", () => {
+  const withheld = describe(runtimeProcessFailure("codex", { exitCode: 1, emittedDiagnostic: true }).message, "runtime_process_failed", "codex");
+  assert.equal(withheld.body, "Codex closed before it finished.");
+  assert.deepEqual(withheld.facts, [{ label: "Why", text: "It reported a problem. Cave keeps that text private because it can contain file paths or keys." }]);
+  const silent = describe(runtimeProcessFailure("codex", { exitCode: 1, emittedDiagnostic: false }).message, "runtime_process_failed", "codex");
+  assert.equal(silent.body, "Codex closed before it finished and didn’t say why.");
+  assert.deepEqual(silent.facts, []);
+});
 test("a crash that named its cause keeps that guidance", () => {
   const failure = runtimeProcessFailure("codex", { exitCode: 1, reason: "context_exhausted" });
   assert.equal(describe(failure.message, failure.code, "codex").body, failure.message);
