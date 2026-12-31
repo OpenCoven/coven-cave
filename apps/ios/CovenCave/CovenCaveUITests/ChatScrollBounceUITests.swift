@@ -57,6 +57,9 @@ final class ChatScrollBounceUITests: XCTestCase {
             .compactMap { $0.topCandidates(1).first?.string }
             .joined(separator: "\n")
             .lowercased()
+            // Text recognition sometimes reads the marker's 9 as a g. The last
+            // letter, which tells the newest line from older ones, is untouched.
+            .replacingOccurrences(of: "q3kg", with: "q3k9")
     }
 
     private func isDrawn(_ needle: String) -> Bool {
