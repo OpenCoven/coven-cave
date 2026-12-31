@@ -91,6 +91,7 @@ const CALL_BOUNDARIES: Record<string, { args: string[]; reason: string }> = {
   "src/lib/executor-status.ts": { args: ["url"], reason: "Coven executor peer health protocol, separate from third-party providers" },
   "src/lib/grok-compatibility.ts": { args: ["url"], reason: "injected signed-schema transport; production wrapper is runtime-compatibility-registry" },
   "src/lib/opencode-compatibility.ts": { args: ["url"], reason: "injected signed-schema transport; production wrapper is runtime-compatibility-registry" },
+  "src/lib/pdf-support-data.ts": { args: ["url"], reason: "browser reads pdf.js decoders and character maps from Cave's own /pdfjs files" },
   "src/lib/cave-backdrop.ts": { args: ["familiarBackdropUrl(familiarId)", "familiarBackdropUrl(familiarId)"], reason: "browser familiar backdrop reads/writes through Cave" },
   "src/lib/voice/local-loop.ts": { args: ["`${base}/v1/models`"], reason: "browser-delivered local voice provider readiness probe; keeps its own deadline" },
   "src/lib/automations/revision-rebase.ts": { args: ["`${path}/definition`", "path"], reason: "browser automation revision reads/writes through Cave API" },
