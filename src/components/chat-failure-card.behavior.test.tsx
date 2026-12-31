@@ -27,7 +27,6 @@ async function show(props: Partial<CardProps> = {}) {
 }
 const all = (match: (node: Node) => boolean) => (renderer!.root.findAll(match) as Node[]).filter((node) => typeof node.type === "string");
 const label = (node: Node | string): string => typeof node === "string" ? node : node.children.map(label).join("");
-const words = () => label(all((node) => node.props.role === "alert")[0]);
 const press = (name: string) => act(async () => { all((node) => node.type === "button" && label(node) === name)[0].props.onClick(); });
 /** Details as [label, text] pairs, in reading order. */
 const facts = () => {

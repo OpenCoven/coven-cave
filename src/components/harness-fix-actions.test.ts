@@ -110,7 +110,7 @@ import { readFile } from "node:fs/promises";
 assert.match(source, /replacesRetry: Boolean\(fromRefusal\) \|\| accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419); only a read-only project or a described refusal (#7104) replaces it");
   assert.match(
     source,
-    /\{open \? \(\s*<div id=\{detailsId\}[\s\S]*?Code: <code>\{shown\.code\}<\/code>/,
+    /\{open \? \(\s*<div id=\{detailsId\}[\s\S]*?\{fact\.code \? <code>\{fact\.text\}<\/code> : fact\.text\}/,
     "no failure shows its raw code outside Details (#7062)",
   );
   assert.match(source, /\(\) => code === "harness_auth_required" \|\| usageLimit \? null : parseHarnessFailure\(recoveryText\)/, "the harness-switch row is skipped for a quota");

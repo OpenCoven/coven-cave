@@ -11,6 +11,7 @@ const source = [
   await readFile(new URL("./chat-view/chat-send-controller.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view/chat-stream-events.ts", import.meta.url), "utf8"),
   await readFile(new URL("./chat-view-error-strip.tsx", import.meta.url), "utf8"),
+  await readFile(new URL("../lib/chat-failure-card.ts", import.meta.url), "utf8"),
 ].join("\n");
 
 assert.match(source, /const recoveryText = useMemo/, "raw context is isolated for recovery classification");
@@ -74,13 +75,20 @@ assert.match(
   /const refusalShown = Boolean\(localRefusal && message\.includes\(localRefusal\)\);/,
   "the step defers to the message only while the message still names the refusal",
 );
-assert.match(errorStrip, /\{refusalShown \? <li>Nothing ran\. The reason is shown above\.<\/li> : null\}/, "the refused step points at the message and renders no dynamic text");
+assert.match(errorStrip, /nothingRan: refusalShown,/, "the refused step only says that nothing ran");
+assert.match(source, /if \(input\.nothingRan\) add\("What ran", "Nothing\. The reason is above\."\);/, "and it points at the message with no dynamic text");
 assert.match(
   errorStrip,
   /const hiddenFailures = erroredTools\.length \+ erroredSteps\.length - safeSteps\.length - \(refusalShown \? 1 : 0\);/,
   "every other step, and every other refusal, is still reported as hidden",
 );
-// The details list renders counts, validated lines, the code and fixed tips.
+// Details render only the facts, and the facts get counts, validated lines, the
+// code and fixed copy: nothing from the failed turn itself (#7205).
+const given = errorStrip.slice(errorStrip.indexOf("const facts = failureFacts({"), errorStrip.indexOf("const readyLine"));
+assert.ok(given.length > 150, "the facts are found");
 const details = errorStrip.slice(errorStrip.indexOf("<div id={detailsId}"), errorStrip.indexOf(">View activity<"));
-assert.ok(details.length > 500, "the details block is found");
-assert.doesNotMatch(details, /\{[^}]*\b(?:recoveryText|message|failingTurn|erroredTools|erroredSteps|input|output)\b[^}]*\}/, "details render nothing from the failed turn itself");
+assert.ok(details.length > 200, "the details block is found");
+assert.match(details, /facts\.map\(/, "details list the facts");
+for (const block of [given, details]) {
+  assert.doesNotMatch(block, /\b(?:recoveryText|message|failingTurn|erroredTools|erroredSteps|input|output)\b/, "details render nothing from the failed turn itself");
+}

@@ -16,6 +16,8 @@ import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import type { AccessFixAction } from "@/lib/chat-access-escape";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
+import { failureFacts } from "@/lib/chat-failure-card";
+import type { RecoveryFact } from "@/lib/chat-refusal";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
 import { opensSignInWindow, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
@@ -141,7 +143,7 @@ export function ChatErrorStrip({
     /** The level the grant gives (#7104). */
     grantAccess?: "read" | "write";
     /** The refusal's own words: what was refused, where, and why (#7104). */
-    copy?: { title: string; body: string } | null;
+    copy?: { title: string; body: string; facts: RecoveryFact[] } | null;
     /** The chat is in Explore, and the project Build would change (#7104). */
     exploring?: boolean;
     buildProjectName?: string | null;
@@ -337,6 +339,16 @@ export function ChatErrorStrip({
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
     ...(modelFix.stay ? [`Stay on ${stayLabel} keeps this chat where it is and uses ${modelFix.stay.model || `${stayLabel}’s default model`}.`] : []),
   ] : shown.tips;
+  // Only counts, fixed copy and validated lines go in: nothing from the turn.
+  const facts = failureFacts({
+    reasons: refusalWords ? refusalWords.facts : shown.facts,
+    more: null,
+    nothingRan: refusalShown,
+    process: safeSteps,
+    hiddenSteps: hiddenFailures,
+    tips,
+    code: shown.code,
+  });
   const readyLine = draftWaiting
     ? "Your last message is ready to send again. What you’re typing now stays here."
     : "Your message is ready to send again.";
@@ -530,25 +542,15 @@ export function ChatErrorStrip({
       </div>
       {open ? (
         <div id={detailsId} className="cave-chat-error-card__details">
-          <div>
-            <p className="cave-chat-error-card__label">What happened</p>
-            <ul>
-              {refusalShown ? <li>Nothing ran. The reason is shown above.</li> : null}
-              {safeSteps.map((line) => <li key={line}>{line}</li>)}
-              {hiddenFailures > 0 ? (
-                <li>
-                  {hiddenFailures === 1 ? "One step failed." : `${hiddenFailures} steps failed.`} Cave hides what failed steps read and wrote because it can contain project files or keys.
-                </li>
-              ) : null}
-              {!refusalShown && safeSteps.length === 0 && hiddenFailures <= 0 ? <li>Cave has no more detail for this failure.</li> : null}
-              {shown.code ? <li>Code: <code>{shown.code}</code></li> : null}
-            </ul>
-          </div>
-          {tips.length ? (
-            <div>
-              <p className="cave-chat-error-card__label">What you can try</p>
-              <ul>{tips.map((tip) => <li key={tip}>{tip}</li>)}</ul>
-            </div>
+          {facts.length ? (
+            <dl>
+              {facts.map((fact) => (
+                <div key={fact.label}>
+                  <dt>{fact.label}</dt>
+                  <dd>{fact.code ? <code>{fact.text}</code> : fact.text}</dd>
+                </div>
+              ))}
+            </dl>
           ) : null}
           <div className="flex flex-wrap gap-2">
             <Button size="sm" variant="secondary" leadingIcon="ph:list-bullets" onClick={onOpenDebug}>View activity</Button>

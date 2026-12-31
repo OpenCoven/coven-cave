@@ -91,17 +91,26 @@
   border-block-start: 1px solid var(--border-hairline);
 }
 
-.cave-chat-error-card__label {
-  color: var(--text-primary);
-  font-weight: 600;
+/* Labelled facts: the label beside its text, or above it in a narrow card. */
+.cave-chat-error-card__details dl {
+  display: grid;
+  gap: var(--space-2);
+  margin: 0;
 }
 
-.cave-chat-error-card__details ul {
+.cave-chat-error-card__details dl > div {
   display: grid;
-  gap: var(--space-1);
-  margin: var(--space-1) 0 0;
-  padding-inline-start: var(--space-4);
-  list-style: disc;
+  grid-template-columns: 7rem minmax(0, 1fr);
+  column-gap: var(--space-3);
+}
+
+.cave-chat-error-card__details dt {
+  color: var(--text-muted);
+}
+
+.cave-chat-error-card__details dd {
+  margin: 0;
+  overflow-wrap: anywhere;
 }
 
 .cave-chat-error-card__details code {
@@ -115,6 +124,10 @@
   .cave-chat-error-card__fix,
   .cave-chat-error-card__details {
     margin-inline-start: 0;
+  }
+
+  .cave-chat-error-card__details dl > div {
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 
