@@ -323,25 +323,6 @@ export function ChatErrorStrip({
     ...(modelFix.move ? [`Send with ${moveLabel} moves this chat to ${moveLabel} and uses ${modelFix.move.model || "its default model"}.${modelFix.changesFamiliar ? ` ${modelFix.changesFamiliar}’s new chats will use ${moveLabel} too.` : ""}`] : []),
     ...(modelFix.stay ? [`Stay on ${stayLabel} keeps this chat where it is and uses ${modelFix.stay.model || `${stayLabel}’s default model`}.`] : []),
   ] : shown.tips;
-  const signIn = harnessFailure ? null : authFailure;
-  const signInHere = code === "harness_auth_required" || code === "runtime_signed_out";
-  const description = failureDescription(
-    refusalWords ? shown.body
-      : signIn ? signInWords(signIn, { window: signInHere && opensSignInWindow(signIn), remote: code === "harness_auth_remote_required" })
-        : usageLimit && onRetryWithModel ? usageLimitWords(usageLimitModel ? runtimeModelLabel(usageLimitModel, modelOptions ?? []) ?? usageLimitModel : "the Harness default model")
-          : shown.body,
-    { retry: showRetry },
-  );
-  // Only counts, fixed copy and validated lines go in: nothing from the turn.
-  const facts = failureFacts({
-    reasons: refusalWords ? refusalWords.facts : shown.facts,
-    more: description.more,
-    nothingRan: refusalShown,
-    process: safeSteps,
-    hiddenSteps: hiddenFailures,
-    tips,
-    code: shown.code,
-  });
   const pickProject = !harnessFailure && !authFailure && !runtimeMissing && pickProjectOptions ? onPickProject : undefined;
   const noProjects = Boolean(pickProject && !pickProjectOptions?.length);
   const note = noProjects
@@ -356,6 +337,27 @@ export function ChatErrorStrip({
     : showRetry
       ? retryNote({ draftWaiting: Boolean(draftWaiting), runtime: runtimeChanged ? currentRuntime : null })
       : null;
+  const signIn = harnessFailure ? null : authFailure;
+  const signInHere = code === "harness_auth_required" || code === "runtime_signed_out";
+  const description = failureDescription(
+    refusalWords ? shown.body
+      : signIn ? signInWords(signIn, { window: signInHere && opensSignInWindow(signIn), remote: code === "harness_auth_remote_required" })
+        : usageLimit && onRetryWithModel ? usageLimitWords(usageLimitModel ? runtimeModelLabel(usageLimitModel, modelOptions ?? []) ?? usageLimitModel : "the Harness default model")
+          : shown.body,
+    { ready: showRetry && !note },
+  );
+  // Only counts, fixed copy and validated lines go in: nothing from the turn.
+  const facts = failureFacts({
+    reasons: [
+      ...(refusalWords ? refusalWords.facts : shown.facts),
+      ...(signIn?.loginCommand ? [{ label: "Command", text: signIn.loginCommand, code: true as const }] : []),
+    ],
+    nothingRan: refusalShown,
+    process: safeSteps,
+    hiddenSteps: hiddenFailures,
+    tips,
+    code: shown.code,
+  });
   // Retry leads only when nothing else here can fix the cause first.
   const hasFix = Boolean(
     accessFix?.actions.length || onAddProject || onConfirmFolder || onOpenProjects || onStopEarlierRun
@@ -373,7 +375,7 @@ export function ChatErrorStrip({
         {/* Only the words are live: buttons that change state stay quiet. */}
         <div role="alert">
           <p id={titleId} className="cave-chat-error-card__title">{shown.title}</p>
-          <p>{withCode(description.text)}</p>
+          <p>{withCode(description)}</p>
           {note ? <p className="cave-chat-error-card__note">{note}</p> : null}
         </div>
         <IconButton icon="ph:x-bold" size="sm" aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />

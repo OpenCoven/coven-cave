@@ -27,12 +27,11 @@ export function failureTone(code: string | null | undefined): FailureTone {
 
 const READY = "Your message is ready to send again.";
 
-/** What stopped and what to do, in at most two sentences. Anything the server
- *  said beyond that is returned as `more`, for Details. */
-export function failureDescription(body: string, { retry }: { retry: boolean }): { text: string; more: string | null } {
-  const sentences = body.trim().split(/(?<=[.!?…])\s+(?=[A-Z“‘`])/);
-  if (retry && sentences.length === 1) sentences.push(READY);
-  return { text: sentences.slice(0, 2).join(" "), more: sentences.slice(2).join(" ") || null };
+/** What stopped and what to do. Cave adds a sentence only to a message that has
+ *  just one, and never cuts a longer one: its last sentence can be the way on. */
+export function failureDescription(body: string, { ready }: { ready: boolean }): string {
+  const oneSentence = !/[.!?…]\s+[A-Z“‘`]/.test(body.trim());
+  return ready && oneSentence ? `${body.trim()} ${READY}` : body.trim();
 }
 
 /** Said beside Retry only when it changes something: another runtime will run
@@ -49,8 +48,6 @@ export function retryNote({ draftWaiting, runtime }: { draftWaiting: boolean; ru
  *  and counts only: never a failed step's own input, output or label. */
 export function failureFacts(input: {
   reasons: RecoveryFact[];
-  /** What the server said beyond the card's two sentences. */
-  more: string | null;
   /** The send was refused before anything ran. */
   nothingRan: boolean;
   process: string[];
@@ -60,7 +57,6 @@ export function failureFacts(input: {
 }): RecoveryFact[] {
   const facts = [...input.reasons];
   const add = (label: string, text: string) => { if (text) facts.push({ label, text }); };
-  add("More", input.more ?? "");
   if (input.nothingRan) add("What ran", "Nothing. The reason is above.");
   add("Runtime", input.process.join(" "));
   if (input.hiddenSteps > 0) {
