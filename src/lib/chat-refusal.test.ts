@@ -48,10 +48,8 @@ test("a refused read in a project the familiar can't use offers read access, not
 test("Cave's private folder is never offered, and the copy says why", () => {
   const copy = refusalCopy(refusal({ operation: "change", reason: "private-folder" }), "Nova");
   assert.equal(copy.title, "Claude couldn’t change a file in Cave’s private folder");
-  assert.equal(
-    copy.body,
-    "Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.",
-  );
+  assert.equal(copy.body, "Cave never gives familiars access to its private folder. Continue without it, or ask for something else.");
+  assert.deepEqual(copy.facts, [{ label: "Why", text: "The folder holds Cave’s own settings, grants and chats." }]);
   assert.deepEqual(refusalFixes(refusal({ operation: "change", reason: "private-folder" }), { buildRunnable: true }), [
     { kind: "continue-without" },
   ]);
@@ -145,6 +143,7 @@ test("the Codex boundary line and the sandbox card say the same thing (#6824)", 
 test("a project that reaches Cave's private folder says why it can't be given (#7104)", () => {
   const copy = refusalCopy({ runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" }] }, "Nova");
   assert.equal(copy.title, "Claude Code couldn’t change a file in Dotfiles");
-  assert.equal(copy.body, "Cave never gives familiars write access to Dotfiles, because it reaches Cave’s private folder, which holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.");
+  assert.equal(copy.body, "Cave never gives familiars write access to Dotfiles. Continue without it, or ask for something else.");
+  assert.deepEqual(copy.facts, [{ label: "Why", text: "Dotfiles reaches Cave’s private folder, which holds Cave’s own settings, grants and chats." }]);
   assert.deepEqual(refusalFixes({ runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" }] }, { buildRunnable: true }), [{ kind: "continue-without" }]);
 });
