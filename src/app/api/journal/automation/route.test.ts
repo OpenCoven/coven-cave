@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Boundary checks only: every case here returns before the daemon is called
 // (the routine logic is covered with an injected transport in
 // src/lib/server/journal-automation-service.test.ts).
@@ -10,7 +9,7 @@ delete process.env.COVEN_CAVE_AUTH_TOKEN;
 const { GET, POST, PUT } = await import("./route.ts");
 const source = await readFile(new URL("./route.ts", import.meta.url), "utf8");
 
-const local = (method, body, host = "127.0.0.1:3000") =>
+const local = (method: string, body: string | Record<string, unknown>, host = "127.0.0.1:3000") =>
   new Request("http://127.0.0.1:3000/api/journal/automation", {
     method,
     headers: { host, "content-type": "application/json" },
