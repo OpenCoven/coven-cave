@@ -22,3 +22,13 @@ const STOPPED = new Set([
 export function failureTone(code: string | null | undefined): FailureTone {
   return code && !STOPPED.has(code) && chatErrorTitle(code) ? "attention" : "failure";
 }
+
+const READY = "Your message is ready to send again.";
+
+/** What stopped and what to do, in at most two sentences. Anything the server
+ *  said beyond that is returned as `more`, for Details. */
+export function failureDescription(body: string, { retry }: { retry: boolean }): { text: string; more: string | null } {
+  const sentences = body.trim().split(/(?<=[.!?…])\s+(?=[A-Z“‘`])/);
+  if (retry && sentences.length === 1) sentences.push(READY);
+  return { text: sentences.slice(0, 2).join(" "), more: sentences.slice(2).join(" ") || null };
+}
