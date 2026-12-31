@@ -130,6 +130,18 @@ export function refusalCopy(refusal: TurnRefusal, familiar: string): { title: st
   return { title, body: refusalBody(first, refusal.runtime, familiar), facts: refusalFacts(first) };
 }
 
+/** The refusal as one message, for clients that show no Details: the reason
+ * sits between what stopped and what to do (#7205). */
+export function refusalMessage(refusal: TurnRefusal, familiar: string): string {
+  const copy = refusalCopy(refusal, familiar);
+  const why = copy.facts.find((fact) => fact.label === "Why")?.text;
+  if (!why) return `${copy.title}. ${copy.body}`;
+  const split = copy.body.indexOf(". ") + 1;
+  // The sandbox's reason already says it is read only.
+  const what = refusal.actions[0].reason === "runtime-sandbox" ? "" : `${copy.body.slice(0, split)} `;
+  return `${copy.title}. ${what}${why} ${copy.body.slice(split + 1)}`;
+}
+
 function refusalFacts(action: RefusedAction): RecoveryFact[] {
   switch (action.reason) {
     case "runtime-sandbox":
