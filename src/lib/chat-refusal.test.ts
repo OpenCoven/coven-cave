@@ -5,6 +5,7 @@ import {
   normalizeTurnRefusal,
   refusalCopy,
   refusalFixes,
+  refusalMessage,
   type RefusedAction,
   type TurnRefusal,
   CODEX_SANDBOX_BOUNDARY,
@@ -146,4 +147,19 @@ test("a project that reaches Cave's private folder says why it can't be given (#
   assert.equal(copy.body, "Cave never gives familiars write access to Dotfiles. Continue without it, or ask for something else.");
   assert.deepEqual(copy.facts, [{ label: "Why", text: "Dotfiles reaches Cave’s private folder, which holds Cave’s own settings, grants and chats." }]);
   assert.deepEqual(refusalFixes({ runtime: "Claude Code", ended: false, actions: [{ operation: "change", reason: "private-folder", projectId: "pv", projectName: "Dotfiles" }] }, { buildRunnable: true }), [{ kind: "continue-without" }]);
+});
+
+test("a client with no Details gets the reason in the message itself (#7205)", () => {
+  const sandbox: TurnRefusal = { runtime: "Codex", ended: false, actions: [{ operation: "command", reason: "runtime-sandbox", projectId: "p2", projectName: "Notes" }] };
+  assert.equal(
+    refusalMessage(sandbox, "Nova"),
+    `Codex’s own sandbox refused a command in Notes. ${CODEX_SANDBOX_SENTENCE} Change its sandbox setting and retry, or continue without this command.`,
+  );
+  assert.equal(
+    refusalMessage(refusal({ operation: "change", reason: "private-folder" }), "Nova"),
+    "Claude couldn’t change a file in Cave’s private folder. Cave never gives familiars access to its private folder. The folder holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.",
+  );
+  // A refusal with nothing held back for Details reads exactly as the card does.
+  const copy = refusalCopy(refusal(readOnly), "Nova");
+  assert.equal(refusalMessage(refusal(readOnly), "Nova"), `${copy.title}. ${copy.body}`);
 });
