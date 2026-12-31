@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Canvas sketch editor (design-handoff redesign): the full-surface editor with
 // Interact / Select / Comment / Edit modes, persisted component comments,
 // live inspector style overrides, and the design chat that refines + persists
@@ -45,12 +44,12 @@ assert.equal(
 );
 
 class FakePort {
-  onmessage = null;
-  posted = [];
+  onmessage: ((event: { data: unknown }) => void) | null = null;
+  posted: unknown[] = [];
   closed = false;
   started = false;
 
-  postMessage(message) {
+  postMessage(message: unknown) {
     if (!this.closed) this.posted.push(message);
   }
 
@@ -62,7 +61,7 @@ class FakePort {
     this.closed = true;
   }
 
-  receive(data) {
+  receive(data: unknown) {
     if (!this.closed) this.onmessage?.({ data });
   }
 }
@@ -420,7 +419,7 @@ assert.deepEqual(
   assert.deepEqual([byId.phone.width, byId.phone.height], [390, 844], "phone preset is 390×844");
 }
 assert.equal(canvasViewportPreset("tablet").id, "tablet", "presets resolve by id");
-assert.equal(canvasViewportPreset("nope").id, "fill", "unknown ids fall back to fill");
+assert.equal(canvasViewportPreset("nope" as never).id, "fill", "unknown ids fall back to fill");
 assert.equal(resolveViewportScale(canvasViewportPreset("fill"), 500, 500), 1, "fill never scales");
 assert.equal(
   resolveViewportScale(canvasViewportPreset("desktop"), 640, 400),
