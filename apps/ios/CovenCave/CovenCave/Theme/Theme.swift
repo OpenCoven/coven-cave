@@ -28,8 +28,11 @@ struct ChromePalette: Equatable {
     var dangerSoft: Color = Color(uiColor: .systemRed).opacity(0.12)
     var info: Color = Color(uiColor: .systemBlue)
     var textPrimary: Color = .primary
-    var textSecondary: Color = .secondary
-    var textMuted: Color = Color(uiColor: .tertiaryLabel)
+    /// The system's secondary and tertiary labels are about 3.5 and 2 to 1 on
+    /// white, too faint for small text. These keep 4.5 to 1 on every built-in
+    /// background, in light and dark (#7362).
+    var textSecondary: Color = .readableSecondary
+    var textMuted: Color = .readableMuted
     var border: Color = Color(uiColor: .separator)
     /// `accent` mirrors the asset-catalog accent, so `.tint(accent)` is a no-op
     /// until the desktop publishes `--accent-presence`.
@@ -45,6 +48,22 @@ struct ChromePalette: Equatable {
 
     /// The built-in look used before (and as a backstop after) a theme loads.
     static let fallback = ChromePalette()
+}
+
+private extension Color {
+    // Shared, because two colours built from a closure never compare equal, and
+    // an unchanged palette must stay equal or every chat view redraws.
+    static let readableSecondary = readable(light: 0x5C5C63, dark: 0xA6A6AD, darkSheet: 0xB0B0B7)
+    static let readableMuted = readable(light: 0x6B6B70, dark: 0x96969C, darkSheet: 0xA6A6AD)
+
+    /// In dark mode a sheet's backgrounds are lighter, so its quiet text is too.
+    static func readable(light: UInt32, dark: UInt32, darkSheet: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .light ? light : traits.userInterfaceLevel == .elevated ? darkSheet : dark
+            return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
 }
 
 extension ChromePalette {
