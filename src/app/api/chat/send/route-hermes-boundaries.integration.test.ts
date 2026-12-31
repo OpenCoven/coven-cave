@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
@@ -72,7 +71,7 @@ if (name === "hermes") {
 const apiKey = "local-fixture-key-PRIVATE_BEARER_SENTINEL";
 let targetRequests = 0;
 let redirectRequests = 0;
-const target = createServer((req, res) => {
+const target = createServer((_req, res) => {
   targetRequests += 1;
   res.writeHead(200, { "content-type": "text/event-stream" });
   res.end('event: response.output_text.delta\ndata: {"delta":"REDIRECTED_TARGET_ANSWER"}\n\n' +
@@ -99,7 +98,7 @@ const { loadConversation } = await import("@/lib/cave-conversations");
 
 const familiars = {
   herm: { harness: "hermes", model: "" },
-  remoteHerm: { harness: "hermes", model: "", runtime: { kind: "ssh", host: "fixture-host", cwd: "/remote/project", command: "coven" } },
+  remoteHerm: { harness: "hermes", model: "", runtime: { kind: "ssh" as const, host: "fixture-host", cwd: "/remote/project", command: "coven" } },
 };
 await saveConfig({ familiars });
 const project = await createProject({ name: "Hermes boundaries", root: workspace });
