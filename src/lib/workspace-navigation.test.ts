@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-function read(relativePath) {
+function read(relativePath: string) {
   try {
     return readFileSync(new URL(relativePath, import.meta.url), "utf8");
   } catch {
