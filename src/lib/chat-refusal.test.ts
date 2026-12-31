@@ -87,13 +87,16 @@ test("a folder outside every project points to Projects, since Chat can't grant 
   assert.deepEqual(refusalFixes(refusal(action), { buildRunnable: true }), [{ kind: "open-project-access" }, { kind: "continue-without" }]);
 });
 
-test("Codex's own sandbox is named as the cause, with the setting that controls it", () => {
-  const copy = refusalCopy({ runtime: "Codex", actions: [{ operation: "change", reason: "runtime-sandbox", projectId: "p2", projectName: "Notes" }], ended: false }, "Nova");
-  assert.equal(copy.title, "Codex’s own sandbox refused a change in Notes");
-  assert.equal(
-    copy.body,
-    "Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset. Change that setting and retry, or continue without it.",
-  );
+test("Codex's own sandbox is named as the cause, and the setting itself waits in the facts (#7205)", () => {
+  const sandbox = (operation: RefusedAction["operation"]): TurnRefusal => ({ runtime: "Codex", actions: [{ operation, reason: "runtime-sandbox", projectId: "p2", projectName: "Notes" }], ended: false });
+  const copy = refusalCopy(sandbox("command"), "Nova");
+  assert.equal(copy.title, "Codex’s own sandbox refused a command in Notes");
+  assert.equal(copy.body, "Codex is set to read only. Change its sandbox setting and retry, or continue without this command.");
+  assert.equal(refusalCopy(sandbox("change"), "Nova").body, "Codex is set to read only. Change its sandbox setting and retry, or continue without this change.");
+  assert.deepEqual(copy.facts, [
+    { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
+    { label: "Why", text: CODEX_SANDBOX_SENTENCE },
+  ]);
   assert.deepEqual(refusalFixes({ runtime: "Codex", actions: [{ operation: "change", reason: "runtime-sandbox" }], ended: false }, { buildRunnable: true }), [
     { kind: "sandbox-guide" },
     { kind: "continue-without" },
@@ -131,8 +134,8 @@ test("normalize keeps well-formed records and drops anything it doesn't know", (
 });
 
 test("the Codex boundary line and the sandbox card say the same thing (#6824)", () => {
-  const card = refusalCopy({ runtime: "Codex", ended: false, actions: [{ operation: "change", reason: "runtime-sandbox" }] }, "Nova").body;
-  assert.ok(card.startsWith(CODEX_SANDBOX_SENTENCE), card);
+  const card = refusalCopy({ runtime: "Codex", ended: false, actions: [{ operation: "change", reason: "runtime-sandbox" }] }, "Nova");
+  assert.ok(card.facts.some((fact) => fact.text === CODEX_SANDBOX_SENTENCE), JSON.stringify(card.facts));
   assert.ok(CODEX_SANDBOX_BOUNDARY.startsWith(CODEX_SANDBOX_SENTENCE));
   // The familiar stops after one refusal and says what to change.
   assert.match(CODEX_SANDBOX_BOUNDARY, /don’t retry it another way: stop and tell the user/);
