@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
@@ -25,7 +24,7 @@ try {
         endpoint: "https://api.anthropic.com/",
         credentialRef: "vault:copilot-anthropic",
         enabled: true,
-        apiKey: "must-not-persist",
+        ...{ apiKey: "must-not-persist" },
       },
     },
     familiars: {
