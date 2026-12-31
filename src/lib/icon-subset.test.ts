@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -66,8 +65,8 @@ assert.ok(subsetCount === names.length, `every whitelisted name should resolve t
 
 // Spot-check: a used chrome icon is present; an UNUSED bare icon (no -fill, so
 // not a glyph either) is absent from the chrome subset.
-assert.ok(subset.icons["lightning-bold"], "a used icon (lightning-bold) must be in the chrome subset");
-assert.ok(!subset.icons["airplane"], "an unused icon (airplane) must NOT be in the chrome subset");
+assert.ok("lightning-bold" in subset.icons, "a used icon (lightning-bold) must be in the chrome subset");
+assert.ok(!("airplane" in subset.icons), "an unused icon (airplane) must NOT be in the chrome subset");
 
 const committedFamiliarCore = readFileSync(FAMILIAR_CORE_URL, "utf8");
 assert.equal(
@@ -113,7 +112,7 @@ const glyphCount = Object.keys(glyphs.icons).length;
 assert.ok(glyphCount > 1000 && glyphCount < 2500, `glyph catalog should be ~1.5k icons, got ${glyphCount}`);
 assert.ok(glyphCount < fullCount / 2, `glyph catalog (${glyphCount}) must be far smaller than the full set (${fullCount})`);
 // The picker prefers -fill: a base that has a fill variant ships only the fill.
-assert.ok(glyphs.icons["airplane-fill"], "glyph catalog should offer the -fill variant (airplane-fill)");
-assert.ok(!glyphs.icons["airplane-thin"], "glyph catalog must NOT ship unused weight variants (airplane-thin)");
+assert.ok("airplane-fill" in glyphs.icons, "glyph catalog should offer the -fill variant (airplane-fill)");
+assert.ok(!("airplane-thin" in glyphs.icons), "glyph catalog must NOT ship unused weight variants (airplane-thin)");
 
 console.log(`icon-subset.test.ts ✓ (chrome ${subsetCount}, glyphs ${glyphCount}, full ${fullCount})`);
