@@ -658,11 +658,10 @@ struct ChatView: View {
                                         currentThreadId: thread.id)
                 }
             } else {
-                // Group threads and any thread whose familiar no longer
-                // resolves have no per-familiar session list to show. Say so
+                // Groups never open this picker, so the familiar is gone. Say so
                 // rather than presenting an empty sheet.
                 ChatStateView.empty("No other chats to pick", symbol: "bubble.left.and.bubble.right",
-                                    detail: "A group chat has no list of its own. Choose another chat from Chats.",
+                                    detail: "This familiar is no longer available. Choose another chat from Chats.",
                                     actionTitle: "Done") { showSessionPicker = false }
             }
         }

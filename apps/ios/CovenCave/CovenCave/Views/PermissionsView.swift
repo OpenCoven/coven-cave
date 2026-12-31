@@ -92,16 +92,36 @@ struct PermissionsView: View {
                 ForEach(accessFamiliars) { familiar in
                     familiarAccessCard(familiar)
                 }
-                if accessFamiliars.isEmpty {
-                    ChatStateView.empty("No familiars yet", symbol: "person.2",
-                                        detail: "Add one in Cave on your computer, then refresh.",
-                                        actionTitle: "Refresh") { Task { await load() } }
-                }
+                if accessFamiliars.isEmpty { noFamiliars }
             }
             .padding(16)
             .readableWidth(680)
         }
         .background(chrome.bgBase)
+    }
+
+    /// An empty list has four causes, and only one of them is "none yet".
+    @ViewBuilder private var noFamiliars: some View {
+        if let error = app.familiarsError {
+            ChatStateView.failed("Couldn’t load familiars", detail: error, retry: refreshFamiliars)
+        } else if !app.familiarsLoaded {
+            ChatStateView.loading("Loading familiars…")
+        } else if scopedFamiliarId != nil {
+            ChatStateView.empty("This familiar is no longer available", symbol: "person.2",
+                                detail: "It may have been removed on your computer.",
+                                actionTitle: "Refresh", action: refreshFamiliars)
+        } else {
+            ChatStateView.empty("No familiars yet", symbol: "person.2",
+                                detail: "Add one in Cave on your computer, then refresh.",
+                                actionTitle: "Refresh", action: refreshFamiliars)
+        }
+    }
+
+    private func refreshFamiliars() {
+        Task {
+            await app.loadFamiliars()
+            await load()
+        }
     }
 
     private var accessFamiliars: [Familiar] {

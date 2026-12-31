@@ -27,8 +27,10 @@ final class ChatStatesTests: XCTestCase {
         ]
         for state in states {
             let host = UIHostingController(rootView: state.environment(\.dynamicTypeSize, .accessibility5))
-            let size = host.sizeThatFits(in: CGSize(width: 390, height: CGFloat.greatestFiniteMagnitude))
-            XCTAssertLessThanOrEqual(size.width, 390, state.title)
+            // The room left under the bar on an iPhone 17. A state that needed more
+            // would push its button off screen, and these screens do not scroll.
+            let size = host.sizeThatFits(in: CGSize(width: 402, height: CGFloat.greatestFiniteMagnitude))
+            XCTAssertLessThanOrEqual(size.height, 760, "\(state.title) needs \(size.height) points")
         }
     }
 }
