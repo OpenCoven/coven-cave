@@ -71,6 +71,36 @@ final class ChatBlackPillUITests: XCTestCase {
     }
 
     @MainActor
+    func testSuggestionsProtectDraftUntilCleared() {
+        let app = launchChat()
+        let message = app.descendants(matching: .any).matching(identifier: "Message").firstMatch
+        let starters = ["Help me explore an idea", "Explain something to me", "Help me draft a message"].map {
+            app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", $0)).firstMatch
+        }
+        // Starters return only when the composer loses focus.
+        func checkStarters(enabled: Bool) {
+            app.buttons["Attach or run a tool"].tap()
+            app.buttons["Close attach menu"].tap()
+            for starter in starters {
+                XCTAssertTrue(starter.waitForExistence(timeout: 5))
+                XCTAssertTrue(starter.wait(for: \.isEnabled, toEqual: enabled, timeout: 5),
+                              "Expected enabled=\(enabled) for \(starter.label), composer: \(String(describing: message.value))")
+            }
+        }
+
+        message.tap()
+        message.typeText("123")
+        checkStarters(enabled: false)
+        XCTAssertEqual(message.value as? String, "123")
+        message.coordinate(withNormalizedOffset: CGVector(dx: 0.9, dy: 0.5)).tap()
+        message.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: 3))
+        checkStarters(enabled: true)
+        message.tap()
+        message.typeText(" ")
+        checkStarters(enabled: false)
+    }
+
+    @MainActor
     func testSuggestionFillsTheDraftWithoutSending() {
         let app = launchChat()
         let suggestion = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Help me explore an idea")).firstMatch

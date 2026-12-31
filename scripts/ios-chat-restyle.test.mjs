@@ -94,9 +94,9 @@ assert.match(camera, /UIImagePickerController/, "camera capture wraps the system
 
 // ── Empty state: starter rows FILL the composer (not auto-send) ─────────────
 assert.match(
-  chatView,
-  /EmptyChatSuggestionRow\(systemImage: suggestion\.icon,\s*\n\s*label: suggestion\.label,\s*\n\s*hint: suggestion\.hint\) \{\s*\n\s*draft = suggestion\.label\s*\n\s*composerFocused = true/,
-  "empty-state suggestions fill the composer for tweak-and-send",
+  chatView.replace(/\s+/g, " "),
+  /EmptyChatSuggestionRow\(systemImage: suggestion\.icon, label: suggestion\.label, hint: suggestion\.hint\) \{ guard draft\.isEmpty else \{ return \} draft = suggestion\.label composerFocused = true \} \.disabled\(!draft\.isEmpty\)/,
+  "starters are disabled for any draft and recheck emptiness before filling",
 );
 
 // ── Model picker: current leads, deeper config is a chevron hop ──────────────

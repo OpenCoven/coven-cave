@@ -1436,9 +1436,11 @@ struct ChatView: View {
                         EmptyChatSuggestionRow(systemImage: suggestion.icon,
                                                label: suggestion.label,
                                                hint: suggestion.hint) {
+                            guard draft.isEmpty else { return }
                             draft = suggestion.label
                             composerFocused = true
                         }
+                        .disabled(!draft.isEmpty)
                     }
                 }
             }
