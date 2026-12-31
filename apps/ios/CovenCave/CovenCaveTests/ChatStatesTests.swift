@@ -18,19 +18,45 @@ final class ChatStatesTests: XCTestCase {
         XCTAssertEqual(retried, 1)
     }
 
-    func testNetworkFailuresUsePlainWords() {
-        let codes: [URLError.Code] = [.notConnectedToInternet, .timedOut, .cannotFindHost, .cannotConnectToHost,
-                                      .networkConnectionLost, .appTransportSecurityRequiresSecureConnection,
-                                      .serverCertificateUntrusted]
-        for code in codes {
+    func testEachNetworkFailureNamesItsOwnRemedy() {
+        let remedies: [(URLError.Code, String)] = [
+            (.notConnectedToInternet, "Check your connection"),
+            (.cannotFindHost, "Open Tailscale on this device"),
+            (.dnsLookupFailed, "Open Tailscale on this device"),
+            (.timedOut, "Tailscale says Connected"),
+            (.cannotConnectToHost, "Open Cave on it"),
+            (.networkConnectionLost, "Try again"),
+            (.serverCertificateHasBadDate, "Check the date and time"),
+            (.serverCertificateNotYetValid, "Check the date and time"),
+            (.appTransportSecurityRequiresSecureConnection, "Scan a new code"),
+            (.secureConnectionFailed, "Scan a new code"),
+            (.serverCertificateUntrusted, "Scan a new code"),
+        ]
+        for (code, remedy) in remedies {
             let reason = URLError(code).plainReason
-            XCTAssertTrue(reason.contains("again"), "\(code.rawValue) says what to do next: \(reason)")
-            for jargon in ["App Transport Security", "hostname", "SSL", "TLS", "NSURL", "server"] {
+            XCTAssertTrue(reason.contains(remedy), "\(code.rawValue): \(reason)")
+            for jargon in ["App Transport Security", "hostname", "SSL", "TLS", "server"] {
                 XCTAssertFalse(reason.contains(jargon), reason)
             }
         }
-        let own = CaveError.badResponse(500)
-        XCTAssertEqual(own.plainReason, own.localizedDescription, "Cave's own errors keep their words")
+    }
+
+    func testCavesOwnFailuresSayWhatToDo() {
+        let remedies: [(CaveError, String)] = [
+            (.badResponse(502), "Open it there"),
+            (.serverResponse(status: 503, code: nil, message: " "), "Open it there"),
+            (.badResponse(401), "pair again"),
+            (.badResponse(404), "Update Cave"),
+            (.decoding("keyNotFound"), "Update Cave"),
+            (.notConfigured, "isn’t paired"),
+            (.insecureCredentialTransport, "Scan a new code"),
+            (.credentialOriginMismatch, "that computer"),
+        ]
+        for (error, remedy) in remedies {
+            XCTAssertTrue(error.plainReason.contains(remedy), error.plainReason)
+        }
+        XCTAssertEqual(CaveError.serverResponse(status: 500, code: nil, message: "Disk full.").plainReason, "Disk full.",
+                       "the computer's own explanation is kept")
     }
 
     func testEveryStateFitsAPhoneAtTheLargestText() {

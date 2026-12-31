@@ -52,12 +52,12 @@ struct ChatStateView: View {
         } actions: {
             if let actionTitle, let action {
                 Button(action: action) {
-                    // The system picks black here in light mode, which is too
-                    // faint on the accent.
-                    Text(actionTitle).foregroundStyle(chrome.accentForeground).frame(minHeight: 32)
+                    Text(actionTitle).foregroundStyle(chrome.bgBase).frame(minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
+                // The plain pill: it reads clearly whatever accent the theme has.
+                .tint(chrome.textPrimary)
                 .frame(minWidth: 44, minHeight: 44)
             }
         }
@@ -65,24 +65,58 @@ struct ChatStateView: View {
 }
 
 extension Error {
-    /// What to tell a reader when something could not load. The system's own
-    /// network messages name policies and codes, so those get plain words;
-    /// Cave's own errors are already written for people.
+    /// What to tell a reader when something could not load from their computer:
+    /// what happened and what to do, without policies, codes or status numbers.
+    /// The advice follows `ProbeFailure`, so it agrees with the connect screen.
     var plainReason: String {
+        if let error = self as? CaveError { return error.plainCaveReason ?? localizedDescription }
         guard let code = (self as? URLError)?.code else { return localizedDescription }
         switch code {
         case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff:
             return "You’re offline. Check your connection, then try again."
+        case .cannotFindHost, .dnsLookupFailed:
+            return "Can’t find your computer. Open Tailscale on this device and make sure it says Connected, then try again."
         case .timedOut:
-            return "Your computer took too long to answer. Check that it’s awake, then try again."
-        case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost:
-            return "Your computer didn’t answer. Check that it’s awake and Cave is open, then try again."
+            return "Your computer took too long to answer. Check that it’s awake and that Tailscale says Connected, then try again."
+        case .cannotConnectToHost:
+            return "Your computer is there, but Cave didn’t answer. Open Cave on it, then try again."
+        case .networkConnectionLost:
+            return "The connection dropped before this finished. Try again."
+        case .serverCertificateHasBadDate, .serverCertificateNotYetValid:
+            return "A secure connection couldn’t be made. Check the date and time on both devices, then try again."
         case .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed,
-             .serverCertificateUntrusted, .serverCertificateHasBadDate,
-             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
-            return "The connection to your computer isn’t secure, so nothing was loaded. Scan the code on your computer again."
+             .serverCertificateUntrusted, .serverCertificateHasUnknownRoot:
+            return CaveError.notSecure
         default:
             return localizedDescription
+        }
+    }
+}
+
+private extension CaveError {
+    static let notSecure = "The connection to your computer isn’t secure, so nothing was loaded. Scan a new code in Cave on your computer."
+
+    /// Nil when the computer sent its own explanation, which says more.
+    var plainCaveReason: String? {
+        switch self {
+        case .serverResponse(let status, _, let message):
+            let sent = message?.trimmingCharacters(in: .whitespacesAndNewlines) ?? ""
+            return sent.isEmpty ? CaveError.badResponse(status).plainCaveReason : nil
+        case .badResponse(let status) where status >= 500:
+            // Tailscale answers with these for a computer whose Cave is closed.
+            return "Cave isn’t ready on your computer. Open it there, or restart it, then try again."
+        case .badResponse where CaveError.isAuthFailure(self):
+            return "This device needs to pair again. Scan the code in Cave on your computer."
+        case .badResponse, .decoding:
+            return "Your computer sent an answer this app doesn’t understand. Update Cave on both devices, then try again."
+        case .notConfigured:
+            return "This device isn’t paired with a computer yet. Scan the code in Cave on your computer."
+        case .insecureCredentialTransport:
+            return CaveError.notSecure
+        case .credentialOriginMismatch:
+            return "This isn’t the computer you paired with. Scan the code in Cave on that computer."
+        case .transport:
+            return nil
         }
     }
 }
