@@ -246,7 +246,10 @@ struct ConnectionView: View {
                     .foregroundStyle(chrome.textPrimary)
                     .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("In Cave on your computer, choose “Open on phone” at the top.")
+                // The computer shows a phone icon there, not these words.
+                Text(dynamicTypeSize.isAccessibilitySize
+                     ? "In Cave on your computer, choose the phone icon at the top."
+                     : "In Cave on your computer, choose the phone icon at the top (Open on phone). It shows a code.")
                     .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .callout)
                     .foregroundStyle(chrome.textSecondary)
                     .multilineTextAlignment(.center)
@@ -296,6 +299,8 @@ struct ConnectionView: View {
 
     // MARK: - Actions
 
+    private var scanIsOff: Bool { busy || devicePairing.isRunning || appLock.isAuthenticating }
+
     /// The one-tap path: the desktop's QR carries host and credential.
     private var scanHeroButton: some View {
         Button {
@@ -315,8 +320,9 @@ struct ConnectionView: View {
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
         .tint(chrome.textPrimary)
-        .foregroundStyle(chrome.bgBase)
-        .disabled(busy || devicePairing.isRunning || appLock.isAuthenticating)
+        // Off, the button turns pale grey, so its words need to be dark again.
+        .foregroundStyle(scanIsOff ? chrome.textSecondary : chrome.bgBase)
+        .disabled(scanIsOff)
         .accessibilityHint("Opens the camera to scan the code on your computer")
     }
 
