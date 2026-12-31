@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -246,7 +245,7 @@ assert.match(
 );
 
 /** Slice out a top-level function body by name, up to the next function decl. */
-function fnRegion(name) {
+function fnRegion(name: string) {
   const m = new RegExp(`function ${name}\\(`).exec(source);
   assert.ok(m, `${name} must exist`);
   const after = source.slice(m.index + m[0].length);
