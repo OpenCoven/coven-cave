@@ -2,14 +2,14 @@
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { sendToChat, useChatAdditions } from "./chat-additions";
+import { chatOnScreen, sendToChat, useChatAdditions } from "./chat-additions";
 import { requestAgentsNewChat } from "./agents-new-chat";
 
 vi.mock("@/lib/agents-new-chat", () => ({ requestAgentsNewChat: vi.fn(() => ({ ok: true, destination: "workspace" })) }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 const picture = new File(["image"], "page.jpg", { type: "image/jpeg" });
-const box = (over = {}) => ({ current: { disabled: false, getClientRects: () => [{}], ...over } });
+const box = (over = {}) => ({ current: { disabled: false, getClientRects: () => [{}], closest: () => null, ...over } });
 let open = [];
 function Chat(props) { useChatAdditions({ enabled: true, ...props }); return null; }
 async function chat(over = {}) {
@@ -29,11 +29,22 @@ test("the chat on screen takes the text and picture, and no new chat opens", asy
   expect(requestAgentsNewChat).not.toHaveBeenCalled();
 });
 
-test("with two chats side by side, only one takes it", async () => {
+test("with two chats side by side, the one being used takes it", async () => {
   const first = await chat();
-  const second = await chat();
+  const second = await chat({ inputRef: box({ closest: (selector) => (selector === '[data-focused="true"]' ? {} : null) }) });
   sendToChat({ text: "Once" });
-  expect(first.addText.mock.calls.length + second.addText.mock.calls.length).toBe(1);
+  expect(first.addText).not.toHaveBeenCalled();
+  expect(second.addText).toHaveBeenCalledExactlyOnceWith("Once");
+});
+
+test("something chosen for one chat never lands in another", async () => {
+  const props = { inputRef: box(), addText: vi.fn(), addFiles: vi.fn() };
+  await chat({ ...props, chatId: "moon" });
+  const chosen = chatOnScreen();
+  await act(async () => { open[0].update(createElement(Chat, { ...props, chatId: "tides" })); });
+  expect(sendToChat({ text: "For the moon chat" }, chosen)).toEqual({ ok: false, error: "The chat changed first, so nothing was added. Try again." });
+  expect(props.addText).not.toHaveBeenCalled();
+  expect(requestAgentsNewChat).not.toHaveBeenCalled();
 });
 
 test.each([
