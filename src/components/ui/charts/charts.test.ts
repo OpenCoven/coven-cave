@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the three ready-made charts. Each is two files: a light
 // facade (types, states, next/dynamic) that any surface may import, and a
 // Recharts body that loads only when a chart renders. The pins hold the
@@ -8,7 +7,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+const read = (f: string) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 const CHARTS = [
   { name: "TrendChart", file: "trend-chart", datum: "TrendSeries", element: "ComposedChart" },
