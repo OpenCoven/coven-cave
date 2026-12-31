@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source-text checks for the in-chat artifact viewer. We can't mount React
 // here, so assert the contract: tabs default to Canvas, the iframe is
 // sandboxed without same-origin, refine/save wiring is present.
@@ -95,17 +94,17 @@ assert.match(src, /role: "dialog" as const, "aria-modal": true/, "fullscreen ove
 assert.doesNotMatch(src, /addEventListener\("keydown"/, "the hand-rolled Escape listener is gone (the focus trap owns it)");
 assert.match(
   css,
-  /\.chat-artifact--fullscreen \.chat-artifact__comments\s*\{[^}]*max-height:[^;}]+;[^}]*min-height:\s*0;[^}]*\}/s,
+  /\.chat-artifact--fullscreen \.chat-artifact__comments\s*\{[^}]*max-height:[^;}]+;[^}]*min-height:\s*0;[^}]*\}/,
   "fullscreen bounds the comments region without changing the non-fullscreen panel",
 );
 assert.match(
   css,
-  /\.chat-artifact--fullscreen \.chat-artifact__comments-list\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;[^}]*\}/s,
+  /\.chat-artifact--fullscreen \.chat-artifact__comments-list\s*\{[^}]*min-height:\s*0;[^}]*overflow-y:\s*auto;[^}]*\}/,
   "fullscreen makes only the annotation list vertically scrollable",
 );
 assert.doesNotMatch(
   css,
-  /(?:^|\n)\.chat-artifact__comments\s*\{[^}]*max-height:/s,
+  /(?:^|\n)\.chat-artifact__comments\s*\{[^}]*max-height:/,
   "the ordinary comments layout remains unbounded",
 );
 
