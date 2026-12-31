@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5690: GET /api/board leaves out Enhance proposal history; GET /api/board/<id>
 // returns the card in full.
 import assert from "node:assert/strict";
@@ -40,7 +39,7 @@ writeFileSync(BOARD_PATH, JSON.stringify({
 
 const list = await import("./route.ts");
 const item = await import("./[id]/route.ts");
-const paramsFor = (id) => ({ params: Promise.resolve({ id }) });
+const paramsFor = (id: string) => ({ params: Promise.resolve({ id }) });
 
 const listJson = await (await list.GET()).json();
 assert.equal(listJson.ok, true);
