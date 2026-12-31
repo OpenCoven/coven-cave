@@ -275,13 +275,23 @@ assert.match(home, /ViewThatFits\(in: \.horizontal\)/,
 assert.doesNotMatch(settings, /Section\("Community"\)/, "chat-only Settings excludes promotional browsing");
 assert.match(
   settings,
-  /private var legalSection[\s\S]*?HStack\(spacing: 0\)[\s\S]*?Terms of Service[\s\S]*?Privacy/,
-  "Legal presents its destinations as one icon shelf",
+  /private var legalSection[\s\S]*?legalLink\("Terms of Service"[\s\S]*?legalLink\("Privacy"/,
+  "Legal names its destinations in words, not only as icons",
 );
 assert.match(
   settings,
-  /private func iconShelfLink[\s\S]*?\.frame\(maxWidth: \.infinity, minHeight: 52\)/,
-  "Legal shelf controls keep a full-width row-height contract",
+  /private func legalLink[\s\S]*?Label\(label, systemImage: systemImage\)[\s\S]*?\.frame\(minHeight: 44\)/,
+  "Legal rows keep a full-width, full-height target",
+);
+assert.match(
+  settings,
+  /heroSection\s*chatsSection\s*appearanceSection\s*wardsSection\s*securitySection\s*legalSection/,
+  "Settings lists what is changed most often first",
+);
+assert.match(
+  settings,
+  /if showsThemes \{[\s\S]*?ThemeGrid\(/,
+  "the theme grid stays folded until it is asked for",
 );
 assert.match(
   settings,
