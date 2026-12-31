@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -25,7 +24,7 @@ const originalNow = Date.now;
 let now = 1_800_000_000_000;
 Date.now = () => now;
 let calls = 0;
-let release = { tag_name: "v99.0.0", body: "## Release\nUnicode ✓ <b>literal</b>", assets: [] };
+let release: { tag_name: string; body: unknown; assets: unknown[] } = { tag_name: "v99.0.0", body: "## Release\nUnicode ✓ <b>literal</b>", assets: [] };
 globalThis.fetch = async () => { calls++; return Response.json(release); };
 try {
   const first = await (await GET()).json();
