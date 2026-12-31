@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { readCanonicalYamlStringSetting } from "../../scripts/release-yaml-settings.mjs";
@@ -12,7 +11,7 @@ const appVersionSource = await readFile(new URL("./app-version.ts", import.meta.
 const releaseWorkflow = await readFile(new URL("../../.github/workflows/release.yml", import.meta.url), "utf8");
 const buildInfoRoute = await readFile(new URL("../app/api/app/build-info/route.ts", import.meta.url), "utf8");
 
-function readIosReleaseSettings(source, sourceLabel = "apps/ios/CovenCave/project.yml") {
+function readIosReleaseSettings(source: string, sourceLabel = "apps/ios/CovenCave/project.yml") {
   const marketingVersion = readCanonicalYamlStringSetting(
     source,
     ["settings", "base", "MARKETING_VERSION"],
@@ -24,7 +23,7 @@ function readIosReleaseSettings(source, sourceLabel = "apps/ios/CovenCave/projec
     sourceLabel,
   );
 
-  return { marketingVersion, buildVersion };
+  return { marketingVersion: String(marketingVersion), buildVersion: String(buildVersion) };
 }
 
 const cargoVersion = cargoToml.match(/^version\s*=\s*"([^"]+)"/m)?.[1];
