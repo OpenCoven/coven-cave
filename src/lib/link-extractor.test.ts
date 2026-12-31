@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { extractLinks } from "./link-extractor.ts";
 
-const CASES = [
+const CASES: [string, string[]][] = [
   // happy path
   ["check https://github.com/foo/bar for context", ["https://github.com/foo/bar"]],
   ["two links: https://a.com and https://b.com", ["https://a.com/", "https://b.com/"]],
