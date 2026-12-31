@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -78,7 +77,7 @@ writeFileSync(vaultYaml, [
 
 const { resolveSecret } = await import("./vault.ts");
 
-const countLines = (file) => {
+const countLines = (file: string) => {
   try {
     return readFileSync(file, "utf8").split("\n").filter(Boolean).length;
   } catch {
