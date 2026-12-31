@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Moving entries in the project tree (#5795). Dragging a symlink moved the
  * file it points to and left the link dangling: `pkg/tsconfig.json`, a link
@@ -36,7 +35,7 @@ writeFileSync(
 
 const { POST } = await import("./route.ts");
 const { NextRequest } = await import("next/server");
-const move = async (from, toDir) => {
+const move = async (from: string, toDir: string) => {
   const res = await POST(new NextRequest("http://127.0.0.1/api/project-tree", {
     method: "POST",
     headers: { "content-type": "application/json" },
