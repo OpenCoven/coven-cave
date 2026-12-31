@@ -31,8 +31,8 @@ struct ChromePalette: Equatable {
     /// The system's secondary and tertiary labels are about 3.5 and 2 to 1 on
     /// white, too faint for small text. These keep 4.5 to 1 on every built-in
     /// background, in light and dark (#7362).
-    var textSecondary: Color = .readable(light: 0x5C5C63, dark: 0xA6A6AD)
-    var textMuted: Color = .readable(light: 0x6B6B70, dark: 0x96969C)
+    var textSecondary: Color = .readableSecondary
+    var textMuted: Color = .readableMuted
     var border: Color = Color(uiColor: .separator)
     /// `accent` mirrors the asset-catalog accent, so `.tint(accent)` is a no-op
     /// until the desktop publishes `--accent-presence`.
@@ -51,6 +51,11 @@ struct ChromePalette: Equatable {
 }
 
 private extension Color {
+    // Shared, because two colours built from a closure never compare equal, and
+    // an unchanged palette must stay equal or every chat view redraws.
+    static let readableSecondary = readable(light: 0x5C5C63, dark: 0xA6A6AD)
+    static let readableMuted = readable(light: 0x6B6B70, dark: 0x96969C)
+
     static func readable(light: UInt32, dark: UInt32) -> Color {
         Color(uiColor: UIColor { traits in
             let hex = traits.userInterfaceStyle == .light ? light : dark
