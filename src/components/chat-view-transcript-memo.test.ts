@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Source pins for the memoized transcript subtree (cave-likl).
  *

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createLanguageHighlighterLoader } from "./shiki-language-loader.ts";

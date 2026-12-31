@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Regression guard for the cave-state.json race condition that produced
 // task chats with a missing title override (the user only saw the raw

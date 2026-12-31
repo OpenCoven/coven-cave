@@ -1,4 +1,3 @@
-// @ts-nocheck
 // ProfileCardView audit pins (cave-wczm): the dashboard familiar profile page
 // keeps entity switches and live refreshes honest without mounting React.
 import assert from "node:assert/strict";

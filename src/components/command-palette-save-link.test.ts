@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Slash commands in the command palette carry typed arguments and do not fall
 // through to "Create task: /command args" rows.
 import assert from "node:assert/strict";

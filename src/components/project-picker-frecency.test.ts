@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Wiring pins for frecency in the project picker (cave-ow9f). The scoring and
 // store behaviour is covered behaviourally in src/lib/project-frecency.test.ts;
 // this pins how the picker uses it, because the design tradeoff lives here.

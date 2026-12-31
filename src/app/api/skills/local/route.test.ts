@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Skills tab lists shared/local tool skills only: Coven-global skills and
 // the user's own agent skills. Per-familiar skills are private familiar
 // workspace data and must not appear in the catalogue.

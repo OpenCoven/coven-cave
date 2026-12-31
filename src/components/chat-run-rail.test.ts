@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Contract pins for the chat activity map. The behavioural half lives in
 // src/lib/chat-run-rail.test.ts, which exercises the real derivation; this file
 // guards the wiring and the two decisions that are easy to "fix" back into

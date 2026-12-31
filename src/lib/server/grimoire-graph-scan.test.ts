@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Guards on the Grimoire graph scan bounds (cave-ed4s3).
 //
 // The module is read as SOURCE TEXT rather than imported: it pulls in

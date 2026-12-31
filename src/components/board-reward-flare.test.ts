@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pins for the card-done reward flare — the contracts that keep it dignified:
 // gated on the celebrations pref, one-shot with a self-clearing timer, visual
 // only (announce stays the AT channel), and collapsed under reduced motion.

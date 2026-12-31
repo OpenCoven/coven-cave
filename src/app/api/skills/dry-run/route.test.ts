@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The dry-run endpoint feeds operator-authored skill text into a headless
 // model probe — pinned here: local-origin gate, body cap, the SHARED
 // read-only assist runner for BOTH probes, strict verdict contracts with

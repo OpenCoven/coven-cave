@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5641: /api/github/assigned answers repeat asks from a stale-while-revalidate
 // cache instead of three live GitHub calls (2.9 s) on every launcher focus.
 import assert from "node:assert/strict";

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { humanRrule, patchTomlAutomationFields, patchTomlStatus, serializeAutomationToml } from "./codex-automations.ts";
 

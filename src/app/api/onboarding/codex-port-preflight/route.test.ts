@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard: the codex-port-preflight route must keep the contract the
 // onboarding overlay depends on:

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // New-chat dashboard — the work-led dashboard (launcher 3a) relocated from
 // Home into the brand-new-chat view, then simplified (cave-gxap): the context
 // rail is retired and the board is a compact, safely scrolling column.

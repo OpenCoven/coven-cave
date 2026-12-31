@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   CHAT_TERMINAL_HEIGHT_STORAGE_KEY,

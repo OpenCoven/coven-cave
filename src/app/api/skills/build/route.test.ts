@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Build tab's write endpoint creates files on the user's machine — its
 // security posture (local-origin gate, body cap, creation-only writes inside
 // known roots, no shell) is what these assertions pin down.

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, rm } from "node:fs/promises";

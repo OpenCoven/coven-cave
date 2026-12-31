@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { readChatSendRouteSource } from "../app/api/chat/send/chat-send-source.ts";

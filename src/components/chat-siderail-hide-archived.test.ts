@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard: archived chats stay out of every siderail unless the user explicitly
 // opts in.

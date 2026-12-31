@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The point of waitFor is that it removes a race WITHOUT removing the
 // assertion: it must still fail when the awaited thing never happens.
 import assert from "node:assert/strict";

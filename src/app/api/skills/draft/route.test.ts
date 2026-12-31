@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The draft endpoint runs a headless model assist from operator input — its
 // security posture (local-origin gate, body cap, the SHARED read-only assist
 // runner, parse-or-502, and crucially: NO filesystem writes) is what these

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { createGitHubTasksCache, GITHUB_TASKS_TTL_MS } from "./github-tasks-cache.ts";
 

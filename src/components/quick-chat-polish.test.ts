@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Quick-chat window polish (cave-fdt5): readable measure on wide windows,
 // meta chips instead of a status sentence, and a legible disabled Send.
 import assert from "node:assert/strict";

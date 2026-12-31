@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pins for the PR-merge reward flare (cave-hshy) — same contracts as the
 // board's card-done flare: celebrations-pref gated, announce() stays the AT
 // channel, one-shot with a self-clearing timer, reduced-motion collapse.

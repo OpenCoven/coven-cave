@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const { chatFileTarget, changedEntryFor } = await import("./chat-file-target.ts");
 

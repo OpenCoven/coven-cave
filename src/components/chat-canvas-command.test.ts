@@ -1,4 +1,3 @@
-// @ts-nocheck
 // /canvas command: chat generates inline with a prompt; without one it shows a
 // usage hint (the Canvas page moved to feature/journal-canvas-surface). The
 // workspace-level /canvas declines local handling so Home can hand the exact

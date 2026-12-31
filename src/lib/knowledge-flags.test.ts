@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const { knowledgeEntryFlags } = await import("./knowledge-flags.ts");
 

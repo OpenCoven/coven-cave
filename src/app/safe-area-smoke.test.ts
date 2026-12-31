@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Phase 1 introduced `--sai-{top,right,bottom,left}` tokens fed by
 // `env(safe-area-inset-*)` so the shell, top-bar, composer dock, and

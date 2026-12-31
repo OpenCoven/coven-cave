@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-1y0d: the shared SnoozeMenu is a real menu to assistive tech, and it is
 // the ONLY snooze menu — surfaces used to hand-roll their own copies, and they
 // drifted (the shared one had zero semantics; the local ones had them but

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // PR 2 / Task 2: the Terminal tab of the code rail hosts the reusable
 // BottomTerminal on a per-session pty thread id. Source-text guard.
 import assert from "node:assert/strict";

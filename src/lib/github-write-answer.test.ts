@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #6769: whether a GitHub write may have landed, from Cave's status and answer.
 import assert from "node:assert/strict";
 import { isUncertainGitHubWrite } from "./github-write-answer.ts";

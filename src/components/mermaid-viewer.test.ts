@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The chat mermaid previewer must offer the same fullscreen zoom/pan reading
 // experience as the doc reader: an Expand affordance on each rendered diagram
 // that opens a fullscreen overlay you can wheel-zoom, drag-pan, and Esc-close.

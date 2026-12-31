@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Capabilities page must keep working against daemons whose aggregate
 // /api/v1/capabilities returns control-plane descriptors instead of harness
 // manifests, and must not hide claude's locally-installed user skills when

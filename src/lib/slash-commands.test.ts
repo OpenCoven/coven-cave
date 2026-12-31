@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { runInNewContext } from "node:vm";
 import { SLASH_COMMANDS, matchSlash, canonicalize, inlineSlashInvocation } from "./slash-commands.ts";

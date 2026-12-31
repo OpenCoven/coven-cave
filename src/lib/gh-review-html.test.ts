@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { escapeHtml, renderDiffHtml, buildReviewHtml } from "@/lib/gh-review-html";

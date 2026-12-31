@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the tool-activity card the Chat.dc.html hybrid draws
 // (2a ④, "Tool use, skills and capabilities as components"):
 //

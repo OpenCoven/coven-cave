@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioural tests for the retired-chat-preference purge (cave-5m5hv), plus a
 // source pin that chat-view actually runs it.
 //

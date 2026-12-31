@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Command-palette polish contracts (cave-4gg0): dead scope tabs hidden,
 // affordance labels on the active row only, one mono keycap idiom, touch
 // ergonomics, and a glass contrast floor over scene backdrops.

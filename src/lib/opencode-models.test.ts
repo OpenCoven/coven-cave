@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { appendBoundedModelOutput, MAX_MODEL_LIST_OUTPUT_BYTES } from "./server/opencode-models.ts";

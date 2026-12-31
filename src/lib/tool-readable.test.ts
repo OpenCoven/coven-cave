@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { humaniseKey, orderedToolEntries, toolFieldLabel, toolValueKind, prettyToolOutput } = await import("./tool-readable.ts");

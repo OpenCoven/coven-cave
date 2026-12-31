@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync, writeFileSync, mkdirSync, rmSync } from "node:fs";

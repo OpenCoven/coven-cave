@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard: creating a familiar through /api/onboarding/setup must NOT wipe
 // the user's existing cave-config.json fields outside of {defaults, familiars}.

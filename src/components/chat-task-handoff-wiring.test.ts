@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Chat → board task handoff wiring (cave-px7). The pure payload logic is
 // unit-tested in src/lib/chat-task-handoff.test.ts; this guards the UI wiring:
 // the task-link picker offers "New task from this chat" when the chat surface

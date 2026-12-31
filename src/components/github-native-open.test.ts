@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-qcsv: GitHub-event inbox notifications open natively in Coding Desk.
 // github-watcher writes `link: { kind: "url", ref: <github html_url> }` on its
 // items; every open path must route PR/issue URLs into Coding Desk with a

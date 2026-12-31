@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pins for the recommended-next-path composer ghost fill (cave-h62k): the
 // empty composer mirrors the last settled turn's top suggestion as its
 // placeholder, and ⇥ accepts it as an editable draft — fill, never send.

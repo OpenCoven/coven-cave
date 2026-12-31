@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 // Tests for shipped-table pure helpers: filterShippedRows, sortShippedRows,
 // nextShippedSort. Logic lives in src/lib/ so node --experimental-strip-types

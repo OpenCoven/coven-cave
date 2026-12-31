@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source-regex pins for the /dashboard bento surface (Claude Design import,
 // cave-g9os). The pure derivations behind every panel are behavior-tested in
 // src/lib/bento-dashboard.test.ts; these pins cover the React wiring — which

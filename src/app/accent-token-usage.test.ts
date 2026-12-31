@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Accent token discipline (cave-ilkk). In this app `--accent` is the
 // shadcn *surface* token — near-black in dark themes, near-white in light —
 // while the BRAND accent is `--accent-presence` (paired with

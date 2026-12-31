@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5621: one login-shell probe per process. Every composed spawn PATH — the
 // warmed coven path, the git/gh tool path, deadline-bounded discovery — starts
 // from the same `$SHELL -ilc 'echo $PATH'` answer, and each run blocks for the

@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard: harness/runtime failures render inline fix actions (cave-noox)
 // everywhere the daemon's error prose can otherwise dead-end the user:

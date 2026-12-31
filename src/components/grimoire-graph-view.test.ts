@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the Obsidian-style Grimoire graph canvas (cave-hand): the
 // behaviors below are deliberate — if an edit trips one, the graph lost part
 // of its contract, not just a style.

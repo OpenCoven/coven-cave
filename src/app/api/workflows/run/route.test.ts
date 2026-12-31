@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // File-read smoke for the workflow run route. Locks in the session executor:
 // when the daemon has no native workflow engine (404) but is reachable, the

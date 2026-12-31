@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The new-session "Start from" launcher (Chat.dc.html 2b) counts honestly:
 // a tab says how much there is, and a tile badge says one thing.
 import assert from "node:assert/strict";

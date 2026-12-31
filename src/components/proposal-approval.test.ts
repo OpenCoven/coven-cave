@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the proposal approval wiring (threads-986.17.6, redesigned
 // in cave-f8rdi). Behavior lives in src/lib/proposal-flow.test.ts and the
 // route E2E in src/app/api/proposals-flow-e2e.test.ts; these pins hold the

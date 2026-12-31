@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The marketplace grid's logo plate (cave-5es49).
 //
 // Every generated brand asset is a transparent png, and their ink is

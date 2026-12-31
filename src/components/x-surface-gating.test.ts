@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The X surfaces render only for familiars that have the capability (cave-lsj8u).
 //
 // HISTORY, because this file's own instructions changed and a reader who

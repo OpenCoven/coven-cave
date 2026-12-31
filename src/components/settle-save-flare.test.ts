@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pins for the completion-flare cooldown model (cave-q06w) — session-settle
 // and memory-save join the summoning-flare vocabulary (cave-hshy, cave-kx5y)
 // but, unlike PR-merge/card-done, these events are high-frequency, so both

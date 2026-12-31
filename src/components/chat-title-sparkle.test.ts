@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for cave-quiva — the title row's "name this chat" sparkle
 // (Chat.dc.html 2a ②). These pin the contracts the control depends on:
 // that it is conditional on a transcript being in scope, that its state is

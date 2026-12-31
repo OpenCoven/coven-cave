@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pins the iOS "override the desktop theme from your phone" contract: the iOS
 // theme roster mirrors the desktop's THEME_IDS, the client can PUT a theme, the
 // app model publishes + adopts it, and the redesigned Settings page exposes the

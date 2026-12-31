@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { codeTablistKeyTarget } = await import("./code-tablist-keys.ts");

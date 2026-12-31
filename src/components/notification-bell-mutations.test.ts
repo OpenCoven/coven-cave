@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Notification bell mutations must not silently no-op on network failure
 // (cave-qhz3): every fetch is fire-and-forget with SSE reconcile as the only
 // feedback, so a failed request needs res.ok verification and an assertive

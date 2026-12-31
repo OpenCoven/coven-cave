@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Fire-and-forget fetches must never crash the app (cave: toast dismiss threw
 // an unhandled "Failed to fetch" TypeError from markInboxItemRead when the
 // daemon was unreachable — a background best-effort POST became a Runtime

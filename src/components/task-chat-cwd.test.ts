@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Chats pick a persisted project, and that project owns the runtime root.
 // Task chats honor the task's assigned project before any older stored cwd.
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";

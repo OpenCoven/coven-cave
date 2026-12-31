@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // The proxy-side half of the passkey gate (cave-brksh): which requests must
 // carry a proven biometric check, plus source pins on the two files that cannot

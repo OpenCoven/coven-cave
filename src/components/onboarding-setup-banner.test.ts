@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Background setup progress banner (#5982). Source pins: the trigger lives in
 // the shell beside the other banner triggers, mirrors one banner id in place,
 // hides while the dialog shows the same progress, announces transitions, and

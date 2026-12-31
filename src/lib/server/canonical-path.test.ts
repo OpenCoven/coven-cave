@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral tests for realpathOrResolve (cave-s2l8): allow-list containment
 // compares candidates against realpathed roots, so nonexistent candidates must
 // canonicalize through their nearest existing ancestor — not fall back to a

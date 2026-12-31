@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { createElement } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";

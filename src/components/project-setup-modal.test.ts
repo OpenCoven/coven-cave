@@ -1,4 +1,3 @@
-// @ts-nocheck
 // ProjectSetupModal — the in-place "register this ad-hoc folder" flow (spec
 // 2026-07-24). It must explain what registering entails, default the chat's
 // familiar to write (the chat needs to keep running here) and groups to no

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5671: a forced refresh is never overwritten by an older request for the
 // same key, in the kept answer or for that older request's callers.
 import assert from "node:assert/strict";

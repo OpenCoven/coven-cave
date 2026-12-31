@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard (#6562): a native Chat task is reserved before its first prompt is
 // sent, so the Board dispatches it only once that prompt lands (its

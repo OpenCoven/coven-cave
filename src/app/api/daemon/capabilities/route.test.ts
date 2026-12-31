@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Cave consumes the daemon's control-plane capability catalog (served at the
 // exact /api/v1/capabilities path) for feature negotiation. It must:
 //  - read that exact daemon path,

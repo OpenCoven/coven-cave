@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for CHAT-D3-07 (P3) render performance optimizations:
  * 1. Turn index map (O(1) vs O(n²) indexOf)

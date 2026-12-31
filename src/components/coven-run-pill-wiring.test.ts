@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The status-bar run pill's wiring (design proposal §11, second half).
  *

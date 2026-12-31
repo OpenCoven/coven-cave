@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Top-bar polish contracts (cave-gf5l): one-glyph badge caps, tooltips on the
 // counter buttons, and one canonical brand string ("CovenCave").
 import assert from "node:assert/strict";

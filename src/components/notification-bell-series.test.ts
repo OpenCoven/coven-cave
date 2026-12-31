@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Notification bell: occurrences of the same repeating schedule collapse into
 // ONE row, and past-due reminders are clearly filterable (cave-w7z0). The
 // scheduler spawns a fresh sibling item per refire of a recurring schedule, so

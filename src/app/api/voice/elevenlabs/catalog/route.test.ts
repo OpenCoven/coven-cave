@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The new-session launcher's Queue group (Chat.dc.html 2b, cave-3lonn) offers
 // parked follow-ups. It must never offer another familiar's work, and never
 // offer work that is already moving.

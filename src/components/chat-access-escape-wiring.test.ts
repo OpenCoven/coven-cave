@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard (#6445): Chat's in-place access actions keep their invariants.
 // - A read-only project refusing a Build turn is not revoked access: the

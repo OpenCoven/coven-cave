@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A shell left behind (chat switched, page closed) is only ended once nothing
 // runs in it (#7104 part 4). Real /bin shells in a scratch home; no CLI.
 import assert from "node:assert/strict";

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { codeOutline, codeOutlineLang, CODE_OUTLINE_LIMIT } = await import("./code-outline.ts");

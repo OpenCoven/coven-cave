@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The caveman endpoint rewrites operator-typed skill fields through the
 // SHARED read-only assist runner — same posture as skills/draft: local-origin
 // gate, body cap, parse-or-502, and crucially NO filesystem writes (the

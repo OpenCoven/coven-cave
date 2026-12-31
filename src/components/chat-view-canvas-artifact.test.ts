@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Auto-detect wiring: TurnRow must inject the ChatArtifactViewer for renderable
 // code blocks regardless of whether tool activity is shown.
 import assert from "node:assert/strict";

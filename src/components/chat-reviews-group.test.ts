@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the new-session launcher's Reviews group (cave-umgkh).
 //
 // Most Caves have no GitHub token, so the pin that matters most is the one

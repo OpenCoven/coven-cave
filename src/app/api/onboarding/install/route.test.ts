@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The install route is intentionally source-pinned: its safety boundary is
 // that a browser may name a reviewed target but cannot influence execution.
 import assert from "node:assert/strict";

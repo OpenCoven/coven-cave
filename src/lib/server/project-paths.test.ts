@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { captureTestEnv } from "../testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, realpath, rm, symlink, writeFile } from "node:fs/promises";

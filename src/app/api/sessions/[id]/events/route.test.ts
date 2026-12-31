@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Security regression tests for the daemon session API hardening.
 // Verifies that session endpoints reject non-local requests, validate session
 // IDs against the shared safe session-id grammar, and confirm session ownership before proxying

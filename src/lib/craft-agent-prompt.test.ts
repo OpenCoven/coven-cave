@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildCraftAgentPrompt, buildCraftPublishPrompt, buildCraftRefinePrompt } from "./craft-agent-prompt.ts";
 

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Canvas navigation reuses the saved-sketch gallery without changing its store.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

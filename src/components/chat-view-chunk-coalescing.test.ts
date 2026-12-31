@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Source pins for SSE chunk coalescing in the chat stream loop (cave-w50e).
  *
