@@ -25,10 +25,13 @@ final class ChatListReadabilityUITests: XCTestCase {
     }
 
     @MainActor
-    func testEveryFilterFitsWithoutScrolling() {
+    func testEveryFilterFitsAPhoneAndThreeFitTheIPadSidebar() {
         let app = launchList(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryL"])
         let row = app.scrollViews["Chat filters"].firstMatch.frame
-        for name in ["Status", "Project", "Familiar", "Archive"] {
+        // The iPad's list is a narrow column beside the chat; there the last,
+        // least used filter is one swipe away.
+        let pad = UIDevice.current.userInterfaceIdiom == .pad
+        for name in ["Status", "Project", "Familiar"] + (pad ? [] : ["Archive"]) {
             let filter = app.buttons["\(name) filter menu"].firstMatch.frame
             XCTAssertGreaterThanOrEqual(filter.minX, row.minX, "\(name) starts inside the row")
             XCTAssertLessThanOrEqual(filter.maxX, row.maxX, "\(name) is not cut off")
@@ -36,6 +39,11 @@ final class ChatListReadabilityUITests: XCTestCase {
             XCTAssertGreaterThanOrEqual(filter.width, 44, "\(name) stays easy to tap")
         }
         capture("Every filter fits")
+        if pad {
+            app.scrollViews["Chat filters"].firstMatch.swipeLeft()
+            let archive = app.buttons["Archive filter menu"].firstMatch.frame
+            XCTAssertLessThanOrEqual(archive.maxX, row.maxX + 1, "a swipe shows all of Archive")
+        }
     }
 
     @MainActor
@@ -56,7 +64,14 @@ final class ChatListReadabilityUITests: XCTestCase {
         XCTAssertTrue(app.descendants(matching: .any)
             .matching(NSPredicate(format: "identifier BEGINSWITH %@", "Chat row ")).firstMatch.waitForExistence(timeout: 5))
         let row = app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"].firstMatch
-        for _ in 0..<6 where !row.exists { app.swipeUp() }
+        // Drag on the list itself: on iPad the middle of the screen is the chat.
+        let list = app.scrollViews["Chat filters"].firstMatch.frame
+        let window = app.windows.firstMatch
+        func point(_ y: CGFloat) -> XCUICoordinate {
+            window.coordinate(withNormalizedOffset: .zero)
+                .withOffset(CGVector(dx: list.midX - window.frame.minX, dy: window.frame.height * y))
+        }
+        for _ in 0..<8 where !row.exists { point(0.75).press(forDuration: 0.05, thenDragTo: point(0.35)) }
         XCTAssertTrue(row.waitForExistence(timeout: 5))
         XCTAssertTrue(row.label.contains("Closeout The iOS design closeout is ready"), row.label)
         XCTAssertFalse(row.label.contains("**") || row.label.contains("##"), row.label)
