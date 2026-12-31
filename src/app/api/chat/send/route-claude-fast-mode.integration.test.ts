@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -119,9 +118,9 @@ const SONNET = { modelOverride: "anthropic/claude-sonnet-5-6", modelOverrideScop
 // 1. Fast is offered with its cost, apart from the plain controls.
 const state = await modelState("sage");
 assert.equal(state.ok, true, JSON.stringify(state));
-assert.deepEqual(state.speed?.values.map((option) => [option.value, option.label, option.mayCostMore ?? false]), [["standard", "Standard", false], ["fast-mode", "Fast", true]]);
+assert.deepEqual(state.speed?.values.map((option: { value: string; label: string; mayCostMore?: boolean }) => [option.value, option.label, option.mayCostMore ?? false]), [["standard", "Standard", false], ["fast-mode", "Fast", true]]);
 assert.match(state.speed.values[1].cost, /usage credits/);
-assert.deepEqual(state.controls.map((control) => control.family), ["reasoning"]);
+assert.deepEqual(state.controls.map((control: { family: string }) => control.family), ["reasoning"]);
 assert.equal((await modelState("sage", "anthropic/claude-sonnet-5-6")).speed, null, "a model Claude doesn't list it for has no Fast");
 
 // 2. Asking for it on such a model is refused before anything launches.
@@ -134,7 +133,7 @@ assert.deepEqual(await fastRuns(), []);
 const fast = await send({ modelControls: { performance: "fast-mode", reasoning: "high" } });
 assert.equal(fast.done?.isError, false, fast.body);
 const run = (await runs()).at(-1);
-assert.equal(run.argv.filter((arg) => arg === "--fast-mode").length, 1);
+assert.equal(run.argv.filter((arg: string) => arg === "--fast-mode").length, 1);
 assert.ok(run.argv.indexOf("--fast-mode") < run.argv.indexOf("--"), "the flag is an option, not part of the prompt");
 assert.equal(run.effort, "high");
 assert.deepEqual(fast.done?.responseMetadata?.appliedControls, { reasoning: "high", performance: "fast-mode" });
@@ -155,7 +154,7 @@ for (const [ran, claudeFast] of [
   [{ speed: "standard", state: "cooldown" }, { served: "standard", reason: "cooldown" }],
   [{ speed: "standard", state: "off" }, { served: "standard", reason: "off" }],
   [{ state: "on" }, undefined],
-]) {
+] as [Parameters<typeof claudeReports>[0], unknown][]) {
   await claudeReports(ran);
   const turn = await send({ sessionId: fast.done.sessionId, modelControls: { performance: "fast-mode" } });
   assert.equal(turn.done?.isError, false, turn.body);
