@@ -67,4 +67,18 @@ final class SettingsUITests: XCTestCase {
         }
         capture("Settings legal rows at the largest text")
     }
+
+    @MainActor
+    func testThemeNamesAreReadableInLightMode() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-empty-chat", "--ui-tab", "settings", "-cave.appearance", "light"]
+        app.launch()
+        let theme = app.buttons["Theme"].firstMatch
+        XCTAssertTrue(theme.waitForExistence(timeout: 20))
+        reveal(theme, in: app)
+        theme.tap()
+        XCTAssertTrue(app.buttons["Vintage Paper"].firstMatch.waitForExistence(timeout: 5))
+        capture("Theme names in light mode")
+        assertReadable(["Vintage Paper", "Slate"], in: app)
+    }
 }

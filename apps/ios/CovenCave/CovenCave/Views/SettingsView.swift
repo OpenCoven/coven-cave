@@ -604,6 +604,7 @@ private struct ThemeGrid: View {
 }
 
 private struct ThemeSwatchCard: View {
+    @Environment(\.chrome) private var chrome
     let theme: ThemeOption
     let mode: ColorScheme
     let isSelected: Bool
@@ -646,7 +647,7 @@ private struct ThemeSwatchCard: View {
 
                 Text(theme.name)
                     .font(.caption.weight(isSelected ? .semibold : .regular))
-                    .foregroundStyle(isSelected ? .primary : .secondary)
+                    .foregroundStyle(isSelected ? chrome.textPrimary : chrome.textSecondary)
                     .multilineTextAlignment(.leading)
                     .padding(.top, 6)
             }
