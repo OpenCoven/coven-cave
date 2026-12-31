@@ -69,9 +69,9 @@ struct ConnectionView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 36)
+                    Spacer(minLength: dynamicTypeSize.isAccessibilitySize ? 8 : 36)
                     hero
-                    Spacer(minLength: 28)
+                    Spacer(minLength: dynamicTypeSize.isAccessibilitySize ? 16 : 28)
 
                     VStack(spacing: 14) {
                         switch scanAccess {
@@ -238,14 +238,16 @@ struct ConnectionView: View {
 
     private var hero: some View {
         VStack(spacing: 20) {
-            glyph
+            // At the largest sizes the words and the button need the room.
+            if !dynamicTypeSize.isAccessibilitySize { glyph }
             VStack(spacing: 8) {
                 Text("Connect to Cave")
-                    .font(.title.weight(.bold))
+                    .font((dynamicTypeSize.isAccessibilitySize ? Font.headline : .title).weight(.bold))
                     .foregroundStyle(chrome.textPrimary)
+                    .multilineTextAlignment(.center)
                     .accessibilityAddTraits(.isHeader)
-                Text("In Cave on your computer, choose “Open on phone”, the phone button at the top. It shows a code for this \(UIDevice.current.model).")
-                    .font(.callout)
+                Text("In Cave on your computer, choose “Open on phone” at the top.")
+                    .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .callout)
                     .foregroundStyle(chrome.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
@@ -312,8 +314,8 @@ struct ConnectionView: View {
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .tint(.white)
-        .foregroundStyle(Color(white: 0.08))
+        .tint(chrome.textPrimary)
+        .foregroundStyle(chrome.bgBase)
         .disabled(busy || devicePairing.isRunning || appLock.isAuthenticating)
         .accessibilityHint("Opens the camera to scan the code on your computer")
     }
@@ -335,8 +337,8 @@ struct ConnectionView: View {
             }
             .buttonStyle(.borderedProminent)
             .controlSize(.large)
-            .tint(.white)
-            .foregroundStyle(Color(white: 0.08))
+            .tint(chrome.textPrimary)
+            .foregroundStyle(chrome.bgBase)
         }
     }
 

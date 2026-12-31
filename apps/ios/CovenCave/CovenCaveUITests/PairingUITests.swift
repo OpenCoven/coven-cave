@@ -41,6 +41,16 @@ final class PairingUITests: XCTestCase {
         capture("Pairing with the address open")
     }
 
+    /// The one action must be on screen, not under the words that explain it.
+    @MainActor
+    func testScanningIsOnScreenAtTheLargestText() {
+        let app = launch(["--ui-preview-scanner-ready"], size: "AccessibilityXXXL")
+        capture("Pairing with a scanner at the largest text")
+        let scan = app.buttons["Scan the code"]
+        XCTAssertTrue(scan.isHittable)
+        XCTAssertLessThanOrEqual(scan.frame.maxY, app.windows.firstMatch.frame.maxY)
+    }
+
     @MainActor
     func testACameraThatIsOffSaysHowToTurnItOn() {
         let app = launch(["--ui-preview-scanner-camera-off"])
