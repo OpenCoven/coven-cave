@@ -78,6 +78,12 @@ final class SettingsUITests: XCTestCase {
         reveal(theme, in: app)
         theme.tap()
         XCTAssertTrue(app.buttons["Vintage Paper"].firstMatch.waitForExistence(timeout: 5))
+        // On a short screen the cards open below the edge.
+        let window = app.windows.firstMatch.frame
+        for _ in 0..<4 where !["Vintage Paper", "Slate"].allSatisfy({ name in
+            app.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", name))
+                .allElementsBoundByIndex.contains { !$0.frame.isEmpty && window.contains($0.frame) }
+        }) { app.swipeUp(velocity: .slow) }
         capture("Theme names in light mode")
         assertReadable(["Vintage Paper", "Slate"], in: app)
     }
