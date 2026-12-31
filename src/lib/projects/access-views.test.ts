@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -80,7 +79,7 @@ test("project kind follows the workspace/repository split", () => {
 });
 
 test("rows sort strongest access first, then by name", () => {
-  const rows = [
+  const rows: Parameters<typeof sortByAccessThenName>[0][number][] = [
     { name: "Zebra", state: "read" },
     { name: "Alpha", state: "none" },
     { name: "Beta", state: "write" },
