@@ -36,6 +36,8 @@ final class EmptyChatUITests: XCTestCase {
         let first = app.buttons["Help me explore an idea. Think it through together"].firstMatch
         XCTAssertTrue(first.waitForExistence(timeout: 5))
         capture("Empty chat at the largest text")
+        let access = app.buttons["Chat access"].firstMatch
+        if access.exists { XCTAssertLessThanOrEqual(first.frame.maxY, access.frame.minY + 1, "choices come first") }
         // The box above the keyboard starts at the message field, on any branch.
         let message = app.descendants(matching: .any)["Message"].firstMatch
         XCTAssertLessThan(first.frame.minY + 44, message.frame.minY, "the first choice is on screen to tap")
@@ -49,11 +51,33 @@ final class EmptyChatUITests: XCTestCase {
         let access = app.buttons["Chat access"].firstMatch
         XCTAssertTrue(access.waitForExistence(timeout: 5))
         XCTAssertGreaterThanOrEqual(access.frame.height, 44 - 0.01)
-        XCTAssertTrue(access.label.hasPrefix("Nyx works on your computer"))
+        XCTAssertTrue(access.label.hasPrefix("Nyx works through your computer"))
         capture("Empty chat")
         access.tap()
-        XCTAssertTrue(app.navigationBars.matching(NSPredicate(format: "identifier CONTAINS[c] %@", "permission"))
-            .firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["Project access"].waitForExistence(timeout: 10))
+    }
+
+    /// True when the symbol's drawing touches its button's top or bottom edge.
+    @MainActor
+    private func drawsOutside(_ button: XCUIElement, id: String) -> Bool {
+        guard let image = button.screenshot().image.cgImage,
+              let data = image.dataProvider?.data, let bytes = CFDataGetBytePtr(data) else {
+            XCTFail("no picture of \(id)")
+            return true
+        }
+        let step = image.bitsPerPixel / 8
+        func pixel(_ x: Int, _ y: Int) -> [Int] {
+            (0..<3).map { Int(bytes[y * image.bytesPerRow + x * step + $0]) }
+        }
+        // The middle third avoids the selected button's rounded corners.
+        for y in [1, image.height - 2] {
+            let row = (image.width / 3..<image.width * 2 / 3).map { pixel($0, y) }
+            for channel in 0..<3 {
+                let values = row.map { $0[channel] }
+                if values.max()! - values.min()! > 40 { return true }
+            }
+        }
+        return false
     }
 
     @MainActor
@@ -66,10 +90,10 @@ final class EmptyChatUITests: XCTestCase {
         for id in ["menu", "chats", "search", "new chat", "settings"] {
             let button = app.buttons["Navigation rail \(id)"].firstMatch
             XCTAssertGreaterThanOrEqual(button.frame.width, 44 - 0.01, id)
-            for symbol in button.images.allElementsBoundByIndex where symbol.exists {
-                XCTAssertGreaterThanOrEqual(symbol.frame.minX, window.minX, "\(id) is not cut off by the window edge")
-                XCTAssertLessThanOrEqual(symbol.frame.width, 44, "\(id) stays inside its button")
-            }
+            XCTAssertLessThanOrEqual(button.frame.maxX, window.minX + 80, "\(id) stays in the rail")
+            // The drawing, not the target, is what used to spill: compare the
+            // pixels just outside the button with the rail's own background.
+            XCTAssertFalse(drawsOutside(button, id: id), "\(id) is drawn inside its button")
         }
         capture("Side rail at the largest text")
     }

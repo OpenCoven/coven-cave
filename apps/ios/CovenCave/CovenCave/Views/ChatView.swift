@@ -1406,19 +1406,21 @@ struct ChatView: View {
                         .accessibilityHidden(true)
                 }
                 VStack(spacing: 8) {
-                    Text("Start a chat")
+                    Text(canWriteHere ? "Start a chat" : "No messages yet")
                         .font(.system(.title, design: .serif).weight(.medium))
                         .italic()
                         .foregroundStyle(.primary)
                         .accessibilityAddTraits(.isHeader)
-                    Text("Write a message or choose a suggestion below.")
-                        .font(.footnote)
-                        .foregroundStyle(chrome.textSecondary)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
+                    if canWriteHere {
+                        Text("Write a message or choose a suggestion below.")
+                            .font(.footnote)
+                            .foregroundStyle(chrome.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(emptySuggestions) { suggestion in
+                    ForEach(canWriteHere ? emptySuggestions : []) { suggestion in
                         EmptyChatSuggestionRow(systemImage: suggestion.icon,
                                                label: suggestion.label,
                                                hint: suggestion.hint) {
@@ -1427,7 +1429,7 @@ struct ChatView: View {
                         }
                     }
                 }
-                accessBoundary
+                if canInspectWard { accessBoundary }
             }
             .padding(.horizontal, 24)
             .padding(.vertical, 12)
@@ -1463,16 +1465,20 @@ struct ChatView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.glassPress)
-        .disabled(!canInspectWard)
         .accessibilityIdentifier("Chat access")
         .accessibilityHint("Opens project and tool permissions")
     }
 
     private var accessBoundaryText: String {
-        thread.isGroup
-            ? "Your familiars work on your computer, each with its own access"
-            : "\(headerIdentity) works on your computer, with the access you gave it"
+        // A chat that cannot send says only what can be looked up.
+        guard canWriteHere else { return thread.isGroup ? "See what each familiar can open" : "See what \(headerIdentity) can open" }
+        return thread.isGroup
+            ? "Your familiars work through your computer, each with its own access"
+            : "\(headerIdentity) works through your computer, with the access you gave it"
     }
+
+    /// Recovered and automated chats show their history but take no message.
+    private var canWriteHere: Bool { !thread.isFlowRun && !isRecoveryOnlyThread }
 
     private var emptySuggestions: [EmptyChatSuggestion] {
         [
