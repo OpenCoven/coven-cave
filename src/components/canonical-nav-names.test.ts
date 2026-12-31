@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Canonical navigation vocabulary (issue #3283, bead cave-m4ih.1): one surface,
 // one user-facing name, on every platform. The lightweight workspace navigation
 // registry is the source of truth; the desktop sidebar, mobile bottom tabs, and
@@ -14,7 +13,7 @@ const pageRegistry = readFileSync(new URL("../lib/workspace-page-registry.ts", i
 const mobileTabs = readFileSync(new URL("./mobile-bottom-tabs.tsx", import.meta.url), "utf8");
 
 // Extract `id -> label` pairs from `{ id: "...", label: "..." }` object rows.
-function extractLabels(source, blockName, blockRe) {
+function extractLabels(source: string, blockName: string, blockRe: RegExp) {
   const block = source.match(blockRe)?.[0];
   assert.ok(block, `${blockName} block should be extractable`);
   const labels = new Map();
@@ -61,9 +60,10 @@ assert.doesNotMatch(
 
 // The primary cluster the tabs mirror stays the daily destinations, and
 // the drawer keeps the rest reachable: quiet rows exist in WORKSPACE_NAV_ITEMS.
-const primaryIds = [];
-const registryBlock = registry.match(/export const WORKSPACE_NAV_ITEMS[\s\S]*?\n\];/)[0];
-for (const row of registryBlock.matchAll(/\{[\s\S]*?\}/g)) {
+const primaryIds: string[] = [];
+const registryBlock = registry.match(/export const WORKSPACE_NAV_ITEMS[\s\S]*?\n\];/);
+assert.ok(registryBlock, "the navigation registry is where this test reads it");
+for (const row of registryBlock[0].matchAll(/\{[\s\S]*?\}/g)) {
   const id = row[0].match(/\bid\s*:\s*"([a-z-]+)"/)?.[1];
   if (!id) continue;
   if (!/\bquiet\s*:\s*true\b/.test(row[0]) && !/\bnavHidden\s*:\s*true\b/.test(row[0])) {
