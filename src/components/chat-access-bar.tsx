@@ -384,7 +384,7 @@ export function AccessFixButtons({
   question: { confirming, setConfirming, grantTriggerRef, buildTriggerRef },
 }: AccessFixProps & { question: AccessFixQuestionState }) {
   // The shared Button owns the look (#6618): the first fix is the primary.
-  const variant = (index: number) => (index === 0 ? "primary" : "secondary");
+  const variant = (index: number) => (index === 0 ? "primary" : "ghost");
   return (
     <>
       {actions.map((action, index) => {

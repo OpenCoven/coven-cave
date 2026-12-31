@@ -32,6 +32,8 @@ type HarnessFixProps = {
   onUseHarness?: (harnessId: string) => void | Promise<void>;
   /** Host-supplied button chrome so the row matches the surrounding surface. */
   buttonClassName?: string;
+  /** Chrome for the first button, when the host leads with one main action. */
+  firstClassName?: string;
 };
 
 /** Whether this failure has any button to offer. */
@@ -50,7 +52,7 @@ export function HarnessFixActions({ className, ...props }: HarnessFixProps & { c
 }
 
 /** The buttons alone, for a host with its own row (#7205). */
-export function HarnessFixButtons({ failure, busy = false, onUseHarness, buttonClassName }: HarnessFixProps) {
+export function HarnessFixButtons({ failure, busy = false, onUseHarness, buttonClassName, firstClassName }: HarnessFixProps) {
   const targets = onUseHarness ? harnessSwitchTargets(failure) : [];
   const command = harnessFixCommand(failure);
   const [copied, setCopied] = useState(false);
@@ -63,14 +65,15 @@ export function HarnessFixButtons({ failure, busy = false, onUseHarness, buttonC
   );
 
   const btn = buttonClassName ?? DEFAULT_BTN;
+  const first = firstClassName ?? btn;
 
   return (
     <>
-      {targets.map((target) => (
+      {targets.map((target, index) => (
         <button
           key={target.id}
           type="button"
-          className={btn}
+          className={index === 0 ? first : btn}
           disabled={busy}
           onClick={() => void onUseHarness?.(target.id)}
           title={`Switch this familiar to ${target.label} and retry`}
@@ -82,7 +85,7 @@ export function HarnessFixButtons({ failure, busy = false, onUseHarness, buttonC
       {command ? (
         <button
           type="button"
-          className={btn}
+          className={targets.length ? btn : first}
           disabled={busy}
           onClick={() => {
             void copyText(command).then((ok) => {

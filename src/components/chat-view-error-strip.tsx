@@ -309,7 +309,7 @@ export function ChatErrorStrip({
   // markers, so build the same classes it renders: small is its compact
   // density, merged as it merges them, so its outline replaces the base's
   // transparent border (#7104).
-  const btn = cn(buttonVariants({ variant: "outline", density: "compact", class: "ui-btn ui-btn--secondary ui-btn--sm" }));
+  const btn = cn(buttonVariants({ variant: "ghost", density: "compact", class: "ui-btn ui-btn--ghost ui-btn--sm" }));
   // The one primary action a failure may carry.
   const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
@@ -394,7 +394,7 @@ export function ChatErrorStrip({
           />
         ) : null}
         {harnessFailure ? (
-          <HarnessFixButtons failure={harnessFailure} busy={busy} onUseHarness={onUseHarness} buttonClassName={btn} />
+          <HarnessFixButtons failure={harnessFailure} busy={busy} onUseHarness={onUseHarness} buttonClassName={btn} firstClassName={primaryBtn} />
         ) : null}
         {signIn ? (
           <SignInButtons
@@ -403,6 +403,7 @@ export function ChatErrorStrip({
             onChooseRuntime={onChooseRuntime}
             authFamiliarId={authFamiliarId}
             buttonClassName={btn}
+            primaryClassName={primaryBtn}
           />
         ) : null}
         {pickProject && pickProjectOptions?.length ? (
@@ -460,7 +461,7 @@ export function ChatErrorStrip({
           </Button>
         ) : null}
         {modelFix?.stay ? (
-          <Button size="sm" variant={modelFix.move ? "secondary" : "primary"} disabled={modelFix.state === "saving"} onClick={modelFix.onStay}>
+          <Button size="sm" variant={modelFix.move ? "ghost" : "primary"} disabled={modelFix.state === "saving"} onClick={modelFix.onStay}>
             Stay on {stayLabel}
           </Button>
         ) : null}
@@ -468,7 +469,7 @@ export function ChatErrorStrip({
           // Never greyed out while the failed reply is being saved: pressing it
           // then waits for that, so the press isn't refused or lost.
           // Not `loading`, which disables the button and drops its focus.
-          <Button size="sm" variant={hasFix ? "secondary" : "primary"} leadingIcon="ph:arrow-clockwise" aria-busy={retryPending || undefined} onClick={onRetry}>
+          <Button size="sm" variant={hasFix ? "ghost" : "primary"} leadingIcon="ph:arrow-clockwise" aria-busy={retryPending || undefined} onClick={onRetry}>
             {retryPending ? "Retrying…" : "Retry"}
           </Button>
         ) : null}
@@ -498,7 +499,7 @@ export function ChatErrorStrip({
             </dl>
           ) : null}
           <div className="flex flex-wrap gap-2">
-            <Button size="sm" variant="secondary" leadingIcon="ph:list-bullets" onClick={onOpenDebug}>View activity</Button>
+            <Button size="sm" variant="ghost" leadingIcon="ph:list-bullets" onClick={onOpenDebug}>View activity</Button>
             <Button size="sm" variant="ghost" leadingIcon={copied ? "ph:check-bold" : "ph:copy"} onClick={() => copy(detailText)}>
               {copied ? "Copied" : "Copy details"}
             </Button>
@@ -602,6 +603,7 @@ export function SignInButtons({
   onChooseRuntime,
   authFamiliarId,
   buttonClassName,
+  primaryClassName,
 }: {
   failure: HarnessAuthFailure;
   canConnect: boolean;
@@ -609,37 +611,40 @@ export function SignInButtons({
   onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
   buttonClassName: string;
+  /** The first way on is the card's main button. */
+  primaryClassName: string;
 }) {
   const { copied, copy } = useCopy();
   const { announce } = useAnnouncer();
   const [connecting, setConnecting] = useState(false);
   const runtime = failure.harnessLabel ?? "The runtime";
+  const signInWindow = canConnect && opensSignInWindow(failure);
   return (
     <>
       {failure.kind === "configuration" && authFamiliarId ? (
-        <HarnessAuthVaultButton familiarId={authFamiliarId} className={buttonClassName} />
+        <HarnessAuthVaultButton familiarId={authFamiliarId} className={primaryClassName} />
       ) : null}
       {failure.loginCommand ? (
         <>
-          {canConnect && opensSignInWindow(failure) ? (
+          {signInWindow ? (
             <button type="button" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
               setConnecting(true);
               announce(`Opening ${runtime} sign-in terminal.`);
-            }} className={buttonClassName}>
+            }} className={primaryClassName}>
               <Icon name="ph:plug" width={11} aria-hidden />
               Sign in to {runtime}
             </button>
           ) : null}
-          <button type="button" onClick={() => copy(failure.loginCommand!)} className={buttonClassName}>
+          <button type="button" onClick={() => copy(failure.loginCommand!)} className={signInWindow ? buttonClassName : primaryClassName}>
             <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
             {copied ? "Copied" : "Copy command"}
           </button>
           {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
         </>
       ) : failure.kind === "login" && onChooseRuntime ? (
-        <button type="button" onClick={(event) => onChooseRuntime(event.currentTarget)} className={buttonClassName}>
+        <button type="button" onClick={(event) => onChooseRuntime(event.currentTarget)} className={primaryClassName}>
           <Icon name="ph:arrows-left-right" width={11} aria-hidden />
           Choose another runtime
         </button>
