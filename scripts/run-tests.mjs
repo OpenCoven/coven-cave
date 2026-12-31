@@ -42,6 +42,7 @@ export const SUITES = {
     "src/lib/github-watcher.behavior.test.ts",
     "src/lib/chat-tool-milestones.test.ts",
     "src/lib/chat-error-copy.test.ts",
+    "src/lib/chat-failure-card.test.ts",
     "src/app/api/chat/scheduled/route.test.ts",
     "src/components/chat-send-later.test.ts",
     "src/lib/server/scheduled-chat-scheduler.behavior.test.ts",
