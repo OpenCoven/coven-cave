@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const {
@@ -8,7 +7,7 @@ const {
   pullRequestReviewWorkItem,
 } = await import("./review-landing.ts");
 
-const ready = {
+const ready: Parameters<typeof deriveReviewLandingState>[0] = {
   state: "open",
   draft: false,
   checks: "passing",
