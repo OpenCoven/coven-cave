@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -6,7 +5,7 @@ const route = await readFile(new URL("./route.ts", import.meta.url), "utf8");
 const executor = await readFile(new URL("../../../../lib/server/flow-executor.ts", import.meta.url), "utf8");
 const flows = await readFile(new URL("../../../../lib/flows.ts", import.meta.url), "utf8");
 
-assert.match(route, /type RunBody = \{[^}]*targetNodeId\?: string \| null/s, "run route accepts a target node id");
+assert.match(route, /type RunBody = \{[^}]*targetNodeId\?: string \| null/, "run route accepts a target node id");
 assert.match(route, /flowSnapshot\?: FlowDoc \| null/, "run route accepts an original workflow snapshot for retry");
 assert.match(route, /runFlowDoc = snapshotId === id && parsed\.body\.flowSnapshot \? parsed\.body\.flowSnapshot : flow/, "run route should use a snapshot only when it matches the requested flow id");
 assert.match(route, /startFlowSession\(runFlowDoc, \{ projectRoot: rawRoot, targetNodeId, mode: "manual" \}/, "manual editor runs should execute in manual mode");
