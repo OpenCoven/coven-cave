@@ -25,6 +25,8 @@ function ProjectChoices({ onChoose }: { onChoose: Props["onSave"] }) {
 
 export type BrowserBarHandle = { focusAddress: (showTabs: boolean) => void };
 
+export type AskAbout = "page" | "copied" | "selected" | "picture";
+
 type Props = {
   handleRef: Ref<BrowserBarHandle>;
   /** Where the page on screen is, or an address on its way. Empty in a new tab. */
@@ -43,8 +45,10 @@ type Props = {
   onSelectTab: (id: string) => void;
   onCloseTab: (id: string) => void;
   onNewTab: () => void;
-  /** Open a new chat with a message about this page, for the person to finish and send. */
-  onAsk: (withCopiedText: boolean) => void;
+  /** Start a message about this page, for the person to finish and send. */
+  onAsk: (about: AskAbout) => void;
+  /** Cave can read what is selected on the page, and take a picture of it. */
+  canReadPage: boolean;
   onSave: (project: { id: string; name: string }) => void;
   onOpenExternal: () => void;
   onOpenDedicated?: () => void;
@@ -58,7 +62,7 @@ type Props = {
  * page down: the page is a native layer, so anything drawn over it would be
  * hidden behind it.
  */
-export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onAsk, onSave, onOpenExternal, onOpenDedicated, onChosen }: Props) {
+export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId, canBack, canForward, onBack, onForward, onReload, onOpen, onSelectTab, onCloseTab, onNewTab, onAsk, canReadPage, onSave, onOpenExternal, onOpenDedicated, onChosen }: Props) {
   const keys = useKeySymbols();
   const trayId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -178,10 +182,13 @@ export function BrowserBar({ handleRef, address, secure, loading, tabs, activeId
             </Button>
           )}
         </form>
-        {address && <IconButton icon="ph:chat-circle-dots" aria-label="Ask a familiar about this page" title="Ask a familiar about this page" onClick={() => onAsk(false)} />}
+        {address && <IconButton icon="ph:chat-circle-dots" aria-label="Ask a familiar about this page" title="Ask a familiar about this page" onClick={() => onAsk("page")} />}
         <OverflowMenu ariaLabel="More Browser actions">
           <PopoverItem icon="ph:plus" onSelect={onNewTab}>New tab</PopoverItem>
-          <PopoverItem icon="ph:clipboard-text" disabled={!address} onSelect={() => onAsk(true)}>Ask about copied text</PopoverItem>
+          {canReadPage
+            ? <PopoverItem icon="ph:text-align-left" disabled={!address} onSelect={() => onAsk("selected")}>Ask about selected text</PopoverItem>
+            : <PopoverItem icon="ph:clipboard-text" disabled={!address} onSelect={() => onAsk("copied")}>Ask about copied text</PopoverItem>}
+          {canReadPage && <PopoverItem icon="ph:camera" disabled={!address} onSelect={() => onAsk("picture")}>Ask with a picture of the page</PopoverItem>}
           {address && <PopoverSubmenu icon="ph:folder" label="Save to a project"><ProjectChoices onChoose={onSave} /></PopoverSubmenu>}
           <PopoverItem icon="ph:arrow-square-out" disabled={!address} onSelect={onOpenExternal}>Open in your browser</PopoverItem>
           {onOpenDedicated && <PopoverItem icon="ph:arrows-out" disabled={!address} onSelect={onOpenDedicated}>Open in its own window</PopoverItem>}

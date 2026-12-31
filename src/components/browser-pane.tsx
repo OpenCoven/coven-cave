@@ -7,7 +7,7 @@ import { EmptyState } from "@/components/ui/empty-state";
 import { IconButton } from "@/components/ui/icon-button";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/lib/icon";
-import { useTauriPlatform } from "@/lib/tauri-platform";
+import { isMacDesktopShell, useTauriPlatform } from "@/lib/tauri-platform";
 import { withNativeBrowserSequence } from "@/lib/native-browser-lifecycle";
 import {
   deactivateNativeBrowserTabs,
@@ -34,9 +34,9 @@ import {
   liveBrowserTabTitle, liveBrowserTabUrl, setBrowserTabVisit, setLiveBrowserTabTitle, setLiveBrowserTabUrl,
 } from "@/lib/browser-live-tabs";
 import { navigationHistory } from "@/lib/surface-history";
-import { BrowserBar, type BrowserBarHandle } from "./browser-bar";
-import { askAboutPageDraft, pageAsSource } from "./browser-share";
-import { requestAgentsNewChat } from "@/lib/agents-new-chat";
+import { BrowserBar, type AskAbout, type BrowserBarHandle } from "./browser-bar";
+import { askAboutPageDraft, pageAsSource, pagePictureDraft } from "./browser-share";
+import { sendToChat } from "@/lib/chat-additions";
 import {
   BROWSER_REFUSALS,
   DOCS_URL,
@@ -1019,18 +1019,33 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
     setNotice(removed.ok ? `Removed from ${saved.project.name}.` : `Couldn't remove it. It is on the Sources tab of ${saved.project.name}.`);
   };
 
-  // Only ever a draft: nothing leaves until the person sends it.
-  const askAboutPage = async (withCopiedText: boolean) => {
+  // Only ever a draft: nothing leaves until the person sends it. Cave reads the
+  // page once, when they choose to, and shows them all of what it read.
+  const askAboutPage = async (about: AskAbout) => {
     setNotice(null);
-    let copied: string | undefined;
-    if (withCopiedText) {
-      try { copied = (await navigator.clipboard.readText()).trim(); } catch {
-        setNotice("Cave couldn't read the copied text. Ask about the page, then paste it into the message.");
+    const page = { url: activeUrl, title: activeTab.title };
+    const label = tabLabel(activeTabId);
+    let draft = askAboutPageDraft(page);
+    const files: File[] = [];
+    if (about === "picture") {
+      try {
+        const picture = await bridge!.invoke<ArrayBuffer>("browser_take_picture", { label });
+        files.push(new File([picture], "page.jpg", { type: "image/jpeg" }));
+        draft = pagePictureDraft(page);
+      } catch { setNotice("Couldn't take a picture of this page. Try again."); return; }
+    } else if (about !== "page") {
+      const selected = about === "selected";
+      let words: string;
+      try {
+        words = (selected ? await bridge!.invoke<string>("browser_read_selection", { label }) : await navigator.clipboard.readText()).trim();
+      } catch {
+        setNotice(`Cave couldn't read the ${about} text. Ask about the page, then paste it into the message.`);
         return;
       }
-      if (!copied) { setNotice("Copy some text on the page first."); return; }
+      if (!words) { setNotice(`${selected ? "Select" : "Copy"} some text on the page first.`); return; }
+      draft = askAboutPageDraft(page, words, about);
     }
-    const started = requestAgentsNewChat({ initialDraft: askAboutPageDraft({ url: activeUrl, title: activeTab.title }, copied) });
+    const started = sendToChat({ text: draft, files });
     if (!started.ok) setNotice(started.error);
   };
 
@@ -1067,7 +1082,8 @@ export function BrowserPane({ label = "default", active = true, handleRef, navig
         onCloseTab={closeTab}
         onNewTab={addTab}
         onChosen={() => pageRef.current?.focus({ preventScroll: true })}
-        onAsk={(withCopiedText) => void askAboutPage(withCopiedText)}
+        onAsk={(about) => void askAboutPage(about)}
+        canReadPage={Boolean(bridge) && !unavailable && isMacDesktopShell()}
         onSave={(project) => void savePage(project)}
         onOpenExternal={openInSystemBrowser}
         onOpenDedicated={onOpenDedicated && (() => onOpenDedicated(activeUrl))}

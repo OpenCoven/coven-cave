@@ -202,6 +202,41 @@ pub fn browser_reload(
     })
 }
 
+#[cfg(target_os = "macos")]
+fn page_to_read(app: &AppHandle, identity: &BrowserIdentity) -> Result<tauri::Webview, String> {
+    app.get_webview(&identity.native_label)
+        .ok_or_else(|| "this tab has no page".to_string())
+}
+
+/// The text the person selected on the page. Empty when there is none.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn browser_read_selection(
+    app: AppHandle,
+    lifecycle: State<'_, BrowserLifecycleState>,
+    caller: tauri::Webview,
+    label: Option<String>,
+) -> Result<String, String> {
+    let identity = browser_identity(lifecycle.inner(), &caller, label)?;
+    let page = page_to_read(&app, &identity)?;
+    browser_reading::ask_page(page, browser_reading::webkit::read_selection).await
+}
+
+/// A picture of the part of the page that is on screen.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn browser_take_picture(
+    app: AppHandle,
+    lifecycle: State<'_, BrowserLifecycleState>,
+    caller: tauri::Webview,
+    label: Option<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let identity = browser_identity(lifecycle.inner(), &caller, label)?;
+    let page = page_to_read(&app, &identity)?;
+    let picture = browser_reading::ask_page(page, browser_reading::webkit::take_picture).await?;
+    Ok(tauri::ipc::Response::new(picture))
+}
+
 /// Marks the next child-initiated navigation with a generation newer than the
 /// page currently displayed. This is only an attribution hint; the command
 /// grants no navigation or lifecycle authority to the untrusted child page.

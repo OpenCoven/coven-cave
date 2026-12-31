@@ -29,11 +29,14 @@ export async function installNativeBrowser(page: Page) {
       emit("browser:title", { label, url, title: `Title of ${new URL(url).pathname}`, sequence });
     };
     const outcomes = new Map<string, string>();
+    const answers = new Map<string, unknown>();
     const native = {
       calls,
       emit,
       /** What asking for this address does from now on. */
       outcome: (url: string, result: string) => { outcomes.set(url, result); },
+      /** What a command answers from now on. */
+      answer: (command: string, value: unknown) => { answers.set(command, value); },
       /** The page moved itself: a link, a script or a redirect. */
       pageMoved: (label: string, url: string) => load(label, url, (sequences.get(label) ?? 0) + 1),
       /** The page changed its address without loading. */
@@ -55,6 +58,10 @@ export async function installNativeBrowser(page: Page) {
           }
           if (!command.startsWith("browser_") && command !== "shell_reveal_path") return null;
           calls.push({ command, args });
+          const answer = answers.get(command);
+          if (answer === "refused") throw new Error("the page gave no answer");
+          if (command === "browser_take_picture") return Uint8Array.from(atob(String(answer)), (letter) => letter.charCodeAt(0)).buffer;
+          if (answer !== undefined) return answer;
           if (command === "browser_navigate") {
             const label = `cave-browser-${String(args.label)}`;
             const [url, sequence] = [String(args.url), Number(args.sequence)];
@@ -77,6 +84,7 @@ export async function installNativeBrowser(page: Page) {
     pageMoved: (label: string, url: string) => run<void>("pageMoved", label, url),
     pageMovedWithin: (label: string, url: string, title: string) => run<void>("pageMovedWithin", label, url, title),
     outcome: (url: string, result: string) => run<void>("outcome", url, result),
+    answer: (command: string, value: unknown) => run<void>("answer", command, value),
     emit: (event: string, payload: unknown) => run<void>("emit", event, payload),
   };
 }

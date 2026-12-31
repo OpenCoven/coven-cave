@@ -365,6 +365,48 @@ test("asking about a page opens a message the person finishes and sends", async 
   expect(sent.filter((url) => /send/.test(url)), "nothing is sent for them").toEqual([]);
 });
 
+/** Cave on a Mac, where it can read the page it shows. */
+const onMac = (page: Page) => page.addInitScript(() => {
+  Object.defineProperty(navigator, "userAgentData", { configurable: true, value: { platform: "macOS" } });
+  Object.defineProperty(navigator, "platform", { configurable: true, value: "MacIntel" });
+});
+const PICTURE = "/9j/4AAQSkZJRgABAQAAAQABAAD/2wBDAAMCAgICAgMCAgIDAwMDBAYEBAQEBAgGBgUGCQgKCgkICQkKDA8MCgsOCwkJDRENDg8QEBEQCgwSExIQEw8QEBD/yQALCAABAAEBAREA/8wABgAQEAX/2gAIAQEAAD8A0s8g/9k=";
+
+test("selected text and a picture go to a message, and only when asked", async ({ page }, testInfo) => {
+  const sent: string[] = [];
+  page.on("request", (request) => { if (request.method() === "POST" && new URL(request.url()).pathname.startsWith("/api/chat/send")) sent.push(request.url()); });
+  await onMac(page);
+  await page.route("**/api/sessions/list**", (route) => route.fulfill({ json: { ok: true, sessions: [] } }));
+  await page.route("**/api/familiars**", (route) => route.fulfill({ json: { ok: true, familiars: [{ id: "nova", display_name: "Nova", role: "Guide", status: "active" }] } }));
+  await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "browser-project", name: "Workspace", root: "/tmp/browser-project", access: "write", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }] } }));
+  const { native, showing } = await openBrowser(page, [{ id: "one", url: "https://one.test/moon", title: "Moon calendar" }]);
+  await expect(showing("Title of /moon")).toBeVisible();
+  const choose = async (name: string) => {
+    await page.getByRole("button", { name: "More Browser actions" }).click();
+    await page.getByRole("menuitem", { name }).click();
+  };
+  await page.getByRole("button", { name: "More Browser actions" }).click();
+  await expect(page.getByRole("menuitem", { name: "Ask about copied text" }), "selected text takes its place").toHaveCount(0);
+  await page.keyboard.press("Escape");
+  expect(await native.calls("browser_read_selection"), "opening the menu reads nothing").toEqual([]);
+
+  await native.answer("browser_read_selection", "");
+  await choose("Ask about selected text");
+  await expect(page.getByText("Select some text on the page first.")).toBeVisible();
+  await native.answer("browser_take_picture", "refused");
+  await choose("Ask with a picture of the page");
+  await expect(page.getByText("Couldn't take a picture of this page. Try again.")).toBeVisible();
+
+  await native.answer("browser_take_picture", PICTURE);
+  await choose("Ask with a picture of the page");
+  await page.getByRole("button", { name: "Use Workspace" }).click({ timeout: 30_000 });
+  const message = page.getByRole("textbox", { name: "Message", exact: true });
+  await expect(message).toHaveValue(/About this page: “Title of \/moon”\nhttps:\/\/one\.test\/moon\n\nThe picture shows the page as I see it\./, { timeout: 30_000 });
+  await expect(page.getByRole("button", { name: "Remove page.jpg" })).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath("browser-picture.png") });
+  expect(sent, "nothing is sent for them").toEqual([]);
+});
+
 test("a page saves to a project once", async ({ page }, testInfo) => {
   let sources: { id: string; url: string; title: string; kind: string }[] = [];
   await page.route("**/api/projects**", (route) => route.fulfill({ json: { ok: true, projects: [{ id: "garden", name: "Moon garden", root: "/tmp/garden", access: "write", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }] } }));

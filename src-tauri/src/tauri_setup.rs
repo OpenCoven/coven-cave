@@ -339,6 +339,10 @@ pub fn run() {
             browser::browser_commands::browser_deactivate_all,
             browser::browser_commands::browser_close_all,
             browser::browser_commands::browser_reload,
+            #[cfg(target_os = "macos")]
+            browser::browser_commands::browser_read_selection,
+            #[cfg(target_os = "macos")]
+            browser::browser_commands::browser_take_picture,
             browser::browser_commands::browser_report_user_navigation,
             browser::browser_commands::browser_report_title,
             shell_open,

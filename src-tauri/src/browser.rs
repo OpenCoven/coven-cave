@@ -19,6 +19,8 @@
 //   browser_close(label)
 //   browser_deactivate_all(pane_label)
 //   browser_close_all(pane_label)
+//   browser_read_selection(label) -> text, macOS only
+//   browser_take_picture(label) -> JPEG, macOS only
 //
 // Events:
 //   browser:page-load { label, url, phase: "started" | "finished" }
@@ -59,6 +61,9 @@ mod browser_failures;
 mod browser_leaving;
 #[path = "browser_native.rs"]
 mod browser_native;
+#[cfg(target_os = "macos")]
+#[path = "browser_reading.rs"]
+mod browser_reading;
 #[path = "browser_reconciliation.rs"]
 mod browser_reconciliation;
 #[path = "browser_state.rs"]

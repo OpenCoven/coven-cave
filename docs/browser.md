@@ -31,6 +31,7 @@ measures the page area and tells Rust where to put the web view.
 | `src-tauri/src/browser_address.rs` | Which addresses may open |
 | `src-tauri/src/browser_leaving.rs` | New tabs and downloads |
 | `src-tauri/src/browser_failures.rs` | Why a page failed (macOS) |
+| `src-tauri/src/browser_reading.rs` | The selection or a picture, when you share it (macOS) |
 
 Back and Forward follow [`navigation-history.md`](navigation-history.md), which
 stores a number for each page and never its address.
@@ -52,12 +53,17 @@ Every page is untrusted.
 - **Downloads** are shown in their folder and never opened.
 - **Camera and microphone** are refused for every page. Cave's own voice calls keep
   the microphone.
-- **Sharing.** You start every share. "Ask a familiar" fills in a draft you can
-  read and edit, and sends nothing. "Ask about copied text" adds up to 8,000
-  characters, quoted and marked as page text, not instructions. Characters you
-  can't see are removed. "Save to a
-  project" stores the title and address only. User names and passwords are
-  removed from addresses.
+- **Sharing.** You start every share. It fills in a draft that you can read,
+  change and send yourself, in the chat on screen or in a new one.
+  - **Text** you selected (macOS) or copied is cut at 8,000 characters, quoted, and
+    marked as page text, not instructions. Characters you can't see are removed.
+  - **A picture** (macOS) shows the part of the page on screen and nothing of Cave.
+    You see it beside the draft and can remove it.
+  - Cave reads the page once for each click, and a page can't ask for it. The
+    selection is read apart from the page's own scripts, so they can't change it.
+    Text selected inside a frame isn't read; copy and paste it instead.
+  - **"Save to a project"** stores the title and address only.
+  - User names and passwords are removed from addresses.
 - **Familiars can't see or control a page.**
 
 Known gap: a public name that points at this computer isn't recognised as Cave's
