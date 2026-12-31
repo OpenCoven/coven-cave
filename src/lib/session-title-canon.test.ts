@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The coven daemon derives session titles from the harness prompt, which the
 // cave chat route prefixes with the identity canon — so untitled sessions
 // showed "Coven identity canon: - Each familiar has a defi…". Two-sided fix:
@@ -13,6 +12,7 @@ import {
 } from "./cave-chat-titles.ts";
 import { mergeSessionRows } from "./session-list-merge.ts";
 import { buildPromptWithCovenIdentityCanon } from "./coven-identity-canon.ts";
+import { caveState } from "../../tests/fixtures/cave-state.ts";
 import { buildRuntimeScopePreamble } from "./chat-runtime-scope.ts";
 
 // ── chatTitleFromPrompt ──
@@ -120,12 +120,7 @@ assert.equal(
 );
 
 // ── merge layer falls back when the daemon title is canon-leaked ──
-const state = {
-  sessionTitles: {},
-  sessionFamiliar: {},
-  sessionArchived: {},
-  sessionSacrificed: {},
-};
+const state = caveState();
 const rows = mergeSessionRows({
   daemonSessions: [
     {
