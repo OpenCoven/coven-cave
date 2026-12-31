@@ -1,10 +1,10 @@
-// @ts-nocheck
 // The implementation behind the host (#6400), against an isolated home.
 import assert from "node:assert/strict";
-import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, readFile, rm } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import type { SubmissionsRoute } from "./opencoven-submissions-host.ts";
 
 const home = await mkdtemp(path.join(os.tmpdir(), "submissions-runtime-"));
 process.env.COVEN_HOME = home;
@@ -43,7 +43,7 @@ const runtimePackage = (version = "1.2.0") => ({
   },
 });
 
-const post = (route, body) => handleSubmissionsRequest(route, new Request(`http://cave.test/api/opencoven/${route}`, {
+const post = (route: SubmissionsRoute, body: string | Record<string, unknown>) => handleSubmissionsRequest(route, new Request(`http://cave.test/api/opencoven/${route}`, {
   method: "POST",
   body: typeof body === "string" ? body : JSON.stringify(body),
 }));
@@ -83,7 +83,7 @@ test("replaying a publish after a lost response leaves one entry", async () => {
 test("concurrent publishes don't lose one another's entry", async () => {
   const versions = ["2.0.0", "2.0.1", "2.0.2", "2.0.3", "2.0.4", "2.0.5"];
   await Promise.all(versions.map((version) => post("submissions", { package: runtimePackage(version), publish: true })));
-  const stored = (await saved()).map((item) => item.version);
+  const stored = (await saved()).map((item: { version: string }) => item.version);
   for (const version of versions) assert.ok(stored.includes(version), `${version} survived`);
 });
 
