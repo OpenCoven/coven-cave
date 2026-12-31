@@ -14,6 +14,7 @@ struct MessageProseView: View {
     var deferOffscreenMessage = false
     var onOpenReader: ((String) -> Void)? = nil
     var onContentHeightChange: (() -> Void)? = nil
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(\.colorScheme) private var colorScheme
     @Environment(\.chrome) private var chrome
     @Environment(\.colorSchemeContrast) private var contrast
@@ -96,7 +97,7 @@ struct MessageProseView: View {
             }
         } else if let paragraph = nativeParagraph(projection) {
             Text(verbatim: paragraph)
-                .font(.subheadline)
+                .font(.body)
                 .textSelection(.enabled)
                 .foregroundStyle(chrome.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -146,6 +147,13 @@ struct MessageProseView: View {
                 .overlay(alignment: .topTrailing) { readerControl(projection) }
                 .overlay(alignment: .bottomTrailing) {
                     if message.streaming && !isUser { StreamingDot().padding(6) }
+                }
+                // A reply off screen has no page to measure itself again, so the
+                // height it kept belongs to the old text size.
+                .onChange(of: dynamicTypeSize) { _, _ in
+                    guard !keepsMarkdownMounted else { return }
+                    mdHeight = 0
+                    markdownReady = false
                 }
                 .onChange(of: mdHeight) { _, newHeight in
                     guard newHeight > 1 else { return }
