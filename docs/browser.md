@@ -50,6 +50,8 @@ Every page is untrusted.
 - **New tabs.** Only the tab on screen can open one, at most one a second. On
   macOS you must have clicked the page first.
 - **Downloads** are shown in their folder and never opened.
+- **Camera and microphone** are refused for every page. Cave's own voice calls keep
+  the microphone.
 - **Sharing.** You start every share. "Ask a familiar" fills in a draft you can
   read and edit, and sends nothing. "Ask about copied text" adds up to 8,000
   characters, quoted and marked as page text, not instructions. Characters you
