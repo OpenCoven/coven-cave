@@ -1,12 +1,12 @@
-// @ts-nocheck
 // The Expand reader's footer views (Reader.dc.html 3a): the three readings of
 // the turn's tool calls, and the Skills tab's by-type split.
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import type { BatchTool } from "./chat-tool-batches.ts";
 import { skillGroups, toolRollups, toolSteps } from "./reader-provenance.ts";
 
-const tool = (over) => ({ id: over.id, name: over.name, status: over.status ?? "ok", ...over });
+const tool = (over: Partial<BatchTool> & Pick<BatchTool, "id" | "name">): BatchTool => ({ status: "ok", ...over });
 
 test("calls through one tool roll up into a single row", () => {
   const [read] = toolRollups([
