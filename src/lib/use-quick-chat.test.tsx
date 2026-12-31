@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer has no bundled types in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
