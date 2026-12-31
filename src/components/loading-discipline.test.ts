@@ -1,11 +1,10 @@
-// @ts-nocheck
 // Loading/empty/error discipline (cave-5qmm): one loading language per
 // surface (the shared shimmer skeleton), and offline/error notices that carry
 // their own remedy instead of pointing at chrome that may not be visible.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 // ── Chat meta line: the offline notice is self-remedying ────────────────────
 const chatView = [
