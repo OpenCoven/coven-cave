@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { test } from "node:test";
 import {
   mergeDegradedSessionList,
@@ -8,7 +8,7 @@ import {
   SESSIONS_POLL_MS,
 } from "./chat-list-authority.ts";
 
-const row = (id, familiarId = "nova") => ({ id, familiarId, title: id });
+const row = (id: string, familiarId = "nova") => sessionRow({ id, familiarId, title: id });
 
 test("list poll backs off on consecutive failures and resets on success", () => {
   assert.equal(sessionsPollIntervalMs(0), SESSIONS_POLL_MS);
@@ -68,7 +68,7 @@ test("only a 404 treats a deep-link target as missing", async () => {
 });
 
 test("a chat that is gone for good is missing; one without access says so", async () => {
-  const answer = (status) => async () => { throw Object.assign(new Error("no"), { status }); };
+  const answer = (status: number) => async () => { throw Object.assign(new Error("no"), { status }); };
   assert.deepEqual(await resolveChatDeepLink("gone", [], answer(410)), { kind: "missing" });
   assert.deepEqual(await resolveChatDeepLink("closed", [], answer(403)), { kind: "denied" });
   // Signed out says nothing about this chat.
