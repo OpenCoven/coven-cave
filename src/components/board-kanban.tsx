@@ -17,6 +17,8 @@ import { useAnnouncer } from "@/components/ui/live-region";
 import { Popover } from "@/components/ui/popover";
 import { type WipLimits, wipState } from "@/lib/board-wip";
 import { sessionStatusTone, sessionStatusWord } from "@/lib/session-status";
+import { missionLabel, withMissionNeedsHuman } from "@/lib/board-mission";
+import { MissionCrowns, MissionProgress } from "@/components/board-mission-card";
 
 /** `hint` says what the column is for (its tooltip); `empty` is what an empty
  *  column says, which must never read as if something were in it. */
@@ -601,7 +603,7 @@ export function BoardKanban({ cards, familiars, projects, sessions, selectedCard
   );
 }
 
-function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSelected, isGrabbed, selectMode = false, onSelect, onDragStart, onDragEnd, onPointerDownTouch, onJumpToSession, onOpenTaskChat, chatLinking = false, projectName, hasReward = false }: {
+function KanbanCard({ card: boardCard, familiarById, sessionById, todayMs, isDragging, isSelected, isGrabbed, selectMode = false, onSelect, onDragStart, onDragEnd, onPointerDownTouch, onJumpToSession, onOpenTaskChat, chatLinking = false, projectName, hasReward = false }: {
   card: Card; familiarById: Map<string, ResolvedFamiliar>; sessionById: Map<string, SessionRow>; todayMs: number | null;
   isDragging: boolean; isSelected: boolean; isGrabbed: boolean; selectMode?: boolean;
   onSelect: () => void; onDragStart: (e: React.DragEvent) => void; onDragEnd: () => void;
@@ -615,6 +617,10 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
   projectName?: string;
 }) {
   const draggedRef = useRef(false);
+  // The same object for an ordinary card.
+  const card = withMissionNeedsHuman(boardCard);
+  const mission = card.mission;
+  const crownName = (id: string) => familiarById.get(id)?.display_name ?? id;
   const resolvedFamiliar = card.familiarId ? familiarById.get(card.familiarId) ?? null : null;
   const session = card.sessionId ? sessionById.get(card.sessionId) ?? null : null;
   // Fallback rather than a non-null assertion: an unexpected priority value
@@ -654,13 +660,15 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
     attachmentCount > 0 ? `${attachmentCount} attachment${attachmentCount === 1 ? "" : "s"}` : null,
     card.labels.length > 0 ? `labels ${card.labels.join(", ")}` : null,
   ].filter(Boolean).join(", ");
+  // A Mission's own sentence follows the status; the usual details come after it.
+  const ariaMission = mission && `. ${[missionLabel(mission, crownName), ariaMeta && `${ariaMeta[0].toUpperCase()}${ariaMeta.slice(1)}`].filter(Boolean).join(". ")}`;
 
   return (
     <li draggable={!selectMode}
       data-card-id={card.id}
       role={selectMode ? "checkbox" : "button"}
       aria-checked={selectMode ? isSelected : undefined}
-      aria-label={`${card.title} — ${pri.label} priority, ${statusLabel}${ariaMeta ? `, ${ariaMeta}` : ""}${isSelected ? ", selected" : ""}${isGrabbed ? ", grabbed" : ""}.${selectMode ? " Space to toggle selection." : " Enter to open; Space to move."}`}
+      aria-label={`${card.title} — ${pri.label} priority, ${statusLabel}${ariaMission ?? `${ariaMeta ? `, ${ariaMeta}` : ""}`}${isSelected ? ", selected" : ""}${isGrabbed ? ", grabbed" : ""}.${selectMode ? " Space to toggle selection." : " Enter to open; Space to move."}`}
       aria-keyshortcuts={selectMode ? undefined : "Enter Space"}
       onDragStart={(e) => { if (selectMode) { e.preventDefault(); return; } draggedRef.current = true; onDragStart(e); }}
       onDragEnd={() => { setTimeout(() => { draggedRef.current = false; }, 0); onDragEnd(); }}
@@ -677,7 +685,7 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
         isSelected ? " board-kanban-card--selected" : ""
       }${isDragging ? " board-kanban-card--dragging" : ""}${
         isGrabbed ? " board-kanban-card--grabbed" : ""
-      }${hasReward ? " board-kanban-card--reward" : ""}`}
+      }${hasReward ? " board-kanban-card--reward" : ""}${mission ? " board-kanban-card--mission" : ""}`}
     >
       {selectMode && (
         <span
@@ -694,7 +702,7 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
           {isSelected && <Icon name="ph:check-bold" width={12} className="text-[var(--accent-presence-foreground)]" />}
         </span>
       )}
-      <div className="board-kanban-card-top">
+      <div className={`board-kanban-card-top${mission && selectMode ? " board-mission-top--selecting" : ""}`}>
         {/* Priority reads from the card's left color bar; the marker is a
             tiny matching glyph, not a shouting all-caps pill. The card's
             aria-label already carries "<priority> priority". */}
@@ -717,6 +725,7 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
       </div>
       <div className="board-kanban-card-title">{card.title}</div>
       {card.notes && <p className="board-kanban-card-notes">{card.notes}</p>}
+      {mission && <MissionProgress mission={mission} />}
       {hasChips && (
         <div className="board-kanban-card-chips">
           {session && (
@@ -779,12 +788,14 @@ function KanbanCard({ card, familiarById, sessionById, todayMs, isDragging, isSe
         </div>
       )}
       <div className="board-kanban-card-footer">
-        <span className="board-kanban-card-familiar">
-          <span className={`board-kanban-card-familiar-avatar${resolvedFamiliar ? "" : " board-kanban-card-familiar-avatar--empty"}`}>
-            {resolvedFamiliar ? <FamiliarAvatar familiar={resolvedFamiliar} size="sm" /> : <Icon name="ph:user" width={9} />}
+        {mission ? <MissionCrowns mission={mission} nameOf={crownName} /> : (
+          <span className="board-kanban-card-familiar">
+            <span className={`board-kanban-card-familiar-avatar${resolvedFamiliar ? "" : " board-kanban-card-familiar-avatar--empty"}`}>
+              {resolvedFamiliar ? <FamiliarAvatar familiar={resolvedFamiliar} size="sm" /> : <Icon name="ph:user" width={9} />}
+            </span>
+            <span className="board-kanban-card-familiar-name">{resolvedFamiliar?.display_name ?? "Unassigned"}</span>
           </span>
-          <span className="board-kanban-card-familiar-name">{resolvedFamiliar?.display_name ?? "Unassigned"}</span>
-        </span>
+        )}
         {session ? (
           <button
             type="button"

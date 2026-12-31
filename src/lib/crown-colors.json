@@ -1,0 +1,105 @@
+{
+  "version": "1.3",
+  "reserved": {
+    "psyche": {
+      "hex": "#9a8ecd",
+      "onLight": "#655797"
+    },
+    "ember": {
+      "hex": "#c96442",
+      "onLight": "#a94622"
+    },
+    "amber": {
+      "hex": "#d9a441",
+      "onLight": "#9f7100"
+    },
+    "sand": {
+      "hex": "#cdb98f",
+      "onLight": "#8d7748"
+    }
+  },
+  "crowns": [
+    {
+      "familiar": "charm",
+      "hue": 340,
+      "light": "#e8b0d5",
+      "deep": "#ad799b",
+      "onLight": "#884b75",
+      "onLightDeep": "#5e244d"
+    },
+    {
+      "familiar": "lucian",
+      "hue": 10,
+      "light": "#f3afb8",
+      "deep": "#b77881",
+      "onLight": "#934956",
+      "onLightDeep": "#672131"
+    },
+    {
+      "familiar": "kitty",
+      "hue": 120,
+      "light": "#bdcc92",
+      "deep": "#86945b",
+      "onLight": "#5c6b21",
+      "onLightDeep": "#374400"
+    },
+    {
+      "familiar": "sage",
+      "hue": 145,
+      "light": "#a4d2a4",
+      "deep": "#6d996e",
+      "onLight": "#3b723e",
+      "onLightDeep": "#104a17"
+    },
+    {
+      "familiar": "echo",
+      "hue": 170,
+      "light": "#96d3bd",
+      "deep": "#5f9a86",
+      "onLight": "#1b735b",
+      "onLightDeep": "#004b36"
+    },
+    {
+      "familiar": "cody",
+      "hue": 195,
+      "light": "#8dd3d2",
+      "deep": "#559a99",
+      "onLight": "#007373",
+      "onLightDeep": "#004b4c"
+    },
+    {
+      "familiar": "thoth",
+      "hue": 220,
+      "light": "#90cfe4",
+      "deep": "#5996aa",
+      "onLight": "#046f87",
+      "onLightDeep": "#00475d"
+    },
+    {
+      "familiar": "nova",
+      "hue": 245,
+      "light": "#98caf5",
+      "deep": "#6291ba",
+      "onLight": "#296898",
+      "onLightDeep": "#00406d"
+    },
+    {
+      "familiar": "astra",
+      "hue": 265,
+      "neutral": true,
+      "light": "#bec4d2",
+      "deep": "#868c99",
+      "onLight": "#5e636f",
+      "onLightDeep": "#383d48"
+    },
+    {
+      "familiar": "salem",
+      "hue": 250,
+      "neutral": true,
+      "light": "#93a0ae",
+      "deep": "#75828f",
+      "onLight": "#596571",
+      "onLightDeep": "#333e4a"
+    }
+  ]
+}

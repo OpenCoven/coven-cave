@@ -306,7 +306,26 @@ export type TaskClaim = {
   revision: string;
 };
 
+/**
+ * What a Board card needs to draw a Mission: work done by many subagent tasks,
+ * led by one to three familiars ("Crowns"). See
+ * docs/superpowers/specs/2026-12-24-board-mission-card-design.md §8.
+ */
+export type MissionSummary = {
+  /** Familiar ids in seat order, one to three. */
+  crowns: string[];
+  phase: "scoping" | "swarming" | "converging" | "closing";
+  /** Set once the Mission ends; replaces the phase. Never inferred from counts. */
+  outcome?: "done" | "failed";
+  counts: { settled: number; working: number; waiting: number; queued: number; failed: number };
+  /** Seat index in `crowns` for each working task. */
+  workingBy: number[];
+  milestones: { done: number; total: number };
+};
+
 export type Card = {
+  /** Present only on a Mission. Without it the card is an ordinary card. */
+  mission?: MissionSummary;
   claims?: TaskClaim[];
   handoff?: PreparedTaskHandoff;
   /** Opaque association only. Psyche remains the canonical owner of this record. */

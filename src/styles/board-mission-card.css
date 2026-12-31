@@ -1,0 +1,113 @@
+/* Mission variant of the desktop board card. Colours come from the generated
+   board-mission-tokens.css. The named sizes sit between the shared steps
+   because the approved drawing is built on 10×6 marks. */
+.board-mission-progress,
+.board-mission-crowns {
+  --mission-row-gap: 6px;
+  --mission-mark-gap: 3px;
+  --mission-base-gap: 1px;
+  --mission-name-size: 10.5px;
+}
+
+.board-mission-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mission-row-gap);
+  padding-block: var(--mission-mark-gap) var(--mission-base-gap);
+}
+
+.board-mission-wall {
+  display: block;
+  max-width: 100%;
+}
+
+/* A brick that settles is the only thing that moves. */
+.board-mission-brick--fresh {
+  animation: board-mission-settle 160ms var(--ease-decelerate);
+}
+
+@keyframes board-mission-settle {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .board-mission-brick--fresh {
+    animation: none;
+  }
+}
+
+.board-mission-status {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mission-row-gap);
+  color: var(--text-muted);
+  font-size: var(--text-xs);
+  line-height: 14px;
+}
+
+.board-mission-status svg {
+  flex-shrink: 0;
+}
+
+.board-mission-outcome {
+  color: var(--text-primary);
+}
+
+.board-mission-done {
+  color: var(--mission-sand);
+}
+
+.board-mission-counts {
+  display: flex;
+  gap: var(--space-2);
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+
+.board-mission-count {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mission-mark-gap);
+}
+
+.board-mission-crowns {
+  display: flex;
+  flex: 1;
+  gap: var(--space-2);
+  min-width: 0;
+  color: var(--text-secondary);
+  font-size: var(--mission-name-size);
+}
+
+/* Names give way first; a crown and the button never shrink. */
+.board-mission-lead {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mission-mark-gap);
+  min-width: 0;
+}
+
+.board-mission-lead svg,
+.board-mission-more {
+  flex-shrink: 0;
+}
+
+.board-mission-lead-name {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.board-kanban-card--mission .board-kanban-card-notes {
+  -webkit-line-clamp: 1;
+}
+
+/* The select checkbox sits over the top right corner; keep the badge clear. */
+.board-kanban-card--mission .board-mission-top--selecting {
+  --mission-check-room: 22px;
+  padding-right: var(--mission-check-room);
+}
