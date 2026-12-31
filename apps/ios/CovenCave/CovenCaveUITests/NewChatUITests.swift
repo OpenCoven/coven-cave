@@ -44,6 +44,36 @@ final class NewChatUITests: XCTestCase {
     }
 
     @MainActor
+    func testUsualPathIsOneTapAndComesFirst() {
+        let app = launchContextualNewChat()
+        let again = app.buttons["Start a chat with Nyx in Coven Cave"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        XCTAssertGreaterThanOrEqual(again.frame.height, 44)
+        XCTAssertLessThan(again.frame.minY, app.buttons["New chat project"].frame.minY)
+        let importRow = app.buttons["Import from Markdown…"].firstMatch
+        if importRow.exists { XCTAssertGreaterThan(importRow.frame.minY, app.buttons["New chat project"].frame.minY) }
+        let screenshot = XCTAttachment(screenshot: app.screenshot())
+        screenshot.name = "New chat, usual path first"
+        screenshot.lifetime = .keepAlways
+        add(screenshot)
+        again.tap()
+        XCTAssertTrue(app.navigationBars["New chat"].waitForNonExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Start a chat"].waitForExistence(timeout: 10), "the new chat opens")
+    }
+
+    @MainActor
+    func testUsualPathStillChecksAccessBeforeStarting() {
+        let app = launchContextualNewChat(extraArguments: ["--ui-preview-new-chat-access-revoked"])
+        let again = app.buttons["Start a chat with Nyx in Coven Cave"].firstMatch
+        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        again.tap()
+        XCTAssertTrue(app.staticTexts.matching(
+            NSPredicate(format: "label CONTAINS %@", "Project access was revoked")
+        ).firstMatch.waitForExistence(timeout: 10))
+        XCTAssertTrue(app.navigationBars["New chat"].exists, "nothing starts without access")
+    }
+
+    @MainActor
     func testNewChatCanConfigureAccessWithoutAmbientProject() {
         let app = launchContextualNewChat(extraArguments: ["--ui-preview-new-chat-unassigned"])
         XCTAssertTrue(app.buttons["New chat project"].waitForExistence(timeout: 10))
