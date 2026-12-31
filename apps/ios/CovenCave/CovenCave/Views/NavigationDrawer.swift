@@ -413,8 +413,12 @@ private struct CaveNavigationRail: View {
                 .frame(width: 44, height: 44)
                 .background(selected ? chrome.bgElevated : .clear, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
+                // The rail keeps its width, so its symbols stop growing where
+                // they fill it. Holding one shows it large, as system bars do.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .buttonStyle(.glassPress)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? [.isSelected] : [])

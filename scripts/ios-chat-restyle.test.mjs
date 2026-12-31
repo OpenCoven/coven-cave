@@ -18,7 +18,7 @@ const newChat = await read("apps/ios/CovenCave/CovenCave/Views/NewChatView.swift
 const bubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");
 
 // Copy uses the live design-language contract, not the prototype's terminology.
-assert.match(chatView, /Text\("Start a chat"\)/);
+assert.match(chatView, /Text\(canWriteHere \? "Start a chat" : "No messages yet"\)/);
 assert.match(chatView, /Write a message or choose a suggestion below\./);
 assert.match(chatView, /"Help me explore an idea"/);
 assert.match(chatView, /"Explain something to me"/);

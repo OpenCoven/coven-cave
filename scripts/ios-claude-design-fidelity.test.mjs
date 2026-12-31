@@ -33,15 +33,15 @@ const chatChrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swi
 const zoom = await read("apps/ios/CovenCave/CovenCave/Views/ContentZoom.swift");
 
 // Supplied device reference: this is the canonical first empty conversation.
-assert.match(chat, /Text\("Start a chat"\)/, "empty chat keeps its heading with canonical chat terminology");
+assert.match(chat, /Text\(canWriteHere \? "Start a chat" : "No messages yet"\)/, "empty chat keeps its heading with canonical chat terminology");
 assert.match(
   chat,
-  /Your familiar works from the desktop\./,
+  /works through your computer, with the access you gave it"/,
   "empty chat explains the desktop-backed familiar",
 );
 assert.match(
   chat,
-  /Project access follows \\\(wardScope\) active/,
+  /Button \{[\s\S]{0,400}\} label: \{[\s\S]{0,120}Text\(accessBoundaryText\)/,
   "empty chat describes the real ward boundary without promising an unavailable mode",
 );
 assert.match(chat, /permissionsFamiliar = familiar/, "the ward copy opens the real permission controls");
@@ -51,8 +51,10 @@ assert.match(
   /FamiliarPickerSheet\([\s\S]{0,180}familiarIds: thread\.familiarIds/,
   "a group ward asks which member’s permissions to inspect",
 );
-assert.match(chat, /"each familiar’s"/, "group ward copy describes every member’s access boundary");
-assert.match(chat, /\.disabled\(!canInspectWard\)/, "the group ward picker remains interactive");
+assert.match(chat, /"Your familiars work through your computer, each with its own access"/, "group ward copy describes every member’s access boundary");
+assert.match(chat, /if canInspectWard \{ accessBoundary \}/, "an access line that opens nothing is not shown");
+assert.match(chat, /ForEach\(canWriteHere \? emptySuggestions : \[\]\)[\s\S]*?if canInspectWard \{ accessBoundary \}/,
+  "the choices a person came for come before the access line");
 for (const suggestion of ["Help me explore an idea", "Explain something to me", "Help me draft a message"]) {
   assert.ok(chat.includes(suggestion), "empty chat offers a conversational starting point");
 }
