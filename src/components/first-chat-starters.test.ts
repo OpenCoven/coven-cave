@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Issue 7160: the first-chat starter cards are the shared ghost Button, whose
 // classes fix its height (h-8) and forbid wrapping (whitespace-nowrap). Each
 // card holds an icon, a title and a description, so the card's own rule must
@@ -9,7 +8,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
-const read = (file) => readFileSync(path.join(root, file), "utf8");
+const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 
 const dashboard = read("src/components/chat-new-dashboard.tsx");
 assert.match(
