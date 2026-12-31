@@ -227,7 +227,7 @@ extension AppModel {
                 resolvedSessions = []
                 // Only applySessionsLoad may mutate connection state, after
                 // its freshness fence. A superseded error is selection data.
-                sessionsError = error.localizedDescription
+                sessionsError = error.plainReason
             }
         }
         var explicitSelection = explicitProjectContextSelectionCandidate(in: nextProjects)

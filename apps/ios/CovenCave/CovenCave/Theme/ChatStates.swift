@@ -52,12 +52,37 @@ struct ChatStateView: View {
         } actions: {
             if let actionTitle, let action {
                 Button(action: action) {
-                    Text(actionTitle).frame(minHeight: 32)
+                    // The system picks black here in light mode, which is too
+                    // faint on the accent.
+                    Text(actionTitle).foregroundStyle(chrome.accentForeground).frame(minHeight: 32)
                 }
                 .buttonStyle(.borderedProminent)
                 .buttonBorderShape(.capsule)
                 .frame(minWidth: 44, minHeight: 44)
             }
+        }
+    }
+}
+
+extension Error {
+    /// What to tell a reader when something could not load. The system's own
+    /// network messages name policies and codes, so those get plain words;
+    /// Cave's own errors are already written for people.
+    var plainReason: String {
+        guard let code = (self as? URLError)?.code else { return localizedDescription }
+        switch code {
+        case .notConnectedToInternet, .dataNotAllowed, .internationalRoamingOff:
+            return "You’re offline. Check your connection, then try again."
+        case .timedOut:
+            return "Your computer took too long to answer. Check that it’s awake, then try again."
+        case .cannotFindHost, .dnsLookupFailed, .cannotConnectToHost, .networkConnectionLost:
+            return "Your computer didn’t answer. Check that it’s awake and Cave is open, then try again."
+        case .appTransportSecurityRequiresSecureConnection, .secureConnectionFailed,
+             .serverCertificateUntrusted, .serverCertificateHasBadDate,
+             .serverCertificateNotYetValid, .serverCertificateHasUnknownRoot:
+            return "The connection to your computer isn’t secure, so nothing was loaded. Scan the code on your computer again."
+        default:
+            return localizedDescription
         }
     }
 }

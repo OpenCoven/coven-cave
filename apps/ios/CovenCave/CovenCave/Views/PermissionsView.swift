@@ -424,7 +424,7 @@ struct PermissionsView: View {
                 selectedFamiliarId = app.familiars.first?.id
             }
         } catch {
-            loadError = error.localizedDescription
+            loadError = error.plainReason
         }
         loading = false
     }

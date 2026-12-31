@@ -18,6 +18,21 @@ final class ChatStatesTests: XCTestCase {
         XCTAssertEqual(retried, 1)
     }
 
+    func testNetworkFailuresUsePlainWords() {
+        let codes: [URLError.Code] = [.notConnectedToInternet, .timedOut, .cannotFindHost, .cannotConnectToHost,
+                                      .networkConnectionLost, .appTransportSecurityRequiresSecureConnection,
+                                      .serverCertificateUntrusted]
+        for code in codes {
+            let reason = URLError(code).plainReason
+            XCTAssertTrue(reason.contains("again"), "\(code.rawValue) says what to do next: \(reason)")
+            for jargon in ["App Transport Security", "hostname", "SSL", "TLS", "NSURL", "server"] {
+                XCTAssertFalse(reason.contains(jargon), reason)
+            }
+        }
+        let own = CaveError.badResponse(500)
+        XCTAssertEqual(own.plainReason, own.localizedDescription, "Cave's own errors keep their words")
+    }
+
     func testEveryStateFitsAPhoneAtTheLargestText() {
         let states: [ChatStateView] = [
             .loading("Loading permissions…"),
