@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { realpathSync, symlinkSync, unlinkSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -150,12 +149,12 @@ try {
   const movedDir = path.join(tmpDir, "pinned-moved");
   await mkdir(pinnedDir);
   await mkdir(movedDir);
-  const pinned = await createProject({ name: "Pinned", root: pinnedDir, rootRealpath: "/elsewhere" });
+  const pinned = await createProject({ name: "Pinned", root: pinnedDir, rootRealpath: "/elsewhere" } as Parameters<typeof createProject>[0]);
   assert.equal(pinned.rootRealpath, path.join(realTmp, "pinned"), "registration pins the folder's realpath");
   const readded = await createProject({ name: "Again", root: pinnedDir });
   assert.equal(readded.id, pinned.id);
   assert.equal(readded.rootRealpath, path.join(realTmp, "pinned"), "re-adding a folder never re-pins it");
-  const renamedPinned = await patchProject(pinned.id, { name: "Renamed pin", rootRealpath: "/elsewhere" });
+  const renamedPinned = await patchProject(pinned.id, { name: "Renamed pin", rootRealpath: "/elsewhere" } as Parameters<typeof patchProject>[1]);
   assert.equal(renamedPinned?.rootRealpath, path.join(realTmp, "pinned"), "a patch without a root keeps the pin");
   const movedPinned = await patchProject(pinned.id, { root: movedDir });
   assert.equal(movedPinned?.rootRealpath, path.join(realTmp, "pinned-moved"), "a root change moves the pin");
@@ -179,7 +178,7 @@ try {
     undefined,
     "a record from before pinning has no pin",
   );
-  const validatedRoots = [];
+  const validatedRoots: string[] = [];
   const confirmed = await confirmProjectRoot(legacy.id, (root) => {
     validatedRoots.push(root);
     return { ok: true, root };
@@ -288,7 +287,7 @@ try {
     await readFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8"),
   );
   assert.deepEqual(
-    healed.projects.map((entry) => entry.id),
+    healed.projects.map((entry: { id: string }) => entry.id),
     ["disk-new"],
     "a write after load persists the deduped list, dropping stale duplicate rows",
   );
