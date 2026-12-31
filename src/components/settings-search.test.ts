@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SECTIONS, SETTINGS_INDEX } from "./settings-sections.ts";
@@ -116,7 +115,7 @@ assert.equal(localSpeechDeepLink.hash, "#voice");
 assert.equal(SECTIONS.some((section) => section.id === localSpeechDeepLink.hash.slice(1)), true);
 assert.equal(localSpeechDeepLink.searchParams.get("group"), "Local speech");
 assert.equal(
-  settingsGroupId(localSpeechDeepLink.searchParams.get("group")),
+  settingsGroupId(localSpeechDeepLink.searchParams.get("group") ?? ""),
   "settings-group-local-speech",
   "?group=Local+speech#voice resolves the Voice page's Local speech group id",
 );
