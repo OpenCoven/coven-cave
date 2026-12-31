@@ -1,10 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
 import path from "node:path";
+import type { GrokSchemaBundle } from "@/lib/grok-compatibility";
 
 // Exercise the real Grok route with a deterministic local launcher. This covers
 // the boundary pure parser tests cannot: secret-free capability probing,
@@ -33,9 +33,9 @@ process.env.XAI_API_KEY = "probe-must-not-receive-this";
 const { privateKey, publicKey } = generateKeyPairSync("ed25519");
 process.env.COVEN_GROK_SCHEMA_REGISTRY_PUBLIC_KEYS = JSON.stringify({ fixture: publicKey.export({ format: "pem", type: "spki" }).toString() });
 const { grokSchemaBundlePayloadHash, grokSchemaBundleSigningPayload } = await import("@/lib/grok-compatibility");
-const fixtureBundle = {
-  format: 1 as const,
-  runtime: "grok-build" as const,
+const fixtureBundle: Omit<GrokSchemaBundle, "signature"> & Partial<Pick<GrokSchemaBundle, "signature">> = {
+  format: 1,
+  runtime: "grok-build",
   sequence: 2,
   issuedAt: "2026-07-26T00:00:00.000Z",
   expiresAt: "2030-01-01T00:00:00.000Z",
@@ -43,7 +43,7 @@ const fixtureBundle = {
   schemas: [{
     id: "grok-build-fixture-tool-events",
     priority: 1,
-    requires: { streamingJson: true as const, options: ["--output-format"], versions: ["1.0.0"] },
+    requires: { streamingJson: true, options: ["--output-format"], versions: ["1.0.0"] },
     eventTypes: {
       ignored: ["thought"], text: ["text"], end: ["end"], error: ["error"],
       toolStart: ["fixture_tool_start"], toolProgress: ["fixture_tool_progress"],
@@ -54,7 +54,7 @@ const fixtureBundle = {
       usage: [], totalCostUsd: [], id: ["id"], name: ["name"], input: ["input"],
       output: ["output"], state: ["state"], error: ["error"], terminalStates: [], errorStates: ["error"],
     },
-    launch: { outputOption: "--output-format" as const, outputValue: "streaming-json" as const },
+    launch: { outputOption: "--output-format", outputValue: "streaming-json" },
   }],
 };
 // Keep the builtin text-only contract inside the same signed fixture bundle.
@@ -74,7 +74,7 @@ await writeFile(nativeFramesPath, [...nativeFrames,
   { type: "end", sessionId: "native_acp_session" },
 ].map((frame) => JSON.stringify(frame)).join("\n") + "\n");
 fixtureBundle.signature = {
-  algorithm: "ed25519" as const,
+  algorithm: "ed25519",
   value: sign(null, Buffer.from(grokSchemaBundleSigningPayload(fixtureBundle)), privateKey).toString("base64"),
 };
 const fixtureHash = grokSchemaBundlePayloadHash(fixtureBundle);
