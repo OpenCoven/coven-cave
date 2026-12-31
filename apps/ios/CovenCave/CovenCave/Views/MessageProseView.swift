@@ -96,7 +96,7 @@ struct MessageProseView: View {
             }
         } else if let paragraph = nativeParagraph(projection) {
             Text(verbatim: paragraph)
-                .font(.subheadline)
+                .font(.body)
                 .textSelection(.enabled)
                 .foregroundStyle(chrome.textPrimary)
                 .fixedSize(horizontal: false, vertical: true)

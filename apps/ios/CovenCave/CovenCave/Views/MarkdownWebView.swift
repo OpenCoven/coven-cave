@@ -58,6 +58,12 @@ struct MarkdownStyleSignature: Equatable {
     let fontScale: CGFloat
     let theme: ReaderTheme
     let accentHex: String?
+    /// Body text in points at the phone's text size.
+    var textSize: CGFloat = MarkdownStyleSignature.defaultTextSize
+
+    /// The system body size at the default setting: the size of your own
+    /// messages, so both sides of a chat read alike.
+    static let defaultTextSize: CGFloat = 17
 }
 
 /// A heading reported by the renderer, used to build the reader's table of
@@ -94,6 +100,9 @@ extension EnvironmentValues {
 
 struct MarkdownWebView: UIViewRepresentable {
     @Environment(\.cavePerformancePresentationActive) private var performancePresentationActive
+    /// WebKit does not follow Dynamic Type for a bundled page, so the renderer
+    /// is told how large body text is (#7362).
+    @ScaledMetric(relativeTo: .body) private var textSize = MarkdownStyleSignature.defaultTextSize
     let markdown: String
     @Binding var height: CGFloat
     /// Render live while the reply streams in (bubble mode). Renders are
@@ -132,7 +141,8 @@ struct MarkdownWebView: UIViewRepresentable {
         c.onHeadings = onHeadings
         c.setScrollable(scrollable)
         c.apply(markdown: markdown, streaming: streaming,
-                fontScale: fontScale, theme: theme, accentHex: accentHex, reader: scrollable)
+                fontScale: fontScale, theme: theme, accentHex: accentHex, reader: scrollable,
+                textSize: textSize)
         c.applyScroll(scrollCommand)
     }
 
@@ -190,6 +200,7 @@ struct MarkdownWebView: UIViewRepresentable {
             var theme: ReaderTheme = .dark
             var accentHex: String? = nil
             var reader = false
+            var textSize = MarkdownStyleSignature.defaultTextSize
         }
         private var opts = Opts()
 
@@ -302,15 +313,18 @@ struct MarkdownWebView: UIViewRepresentable {
             }
         }
 
-        func apply(markdown md: String, streaming: Bool, fontScale: CGFloat, theme: ReaderTheme, accentHex: String?, reader: Bool) {
+        func apply(markdown md: String, streaming: Bool, fontScale: CGFloat, theme: ReaderTheme, accentHex: String?, reader: Bool,
+                   textSize: CGFloat = MarkdownStyleSignature.defaultTextSize) {
             guard !isInvalidated else { return }
-            opts = Opts(streaming: streaming, fontScale: fontScale, theme: theme, accentHex: accentHex, reader: reader)
+            opts = Opts(streaming: streaming, fontScale: fontScale, theme: theme, accentHex: accentHex, reader: reader,
+                        textSize: textSize)
             if failed { reportFailure(); return }
             // Markdown / streaming / reader changes need a full re-render; a pure
             // font-size / theme / accent change is applied without rebuilding the
             // DOM so the reader's scroll position survives.
             let renderSignature = MarkdownRenderSignature(markdown: md, streaming: streaming, reader: reader)
-            let styleSignature = MarkdownStyleSignature(fontScale: fontScale, theme: theme, accentHex: accentHex)
+            let styleSignature = MarkdownStyleSignature(fontScale: fontScale, theme: theme, accentHex: accentHex,
+                                                        textSize: textSize)
             if renderSignature == lastRenderSignature {
                 if styleSignature != lastStyleSignature {
                     lastStyleSignature = styleSignature
@@ -342,7 +356,7 @@ struct MarkdownWebView: UIViewRepresentable {
             guard ready, !failed, !isInvalidated else { return }
             let o = opts
             let accent = o.accentHex.map { "'\($0)'" } ?? "null"
-            let js = "window.caveStyle && window.caveStyle({fontScale:\(Double(o.fontScale)),theme:'\(o.theme.rawValue)',accent:\(accent),reader:\(o.reader)})"
+            let js = "window.caveStyle && window.caveStyle({fontScale:\(Double(o.fontScale)),theme:'\(o.theme.rawValue)',accent:\(accent),reader:\(o.reader),textSize:\(Double(o.textSize))})"
             webView.evaluateJavaScript(js, completionHandler: nil)
         }
 
@@ -391,6 +405,7 @@ struct MarkdownWebView: UIViewRepresentable {
                         "theme": o.theme.rawValue,
                         "accent": o.accentHex ?? "",
                         "reader": o.reader,
+                        "textSize": Double(o.textSize),
                     ],
                 ],
                 in: nil,

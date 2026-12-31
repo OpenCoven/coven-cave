@@ -186,12 +186,20 @@ function applyAccent(accent) {
   document.documentElement.style.setProperty("--accent", v[0] === "#" ? v : "#" + v);
 }
 
-// fontScale zooms the whole document uniformly (px + em both scale); reader mode
-// adds page padding so the full-screen scroll view isn't edge-to-edge.
+// textSize is the phone's body text size in points; everything set in em follows
+// it. Past the largest standard size, headings and code grow more slowly so a
+// line still holds a few words. fontScale zooms the whole document uniformly
+// (px + em both scale) for the reader's own size control; reader mode adds page
+// padding so the full-screen scroll view isn't edge-to-edge.
+const LARGE_TEXT_SIZE = 28;
 function applyStyle(opts = {}) {
-  const { fontScale = 1, theme = "dark", reader = false, accent = null } = opts || {};
+  const { fontScale = 1, theme = "dark", reader = false, accent = null, textSize = null } = opts || {};
   applyTheme(theme);
   applyAccent(accent);
+  const size = Number(textSize);
+  const sized = Number.isFinite(size) && size > 0;
+  document.body.style.fontSize = sized ? `${size}px` : "";
+  document.documentElement.classList.toggle("large-text", sized && size >= LARGE_TEXT_SIZE);
   document.body.style.zoom = fontScale && fontScale !== 1 ? String(fontScale) : "";
   document.body.style.padding = reader ? "18px 18px 80px" : "";
 }

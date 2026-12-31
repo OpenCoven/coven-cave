@@ -69,7 +69,7 @@ assert.match(
 // A style-only accent change must re-style without a full re-render.
 assert.match(
   webview,
-  /MarkdownStyleSignature\(fontScale: fontScale, theme: theme, accentHex: accentHex\)/,
+  /MarkdownStyleSignature\(fontScale: fontScale, theme: theme, accentHex: accentHex,\s*textSize: textSize\)/,
   "An accent change should be part of the typed style signature (re-styles in place)",
 );
 
