@@ -77,4 +77,15 @@ final class ChatListReadabilityUITests: XCTestCase {
         XCTAssertFalse(row.label.contains("**") || row.label.contains("##"), row.label)
         capture("Chat rows at the largest text")
     }
+
+    @MainActor
+    func testStatusWordsAreReadable() {
+        continueAfterFailure = true
+        for mode in ["light", "dark"] {
+            let app = launchList(["--ui-preview-list-statuses", "-cave.appearance", mode])
+            capture("Status words in \(mode)")
+            assertReadable(["Running", "Failed"], in: app)
+            app.terminate()
+        }
+    }
 }
