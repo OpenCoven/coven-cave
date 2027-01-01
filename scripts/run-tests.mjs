@@ -2379,6 +2379,7 @@ export const SUITES = {
     "src/lib/server/research-mission-x-runtime.test.ts",
     "src/lib/projects/detect-remote.test.ts",
     "src/lib/store-broadcast.test.ts",
+    "src/lib/reading-preference.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
