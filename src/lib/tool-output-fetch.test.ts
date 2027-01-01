@@ -1,14 +1,13 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { fetchToolOutput, ToolOutputFetchError } from "./tool-output-fetch.ts";
 
-const response = (status, body) => Response.json(body, { status });
+const response = (status: number, body: unknown) => Response.json(body, { status });
 
 test("each read rechecks access and the url is encoded", async () => {
-  const urls = [];
-  const fetchImpl = async (url) => {
-    urls.push(url);
+  const urls: string[] = [];
+  const fetchImpl: typeof fetch = async (url) => {
+    urls.push(String(url));
     return response(200, { ok: true, output: "full output" });
   };
   const [a, b] = await Promise.all([
@@ -61,18 +60,20 @@ test("strict envelopes and byte limits refuse unbounded output", async () => {
 
 test("reads stay same-origin, refuse redirects and propagate cancellation", async () => {
   const controller = new AbortController();
-  let seenSignal;
+  let seenSignal: AbortSignal | undefined;
   const promise = fetchToolOutput("s", "cancel", async (_url, options) => {
+    assert.ok(options?.signal);
+    const { signal } = options;
     assert.equal(options.cache, "no-store");
     assert.equal(options.credentials, "same-origin");
     assert.equal(options.mode, "same-origin");
     assert.equal(options.redirect, "error");
-    seenSignal = options.signal;
-    return new Promise((_resolve, reject) => options.signal.addEventListener("abort", () => reject(options.signal.reason), { once: true }));
+    seenSignal = signal;
+    return new Promise((_resolve, reject) => signal.addEventListener("abort", () => reject(signal.reason), { once: true }));
   }, controller.signal);
   controller.abort();
   await assert.rejects(promise);
-  assert.equal(seenSignal.aborted, true);
+  assert.equal(seenSignal?.aborted, true);
 });
 
 
@@ -104,6 +105,6 @@ test("a response from another origin, chat or tool cannot supply a result", asyn
     }
   } finally {
     if (descriptor) Object.defineProperty(globalThis, "location", descriptor);
-    else delete globalThis.location;
+    else Reflect.deleteProperty(globalThis, "location");
   }
 });
