@@ -1,8 +1,9 @@
-// @ts-nocheck
 // Familiar Work Queue model (cave-hlv.4) — the pure issue↔PR join: lane mapping,
 // per-familiar/per-surface labelling, stale + unlinked flags, no-open-PR and
 // post-merge-cleanup derivation. Clock injected for determinism.
 import assert from "node:assert/strict";
+import type { PullRequestSummary } from "./pr-management.ts";
+import type { ReadyIssue } from "./work-queue.ts";
 
 const { buildWorkQueue, isActionableLane, laneTitle, hasVerificationEvidence, queueReadAtMs } = await import(
   "./work-queue.ts"
@@ -11,7 +12,11 @@ const { buildWorkQueue, isActionableLane, laneTitle, hasVerificationEvidence, qu
 const NOW = Date.parse("2026-07-07T12:00:00Z");
 const HOURS = 3_600_000;
 
-function pr(number, lane, { issues = [], updatedAgoHours = 1 } = {}) {
+function pr(
+  number: number,
+  lane: PullRequestSummary["lane"],
+  { issues = [], updatedAgoHours = 1 }: { issues?: string[]; updatedAgoHours?: number } = {},
+): PullRequestSummary {
   return {
     number,
     title: `PR ${number}`,
@@ -26,7 +31,15 @@ function pr(number, lane, { issues = [], updatedAgoHours = 1 } = {}) {
   };
 }
 
-function issue(id, { priority = 2, labels = [], type = "feature", assignee = null } = {}) {
+function issue(
+  id: string,
+  { priority = 2, labels = [], type = "feature", assignee = null }: {
+    priority?: number;
+    labels?: string[];
+    type?: string;
+    assignee?: string | null;
+  } = {},
+): ReadyIssue {
   return { id, title: `Issue ${id}`, priority, status: "open", assignee, issue_type: type, labels, updated_at: null };
 }
 
@@ -50,11 +63,11 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
   assert.deepEqual(laneOf["ready-to-merge"], ["pr:2"]);
   assert.deepEqual(laneOf.waiting, ["pr:4", "pr:6", "pr:7"], "draft/pending/blocked fold into waiting");
 
-  const failing = q.lanes.find((l) => l.key === "checks-failing").items[0];
+  const failing = q.lanes.find((l) => l.key === "checks-failing")!.items[0];
   assert.equal(failing.familiar, "kitty", "PR joined to issue's familiar label");
   assert.equal(failing.surface, "github", "PR joined to issue's surface label");
 
-  const review = q.lanes.find((l) => l.key === "needs-review").items[0];
+  const review = q.lanes.find((l) => l.key === "needs-review")!.items[0];
   assert.equal(review.familiar, "unassigned", "issue-less PR is unassigned");
   assert.equal(review.surface, null);
 
@@ -84,8 +97,8 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
   ];
   const prs = [pr(9, "needs-review", { issues: ["cave-x2"] })];
   const q = buildWorkQueue(issues, prs, [], { nowMs: NOW });
-  const noPr = q.lanes.find((l) => l.key === "no-open-PR");
-  assert.deepEqual(noPr.items.map((i) => i.issue.id), ["cave-x1"], "only the unreferenced non-epic issue");
+  const noPr = q.lanes.find((l) => l.key === "no-open-PR")!;
+  assert.deepEqual(noPr.items.map((i) => i.issue?.id), ["cave-x1"], "only the unreferenced non-epic issue");
   assert.equal(noPr.items[0].familiar, "nova");
   assert.equal(noPr.items[0].surface, "ios");
 }
@@ -99,8 +112,8 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
     { number: 52, title: "no issue", url: "u/52", issueIds: [], mergedAt: "x" },
   ];
   const q = buildWorkQueue(issues, [], merged, { nowMs: NOW });
-  const cleanup = q.lanes.find((l) => l.key === "post-merge-cleanup");
-  assert.deepEqual(cleanup.items.map((i) => i.merged.number), [50], "only merged PRs whose issue is still open");
+  const cleanup = q.lanes.find((l) => l.key === "post-merge-cleanup")!;
+  assert.deepEqual(cleanup.items.map((i) => i.merged?.number), [50], "only merged PRs whose issue is still open");
   assert.equal(cleanup.items[0].familiar, "kitty");
   assert.ok(isActionableLane("post-merge-cleanup"), "cleanup is actionable");
   // An issue awaiting cleanup must NOT also appear in no-open-PR (it HAS a PR —
@@ -122,14 +135,14 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
     { number: 71, title: "landed part 1", url: "u/71", issueIds: ["cave-dup"], mergedAt: "2026-07-07T01:00:00Z" },
   ];
   const q = buildWorkQueue(issues, prs, merged, { nowMs: NOW });
-  const cleanup = q.lanes.find((l) => l.key === "post-merge-cleanup");
+  const cleanup = q.lanes.find((l) => l.key === "post-merge-cleanup")!;
   assert.deepEqual(
-    cleanup.items.map((i) => i.merged.number),
+    cleanup.items.map((i) => i.merged?.number),
     [72],
     "open-follow-up issue skipped; duplicate merged refs collapse to the first (freshest) PR",
   );
-  const review = q.lanes.find((l) => l.key === "needs-review");
-  assert.deepEqual(review.items.map((i) => i.issue.id), ["cave-seq"], "cave-seq stays in its open PR's lane");
+  const review = q.lanes.find((l) => l.key === "needs-review")!;
+  assert.deepEqual(review.items.map((i) => i.issue?.id), ["cave-seq"], "cave-seq stays in its open PR's lane");
   assert.equal(q.total, 2, "each issue counted exactly once");
 }
 
@@ -145,11 +158,11 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
   ];
   const q = buildWorkQueue(issues, prs, [], { nowMs: NOW, staleAfterHours: 24 });
   assert.equal(q.stale, 1, "one stale PR at the 24h window");
-  const failing = q.lanes.find((l) => l.key === "checks-failing").items[0];
+  const failing = q.lanes.find((l) => l.key === "checks-failing")!.items[0];
   assert.equal(failing.stale, true, "the 40h PR is stale");
 
-  const kitty = q.byFamiliar.find((r) => r.familiar === "kitty");
-  const nova = q.byFamiliar.find((r) => r.familiar === "nova");
+  const kitty = q.byFamiliar.find((r) => r.familiar === "kitty")!;
+  const nova = q.byFamiliar.find((r) => r.familiar === "nova")!;
   assert.equal(kitty.actionable, 1);
   assert.equal(kitty.laneCounts["checks-failing"], 1);
   assert.equal(nova.laneCounts["needs-review"], 1);
@@ -161,14 +174,14 @@ function issue(id, { priority = 2, labels = [], type = "feature", assignee = nul
 {
   const prs = [pr(1, "needs-review", { issues: [] }), pr(2, "checks-failing", { issues: [] })];
   const q = buildWorkQueue([], prs, [], { nowMs: NOW });
-  assert.equal(q.byFamiliar.at(-1).familiar, "unassigned", "unassigned sorts last");
+  assert.equal(q.byFamiliar.at(-1)?.familiar, "unassigned", "unassigned sorts last");
 }
 
 // ── falls back to assignee when no familiar: label ───────────────────────────
 {
   const issues = [issue("cave-z", { labels: ["surface:daemon"], assignee: "Cody" })];
   const q = buildWorkQueue(issues, [], [], { nowMs: NOW });
-  const item = q.lanes.find((l) => l.key === "no-open-PR").items[0];
+  const item = q.lanes.find((l) => l.key === "no-open-PR")!.items[0];
   assert.equal(item.familiar, "cody", "assignee lowercased when no familiar: label");
   assert.equal(item.surface, "daemon");
 }
@@ -182,8 +195,9 @@ assert.equal(hasVerificationEvidence({ ...issue("cave-a"), comment_count: 0 }), 
 assert.equal(hasVerificationEvidence(issue("cave-a")), false, "absent comment_count = no evidence");
 assert.equal(hasVerificationEvidence(undefined), false, "no issue = no evidence");
 // notes alone (auto-populated planning text) must NOT count as evidence.
+const plannedOnly = { ...issue("cave-a"), notes: "some planning text", comment_count: 0 };
 assert.equal(
-  hasVerificationEvidence({ ...issue("cave-a"), notes: "some planning text", comment_count: 0 }),
+  hasVerificationEvidence(plannedOnly),
   false,
   "notes without a comment are not verification evidence",
 );
@@ -261,7 +275,7 @@ assert.equal(
 
 // ── no-open-PR triage order: priority asc, then oldest update first (cave-19jy)
 {
-  const at = (h) => new Date(NOW - h * HOURS).toISOString();
+  const at = (h: number) => new Date(NOW - h * HOURS).toISOString();
   const issues = [
     { ...issue("cave-fresh-p1", { priority: 1 }), updated_at: at(2) },
     { ...issue("cave-old-p1", { priority: 1 }), updated_at: at(90) },
@@ -270,9 +284,9 @@ assert.equal(
     { ...issue("cave-undated-p1", { priority: 1 }), updated_at: null },
   ];
   const q = buildWorkQueue(issues, [], [], { nowMs: NOW });
-  const lane = q.lanes.find((l) => l.key === "no-open-PR");
+  const lane = q.lanes.find((l) => l.key === "no-open-PR")!;
   assert.deepEqual(
-    lane.items.map((i) => i.issue.id),
+    lane.items.map((i) => i.issue?.id),
     ["cave-old-p0", "cave-old-p1", "cave-fresh-p1", "cave-undated-p1", "cave-any-p2"],
     "P0 first; within a priority the stalest update leads; undated issues sort after dated peers",
   );
@@ -289,8 +303,8 @@ assert.equal(
   };
   const q = buildWorkQueue([descIssue], [pr(88, "checks-failing", { issues: [] })], [], { nowMs: NOW });
   assert.deepEqual(q.unlinked, [], "description pull/<n> URL links the PR");
-  const item = q.lanes.find((l) => l.key === "checks-failing").items[0];
-  assert.equal(item.issue.id, "cave-desc");
+  const item = q.lanes.find((l) => l.key === "checks-failing")!.items[0];
+  assert.equal(item.issue?.id, "cave-desc");
   assert.equal(item.familiar, "nova");
   assert.equal(q.lanes.find((l) => l.key === "no-open-PR"), undefined);
 }
@@ -306,9 +320,9 @@ assert.equal(
   assert.deepEqual(q.unlinked, [991], "a non-matching ref leaves the PR unlinked");
   assert.equal(q.attention.length, 1);
   assert.equal(q.attention[0].unlinked, true);
-  assert.equal(q.lanes.find((l) => l.key === "needs-review").items[0].issue, undefined);
+  assert.equal(q.lanes.find((l) => l.key === "needs-review")!.items[0].issue, undefined);
   assert.deepEqual(
-    q.lanes.find((l) => l.key === "no-open-PR").items.map((i) => i.issue.id),
+    q.lanes.find((l) => l.key === "no-open-PR")!.items.map((i) => i.issue?.id),
     ["cave-other"],
     "the unrelated issue still waits in no-open-PR",
   );
@@ -333,7 +347,7 @@ assert.equal(
   });
   assert.deepEqual(q.unlinked, [88], "casual mentions and foreign URLs leave the PR unlinked");
   assert.deepEqual(
-    q.lanes.find((l) => l.key === "no-open-PR").items.map((i) => i.issue.id).sort(),
+    q.lanes.find((l) => l.key === "no-open-PR")!.items.map((i) => i.issue?.id).sort(),
     ["cave-foreign", "cave-mention"],
     "both issues keep waiting as their own work items",
   );
@@ -357,7 +371,7 @@ assert.equal(
     { nowMs: NOW },
   );
   assert.deepEqual(
-    q.lanes.find((l) => l.key === "no-open-PR").items.map((i) => i.issue.id),
+    q.lanes.find((l) => l.key === "no-open-PR")!.items.map((i) => i.issue?.id),
     ["#1", "#2", "#3"],
     "an unranked issue waits behind Backlog",
   );
