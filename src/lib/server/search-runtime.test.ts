@@ -7,6 +7,7 @@ import {
   createServerSearchSetup,
   resetServerSearchIndexForTests,
 } from "./search-runtime.ts";
+import type { ConversationSummary } from "@/lib/cave-conversations-types";
 import { runSearch } from "@/lib/search-coordinator";
 import { broadenToGlobal, parseSearchQuery, searchQueryFromUrlParams, searchQueryToUrlParams } from "@/lib/search-query";
 import { SEARCH_QUERY_VERSION } from "@/lib/search-filters";
@@ -27,10 +28,10 @@ const CARDS = [
 ];
 
 const CONVERSATIONS = [
-  { sessionId: "s1", familiarId: "cody", title: "Composer work", status: "running", runtime: "codex",
-    branch: "feat/composer", projectId: "p1", updatedAt: "2026-08-09T00:00:00Z" },
-  { sessionId: "s2", familiarId: "val", title: "Coven planning", status: "closed", runtime: "claude",
-    branch: "main", projectId: "p2", updatedAt: "2026-08-07T00:00:00Z" },
+  { sessionId: "s1", familiarId: "cody", title: "Composer work", status: "running", runtime: "local:/work/psyche",
+    branch: "feat/composer", updatedAt: "2026-08-09T00:00:00Z" },
+  { sessionId: "s2", familiarId: "val", title: "Coven planning", status: "closed", runtime: "local:/work/coven",
+    branch: "main", updatedAt: "2026-08-07T00:00:00Z" },
 ];
 
 const FAMILIARS = [
@@ -306,3 +307,46 @@ await withTempIndex(async () => {
 });
 
 console.log("search-runtime.test.ts: ok");
+
+/* ---------------------------------------------------------------------- */
+/* A saved chat has no project of its own; its folder decides (#7372)     */
+/* ---------------------------------------------------------------------- */
+
+await withTempIndex(async () => {
+  const chat = (sessionId: string, runtime?: string, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
+    sessionId, familiarId: "cody", title: `Chat ${sessionId}`, runtime, updatedAt: "2026-08-09T00:00:00Z", ...extra,
+  });
+  const saved = [
+    chat("in-folder", "local:/work/psyche"),
+    chat("in-worktree", "local:/work/psyche/.worktrees/issue-1"),
+    chat("other-project", "local:/work/coven"),
+    chat("outside", "local:/home/cody/notes"),
+    chat("chose-none", "local:/work/psyche", { noProject: true }),
+    chat("other-computer", "ssh:studio:/work/psyche"),
+    chat("no-folder"),
+  ];
+  const query = parseSearchQuery("type:chat", {
+    scopes: [{ dimension: "project", id: "p1", label: "Psyche Build", implicit: false }],
+  }).state;
+  const searchWith = async (projects: typeof PROJECTS) => {
+    const setup = await createServerSearchSetup(
+      query,
+      { familiarId: "cody", familiarIds: ["cody"] },
+      { ...loaders, loadProjects: async () => projects, listConversations: async () => saved },
+    );
+    return runSearch(
+      { query, context: setup.requesterContext, now: NOW },
+      { providers: setup.providers, readIndexed: setup.readIndexed },
+    );
+  };
+
+  assert.deepEqual(
+    ids(await searchWith(PROJECTS)).sort(),
+    ["sessions:in-folder", "sessions:in-worktree"],
+    "a project search finds the chats that ran in its folder or a worktree below it",
+  );
+
+  // The project moves to another folder: the saved index must not keep the old match.
+  const moved = PROJECTS.map((project) => (project.id === "p1" ? { ...project, root: "/home/cody/notes" } : project));
+  assert.deepEqual(ids(await searchWith(moved)), ["sessions:outside"], "a moved project finds the chats in its new folder");
+});
