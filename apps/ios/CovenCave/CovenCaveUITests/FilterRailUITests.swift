@@ -352,10 +352,14 @@ final class FilterRailUITests: XCTestCase {
         let wide = app.windows.firstMatch.frame.width >= 600
         XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide)
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
-        composer.typeText("Portrait keyboard draft")
-        XCTAssertTrue(app.keyboards.firstMatch.exists)
+        // Look before typing: an iPad can shrink its keyboard to a small bar as
+        // soon as a test types, as it does for a real hardware keyboard.
+        XCTAssertTrue(app.keyboards.firstMatch.waitForExistence(timeout: 10), "tapping the box opens the keyboard")
         XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide,
                        "the keyboard must not change which navigation this window has")
+        composer.typeText("Portrait keyboard draft")
+        XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide,
+                       "typing must not change which navigation this window has")
         XCTAssertTrue(app.buttons["Open navigation"].firstMatch.exists)
         XCTAssertTrue((composer.value as? String ?? "").contains("Portrait keyboard draft"))
         attach("Portrait keyboard keeps its navigation", app: app)
