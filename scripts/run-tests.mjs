@@ -2400,6 +2400,7 @@ export const SUITES = {
     "src/lib/automations/history.test.ts",
     "src/lib/server/research-resource-index-files.test.ts",
     "src/lib/server/client-v1/admin-auth.test.ts",
+    "src/lib/cron.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
