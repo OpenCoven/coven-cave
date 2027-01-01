@@ -1,11 +1,11 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import type { VoiceSessionGrant } from "./types.ts";
 
 let captured: { url: string; init: RequestInit }[] = [];
 let nextResponse: Response = new Response("{}", { status: 200 });
 
-(globalThis as any).fetch = async (url: string | URL, init?: RequestInit) => {
+globalThis.fetch = async (url, init) => {
   captured.push({ url: String(url), init: init ?? {} });
   return nextResponse;
 };
@@ -13,8 +13,18 @@ let nextResponse: Response = new Response("{}", { status: 200 });
 // Minimal WebRTC stubs so clientAdapter.connect runs under node.
 let channelReadyState = "open";
 let peerClosed = 0;
-let lastDataChannel: { onmessage: ((ev: { data: unknown }) => void) | null; close: () => void } | null = null;
-(globalThis as any).RTCPeerConnection = class {
+/** An event the adapter sends to the provider. */
+type SentEvent = { type: string; item?: { content: unknown } };
+type FakeDataChannel = {
+  onopen?: () => void;
+  onmessage: ((ev: { data: unknown }) => void) | null;
+  readyState: string;
+  sent: SentEvent[];
+  send(payload: string): void;
+  close(): void;
+};
+let lastDataChannel: FakeDataChannel | null = null;
+class FakePeerConnection {
   ontrack: unknown = null;
   onconnectionstatechange: unknown = null;
   addTrack() {}
@@ -23,7 +33,7 @@ let lastDataChannel: { onmessage: ((ev: { data: unknown }) => void) | null; clos
       onmessage: null,
       readyState: channelReadyState,
       sent: [],
-      send(payload: string) { this.sent.push(JSON.parse(payload)); },
+      send(payload) { this.sent.push(JSON.parse(payload)); },
       close() {},
     };
     return lastDataChannel;
@@ -32,13 +42,14 @@ let lastDataChannel: { onmessage: ((ev: { data: unknown }) => void) | null; clos
   async setLocalDescription() {}
   async setRemoteDescription() {}
   close() { peerClosed++; }
-};
-(globalThis as any).MediaStream = class {
+}
+class FakeMediaStream {
   addTrack() {}
   getAudioTracks() { return []; }
-};
+}
+Object.assign(globalThis, { RTCPeerConnection: FakePeerConnection, MediaStream: FakeMediaStream });
 
-const fakeMic = { getAudioTracks: () => [] } as any;
+const fakeMic = new MediaStream();
 const noopCallbacks = {
   onUserTranscriptFinal() {},
   onAssistantTranscriptFinal() {},
@@ -46,12 +57,12 @@ const noopCallbacks = {
   onError() {},
   onDisconnect() {},
 };
-const sdpGrant = {
+const sdpGrant: VoiceSessionGrant = {
   provider: "openai",
   clientSecret: "ek_test",
   expiresAt: new Date().toISOString(),
   connection: { kind: "openai-realtime", url: "https://api.openai.com/v1/realtime/calls" },
-} as any;
+};
 
 const { openaiRealtimeProvider } = await import("./openai-realtime.ts");
 const { VoiceConnectError } = await import("./types.ts");
@@ -179,7 +190,7 @@ test("connect: failed SDP exchange with non-JSON body still throws coded error, 
 test("data-channel error events surface provider message as hint under a stable code", async () => {
   captured = [];
   nextResponse = new Response("v=0\r\n", { status: 201 });
-  let seen: unknown = null;
+  let seen: unknown;
   await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, {
     ...noopCallbacks,
     onError(err: unknown) { seen = err; },
@@ -188,8 +199,8 @@ test("data-channel error events surface provider message as hint under a stable 
     data: JSON.stringify({ type: "error", error: { message: "session expired" } }),
   });
   assert.ok(seen instanceof VoiceConnectError, "onError receives VoiceConnectError");
-  assert.equal((seen as any).message, "provider_error");
-  assert.equal((seen as any).hint, "session expired");
+  assert.equal(seen.message, "provider_error");
+  assert.equal(seen.hint, "session expired");
 });
 
 // ── Live transcript + typed replies (cave-zr9dx) ──────────────────────────
@@ -255,12 +266,13 @@ test("sendText queues a user item, asks for a response, and reports the turn", a
     ...noopCallbacks,
     onUserTranscriptFinal(text: string) { userFinals.push(text); },
   });
+  assert.ok(session.sendText);
   session.sendText("  say that again  ");
   assert.deepEqual(
-    lastDataChannel?.sent.map((ev: any) => ev.type),
+    lastDataChannel?.sent.map((ev) => ev.type),
     ["conversation.item.create", "response.create"],
   );
-  assert.deepEqual(lastDataChannel?.sent[0].item.content, [
+  assert.deepEqual(lastDataChannel?.sent[0].item?.content, [
     { type: "input_text", text: "say that again" },
   ]);
   // A typed turn never passes through input-audio transcription, so the
@@ -273,17 +285,18 @@ test("sendText queues a user item, asks for a response, and reports the turn", a
 test("a typed reply mid-answer cancels the response first, and never otherwise", async () => {
   nextResponse = new Response("v=0\r\n", { status: 201 });
   const session = await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, noopCallbacks);
+  assert.ok(session.sendText && session.interrupt);
   // Nothing in flight: `response.cancel` with no active response comes back as
   // an error event, so it must not be sent.
   session.interrupt();
-  assert.deepEqual(lastDataChannel?.sent, []);
+  assert.deepEqual(lastDataChannel?.sent.map((ev) => ev.type), []);
 
   lastDataChannel?.onmessage?.({
     data: JSON.stringify({ type: "response.output_audio_transcript.delta", delta: "Once upon" }),
   });
   session.sendText("stop");
   assert.deepEqual(
-    lastDataChannel?.sent.map((ev: any) => ev.type),
+    lastDataChannel?.sent.map((ev) => ev.type),
     ["response.cancel", "output_audio_buffer.clear", "conversation.item.create", "response.create"],
   );
 });
@@ -293,9 +306,10 @@ const emitRealtime = (event: Record<string, unknown>) => lastDataChannel?.onmess
 test("interrupt cancels and clears a response before its first playback notification arrives", async () => {
   nextResponse = new Response("v=0\r\n", { status: 201 });
   const session = await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, noopCallbacks);
+  assert.ok(session.interrupt);
   emitRealtime({ type: "response.created", response: { id: "r1" } });
   session.interrupt();
-  assert.deepEqual(lastDataChannel?.sent.map((e: any) => e.type), ["response.cancel", "output_audio_buffer.clear"]);
+  assert.deepEqual(lastDataChannel?.sent.map((e) => e.type), ["response.cancel", "output_audio_buffer.clear"]);
 });
 
 test("a typed replacement clears old audio even when its started event is delayed", async () => {
@@ -304,9 +318,10 @@ test("a typed replacement clears old audio even when its started event is delaye
   const session = await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, {
     ...noopCallbacks, onPartialTranscript: (_role, text) => partials.push(text),
   });
+  assert.ok(session.sendText);
   emitRealtime({ type: "response.created", response: { id: "r1" } });
   session.sendText("New question");
-  assert.deepEqual(lastDataChannel?.sent.map((e: any) => e.type), [
+  assert.deepEqual(lastDataChannel?.sent.map((e) => e.type), [
     "response.cancel", "output_audio_buffer.clear", "conversation.item.create", "response.create",
   ]);
   emitRealtime({ type: "output_audio_buffer.started", response_id: "r1" });
@@ -320,6 +335,7 @@ test("stop clears buffered audio after generation has finished", async () => {
   const session = await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, {
     ...noopCallbacks, onSpeaking(text: string | null) { speaking.push(text); },
   });
+  assert.ok(session.interrupt);
   emitRealtime({ type: "response.created", response: { id: "r1" } });
   emitRealtime({ type: "output_audio_buffer.started", response_id: "r1" });
   emitRealtime({ type: "response.output_audio_transcript.delta", response_id: "r1", delta: "Still being heard." });
@@ -327,17 +343,18 @@ test("stop clears buffered audio after generation has finished", async () => {
   emitRealtime({ type: "response.done", response: { id: "r1", status: "completed" } });
   assert.equal(speaking.at(-1), "Still being heard.", "generation completion must not hide Stop speaking");
   session.interrupt();
-  assert.deepEqual(lastDataChannel?.sent.map((e: any) => e.type), ["output_audio_buffer.clear"]);
+  assert.deepEqual(lastDataChannel?.sent.map((e) => e.type), ["output_audio_buffer.clear"]);
   assert.equal(speaking.at(-1), null);
 });
 
 test("interrupt cancels generation and clears playback before a typed turn", async () => {
   nextResponse = new Response("v=0\r\n", { status: 201 });
   const session = await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, noopCallbacks);
+  assert.ok(session.sendText);
   emitRealtime({ type: "response.created", response: { id: "r1" } });
   emitRealtime({ type: "output_audio_buffer.started", response_id: "r1" });
   session.sendText("New question");
-  assert.deepEqual(lastDataChannel?.sent.map((e: any) => e.type), [
+  assert.deepEqual(lastDataChannel?.sent.map((e) => e.type), [
     "response.cancel", "output_audio_buffer.clear", "conversation.item.create", "response.create",
   ]);
 });
@@ -348,6 +365,7 @@ test("a failed response surfaces its provider error even without an error event"
   await openaiRealtimeProvider.clientAdapter.connect(sdpGrant, fakeMic, { ...noopCallbacks, onError(error: Error) { errors.push(error); } });
   emitRealtime({ type: "response.done", response: { status: "failed", status_details: { error: { message: "Quota exhausted" } } } });
   assert.equal(errors.length, 1);
+  assert.ok(errors[0] instanceof VoiceConnectError);
   assert.equal(errors[0].hint, "Quota exhausted");
 });
 
@@ -360,6 +378,7 @@ test("connect waits for the data channel before exposing a live session", async 
   try {
     assert.equal(connected, false);
   } finally {
+    assert.ok(lastDataChannel);
     lastDataChannel.readyState = "open";
     lastDataChannel.onopen?.();
     channelReadyState = "open";
