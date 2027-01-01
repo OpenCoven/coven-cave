@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -16,18 +15,24 @@ import {
   projectStatsById,
   taskBucket,
   taskProjectId,
+  type ProjectChatInput,
+  type ProjectTaskInput,
 } from "./project-stats.ts";
 
 // Local-time instants, so the day buckets hold in every time zone.
 const NOW = new Date(2026, 11, 9, 15, 0, 0).getTime();
-const at = (daysBack, hour = 12) => new Date(2026, 11, 9 - daysBack, hour, 0, 0).toISOString();
+const at = (daysBack: number, hour = 12) => new Date(2026, 11, 9 - daysBack, hour, 0, 0).toISOString();
 
 const projects = [
   { id: "cave", root: "/Users/val/code/coven-cave" },
   { id: "docs", root: "/Users/val/code/coven-docs/" },
 ];
 
-const task = (id, lifecycle, extra = {}) => ({
+const task = (
+  id: string,
+  lifecycle: ProjectTaskInput["lifecycle"],
+  extra: Partial<ProjectTaskInput> = {},
+): ProjectTaskInput => ({
   id,
   projectId: "cave",
   lifecycle,
@@ -35,7 +40,7 @@ const task = (id, lifecycle, extra = {}) => ({
   ...extra,
 });
 
-const chat = (id, extra = {}) => ({
+const chat = (id: string, extra: Partial<ProjectChatInput> = {}): ProjectChatInput => ({
   id,
   project_root: "/Users/val/code/coven-cave",
   status: "completed",
@@ -69,6 +74,7 @@ test("tasks are counted by lifecycle, with open and needs-you totals", () => {
     chats: [],
     now: NOW,
   }).get("cave");
+  assert.ok(stats);
   assert.deepEqual(stats.tasks, { queued: 1, running: 2, review: 1, failed: 1, completed: 1 });
   assert.equal(stats.open, 5, "completed and cancelled tasks are not open");
   assert.equal(stats.needsYou, 2, "review and failed wait on a person");
@@ -100,8 +106,8 @@ test("chats bucket by normalized root; archived and generated sessions are left 
     ],
     now: NOW,
   });
-  assert.equal(stats.get("cave").chats, 2);
-  assert.equal(stats.get("docs").chats, 1, "a trailing slash on the registered root still matches");
+  assert.equal(stats.get("cave")?.chats, 2);
+  assert.equal(stats.get("docs")?.chats, 1, "a trailing slash on the registered root still matches");
   assert.equal(isVisibleProjectChat(chat("x", { generated: true })), false);
 });
 
@@ -118,6 +124,7 @@ test("the activity buckets cover fourteen local days, oldest first and today las
     ],
     now: NOW,
   }).get("cave");
+  assert.ok(stats);
   assert.equal(stats.chatBuckets.length, CHAT_ACTIVITY_DAYS);
   assert.equal(stats.chatBuckets.at(-1), 2);
   assert.equal(stats.chatBuckets.at(-2), 1);
@@ -146,6 +153,7 @@ test("running counts running tasks plus running chats no running task owns", () 
     ],
     now: NOW,
   }).get("cave");
+  assert.ok(stats);
   assert.equal(stats.running, 3, "the task's own chat is not counted a second time");
 });
 
@@ -156,9 +164,11 @@ test("last active is the latest chat or task activity, and null with neither", (
     chats: [chat("c", { updated_at: at(5) })],
     now: NOW,
   });
-  assert.equal(stats.get("cave").lastActiveAt, at(2));
-  assert.equal(stats.get("docs").lastActiveAt, null);
-  assert.deepEqual(stats.get("docs").tasks, { queued: 0, running: 0, review: 0, failed: 0, completed: 0 });
+  const docs = stats.get("docs");
+  assert.ok(docs);
+  assert.equal(stats.get("cave")?.lastActiveAt, at(2));
+  assert.equal(docs.lastActiveAt, null);
+  assert.deepEqual(docs.tasks, { queued: 0, running: 0, review: 0, failed: 0, completed: 0 });
 });
 
 test("the activity summary carries the count in words", () => {
@@ -191,7 +201,7 @@ test("day bars step against the busiest day and never draw a busy day as empty",
 });
 
 test("a project's chats group by day only once the list is long", () => {
-  const rows = (n) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, updated_at: at(i) }));
+  const rows = (n: number) => Array.from({ length: n }, (_, i) => ({ id: `c${i}`, updated_at: at(i) }));
   const short = chatDayGroups(rows(CHAT_GROUP_MIN_ROWS - 1), NOW);
   assert.equal(short.length, 1);
   assert.equal(short[0].label, null);
