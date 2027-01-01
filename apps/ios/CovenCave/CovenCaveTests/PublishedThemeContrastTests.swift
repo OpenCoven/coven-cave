@@ -74,4 +74,12 @@ final class PublishedThemeContrastTests: XCTestCase {
         }
     }
 
+    func testAThemeThatIsAlreadyReadableKeepsItsOwnColours() throws {
+        let coven = try XCTUnwrap(Self.themes.first { $0.id == "coven" && $0.mode == "dark" })
+        let tokens = Dictionary(uniqueKeysWithValues: zip(Self.keys, coven.tokens))
+        let palette = ChromePalette(snapshot: ThemeSnapshot(themeId: "coven", mode: "dark", tokens: tokens,
+                                                            updatedAt: "2026-12-31T00:00:00Z"))
+        XCTAssertEqual(palette.textSecondary, Color(hex: tokens["--text-secondary"]))
+        XCTAssertEqual(palette.textMuted, Color(hex: tokens["--text-muted"]))
+    }
 }
