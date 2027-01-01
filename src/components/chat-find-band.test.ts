@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the find band (cave-7gr08, Chat.dc.html 2a). The behavioural
 // contract lives in src/lib/transcript-find.test.ts; these pin the wiring and
 // the design's structure — control row, toggles, hit list, empty state.
@@ -8,7 +7,8 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import test from "node:test";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { TranscriptHit } from "../lib/transcript-find.ts";
 
 const read = (rel: string) => readFileSync(fileURLToPath(new URL(rel, import.meta.url)), "utf8");
 
@@ -108,7 +108,7 @@ await import("../../scripts/test-alias-register.mjs");
 const { ChatFindBand, CHAT_FIND_HIT_WINDOW_SIZE } = await import("./chat-find-band.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function makeHits(count: number) {
+function makeHits(count: number): TranscriptHit[] {
   return Array.from({ length: count }, (_, index) => ({
     turnId: `turn-${index}`,
     turnIndex: index,
@@ -124,7 +124,7 @@ function makeHits(count: number) {
 }
 
 async function mountBand(initialIndex = 0, count = 1000) {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   let activeIndex = initialIndex;
   let hits = makeHits(count);
   let open = true;
@@ -145,7 +145,7 @@ async function mountBand(initialIndex = 0, count = 1000) {
     matchCase: false,
     wholeWord: false,
     focusNonce: 0,
-    familiar: { id: "sage", display_name: "Sage" },
+    familiar: { id: "sage", display_name: "Sage", role: "Researcher" },
     operatorName: "Reader",
     onQueryChange() {},
     onToggleMatchCase() {},
@@ -230,7 +230,7 @@ test("Arrow and Enter navigation cross window edges and wrap while the active hi
       ["Enter", false, 0],
       ["Enter", true, 999],
       ["ArrowDown", false, 0],
-    ]) {
+    ] as const) {
       await mounted.key(key, shift);
       assert.equal(mounted.activeIndex, expected);
       assert.equal(mounted.rows().length, 40);
@@ -243,6 +243,7 @@ test("Arrow and Enter navigation cross window edges and wrap while the active hi
     assert.equal(mounted.activeIndex, 40);
     assert.ok(mounted.scrolling.length >= 6, "every active-index change requests active row visibility");
     const position = mounted.scrolling.at(-1);
+    assert.ok(position !== undefined);
     mounted.setHitBounds(30, 50);
     await mounted.update(3);
     assert.equal(mounted.scrolling.at(-1), position, "visible hits keep the list still");
