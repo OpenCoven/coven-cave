@@ -1681,6 +1681,7 @@ export const SUITES = {
     "src/components/familiar-runtime-slices-chart.recharts.behavior.test.tsx",
     "src/components/workflow-builder/use-workflow-test-run.test.ts",
     "src/components/familiar-runtime-charts.behavior.test.tsx",
+    "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3332,6 +3333,7 @@ const VITEST_TESTS = new Set([
   "src/components/familiar-runtime-slices-chart.recharts.behavior.test.tsx",
   "src/components/workflow-builder/use-workflow-test-run.test.ts",
   "src/components/familiar-runtime-charts.behavior.test.tsx",
+  "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
