@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
@@ -26,10 +25,11 @@ assert.deepEqual(skillSlashOptions("/skill ", SKILLS), SKILLS, "/skill <space> �
 assert.deepEqual(skillSlashOptions("/skills", SKILLS), SKILLS, "/skills → full list (show all)");
 assert.deepEqual(skillSlashOptions("/skills ", SKILLS), SKILLS, "/skills <space> → full list");
 const filtered = skillSlashOptions("/skill rev", SKILLS);
+assert.ok(filtered);
 assert.equal(filtered.length, 1, "/skill rev filters to one");
 assert.equal(filtered[0].id, "code-review", "filter matches description/name");
-assert.equal(skillSlashOptions("/skills verify", SKILLS).length, 1, "/skills also accepts a trailing filter");
-assert.equal(skillSlashOptions("/skill nomatch", SKILLS).length, 0, "no match → empty (not null)");
+assert.equal(skillSlashOptions("/skills verify", SKILLS)?.length, 1, "/skills also accepts a trailing filter");
+assert.equal(skillSlashOptions("/skill nomatch", SKILLS)?.length, 0, "no match → empty (not null)");
 assert.equal(skillSlashOptions("/model gpt", SKILLS), null, "a different command → null");
 
 // The scan returns the same skill from several roots (~/.claude/skills +
@@ -42,9 +42,10 @@ const MULTI_ROOT = [
   { id: "brainstorming", name: "brainstorming", familiar: "agents-user", path: "/u/.agents/skills/brainstorming/SKILL.md" },
 ];
 const dedupedPick = skillSlashOptions("/skill ", MULTI_ROOT);
+assert.ok(dedupedPick);
 assert.deepEqual(dedupedPick.map((s) => s.id), ["brainstorming", "code-review"], "one row per skill id");
 assert.equal(dedupedPick[0].familiar, "user", "first scan root (scope precedence) wins");
-assert.equal(skillSlashOptions("/skill brains", MULTI_ROOT).length, 1, "filtering operates on the deduped list");
+assert.equal(skillSlashOptions("/skill brains", MULTI_ROOT)?.length, 1, "filtering operates on the deduped list");
 
 // ── resolveSkillArg: exact then substring ────────────────────────────────────
 assert.equal(resolveSkillArg("verify", SKILLS)?.id, "verify", "exact name");
@@ -130,7 +131,7 @@ assert.equal(
   formatSkillList([
     { id: "brainstorming", name: "brainstorming" },
     { id: "brainstorming", name: "brainstorming" },
-  ]).match(/brainstorming/g).length,
+  ]).match(/brainstorming/g)?.length,
   2, // once in "name — `id`" form on a single line
   "the bare /skills system message lists a multi-root skill once",
 );
