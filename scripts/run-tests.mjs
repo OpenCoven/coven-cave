@@ -1761,6 +1761,7 @@ export const SUITES = {
     "src/components/waiting-draft-notice.behavior.test.tsx",
     "src/components/perf/perf-overlay-panel.behavior.test.tsx",
     "src/components/ui/beautiful/SearchList.behavior.test.tsx",
+    "src/components/workflow-builder/saved-workflows.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3491,6 +3492,7 @@ const VITEST_TESTS = new Set([
   "src/components/waiting-draft-notice.behavior.test.tsx",
   "src/components/perf/perf-overlay-panel.behavior.test.tsx",
   "src/components/ui/beautiful/SearchList.behavior.test.tsx",
+  "src/components/workflow-builder/saved-workflows.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
