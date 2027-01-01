@@ -86,7 +86,7 @@ assert.match(
 // code and fixed copy: nothing from the failed turn itself (#7205).
 const given = /const facts = failureFacts\(\{[\s\S]*?\n  \}\);/.exec(errorStrip)?.[0] ?? "";
 assert.ok(given.length > 150, "the facts are found");
-const details = errorStrip.slice(errorStrip.indexOf("<div id={detailsId}"), errorStrip.indexOf(">View activity<"));
+const details = /<RecoveryCardDetails\n[\s\S]*?<\/RecoveryCardDetails>/.exec(errorStrip)?.[0] ?? "";
 assert.ok(details.length > 200, "the details block is found");
 assert.match(details, /facts\.map\(/, "details list the facts");
 for (const block of [given, details]) {

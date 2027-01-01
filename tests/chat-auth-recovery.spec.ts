@@ -83,9 +83,8 @@ test("a sign-in card's fix buttons are Cave's buttons, each icon beside its labe
     };
   }));
   // One row holds them all, and only the best next step is filled (#7205).
-  // Details still wears Cave's shared disclosure style.
   expect(shapes.map((shape) => shape.name)).toEqual(["Sign in to Codex", "Copy command", "Retry", "Details"]);
-  expect(shapes.filter((shape) => shape.painted && shape.name !== "Details").map((shape) => shape.name)).toEqual(["Sign in to Codex"]);
+  expect(shapes.filter((shape) => shape.painted).map((shape) => shape.name)).toEqual(["Sign in to Codex"]);
   for (const shape of shapes) {
     expect(shape.iconBeside, shape.name).toBe(true);
     // At Retry's height and text size (#7104).

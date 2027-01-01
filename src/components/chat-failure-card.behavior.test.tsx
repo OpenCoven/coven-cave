@@ -8,7 +8,7 @@ vi.mock("@/styles/chat-error-card.css", () => ({}));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce() {} }) }));
 vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
 
-type Node = { type: unknown; props: Record<string, unknown> & { onClick(): void }; children: Array<Node | string>; findAll(match: (node: Node) => boolean): Node[] };
+type Node = { type: unknown; props: Record<string, unknown> & { onClick(event: unknown): void }; children: Array<Node | string>; findAll(match: (node: Node) => boolean): Node[] };
 type CardProps = ComponentProps<typeof ChatErrorStrip>;
 
 let renderer: ReactTestRenderer | undefined;
@@ -29,7 +29,9 @@ const all = (match: (node: Node) => boolean) => (renderer!.root.findAll(match) a
 const label = (node: Node | string): string => typeof node === "string" ? node : node.children.map(label).join("");
 /** What the card announces: its words, never its buttons. */
 const words = () => all((node) => node.props.role === "alert")[0].children.map(label);
-const press = (name: string) => act(async () => { all((node) => node.type === "button" && label(node) === name)[0].props.onClick(); });
+/** As much of a click as the block's buttons read. */
+const pressed = () => ({ type: "click", nativeEvent: new Event("click"), currentTarget: { focus() {} }, preventDefault() {}, stopPropagation() {} });
+const press = (name: string) => act(async () => { all((node) => node.type === "button" && label(node) === name)[0].props.onClick(pressed()); });
 /** Details as [label, text] pairs, in reading order. */
 const facts = () => {
   const terms = all((node) => node.type === "dt").map(label);
@@ -88,7 +90,9 @@ test("a long server message stays whole, so its instruction is never hidden", as
   expect(words()[1]).toBe(message);
 });
 
-const row = () => all((node) => node.props.className === "cave-chat-error-card__actions");
+/** The shared Button, and the two the block draws with it. */
+const SHARED = new Set<unknown>(["button", "recovery-card-dismiss", "recovery-card-details-trigger"]);
+const row = () => all((node) => /\bcave-chat-error-card__actions\b/.test(String(node.props.className)));
 const buttons = () => row().map((group) => group.findAll((node) => node.type === "button").map(label));
 
 test("a signed-out runtime says so once, with every way on in one row (#7205)", async () => {
@@ -150,7 +154,7 @@ test("an access refusal leads with its grant, and the question opens below the r
 });
 
 test("every button on the card is the shared Button, so one look and one size apply", async () => {
-  const bare = () => all((node) => node.type === "button" && node.props["data-slot"] !== "button").map(label);
+  const bare = () => all((node) => node.type === "button" && !SHARED.has(node.props["data-slot"])).map(label);
   await show({ code: "runtime_signed_out", message: "signed out", harnessId: "codex" });
   expect(bare()).toEqual([]);
   await show({ code: "harness_auth_configuration_required", message: "api key missing", harnessId: "codex", authFamiliarId: "nova" });
@@ -163,6 +167,6 @@ test("every button on the card is the shared Button, so one look and one size ap
 test("an unsupported runtime's fixes are shared Buttons too, and the first one leads", async () => {
   await show({ code: "runtime_unsupported", message: "harness `hermes` is not supported. Run `coven adapter install hermes`, or use codex or claude.", onUseHarness() {} });
   expect(buttons()[0].length).toBeGreaterThan(2);
-  expect(all((node) => node.type === "button" && node.props["data-slot"] !== "button").map(label)).toEqual([]);
+  expect(all((node) => node.type === "button" && !SHARED.has(node.props["data-slot"])).map(label)).toEqual([]);
   expect(main()).toEqual([buttons()[0][0]]);
 });

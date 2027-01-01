@@ -668,6 +668,12 @@ test("a refusal's grant confirmation is never under the composer's floating tool
   await strip.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
   const confirm = strip.getByRole("button", { name: "Confirm write access" });
   await expect(confirm).toBeFocused();
+  // The question takes the card's full width, as the actions above it do.
+  const ends = await Promise.all([".chat-access-question", ".cave-chat-error-card__actions"].map(async (part) => {
+    const box = (await strip.locator(part).boundingBox())!;
+    return box.x + box.width;
+  }));
+  expect(Math.abs(ends[0]! - ends[1]!)).toBeLessThan(1);
   // On phones the tools and mode switch float above the composer's edge; a
   // long card scrolls in its own space, which must end above them.
   const covered = await confirm.evaluate((button) => {

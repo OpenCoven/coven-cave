@@ -91,10 +91,17 @@ test("a crashed reply is explained in plain words, with one main action", async 
 
   const details = card.getByRole("button", { name: "Details", exact: true });
   await expect(details).toHaveAttribute("aria-expanded", "false");
-  // Details ends the same row, level with the main button (#7205).
-  const level = await Promise.all(["Retry", "Details"].map((name) => card.getByRole("button", { name, exact: true }).boundingBox()));
-  expect(Math.abs(level[0]!.y - level[1]!.y)).toBeLessThan(1);
-  expect(Math.abs(level[0]!.height - level[1]!.height)).toBeLessThan(1);
+  // Details ends the same row, level with the main button (#7205). A narrow card
+  // gives the main button a full row and puts Details under it.
+  const [main, more] = await Promise.all(["Retry", "Details"].map(async (name) => (await card.getByRole("button", { name, exact: true }).boundingBox())!));
+  const row = (await card.locator(".cave-chat-error-card__actions").boundingBox())!;
+  if (page.viewportSize()!.width < 640) {
+    expect(Math.abs(main!.width - row.width)).toBeLessThan(1);
+    expect(more!.y).toBeGreaterThanOrEqual(main!.y + main!.height);
+  } else {
+    expect(Math.abs(main!.y - more!.y)).toBeLessThan(1);
+  }
+  expect(Math.abs(main!.height - more!.height)).toBeLessThan(1);
   await details.click();
   await expect(card.getByRole("term")).toHaveText(["Why", "Try", "Code"]);
   await expect(card).not.toContainText("no more detail");
