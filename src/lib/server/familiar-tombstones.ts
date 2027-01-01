@@ -1,7 +1,7 @@
 import { mkdir, readFile } from "node:fs/promises";
 import path from "node:path";
 import { caveHome } from "@/lib/coven-paths";
-import { writeJsonAtomic } from "./atomic-write";
+import { createTransactionQueue, writeJsonAtomic } from "./atomic-write";
 import {
   normalizeTombstones,
   pruneTombstones,
@@ -38,17 +38,24 @@ async function writeTombstones(entries: RemovedFamiliarTombstone[]): Promise<voi
   await writeJsonAtomic(storePath(), { entries });
 }
 
-export async function addTombstone(entry: RemovedFamiliarTombstone): Promise<void> {
-  const rest = (await readTombstones()).filter((existing) => existing.id !== entry.id);
-  await writeTombstones(pruneTombstones([entry, ...rest], Date.now()));
+/** Two changes at once would each read the old file, and the second would undo the first. */
+const withTombstonesLock = createTransactionQueue();
+
+export function addTombstone(entry: RemovedFamiliarTombstone): Promise<void> {
+  return withTombstonesLock(async () => {
+    const rest = (await readTombstones()).filter((existing) => existing.id !== entry.id);
+    await writeTombstones(pruneTombstones([entry, ...rest], Date.now()));
+  });
 }
 
 /** Remove and return the tombstone for `id`, or null when none exists. */
-export async function takeTombstone(id: string): Promise<RemovedFamiliarTombstone | null> {
-  const entries = await readTombstones();
-  const entry = entries.find((existing) => existing.id === id) ?? null;
-  if (entry) await writeTombstones(entries.filter((existing) => existing.id !== id));
-  return entry;
+export function takeTombstone(id: string): Promise<RemovedFamiliarTombstone | null> {
+  return withTombstonesLock(async () => {
+    const entries = await readTombstones();
+    const entry = entries.find((existing) => existing.id === id) ?? null;
+    if (entry) await writeTombstones(entries.filter((existing) => existing.id !== id));
+    return entry;
+  });
 }
 
 /** Ids the roster GET must hide until the daemon re-reads familiars.toml. */

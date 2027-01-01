@@ -8,7 +8,7 @@
  * `cave:familiar-archive:v1` maps familiar id → ISO timestamp of archive.
  */
 
-import { readStoredObject } from "./local-json-storage.ts";
+import { readStoredObject, writeStoredValue } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const ARCHIVE_KEY = "cave:familiar-archive:v1";
@@ -31,9 +31,7 @@ function getMap(): ArchiveMap {
 
 function writeMap(next: ArchiveMap) {
   cached = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(ARCHIVE_KEY, JSON.stringify(next));
-  }
+  writeStoredValue(ARCHIVE_KEY, JSON.stringify(next));
   notify();
 }
 

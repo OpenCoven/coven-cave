@@ -142,6 +142,7 @@ export function TrendsCard({
   onInsertReference: (line: string) => void;
 }) {
   const peak = Math.max(...X_FOLLOWER_ACTIVITY);
+  const dailyTotal = X_FOLLOWER_ACTIVITY.reduce((sum, value) => sum + value, 0);
 
   return (
     <DispatchCard
@@ -239,7 +240,7 @@ export function TrendsCard({
                 <span
                   key={hour}
                   data-peak={isInPeakBand(hour) ? "true" : undefined}
-                  title={`${((hour + 11) % 12) + 1} ${hour < 12 ? "AM" : "PM"} · ${value}% of daily activity`}
+                  title={`${((hour + 11) % 12) + 1} ${hour < 12 ? "AM" : "PM"} · ${Math.round((value / dailyTotal) * 100)}% of daily activity`}
                   style={
                     { "--x-bar-h": `${Math.max(2, Math.round((value / peak) * 36))}px` } as React.CSSProperties
                   }

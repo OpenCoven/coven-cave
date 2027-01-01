@@ -1,5 +1,4 @@
 import { createElement } from "react";
-// @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { ThreadSignalCard } from "./thread-signal-card";

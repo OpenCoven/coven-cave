@@ -97,6 +97,14 @@ const INITIAL_ROWS: Row[] = [
   { id: "saffron-sky", name: "Saffron Sky Kulfi — Dubai", tags: ["Imports", "Catering"], last: "almost 2 years ago", strength: "veryweak", website: "saffron-sky.example.com" },
 ];
 
+const DAYS: Record<string, number> = { day: 1, week: 7, month: 30, year: 365 };
+
+/** Roughly how many days ago a phrase like "over 1 year ago" means. */
+function daysAgo(phrase: string): number {
+  const [, about, count, unit] = /^(almost |about |over )?(\d+) (day|week|month|year)/.exec(phrase) ?? [];
+  if (!unit) return Number.MAX_SAFE_INTEGER;
+  return Number(count) * DAYS[unit] + (about === "almost " ? -1 : about === "over " ? 1 : 0);
+}
 
 function Tag({ name }: { name: string }) {
   const color = TAG_COLORS[name] ?? "var(--bui-ink-3)";
@@ -130,7 +138,7 @@ export function RecordsTable() {
       const value = sort.key === "name"
         ? a.name.localeCompare(b.name)
         : sort.key === "last"
-          ? a.last.localeCompare(b.last)
+          ? daysAgo(a.last) - daysAgo(b.last)
           : STRENGTH[a.strength].rank - STRENGTH[b.strength].rank;
       return value * sort.dir;
     });

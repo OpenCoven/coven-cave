@@ -42,7 +42,7 @@ function parseField(spec: string, name: keyof CronFields): number[] | null {
   const out = new Set<number>();
   for (const part of spec.split(",")) {
     const trimmed = part.trim();
-    if (!trimmed) return null;
+    if (!/^(\*|\d+(-\d+)?)(\/\d+)?$/.test(trimmed)) return null;
 
     // Step suffix /N
     let step = 1;

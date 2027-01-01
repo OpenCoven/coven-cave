@@ -13,7 +13,7 @@
  * `storage`-event pattern as `cave-glyph-overrides.ts`.
  */
 
-import { readStoredObject } from "./local-json-storage.ts";
+import { readStoredObject, writeStoredValue } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const OVERRIDES_KEY = "cave:familiar-overrides:v1";
@@ -52,9 +52,7 @@ function getMap(): OverrideMap {
 
 function writeMap(next: OverrideMap) {
   cached = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(OVERRIDES_KEY, JSON.stringify(next));
-  }
+  writeStoredValue(OVERRIDES_KEY, JSON.stringify(next));
   notify();
 }
 

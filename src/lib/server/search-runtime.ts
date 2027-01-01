@@ -30,10 +30,12 @@
  * Spec: docs/superpowers/specs/2026-08-03-global-intelligent-search-design.md
  */
 
-import { loadProjects, type CaveProject } from "@/lib/cave-projects";
+import { loadProjects, projectForRoot, type CaveProject } from "@/lib/cave-projects";
+import { projectForWorktreeRoot } from "@/lib/chat-projects";
 import { loadBoard } from "@/lib/cave-board";
 import { listConversations, type ConversationSummary } from "@/lib/cave-conversations";
 import { loadVisibleFamiliarRoster } from "@/lib/server/familiar-roster";
+import { cwdFromConversationRuntime } from "@/lib/server/chat-work-branch";
 import { daemonSessionRoots } from "@/lib/server/session-project-roots";
 import {
   createCompatibilityProvider,
@@ -80,6 +82,25 @@ const scopeIds = (query: SearchQueryState, dimension: string): string[] =>
 
 const filterValues = (query: SearchQueryState, key: string): string[] =>
   query.filters.filter((filter) => filter.key === key).map((filter) => String(filter.value));
+
+/** A saved chat records the folder it ran in, not a project id. Give each chat
+ *  the registered project at that folder, or the one whose `.worktrees/` holds
+ *  it, so a project scope or filter can match it (#7372). A chat on another
+ *  computer, or one the user ran without a project, has none. */
+function conversationsWithProject(conversations: ConversationSummary[], projects: CaveProject[]) {
+  const projectIds = new Map<string, string | null>();
+  const projectIdFor = (root: string | null) => {
+    if (!root) return null;
+    if (!projectIds.has(root)) {
+      projectIds.set(root, (projectForRoot(root, projects) ?? projectForWorktreeRoot(root, projects))?.id ?? null);
+    }
+    return projectIds.get(root) ?? null;
+  };
+  return conversations.map((conversation) => ({
+    ...conversation,
+    projectId: conversation.noProject ? null : projectIdFor(cwdFromConversationRuntime(conversation.runtime)),
+  }));
+}
 
 function compatibilityRows(): CompatibilityRow[] {
   const rows: CompatibilityRow[] = [];
@@ -140,7 +161,8 @@ export async function createServerSearchSetup(
   // collect() (plus project/scope resolution) never reload the same store 2-3x.
   const loadProjectList = memoizePerRequest(loaders.loadProjects ?? loadProjects);
   const loadCardList = memoizePerRequest(loaders.loadCards ?? (async () => (await loadBoard()).cards));
-  const loadConversations = memoizePerRequest(loaders.listConversations ?? listConversations);
+  const loadConversations = memoizePerRequest(async () =>
+    conversationsWithProject(await (loaders.listConversations ?? listConversations)(), await loadProjectList()));
   const loadRoster = memoizePerRequest(
     loaders.listFamiliars ??
       (async () => {

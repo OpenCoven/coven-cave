@@ -21,6 +21,7 @@ export function InlineAsanaPATSetup({ onSaved }: { onSaved: () => void }) {
   const [error, setError] = useState<string | null>(null);
 
   async function save() {
+    if (saving) return;
     const trimmed = pat.trim();
     if (!trimmed) { setError("Enter an Asana personal access token."); return; }
     setSaving(true); setError(null);

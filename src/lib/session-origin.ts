@@ -64,7 +64,7 @@ export function inferOrigin(
   if (lower.startsWith("[cron]")) return "cron";
   if (lower.startsWith("[heartbeat]")) return "heartbeat";
   if (lower.startsWith("[board]") || lower.startsWith("board:")) return "board";
-  if (lower.startsWith("[call]") || / from [a-z]+$/i.test(title)) return "call";
+  if (lower.startsWith("[call]") || /^(?:(?:voice|incoming|missed) )?call from \S+$/.test(lower)) return "call";
   if (title.startsWith("@")) return "mention";
 
   return "chat";

@@ -1,4 +1,3 @@
-// @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { RosterRecoveryButton } from "./roster-recovery-button";

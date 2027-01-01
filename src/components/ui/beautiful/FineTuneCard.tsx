@@ -30,6 +30,8 @@ function ScrubField({
   active?: boolean;
 }) {
   const drag = useRef<{ x: number; v: number } | null>(null);
+  // What is being typed: "5" on the way to "500" must not turn into the minimum.
+  const [draft, setDraft] = useState<string | null>(null);
   const clamp = (v: number) => Math.min(max, Math.max(min, Math.round(v)));
 
   return (
@@ -76,11 +78,13 @@ function ScrubField({
       </span>
       <input
         inputMode="numeric"
-        value={value}
+        value={draft ?? value}
         onChange={(e) => {
+          setDraft(e.target.value);
           const n = Number(e.target.value.replace(/[^\d-]/g, ""));
           if (!Number.isNaN(n)) onChange(clamp(n));
         }}
+        onBlur={() => setDraft(null)}
         aria-label={`${label} value`}
         className="min-w-0 flex-1 bg-transparent text-[length:var(--text-sm)] text-bui-ink tabular-nums outline-none"
       />

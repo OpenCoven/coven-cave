@@ -307,7 +307,8 @@ export function PromptBar({ variant = "Rounded" }: { variant?: string }) {
       setAttachments((current) => [...current, FILES[current.length % FILES.length]]);
       if (token) setDraft(draft.slice(0, token.start));
     } else if (menu === "at") {
-      setDraft(`${token ? draft.slice(0, token.start) : draft}@${row.name} `);
+      const before = token ? draft.slice(0, token.start) : draft.replace(/\S$/, "$& ");
+      setDraft(`${before}@${row.name} `);
     } else {
       setDraft(`${token ? draft.slice(0, token.start) : draft}${row.name} `);
     }

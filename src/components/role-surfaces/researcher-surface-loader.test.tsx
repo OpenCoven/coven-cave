@@ -1,6 +1,5 @@
 import { Component, createElement, StrictMode, type ReactNode } from "react";
 import { renderToString } from "react-dom/server";
-// @ts-expect-error The repository uses react-test-renderer without its declaration package.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { RoleSurfaceContext } from "@/lib/role-surfaces";

@@ -1,4 +1,3 @@
-// @ts-expect-error -- This existing test dependency does not ship declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { useEffect, useState } from "react";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";

@@ -64,7 +64,12 @@ export function WorkflowBuilderInspector({ node, connections, familiars, onRenam
       </header>
 
       <div className="wfb-inspector__fields">
-        <CommitTextField label="Step name" value={node.name} onCommit={(value) => value.trim() && onRename(value.trim())} />
+        <CommitTextField
+          label="Step name"
+          value={node.name}
+          validate={(value) => value.trim() ? null : "Enter a step name."}
+          onCommit={(value) => onRename(value.trim())}
+        />
         {node.type === "trigger.schedule" ? (
           <p className="wfb-inspector__notice" role="note">
             <Icon name="ph:info" aria-hidden /> Connect one familiar, then save and choose Review activation under More workflow actions. Saving alone never schedules a run.
@@ -154,10 +159,8 @@ function ParamField({
           placeholder={field.placeholder}
           description={field.help}
           error={error}
-          onCommit={(next) => {
-            const number = Number(next);
-            if (next.trim() && Number.isFinite(number)) onCommit(number);
-          }}
+          validate={(next) => next.trim() && Number.isFinite(Number(next)) ? null : "Enter a number."}
+          onCommit={(next) => onCommit(Number(next))}
         />
       );
     case "textarea":
@@ -226,9 +229,15 @@ function CommitTextField({
   const [draft, setDraft] = useState(value);
   const [invalid, setInvalid] = useState<string | null>(null);
   // A familiar change or an undo replaces the value under the field.
-  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    setDraft(value);
+    setInvalid(null);
+  }, [value]);
   const commit = () => {
-    if (draft === value) return;
+    if (draft === value) {
+      setInvalid(null);
+      return;
+    }
     const problem = validate?.(draft) ?? null;
     setInvalid(problem);
     if (!problem) onCommit(draft);

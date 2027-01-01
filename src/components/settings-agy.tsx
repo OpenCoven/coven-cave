@@ -181,6 +181,7 @@ export function AgySection() {
             {running ? (
               <p className="settings-agy__help" role="status">Homebrew can take a few minutes. Keep Cave open until it finishes.</p>
             ) : null}
+            {loadError ? <p className="settings-agy__error" role="alert">{loadError}</p> : null}
             {actionError ? <p className="settings-agy__error" role="alert">{actionError}</p> : null}
           </div>
         ) : null}

@@ -12,7 +12,7 @@
  * familiars (follow-up PR), the store can opt into syncing.
  */
 
-import { readStoredObject, readStoredStringArray } from "./local-json-storage.ts";
+import { readStoredObject, readStoredStringArray, writeStoredValue } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const OVERRIDES_KEY = "cave:glyph-overrides:v1";
@@ -53,17 +53,13 @@ function getRecent(): string[] {
 
 function writeOverrides(next: OverrideMap) {
   cachedOverrides = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(OVERRIDES_KEY, JSON.stringify(next));
-  }
+  writeStoredValue(OVERRIDES_KEY, JSON.stringify(next));
   notify();
 }
 
 function writeRecent(next: string[]) {
   cachedRecent = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(RECENT_KEY, JSON.stringify(next));
-  }
+  writeStoredValue(RECENT_KEY, JSON.stringify(next));
   notify();
 }
 

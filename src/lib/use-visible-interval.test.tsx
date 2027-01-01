@@ -1,5 +1,4 @@
 import { createElement } from "react";
-// @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useVisibleInterval } from "./use-visible-interval";

@@ -90,6 +90,7 @@ export function FilterTable() {
             return (
               <div
                 key={row.task}
+                inert={!shown}
                 className="grid transition-[grid-template-rows,opacity] duration-300"
                 style={{
                   gridTemplateRows: shown ? "1fr" : "0fr",

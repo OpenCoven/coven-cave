@@ -113,7 +113,7 @@ export function projectIdForRoot(
  * Browser-safe path handling is intentionally strict: dot segments are
  * rejected instead of normalized so a traversal-looking root can never claim
  * a parent project in the picker before the server performs its own path check. */
-function projectForWorktreeRoot(
+export function projectForWorktreeRoot(
   projectRoot: string | null | undefined,
   projects: CaveProject[],
 ): CaveProject | null {

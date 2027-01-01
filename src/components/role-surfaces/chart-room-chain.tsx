@@ -159,7 +159,7 @@ export function ChartRoomChain({
                       ? "landed"
                       : standing === "hold"
                         ? "everything after waits here"
-                        : node.step.needs.length > 0
+                        : node.step.edges.some((edge) => edge.state === "unresolved")
                           ? "waits upstream"
                           : "can start"}
                   </span>

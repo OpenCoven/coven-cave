@@ -128,6 +128,7 @@ export function ThinkingState({ variant = "Steps" }: { variant?: string }) {
 
       {/* expandable trace */}
       <div
+        inert={!expanded}
         className="grid transition-[grid-template-rows,opacity] duration-400"
         style={{
           gridTemplateRows: expanded ? "1fr" : "0fr",
