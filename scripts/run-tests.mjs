@@ -1733,6 +1733,7 @@ export const SUITES = {
     "src/components/rich-text.behavior.test.tsx",
     "src/components/screen-magnification-controller.behavior.test.tsx",
     "src/components/ui/surface-focus.behavior.test.tsx",
+    "src/components/code-source-context.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3436,6 +3437,7 @@ const VITEST_TESTS = new Set([
   "src/components/rich-text.behavior.test.tsx",
   "src/components/screen-magnification-controller.behavior.test.tsx",
   "src/components/ui/surface-focus.behavior.test.tsx",
+  "src/components/code-source-context.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
