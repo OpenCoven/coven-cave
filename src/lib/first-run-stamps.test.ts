@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-fy1q phase 3 — first-run funnel stamps: measurement only. Pure tests
 // exercise the injectable store; source pins hold the three wiring points
 // (workspace anchor, chat-view reply stamp, analytics surfacing).
@@ -13,11 +12,11 @@ import {
   formatTimeToFirstReply,
 } from "./first-run-stamps.ts";
 
-function fakeStore(seed = {}) {
+function fakeStore(seed: Record<string, string> = {}) {
   const m = new Map(Object.entries(seed));
   return {
-    getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => void m.set(k, String(v)),
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
     map: m,
   };
 }
