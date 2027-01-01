@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Properties of the Familiar dashboard contract, not its spelling.
  *
@@ -25,12 +24,15 @@ import {
   FAMILIAR_DASHBOARD_VERSION,
   SERVER_DASHBOARD_SECTION_STATES,
   serializedDashboardBytes,
+  type AnalyticsReportInput,
+  type FamiliarDashboardIssue,
+  type FamiliarDashboardSuccess,
 } from "./familiar-dashboard.ts";
 
-const ISSUE = { source: "sessions", code: "sessions_unavailable", retryable: true };
+const ISSUE: FamiliarDashboardIssue = { source: "sessions", code: "sessions_unavailable", retryable: true };
 const NOW = new Date("2026-08-24T12:00:00.000Z");
 
-function report(overrides = {}) {
+function report(overrides: Partial<AnalyticsReportInput> = {}): AnalyticsReportInput {
   return {
     id: "report-1",
     familiarId: "nova",
@@ -51,7 +53,9 @@ function report(overrides = {}) {
   };
 }
 
-function analyticsInput(overrides = {}) {
+type AnalyticsInput = Parameters<typeof buildFamiliarAnalyticsDigest>[0];
+
+function analyticsInput(overrides: Partial<AnalyticsInput> = {}): AnalyticsInput {
   return {
     reports: [],
     reportsTotal: 0,
@@ -139,7 +143,8 @@ test("section state is a total function of (requiredFailed, issues, hasContent)"
 
 test("no builder can emit the client-only `stale` state", () => {
   assert.ok(CLIENT_DASHBOARD_SECTION_STATES.includes("stale"));
-  assert.ok(!SERVER_DASHBOARD_SECTION_STATES.includes("stale"));
+  const serverStates: readonly string[] = SERVER_DASHBOARD_SECTION_STATES;
+  assert.ok(!serverStates.includes("stale"));
   for (const requiredFailure of [null, ISSUE]) {
     for (const hasContent of [false, true]) {
       for (const issues of [[], [ISSUE]]) {
@@ -378,7 +383,7 @@ test("analytics activity excludes generated runs and never turns source failure 
   const available = buildFamiliarAnalyticsDigest(analyticsInput({ sessions }));
   assert.equal(available.activity.totalSessions, 2);
   assert.equal(available.activity.activeSessions, 1);
-  assert.equal(available.activity.days.at(-1).count, 1);
+  assert.equal(available.activity.days.at(-1)?.count, 1);
   assert.equal(available.activity.days.length, 14);
 
   const unavailable = buildFamiliarAnalyticsDigest(analyticsInput({
@@ -405,7 +410,7 @@ test("analytics preserves canonical-memory and healing evidence separately from 
 });
 
 test("analytics trends require two evidence buckets and expose no composite score", () => {
-  const snapshot = (id, reportedAt, confidence) => ({
+  const snapshot = (id: string, reportedAt: string, confidence: number): AnalyticsInput["metricSnapshots"][number] => ({
     id,
     sessionId: id,
     reportedAt,
@@ -434,7 +439,7 @@ test("analytics trends require two evidence buckets and expose no composite scor
 });
 
 test("analytics capabilities and blockers stay bounded and evidence-scoped", () => {
-  const blockers = Array.from({ length: 8 }, (_, index) => ({
+  const blockers = Array.from({ length: 8 }, (_, index): AnalyticsReportInput["persistentBlockers"][number] => ({
     id: `blocker-${index}`,
     title: `Blocker ${index}`,
     category: "tooling",
@@ -503,7 +508,20 @@ test("free text is clamped, and the clamp is what makes the payload size predict
   );
 });
 
-function oversizedResponse() {
+const overviewData = (text: string) => ({
+  ...buildFamiliarOverview({ sessions: [], memory: [], presence: null }),
+  presence: text,
+});
+const profileData = (text: string) => ({
+  ...buildFamiliarProfile({ familiar: {}, contract: null }),
+  description: text,
+});
+const analyticsData = (text: string) => {
+  const digest = buildFamiliarAnalyticsDigest(analyticsInput());
+  return { ...digest, capabilities: { ...digest.capabilities, used: { items: [{ name: text, count: 1 }], total: 1 } } };
+};
+
+function oversizedResponse(): FamiliarDashboardSuccess {
   // Deliberately built to exceed the budget by bypassing the projection clamps:
   // this is the "what if the honest payload really is too big" case, and the
   // enforcer must handle it rather than assume the clamps always hold.
@@ -526,19 +544,19 @@ function oversizedResponse() {
       overview: {
         state: "fresh",
         generatedAt: "2026-08-23T12:00:00.000Z",
-        data: { filler },
+        data: overviewData(filler),
         issues: [],
       },
       profile: {
         state: "fresh",
         generatedAt: "2026-08-23T12:00:00.000Z",
-        data: { filler },
+        data: profileData(filler),
         issues: [],
       },
       analytics: {
         state: "fresh",
         generatedAt: "2026-08-23T12:00:00.000Z",
-        data: { filler },
+        data: analyticsData(filler),
         issues: [],
       },
     },
@@ -588,9 +606,9 @@ test("the byte budget is ENFORCED, and the response says which sections it shed"
 test("budget enforcement is total — even a payload that cannot fit is brought under it", () => {
   const monstrous = oversizedResponse();
   const gigantic = "z".repeat(400 * 1024);
-  monstrous.sections.overview.data = { gigantic };
-  monstrous.sections.profile.data = { gigantic };
-  monstrous.sections.analytics.data = { gigantic };
+  monstrous.sections.overview.data = overviewData(gigantic);
+  monstrous.sections.profile.data = profileData(gigantic);
+  monstrous.sections.analytics.data = analyticsData(gigantic);
 
   const { response } = enforceDashboardResponseBudget(monstrous);
   assert.ok(
@@ -602,9 +620,9 @@ test("budget enforcement is total — even a payload that cannot fit is brought 
 
 test("a payload already within budget is returned untouched", () => {
   const small = oversizedResponse();
-  small.sections.overview.data = { ok: true };
-  small.sections.profile.data = { ok: true };
-  small.sections.analytics.data = { ok: true };
+  small.sections.overview.data = overviewData("short");
+  small.sections.profile.data = profileData("short");
+  small.sections.analytics.data = analyticsData("short");
 
   const { response, shed } = enforceDashboardResponseBudget(small);
   assert.deepEqual(shed, [], "nothing is shed when nothing needs to be");
