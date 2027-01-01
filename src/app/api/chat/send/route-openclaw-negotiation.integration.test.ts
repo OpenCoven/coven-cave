@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { captureTestEnv } from "../../../../lib/testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
@@ -7,8 +6,9 @@ import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { once } from "node:events";
 import { tmpdir } from "node:os";
 import path from "node:path";
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type WebSocket } from "ws";
 
+import type { ChatSendRouteDependencies } from "./chat-send-helpers.ts";
 import {
   openClawPublicKeyRawBase64UrlFromPem,
   type OpenClawDeviceCredentialStore,
@@ -19,6 +19,7 @@ import {
   openClawSchemaBundleSigningPayload,
   selectOpenClawToolProfile,
   BUILTIN_OPENCLAW_TOOL_PROFILES,
+  type OpenClawSchemaBundle,
 } from "../../../../lib/openclaw-compatibility.ts";
 
 // Slice 2 of issue #4892, end to end through the real chat send route:
@@ -76,7 +77,6 @@ await writeFile(shimScript, ["#!/usr/bin/env node",
 const { publicKey, privateKey } = generateKeyPairSync("ed25519");
 const publicKeyPem = publicKey.export({ type: "spki", format: "pem" }).toString();
 const privateKeyPem = privateKey.export({ type: "pkcs8", format: "pem" }).toString();
-const NOW = Date.parse("2026-08-24T00:00:00.000Z");
 const beta5Hello = JSON.parse(
   await readFile(new URL("../../../../lib/openclaw-fixtures/gateway-beta5.json", import.meta.url), "utf8"),
 );
@@ -102,7 +102,7 @@ const concurrentProfile = {
   },
   source: { ...beta5Profile.source, blobSha: "b".repeat(40) },
 };
-const unsignedBundle = {
+const unsignedBundle: OpenClawSchemaBundle = {
   format: 1,
   runtime: "openclaw",
   sequence: 2,
@@ -116,7 +116,7 @@ const bundleSignature = sign(
   Buffer.from(openClawSchemaBundleSigningPayload(unsignedBundle), "utf8"),
   privateKeyPem,
 );
-const signedBundle = {
+const signedBundle: OpenClawSchemaBundle = {
   ...unsignedBundle,
   signature: { algorithm: "ed25519", value: bundleSignature.toString("base64") },
 };
@@ -125,10 +125,14 @@ tamperedBundle.profiles = structuredClone(tamperedBundle.profiles);
 tamperedBundle.profiles[0].priority = 1; // payload mutated after signing
 
 // ── Local Gateway fixtures ───────────────────────────────────────────────────
-function startGatewayFixture(helloExtra, onChatSend) {
+type RoutedTurn = { runId: string; sessionKey: string; agentId: string };
+function startGatewayFixture(
+  helloExtra: { serverVersion: string },
+  onChatSend: (socket: WebSocket, routed: RoutedTurn) => void,
+) {
   const gateway = new WebSocketServer({ host: "127.0.0.1", port: 0 });
   const listening = once(gateway, "listening");
-  const sockets = new Set();
+  const sockets = new Set<WebSocket>();
   let connectionCount = 0;
   let chatSendCount = 0;
   gateway.on("connection", (socket) => {
@@ -191,10 +195,10 @@ function startGatewayFixture(helloExtra, onChatSend) {
 }
 
 let includeDisclosureTools = false;
-let onGatewayTurn = null;
+let onGatewayTurn: (() => void) | null = null;
 const gatewayA = startGatewayFixture({ serverVersion: "2026.7.2-beta.5" }, (socket, routed) => {
   onGatewayTurn?.();
-  const emit = (seq, event, payload) => socket.send(JSON.stringify({ type: "event", event, seq, payload }));
+  const emit = (seq: number, event: string, payload: unknown) => socket.send(JSON.stringify({ type: "event", event, seq, payload }));
   emit(1, "agent", {
     runId: routed.runId, sessionKey: routed.sessionKey, agentId: routed.agentId,
     seq: 0, stream: "tool", ts: 1000,
@@ -212,7 +216,7 @@ const gatewayA = startGatewayFixture({ serverVersion: "2026.7.2-beta.5" }, (sock
   let nextEventSeq = 4;
   let nextToolSeq = 2;
   if (includeDisclosureTools) {
-    const tool = (data) => emit(nextEventSeq++, "agent", {
+    const tool = (data: unknown) => emit(nextEventSeq++, "agent", {
       runId: routed.runId, sessionKey: routed.sessionKey, agentId: routed.agentId,
       seq: nextToolSeq++, stream: "tool", ts: 1300, data,
     });
@@ -234,7 +238,7 @@ const gatewayA = startGatewayFixture({ serverVersion: "2026.7.2-beta.5" }, (sock
 });
 
 const gatewayB = startGatewayFixture({ serverVersion: concurrentDiscovery.serverVersion }, (socket, routed) => {
-  const emit = (seq, event, payload) => socket.send(JSON.stringify({ type: "event", event, seq, payload }));
+  const emit = (seq: number, event: string, payload: unknown) => socket.send(JSON.stringify({ type: "event", event, seq, payload }));
   emit(1, "chat", {
     runId: routed.runId, sessionKey: routed.sessionKey, agentId: routed.agentId,
     seq: 0, state: "delta", deltaText: "bundle gateway answer",
@@ -276,7 +280,7 @@ try {
 
   const gatewayAUrl = await gatewayA.address();
   const gatewayBUrl = await gatewayB.address();
-  const post = (body, dependencies = {}) => __postChatForTests(
+  const post = (body: Record<string, unknown>, dependencies: ChatSendRouteDependencies = {}) => __postChatForTests(
     new Request("http://localhost/api/chat/send", {
       method: "POST",
       headers: { "content-type": "application/json" },
@@ -380,7 +384,7 @@ try {
     { id: "openclaw:call-object", status: "ok", output: undefined },
     { id: "openclaw:mixed-blocks", status: "ok", output: "Readable result" },
   ];
-  const resultFields = (tool) => ({ id: tool.id, status: tool.status, output: tool.output });
+  const resultFields = (tool: { id: string; status: string; output?: string }) => ({ id: tool.id, status: tool.status, output: tool.output });
   assert.deepEqual(disclosureTools.filter((tool) => tool.status === "ok").map(resultFields), expectedResults);
   assert.ok(disclosureTools.filter((tool) => tool.status === "running").every((tool) => tool.output === undefined),
     "partial progress retains lifecycle metadata only");
@@ -527,7 +531,7 @@ try {
   assert.equal(cliEvents.findLast((event) => event.kind === "done")?.responseMetadata?.runtimeIdentity?.version, null,
     "CLI fallback must not adopt a gateway version from an unused transport");
   const cliConversation = await loadConversation("openclaw-negotiation-cli");
-  assert.deepEqual(cliConversation.turns.at(-1).responseMetadata.runtimeIdentity.activity,
+  assert.deepEqual(cliConversation?.turns.at(-1)?.responseMetadata?.runtimeIdentity?.activity,
     { schemaVersion: 1, path: "cli", tools: "unsupported", reasoning: "unsupported" });
   assert.equal(cliConversation?.turns.at(-1)?.tools, undefined, "the CLI path persists no tool activity");
 } finally {
