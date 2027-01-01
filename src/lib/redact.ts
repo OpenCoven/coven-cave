@@ -1,6 +1,7 @@
 const PATTERNS: Array<{ name: string; re: RegExp }> = [
-  { name: "openai", re: /sk-(?:proj-)?[A-Za-z0-9_\-]{20,}/g },
+  // Before openai, whose pattern also matches an Anthropic key.
   { name: "anthropic", re: /sk-ant-[A-Za-z0-9_\-]{20,}/g },
+  { name: "openai", re: /sk-(?:proj-)?[A-Za-z0-9_\-]{20,}/g },
   { name: "github_pat", re: /gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/g },
   { name: "aws_access_key", re: /AKIA[0-9A-Z]{12,}/g },
   { name: "aws_secret", re: /(?<=aws_secret_access_key\s*[:=]\s*['"]?)[A-Za-z0-9/+=]{30,}/gi },
@@ -10,8 +11,9 @@ const PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: "bearer", re: /(?<=Bearer\s)[A-Za-z0-9_\-]{16,}/gi },
   { name: "jwt", re: /eyJ[A-Za-z0-9_\-]{8,}\.eyJ[A-Za-z0-9_\-]{8,}\.[A-Za-z0-9_\-]{8,}/g },
   { name: "private_key_block", re: /-----BEGIN (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----[\s\S]*?-----END (?:RSA |EC |OPENSSH |DSA )?PRIVATE KEY-----/g },
-  { name: "password_assignment", re: /(?<=(?:password|passwd|secret|token|api_key)\s*[:=]\s*['"])[^'"\n]{6,}(?=['"])/gi },
-  { name: "env_secret_line", re: /(?<=^[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|API|PRIVATE)[A-Z0-9_]*\s*=\s*)['"]?[^'"\n#]{8,}['"]?/gm },
+  // These two find a value by its label, so they skip one that is already hidden whole.
+  { name: "password_assignment", re: /(?<=(?:password|passwd|secret|token|api_key)\s*[:=]\s*['"])(?!\[REDACTED:\w+\]['"])[^'"\n]{6,}(?=['"])/gi },
+  { name: "env_secret_line", re: /(?<=^[A-Z][A-Z0-9_]*(?:KEY|TOKEN|SECRET|PASSWORD|API|PRIVATE)[A-Z0-9_]*\s*=\s*)(?!\s*['"]?\[REDACTED:\w+\]['"]?\s*(?:#|$))['"]?[^'"\n#]{8,}['"]?/gm },
   { name: "tg_bot_token", re: /\b\d{8,11}:[A-Za-z0-9_\-]{30,}\b/g },
 ];
 

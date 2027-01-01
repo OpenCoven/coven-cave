@@ -40,6 +40,24 @@ test("labelled passwords and env lines keep the label and lose the value", () =>
   assert.equal(env, "PORT=3000\nDB_PASSWORD=[REDACTED:env_secret_line]\nNAME=cave");
 });
 
+test("one labelled secret counts once and keeps its kind", () => {
+  for (const [line, hidden] of [
+    [`OPENAI_API_KEY=sk-proj-${filler}`, "OPENAI_API_KEY=[REDACTED:openai]"],
+    [`GITHUB_TOKEN="ghp_${filler}" # mine`, 'GITHUB_TOKEN="[REDACTED:github_pat]" # mine'],
+    [labelled("token", `sk-ant-api03-${filler}`), labelled("token", "[REDACTED:anthropic]")],
+  ]) {
+    const { text, redactions } = redact(line);
+    assert.equal(text, hidden);
+    assert.equal(countRedactions(redactions), 1, line);
+  }
+});
+
+test("a value that only starts like a known secret is still hidden to its end", () => {
+  const value = `sk-proj-${filler}.and-the-rest`;
+  assert.equal(redact(`DB_PASSWORD=${value}`).text, "DB_PASSWORD=[REDACTED:env_secret_line]");
+  assert.equal(redact(labelled("password", value)).text, labelled("password", "[REDACTED:password_assignment]"));
+});
+
 test("ordinary notes come back unchanged", () => {
   const note = "The token count was 1200. Ask sk-team about the password reset.";
   assert.deepEqual(redact(note), { text: note, redactions: {} });
