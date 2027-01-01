@@ -603,6 +603,9 @@ if [ "$BUILD_PLATFORM" = "darwin" ]; then
   chmod 755 "$DEST/native/confirm-project-folder"
 fi
 
+# Windows only: the installed app will not connect to Coven without it (#7256).
+node "$ROOT/scripts/build-pipe-check.mjs" "$DEST" >&2
+
 echo "==> pruning sidecar runtime for the release target"
 prune_foreign_native_packages "$DEST/node_modules"
 fix_node_pty_spawn_helpers "$DEST/node_modules"

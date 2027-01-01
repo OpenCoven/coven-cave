@@ -1,0 +1,3 @@
+# Link the C runtime in, so the app needs no separate Microsoft runtime.
+[target.'cfg(target_env = "msvc")']
+rustflags = ["-C", "target-feature=+crt-static"]
