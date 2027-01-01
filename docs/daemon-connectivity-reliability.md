@@ -83,10 +83,14 @@ connection.
   app won't connect without it. A development copy warns once and connects.
 - Diagnostics record `pipe-refused` and which check failed, without the pipe's
   name or the account.
+- Cave also looks at which program serves the connection. For one release it only
+  records a difference, as `pipe-program-different`, because an honest Coven can
+  differ: one built from source, or updated while it ran. `pipe-program-unknown`
+  means Cave couldn't tell.
 
 **What this doesn't stop:** another program running as the same Windows account.
-Windows gives both the same rights. Checking which program owns the pipe is the
-next step in #7256, and only makes that harder. The `daemon-lifecycle-probe`
+Windows gives both the same rights. Refusing an unknown program is the next step
+in #7256, and will only make that harder. The `daemon-lifecycle-probe`
 developer script connects without this check.
 
 macOS and Linux use a socket file protected by file permissions instead.
