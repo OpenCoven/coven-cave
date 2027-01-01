@@ -1,4 +1,4 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { textContent } from "../../../../tests/fixtures/react-rendered-text.ts";
 import { ThinkingState } from "./ThinkingState";
@@ -75,4 +75,13 @@ test("an unknown kind of trace falls back to plain steps", () => {
   show("Dreaming");
   wait(1400);
   expect(shown()).toContain("Reading flavor briefs");
+});
+
+test("the links of a folded trace can't be reached with Tab", () => {
+  const folded = (node: ReactTestInstance | null): boolean => node !== null && (Boolean(node.props.inert) || folded(node.parent));
+  show("Search");
+  wait(3200);
+  expect(renderer.root.findAllByType("a").map(folded)).toEqual([false, false, false]);
+  wait(2600);
+  expect(renderer.root.findAllByType("a").map(folded)).toEqual([true, true, true]);
 });
