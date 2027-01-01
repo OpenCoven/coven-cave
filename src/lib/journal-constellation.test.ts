@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import {
   CONSTELLATION_COLOR_COUNT,
   CONSTELLATION_VIEW,
@@ -51,14 +51,8 @@ assert.deepEqual(readStoredVisualBumps(), {}, "no window → empty map (SSR safe
 assert.deepEqual(writeStoredVisualBump("2026-06-20", 0)["2026-06-20"], 0, "write without a window still returns the merged map");
 
 {
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
+  const store = new Map<string, string>();
+  globalThis.window = testWindow({ localStorage: memoryStorage(store) });
   try {
     store.set("cave:journal:visuals", "not json");
     assert.deepEqual(readStoredVisualBumps(), {}, "garbage storage reads as empty");
@@ -77,7 +71,7 @@ assert.deepEqual(writeStoredVisualBump("2026-06-20", 0)["2026-06-20"], 0, "write
     assert.equal(kept.length, 90, "stored visuals prune to 90 days");
     assert.equal(kept[0], "2026-01-03", "the oldest days are the ones pruned");
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
   }
 }
 

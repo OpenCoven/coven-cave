@@ -1,12 +1,14 @@
-// @ts-nocheck
 import { createElement } from "react";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { mockProjects, rowContainerFor, sidebarPrefs } from "./chat-sidebar-render-fixture";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { CaveProject } from "@/lib/cave-projects-types";
 import { PINNED_SESSIONS_KEY } from "@/lib/chat-session-prefs";
 import { sessionRailTitle } from "@/lib/session-rail-title";
 import { WorkspaceSurfacePreferencesProvider } from "@/lib/surface-preferences";
+import type { SessionRow } from "@/lib/types";
 
 const dragSignals = vi.hoisted(() => ({
   start: vi.fn(),
@@ -44,7 +46,7 @@ import { SidebarChatsSection } from "./workspace-sidebar";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 function makeSession() {
-  return {
+  return sessionRow({
     id: "session-time",
     project_root: "/repo",
     harness: "claude",
@@ -59,7 +61,7 @@ function makeSession() {
       since: null,
       reason: null,
     },
-  };
+  });
 }
 
 function sectionByLabel(renderer: ReactTestRenderer, label: string) {
@@ -120,7 +122,7 @@ afterEach(() => {
 });
 
 test("running rail chats retain runtime, work state and PR actions beneath a single title", async () => {
-  const session = {
+  const session: SessionRow = {
     ...makeSession(),
     id: "working-pr-chat",
     title: "Improve the rail",
@@ -170,8 +172,8 @@ test("workspace project browsing masks other roots, hosts, loading and revoked p
   const alpha = { ...makeSession(), id: "alpha-chat", title: "Alpha chat", project_root: "/alpha" };
   const beta = { ...makeSession(), id: "beta-chat", title: "Beta chat", project_root: "/beta" };
   const ssh = { ...alpha, id: "ssh-chat", title: "Remote chat", runtime: "ssh:builder:/alpha" };
-  const project = { id: "alpha", name: "Alpha", root: "/alpha/" };
-  mockProjects.state.projects = [project];
+  const project: CaveProject = { id: "alpha", name: "Alpha", root: "/alpha/", createdAt: alpha.created_at, updatedAt: alpha.updated_at };
+  Object.assign(mockProjects.state, { projects: [project] });
   const props = {
     sessions: [alpha, beta, ssh],
     browseScope: { selection: "alpha", ready: true },
@@ -203,7 +205,7 @@ test("workspace project browsing masks other roots, hosts, loading and revoked p
   mockProjects.state.projects = [];
   await act(async () => { renderer.update(createElement(SidebarChatsSection, { ...props })); });
   expect(titles()).toEqual([]);
-  mockProjects.state.projects = [project];
+  Object.assign(mockProjects.state, { projects: [project] });
   await act(async () => { renderer.update(createElement(SidebarChatsSection, { ...props })); });
   expect(titles()).toEqual(["Alpha chat"]);
   await act(async () => { renderer.update(createElement(SidebarChatsSection, { ...props, browseScope: { selection: "missing", ready: true } })); });
@@ -213,7 +215,7 @@ test("workspace project browsing masks other roots, hosts, loading and revoked p
 
 test("reflection runs sit in their own collapsed section, never among live chats", async () => {
   const live = { ...makeSession(), id: "live-chat", title: "Live chat", familiarId: "nova" };
-  const reflection = {
+  const reflection: SessionRow = {
     ...makeSession(),
     id: "reflection-run",
     title: "Thread you just completed (session…",
@@ -321,14 +323,8 @@ test("workspace sidebar row timestamps update when the shared minute tick fires"
     renderer = create(
       createElement(SidebarChatsSection, {
         sessions: [makeSession()],
-        familiars: [],
-        responseNeeded: new Set(),
-        onSelectFamiliar: () => undefined,
         onOpenSession: () => undefined,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
         onDeleteSession: async () => undefined,
-        onOpenSettings: () => undefined,
       }),
     );
     await Promise.resolve();
@@ -362,7 +358,7 @@ test("recency bucket and row bare time share one clock: an unrelated re-render n
   // under any CI timezone rather than assuming UTC.
   const anchor = new Date(2026, 7, 5, 23, 59, 0); // Aug 5, 2026, 23:59:00 local
   vi.setSystemTime(anchor);
-  const session = {
+  const session = sessionRow({
     id: "session-midnight",
     project_root: "/repo",
     harness: "claude",
@@ -373,19 +369,13 @@ test("recency bucket and row bare time share one clock: an unrelated re-render n
     created_at: anchor.toISOString(),
     updated_at: anchor.toISOString(),
     attention: { state: "none", since: null, reason: null },
-  };
+  });
 
   let renderer!: ReactTestRenderer;
   const props = {
     sessions: [session],
-    familiars: [],
-    responseNeeded: new Set(),
-    onSelectFamiliar: () => undefined,
     onOpenSession: () => undefined,
-    onNavigate: () => undefined,
-    onNewChat: () => undefined,
     onDeleteSession: async () => undefined,
-    onOpenSettings: () => undefined,
   };
 
   await act(async () => {
@@ -427,7 +417,7 @@ test("recency bucket and row bare time share one clock: an unrelated re-render n
 
 test("promoted Awaiting you rows keep open, split, row actions, PR badge, active state, and drag behavior", async () => {
   let renderer!: ReactTestRenderer;
-  const session = {
+  const session: SessionRow = {
     ...makeSession(),
     id: "session-awaiting-actions",
     title: "Approve release checklist",
@@ -452,24 +442,20 @@ test("promoted Awaiting you rows keep open, split, row actions, PR badge, active
     renderer = create(
       createElement(SidebarChatsSection, {
         sessions: [session],
-        familiars: [],
-        responseNeeded: new Set(),
         activeSessionId: session.id,
-        onSelectFamiliar: () => undefined,
         onOpenSession,
         onOpenSessionInSplit,
-        onNavigate: () => undefined,
-        onNewChat: () => undefined,
         onDeleteSession,
         onSessionsChanged,
         onOpenUrl: () => undefined,
-        onOpenSettings: () => undefined,
       }),
     );
     await Promise.resolve();
   });
 
-  const row = rowContainerFor(sectionByLabel(renderer, "Awaiting you"), railTitle);
+  const section = sectionByLabel(renderer, "Awaiting you");
+  const container = rowContainerFor(section, railTitle);
+  const row = section.find((node) => node === container);
   expect(row.props.className).toContain("is-active");
   expect(row.props["data-attention"]).toBe("awaiting-human");
 
@@ -576,8 +562,8 @@ test("consecutive chats from one project share a collapsible group", async () =>
   await act(async () => { renderer = create(list()); });
 
   const groups = () => renderer.root.findAll((node) => node.type === "li" && node.props.className === "cnav__project-group");
-  const titles = (group) => group.findAllByProps({ className: "cnav__thread-title" }).map((row) => row.props.title);
-  const toggle = (group) => group.find((node) => node.type === "button" && node.props.className?.includes("cnav__project-toggle"));
+  const titles = (group: ReactTestInstance) => group.findAllByProps({ className: "cnav__thread-title" }).map((row) => row.props.title);
+  const toggle = (group: ReactTestInstance) => group.find((node) => node.type === "button" && node.props.className?.includes("cnav__project-toggle"));
   expect(groups().map(titles)).toEqual([["a1", "a2"], ["b1"], ["a3"]]);
   expect(groups().map((group) => toggle(group).props["aria-expanded"])).toEqual([true, true, true]);
 

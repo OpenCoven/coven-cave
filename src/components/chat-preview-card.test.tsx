@@ -1,5 +1,5 @@
-// @ts-nocheck
-import { act, create } from "react-test-renderer";
+import type { ComponentProps } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
@@ -33,7 +33,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 test("local preview card opens the Browser split callback", async () => {
   const onOpenPreview = vi.fn();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ChatPreviewCard
@@ -50,8 +50,8 @@ test("local preview card opens the Browser split callback", async () => {
   expect(textContent(renderer.root)).toContain("127.0.0.1:3000/demo");
 });
 
-async function renderCard(props) {
-  let renderer;
+async function renderCard(props: Partial<ComponentProps<typeof ChatPreviewCard>>) {
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ChatPreviewCard preview={{ url: "http://127.0.0.1:41761/", title: "Coven House" }} {...props} />);
   });
@@ -71,7 +71,7 @@ test("the card has one button, described by the page it opens (issue 7123)", asy
 });
 
 test("the drawing shows a split only when the page opens beside the chat", async () => {
-  const scene = (root) => root.findByProps({ className: "cave-page-card__scene" });
+  const scene = (root: ReactTestInstance) => root.findByProps({ className: "cave-page-card__scene" });
   const beside = scene(await renderCard({ onOpenPreview: vi.fn() }));
   expect(beside.props["aria-hidden"]).toBe(true);
   expect(beside.props["data-beside"]).toBe(true);
@@ -85,7 +85,7 @@ test("a card with nowhere to open says so by being off", async () => {
 });
 
 test("canonical live runs expose only the backend-supported cancel action", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ResearchRunInlineCard snapshot={{
@@ -105,7 +105,7 @@ test("canonical live runs expose only the backend-supported cancel action", asyn
 });
 
 test("step status is exposed to assistive technology as text", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ResearchRunSurface run={{
@@ -124,7 +124,7 @@ test("step status is exposed to assistive technology as text", async () => {
 });
 
 test("aggregate progress describes skipped stages as resolved", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ResearchRunSurface run={{

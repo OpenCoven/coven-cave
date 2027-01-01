@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { ToolCallTracker } from "./chat-tool-events.ts";
 import { rebaseToolTextOffsets } from "./tool-offset-correction.ts";

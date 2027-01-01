@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { generateChatTitle, latestExchangeForTitle } from "./chat-title-generation.ts";
+import type { Turn } from "./chat-turn-state.ts";
 
-const turn = (role, text, extra = {}) => ({
+const turn = (role: Turn["role"], text: string, extra: Partial<Turn> = {}): Turn => ({
   id: `${role}-${text.slice(0, 8)}-${Math.abs(text.length)}`,
   role,
   text,
@@ -36,12 +36,12 @@ assert.deepEqual(latestExchangeForTitle(thread), {
 // thought, so the newest SETTLED assistant turn is the anchor.
 const streaming = [...thread, turn("user", "And the audit log?"), turn("assistant", "Partial…", { pending: true })];
 const streamingExchange = latestExchangeForTitle(streaming);
-assert.equal(streamingExchange.assistantText, "Use the rotate subcommand.");
-assert.equal(streamingExchange.userText, "Now rotate the signing key");
+assert.equal(streamingExchange?.assistantText, "Use the rotate subcommand.");
+assert.equal(streamingExchange?.userText, "Now rotate the signing key");
 
 // ── Errored assistant turns are skipped too ──────────────────────────────────
 const errored = [...thread, turn("user", "And the audit log?"), turn("assistant", "boom", { error: true })];
-assert.equal(latestExchangeForTitle(errored).assistantText, "Use the rotate subcommand.");
+assert.equal(latestExchangeForTitle(errored)?.assistantText, "Use the rotate subcommand.");
 
 // ── Before any assistant reply, the last user turn stands alone ──────────────
 // This is exactly what the first-exchange auto-name already does.
@@ -55,6 +55,7 @@ assert.equal(typeof generateChatTitle(openingOnly), "string");
 // ── An assistant turn with no preceding user turn still names the chat ───────
 const assistantFirst = [turn("assistant", "Here is the summary of the incident.")];
 const assistantOnly = latestExchangeForTitle(assistantFirst);
+assert.ok(assistantOnly);
 assert.equal(assistantOnly.userText, null);
 assert.equal(assistantOnly.assistantText, "Here is the summary of the incident.");
 
@@ -80,7 +81,9 @@ assert.deepEqual(latestExchangeForTitle(blankReply), {
 // ── Generation is pure: same input, same output, no I/O ──────────────────────
 assert.equal(generateChatTitle(thread), generateChatTitle(thread));
 assert.equal(typeof generateChatTitle(thread), "string");
-assert.ok(generateChatTitle(thread).length > 0);
+const threadTitle = generateChatTitle(thread);
+assert.ok(threadTitle);
+assert.ok(threadTitle.length > 0);
 
 // ── Long/over-limit inputs: ≤40 chars, ≤4 words, differs from raw input ──────
 {

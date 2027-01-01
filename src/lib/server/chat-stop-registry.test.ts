@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Chat stop registry — the /api/chat/stop ↔ /api/chat/send contract that
 // tells a deliberate Stop apart from a bare transport drop (cave-id5).
 import assert from "node:assert/strict";

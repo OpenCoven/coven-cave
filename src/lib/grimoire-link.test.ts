@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { readFile } from "node:fs/promises";
 import { grimoireHash, grimoireJournalId, GRIMOIRE_HASH_PREFIX } from "./grimoire-link.ts";
 
@@ -24,7 +24,7 @@ assert.equal(grimoireJournalId("2026-10-01"), "2026-10-01");
   // surface lands on the same familiar's entry, not whichever file a date-only
   // read prefers.
   const prevWindow = globalThis.window;
-  globalThis.window = { location: { hash: grimoireHash("journal", grimoireJournalId("2026-10-01", "astra")) } };
+  globalThis.window = testWindow({ location: { hash: grimoireHash("journal", grimoireJournalId("2026-10-01", "astra")) } });
   try {
     const { readGrimoireHash } = await import("../components/grimoire-nav-state.ts");
     assert.deepEqual(readGrimoireHash(), { kind: "journal", date: "2026-10-01", familiar: "astra" });

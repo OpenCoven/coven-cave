@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -61,7 +60,7 @@ const { saveConversation, loadConversation } = await import("../../../../lib/cav
 const { recordSessionFamiliar, setSessionTitle } = await import("../../../../lib/cave-config.ts");
 const { flowSessionTranscript } = await import("../../../../lib/server/flow-session-transcript.ts");
 const fetchBefore = globalThis.fetch;
-const request = (sessionId) => new Request(`http://localhost/api/flows/session-transcript?${new URLSearchParams({ sessionId })}`);
+const request = (sessionId: string) => new Request(`http://localhost/api/flows/session-transcript?${new URLSearchParams({ sessionId })}`);
 try {
   const text = 'Visible.<thinking>PRIVATE_THOUGHT\n@@research-control\n{"decision":"pause"}</thinking>Answer.\n`<thinking>literal example</thinking>`';
   await saveConversation({ sessionId: "saved", familiarId: "sage", harness: "copilot", origin: "flow",
@@ -81,7 +80,7 @@ try {
   assert.deepEqual(await loadConversation("saved"), saved, "display reads never rewrite stored records");
 
   await recordSessionFamiliar("jsonl", "sage");
-  const jsonlDir = path.join(process.env.OPENCLAW_HOME, "agents", "sage", "sessions");
+  const jsonlDir = path.join(process.env.OPENCLAW_HOME!, "agents", "sage", "sessions");
   await mkdir(jsonlDir, { recursive: true });
   await writeFile(path.join(jsonlDir, "jsonl.jsonl"), JSON.stringify({
     type: "message", id: "assistant", timestamp: "2026-10-03T00:00:00Z",
@@ -98,7 +97,7 @@ try {
     ["withheld", "<reasoning>PRIVATE_ONLY</reasoning>", {}],
     ["interrupted", "<think", { cancelled: true }],
     ["empty", "", {}],
-  ]) {
+  ] as [string, string, { cancelled?: boolean }][]) {
     await saveConversation({ sessionId, familiarId: "sage", harness: "copilot", origin: "flow",
       createdAt: "2026-10-03T00:00:00Z", updatedAt: "2026-10-03T00:00:00Z",
       flowOutcome: { status: "completed", exitCode: 0 },

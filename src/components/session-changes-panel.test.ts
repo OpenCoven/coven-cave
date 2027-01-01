@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-4op: the working-tree panel's footer outbound-action buttons — Commit
 // and Create pull request (primary), Create PR (secondary), Cancel (ghost) —
 // use the shared Button primitive, so their radius / height / focus ring /

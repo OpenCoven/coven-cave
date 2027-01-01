@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import * as themeRuntime from "./theme-runtime.ts";
 
@@ -16,8 +15,8 @@ import { applyPreferencesPatch, createDefaultPreferences } from "./preferences-s
 // cancellable so a quick second selection or unmount cannot strand the rule.
 assert.equal(typeof themeRuntime.applyThemeWithoutTransitions, "function");
 {
-  const order = [];
-  const frames = new Map();
+  const order: string[] = [];
+  const frames = new Map<number, () => void>();
   let sequence = 0;
   const style = { textContent: "", remove: () => order.push("remove") };
   const previousDocument = Object.getOwnPropertyDescriptor(globalThis, "document");
@@ -28,16 +27,16 @@ assert.equal(typeof themeRuntime.applyThemeWithoutTransitions, "function");
     documentElement: { get offsetHeight() { order.push("flush"); return 1; } },
   } });
   Object.defineProperty(globalThis, "window", { configurable: true, value: {
-    requestAnimationFrame: callback => { frames.set(++sequence, callback); return sequence; },
-    cancelAnimationFrame: id => frames.delete(id),
+    requestAnimationFrame: (callback: () => void) => { frames.set(++sequence, callback); return sequence; },
+    cancelAnimationFrame: (id: number) => frames.delete(id),
   } });
   try {
     const restore = themeRuntime.applyThemeWithoutTransitions(() => order.push("apply"));
     assert.deepEqual(order, ["append", "apply", "flush"]);
     assert.match(style.textContent, /transition:none\s*!important/);
-    frames.get(1)();
+    frames.get(1)!();
     assert.equal(order.includes("remove"), false);
-    frames.get(2)();
+    frames.get(2)!();
     assert.equal(order.at(-1), "remove");
     restore();
     assert.equal(order.filter(step => step === "remove").length, 1);
@@ -48,9 +47,9 @@ assert.equal(typeof themeRuntime.applyThemeWithoutTransitions, "function");
     assert.equal(order.at(-1), "remove");
   } finally {
     if (previousDocument) Object.defineProperty(globalThis, "document", previousDocument);
-    else delete globalThis.document;
+    else Reflect.deleteProperty(globalThis, "document");
     if (previousWindow) Object.defineProperty(globalThis, "window", previousWindow);
-    else delete globalThis.window;
+    else Reflect.deleteProperty(globalThis, "window");
   }
 }
 
@@ -87,24 +86,24 @@ assert.deepEqual(
 );
 
 class TestStyle {
-  values = new Map();
-  removed = [];
-  removeProperty(name) {
+  values = new Map<string, string>();
+  removed: string[] = [];
+  removeProperty(name: string) {
     this.removed.push(name);
     const previous = this.values.get(name) ?? "";
     this.values.delete(name);
     return previous;
   }
-  setProperty(name, value) {
+  setProperty(name: string, value: string) {
     this.values.set(name, value);
   }
 }
 
 class TestRoot {
-  attributes = new Map();
+  attributes = new Map<string, string>();
   style = new TestStyle();
-  getAttribute(name) { return this.attributes.get(name) ?? null; }
-  setAttribute(name, value) { this.attributes.set(name, value); }
+  getAttribute(name: string) { return this.attributes.get(name) ?? null; }
+  setAttribute(name: string, value: string) { this.attributes.set(name, value); }
 }
 
 const previous = {

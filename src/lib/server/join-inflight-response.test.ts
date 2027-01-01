@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5627: identical concurrent GETs share one handler run; nothing is kept after.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -6,8 +5,7 @@ import { joinInFlightResponse } from "./join-inflight-response.ts";
 
 test("concurrent asks share one run and each gets its own response", async () => {
   let runs = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const handler = async () => {
     runs += 1;
     await gate;

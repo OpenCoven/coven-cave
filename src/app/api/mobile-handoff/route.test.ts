@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the mobile-handoff route's access-secret guards.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

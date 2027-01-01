@@ -1,5 +1,4 @@
-// @ts-nocheck — react-test-renderer ships no types; rendered control behavior test.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
@@ -14,7 +13,7 @@ function findButton(renderer: ReturnType<typeof create>, label: string) {
 }
 
 test("renders compact Session scope controls with counts, pressed state, and the outside-filter notice", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <CodeReviewQueueControls
@@ -46,7 +45,7 @@ test("renders compact Session scope controls with counts, pressed state, and the
 
 test("clicking the controls emits the requested queue mode", async () => {
   const onModeChange = vi.fn();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <CodeReviewQueueControls

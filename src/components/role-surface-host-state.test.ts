@@ -1,11 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { RoleSurfaceHost } from "./role-surface-host.tsx";
-import { clearRoleSurfacesForTest, registerRoleSurface } from "../lib/role-surfaces.ts";
+import { clearRoleSurfacesForTest, registerRoleSurface, type RoleSurface, type RoleSurfaceContext } from "../lib/role-surfaces.ts";
 import { clearRoleSurfaceStateForTest, readRoleSurfaceState, useRoleSurfaceState } from "../lib/role-surface-state.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -16,19 +16,14 @@ test("a child state patch refreshes host status without a context-owner rerender
 
   const familiarId = "reactive-familiar";
   const surfaceId = "reactive-room";
-  let patchChildState = null;
+  let patchChildState!: (patch: { liveRuns: number }) => void;
   let contextOwnerRenders = 0;
-  const storage = new Map();
   const originalWindow = globalThis.window;
-  globalThis.window = {
+  globalThis.window = testWindow({
     addEventListener() {},
     removeEventListener() {},
-    localStorage: {
-      getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => void storage.set(key, value),
-      removeItem: (key) => void storage.delete(key),
-    },
-  };
+    localStorage: memoryStorage(),
+  });
 
   function ChildRoom() {
     const [, patch] = useRoleSurfaceState(familiarId, surfaceId, { liveRuns: 0 });
@@ -36,7 +31,7 @@ test("a child state patch refreshes host status without a context-owner rerender
     return createElement("child-room");
   }
 
-  const surface = {
+  const surface: RoleSurface = {
     id: surfaceId,
     role: "researcher",
     title: "Reactive room",
@@ -45,7 +40,7 @@ test("a child state patch refreshes host status without a context-owner rerender
     priority: 1,
     shouldDisplay: () => true,
     getContributions() {
-      const state = readRoleSurfaceState(familiarId, surfaceId);
+      const state = readRoleSurfaceState<{ liveRuns: number }>(familiarId, surfaceId);
       const liveRuns = state?.liveRuns ?? 0;
       return {
         statusIndicators: [{
@@ -58,7 +53,7 @@ test("a child state patch refreshes host status without a context-owner rerender
     render: () => createElement(ChildRoom),
   };
   const unregister = registerRoleSurface(surface);
-  const context = {
+  const context: RoleSurfaceContext = {
     activeFamiliar: { id: familiarId, display_name: "Reactive", role: "Researcher" },
     activePerson: null,
     currentThread: null,
@@ -83,7 +78,7 @@ test("a child state patch refreshes host status without a context-owner rerender
     });
   }
 
-  let renderer = null;
+  let renderer!: ReactTestRenderer;
   try {
     await act(async () => {
       renderer = create(createElement(ContextOwner));

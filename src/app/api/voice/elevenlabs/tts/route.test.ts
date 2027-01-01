@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
@@ -21,10 +20,10 @@ const realFetch = globalThis.fetch;
 let nextFetchResponse: Response | null = null;
 let lastFetchCall: { url: string; init: RequestInit } | null = null;
 
-(globalThis as any).fetch = async (url: string | URL, init?: RequestInit) => {
+globalThis.fetch = async (url, init) => {
   lastFetchCall = { url: String(url), init: init ?? {} };
   if (nextFetchResponse) return nextFetchResponse;
-  return realFetch(url as any, init);
+  return realFetch(url, init);
 };
 
 const { POST } = await import("./route.ts");
@@ -98,9 +97,10 @@ test("200 proxies MP3 bytes and keeps the key server-side", async () => {
   assert.equal(res.status, 200);
   assert.equal(res.headers.get("content-type"), "audio/mpeg");
   assert.equal((await res.arrayBuffer()).byteLength, 3);
+  assert.ok(lastFetchCall);
   assert.match(lastFetchCall.url, new RegExp(`text-to-speech/${VOICE_ID}`));
-  assert.equal(lastFetchCall.init.headers["xi-api-key"], "xi-secret");
-  const upstreamBody = JSON.parse(lastFetchCall.init.body);
+  assert.equal(new Headers(lastFetchCall.init.headers).get("xi-api-key"), "xi-secret");
+  const upstreamBody = JSON.parse(String(lastFetchCall.init.body));
   assert.equal(upstreamBody.text, "hello");
   assert.equal(upstreamBody.model_id, MODEL_ID);
 });
@@ -127,16 +127,20 @@ test("502 with a hint when ElevenLabs rejects, 502 key-invalid on 401", async ()
 
 test("streams the first PCM chunk without waiting for synthesis to finish", async () => {
   process.env.ELEVENLABS_API_KEY = "xi-secret";
-  let upstream;
-  nextFetchResponse = new Response(new ReadableStream({ start(controller) { upstream = controller; controller.enqueue(new Uint8Array([1, 2])); } }), { headers: { "content-type": "audio/pcm" } });
-  let response;
-  const pending = POST(req({ voiceId: VOICE_ID, modelId: "eleven_v3_conversational", text: "hello", format: "pcm" })).then(r => { response = r; return r; });
+  let upstream!: ReadableStreamDefaultController<Uint8Array>;
+  nextFetchResponse = new Response(new ReadableStream<Uint8Array>({ start(controller) { upstream = controller; controller.enqueue(new Uint8Array([1, 2])); } }), { headers: { "content-type": "audio/pcm" } });
+  const arrived: Response[] = [];
+  const pending = POST(req({ voiceId: VOICE_ID, modelId: "eleven_v3_conversational", text: "hello", format: "pcm" })).then(r => { arrived.push(r); return r; });
   await new Promise(setImmediate);
   try {
+    const [response] = arrived;
     assert.ok(response, "headers must reach the player while the provider is still generating");
     assert.equal(response.headers.get("content-type"), "audio/pcm");
+    assert.ok(lastFetchCall);
     assert.match(lastFetchCall.url, /\/stream\?output_format=pcm_24000$/);
+    assert.ok(response.body);
     const first = await response.body.getReader().read();
+    assert.ok(first.value);
     assert.deepEqual([...first.value], [1, 2]);
   } finally { upstream.close(); await pending; }
 });
@@ -148,7 +152,7 @@ test("client interruption aborts the upstream synthesis request", async () => {
   await POST(new Request("http://test/api/voice/elevenlabs/tts", { method: "POST", signal: controller.signal,
     body: JSON.stringify({ voiceId: VOICE_ID, modelId: MODEL_ID, text: "hello" }) }));
   controller.abort();
-  assert.equal(lastFetchCall.init.signal.aborted, true);
+  assert.equal(lastFetchCall?.init.signal?.aborted, true);
 });
 
 test("rejects unsupported audio formats and null request bodies", async () => {

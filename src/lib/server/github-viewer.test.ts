@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5930: the review card offers Comment only on your own pull request, so the
 // server needs the token's own login. It asks REST /user (never GraphQL: that
 // budget is shared by every agent signed in as the user) once per token and
@@ -13,11 +12,12 @@ import { carriesUpstreamDeadline, resetUpstreamHealth, upstreamFetch } from "./u
 // One test's failures must not leave the shared GitHub host cooling.
 test.beforeEach(() => resetUpstreamHealth("github"));
 
-function stub(responses) {
-  const calls = [];
-  const fetchImpl = async (url, init) => {
+function stub(responses: (Error | { status: number; body: unknown })[]) {
+  const calls: { url: string; auth: string | null; bounded: boolean }[] = [];
+  const fetchImpl: typeof fetch = async (url, init) => {
     calls.push({ url: String(url), auth: new Headers(init?.headers).get("authorization"), bounded: carriesUpstreamDeadline(init?.signal) });
     const next = responses.shift();
+    if (!next) throw new Error("no response left to answer with");
     if (next instanceof Error) throw next;
     return new Response(JSON.stringify(next.body), { status: next.status });
   };
@@ -85,8 +85,8 @@ test("concurrent asks share one request, and tokens never share answers", async 
 
 test("a shared GitHub cooldown is not held as the viewer's answer", async () => {
   clearGitHubViewerCache();
-  const calls = [];
-  const fetchImpl = async (url) => {
+  const calls: string[] = [];
+  const fetchImpl: typeof fetch = async (url) => {
     calls.push(String(url));
     return new Response(JSON.stringify({ login: "BunsDev" }), { status: 200 });
   };

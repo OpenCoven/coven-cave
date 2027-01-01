@@ -1,25 +1,35 @@
-// @ts-nocheck — react-test-renderer has no bundled declarations.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useChatLauncherSnapshot } from "./use-chat-launcher-snapshot";
 
-const hooks = vi.hoisted(() => ({ startup: vi.fn(), focus: vi.fn() }));
+const hooks = vi.hoisted(() => ({
+  startup: vi.fn<() => Promise<void>>(),
+  focus: vi.fn<(refresh: () => void | Promise<void>) => void>(),
+}));
 vi.mock("./startup-gate.ts", () => ({ whenStartupSettled: hooks.startup }));
 vi.mock("./use-refresh-on-focus.ts", () => ({ useRefreshOnFocus: hooks.focus }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-let renderer;
-let snapshot;
-const requests = [];
-const read = (signal, force) =>
-  new Promise((resolve, reject) => requests.push({ signal, force, resolve, reject }));
+type Snapshot = { items: string[]; context: string | null };
+type Request = {
+  signal: AbortSignal;
+  force: boolean;
+  resolve: (snapshot: Snapshot) => void;
+  reject: (error: Error) => void;
+};
 
-function Probe({ enabled }) {
+let renderer: ReactTestRenderer | undefined;
+let snapshot: Snapshot & { loading: boolean };
+const requests: Request[] = [];
+const read = (signal: AbortSignal, force: boolean) =>
+  new Promise<Snapshot>((resolve, reject) => requests.push({ signal, force, resolve, reject }));
+
+function Probe({ enabled }: { enabled: boolean }) {
   snapshot = useChatLauncherSnapshot(read, null, enabled);
   return null;
 }
 
-async function render(enabled) {
+async function render(enabled: boolean) {
   await act(async () => {
     if (renderer) renderer.update(<Probe enabled={enabled} />);
     else renderer = create(<Probe enabled={enabled} />);
@@ -41,7 +51,7 @@ test("focus refresh supersedes an in-flight load and disabling preserves context
   await render(true);
   const old = requests[0];
   expect(old.force).toBe(false);
-  await act(async () => { void hooks.focus.mock.lastCall[0](); });
+  await act(async () => { void hooks.focus.mock.lastCall![0](); });
   const fresh = requests[1];
   expect(fresh.force).toBe(true);
   expect(old.signal.aborted).toBe(true);
@@ -58,8 +68,8 @@ test("focus refresh supersedes an in-flight load and disabling preserves context
 });
 
 test("disabling at startup cancels the pending read", async () => {
-  let openStartup;
-  hooks.startup.mockReturnValueOnce(new Promise((resolve) => { openStartup = resolve; }));
+  const { promise: startup, resolve: openStartup } = Promise.withResolvers<void>();
+  hooks.startup.mockReturnValueOnce(startup);
   await render(true);
   await render(false);
   await act(async () => openStartup());

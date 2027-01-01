@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import fs from "node:fs";
@@ -7,10 +6,16 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+declare global {
+  // How the stubbed OS prompt below answers.
+  var __folderNativeApprove: boolean | "unavailable" | undefined;
+}
+
 // Real POST /api/projects and PUT /api/projects/[id] requests against a scratch
 // registry: only a person's registration, root change, or confirm-folder action
 // sets a project's folder pin (#6215).
 const base = fs.realpathSync(await mkdtemp(path.join(tmpdir(), "cave-project-pin-")));
+const projectsFile = path.join(base, "projects.json");
 const previous = {
   COVEN_HOME: process.env.COVEN_HOME,
   COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME,
@@ -18,7 +23,7 @@ const previous = {
 };
 process.env.COVEN_HOME = path.join(base, "coven");
 process.env.COVEN_CAVE_HOME = path.join(base, "cave");
-process.env.CAVE_PROJECTS_PATH_OVERRIDE = path.join(base, "projects.json");
+process.env.CAVE_PROJECTS_PATH_OVERRIDE = projectsFile;
 
 // Stub only the OS ceremony in this HTTP fixture. Native authentication and
 // binding failures are tested separately; production has no bypass switch.
@@ -37,9 +42,10 @@ try {
   const { authorizeChatProjectLaunch, projectRootPinIn } = await import("@/lib/server/chat-project-launch");
   const { validateCaveProjectRoot } = await import("@/lib/server/project-paths");
   const { assertProjectAccess, grantProjectToFamiliar, revokeProjectFromFamiliar, ProjectAccessDeniedError } = await import("@/lib/project-permissions");
-  const launch = async (projectId, familiarId = "folder-pin-holder") => {
+  const launch = async (projectId: string | null, familiarId = "folder-pin-holder") => {
     const projects = await loadProjects();
     const project = projects.find((entry) => entry.id === projectId);
+    assert.ok(project, "the project is registered");
     return authorizeChatProjectLaunch({
       validateProjectRoot: validateCaveProjectRoot,
       resolveProjectId: () => projectId,
@@ -59,18 +65,22 @@ try {
   fs.mkdirSync(elsewhere);
   fs.symlinkSync(real, path.join(base, "alias"));
 
-  const request = (url, method, body, headers = {}) =>
+  const request = (url: string, method: string, body?: Record<string, unknown>, headers = {}) =>
     new Request(url, {
       method,
       headers: { "content-type": "application/json", host: "localhost", ...headers },
       body: JSON.stringify(body),
     });
-  const register = (body) => POST(request("http://localhost/api/projects", "POST", body));
-  const put = (id, body, headers) =>
+  const register = (body: { name: string; root: string; rootRealpath?: string; }) => POST(request("http://localhost/api/projects", "POST", body));
+  const put = (id: string, body: Record<string, unknown>, headers?: Record<string, string>) =>
     PUT(request(`http://localhost/api/projects/${id}`, "PUT", body, headers), {
       params: Promise.resolve({ id }),
     });
-  const stored = async (id) => (await loadProjects()).find((entry) => entry.id === id);
+  const stored = async (id: string) => {
+    const entry = (await loadProjects()).find((candidate) => candidate.id === id);
+    assert.ok(entry, `${id} is registered`);
+    return entry;
+  };
 
   await test("registering through an alias pins the folder it resolves to", async () => {
     const response = await register({ name: "App", root: path.join(base, "alias", "app") });
@@ -86,9 +96,9 @@ try {
     fs.mkdirSync(legacyRoot);
     const { project: created } = await (await register({ name: "Legacy", root: legacyRoot })).json();
     // A record written before pinning has no rootRealpath.
-    const file = JSON.parse(fs.readFileSync(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8"));
+    const file = JSON.parse(fs.readFileSync(projectsFile, "utf8"));
     for (const entry of file.projects) if (entry.id === created.id) delete entry.rootRealpath;
-    await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify(file, null, 2));
+    await writeFile(projectsFile, JSON.stringify(file, null, 2));
     assert.equal((await stored(created.id)).rootRealpath, undefined);
     await grantProjectToFamiliar({ familiarId: "folder-pin-holder", projectId: created.id, source: "human", access: "write" });
     // #6560: the refusal names this project, so Chat can confirm it in place.
@@ -101,8 +111,12 @@ try {
     const { projectFolderBlockerRef } = await import("@/lib/task-launch-blockers");
     const task = await board.createCard({ title: "Task in the legacy project" });
     await board.recordLaunchBlocker(task.id, { ref: projectFolderBlockerRef(created.id), kind: "human", label: "Confirm Legacy’s folder so this task can start" });
-    const folderBlocker = async () => (await board.loadBoard()).cards.find((card) => card.id === task.id)
-      .dependencies.find((dependency) => dependency.ref === projectFolderBlockerRef(created.id));
+    const folderBlocker = async () => {
+      const blocker = (await board.loadBoard()).cards.find((card) => card.id === task.id)
+        ?.dependencies?.find((dependency) => dependency.ref === projectFolderBlockerRef(created.id));
+      assert.ok(blocker, "the task has a folder blocker");
+      return blocker;
+    };
     globalThis.__folderNativeApprove = false;
     assert.equal((await put(created.id, { confirmRoot: true })).status, 403);
     globalThis.__folderNativeApprove = undefined;
@@ -111,7 +125,7 @@ try {
     const confirmed = await put(created.id, { confirmRoot: true });
     assert.equal(confirmed.status, 200, JSON.stringify(await confirmed.clone().json()));
     assert.equal((await folderBlocker()).state, "resolved", "confirming the folder resolves the task's wait on it");
-    assert.match((await folderBlocker()).evidence, /^Legacy’s folder was confirmed at /);
+    assert.match((await folderBlocker()).evidence ?? "", /^Legacy’s folder was confirmed at /);
     assert.equal((await confirmed.json()).project.rootRealpath, fs.realpathSync.native(legacyRoot));
     assert.equal((await launch(created.id)).root, fs.realpathSync.native(legacyRoot), "one confirmation admits the granted project");
     await assert.rejects(() => launch(created.id, "no-grant"), { code: "project_access_denied", status: 403 });
@@ -150,8 +164,8 @@ try {
     });
     assert.equal(response.status, 200);
     assert.equal((await response.json()).project.rootRealpath, fs.realpathSync.native(moved));
-    const blockerState = async (id) => (await board.loadBoard()).cards.find((card) => card.id === id)
-      .dependencies.find((dependency) => dependency.ref === ref)?.state;
+    const blockerState = async (id: string) => (await board.loadBoard()).cards.find((card) => card.id === id)
+      ?.dependencies?.find((dependency) => dependency.ref === ref)?.state;
     assert.equal(await blockerState(task.id), "resolved", "a confirmed root change settles the folder blocker");
 
     // Removing a project settles what its tasks waited on: it can never be confirmed.
@@ -198,9 +212,9 @@ try {
       await assert.rejects(() => launch(created.id), { code: "project_root_moved" });
       assert.deepEqual(await stored(created.id), before, "checking never re-pins");
 
-      const file = JSON.parse(fs.readFileSync(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8"));
+      const file = JSON.parse(fs.readFileSync(projectsFile, "utf8"));
       for (const entry of file.projects) if (entry.id === created.id) delete entry.rootRealpath;
-      await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify(file, null, 2));
+      await writeFile(projectsFile, JSON.stringify(file, null, 2));
       assert.equal((await check()).body.folder.state, "unconfirmed");
 
       assert.equal((await check("missing")).status, 404);

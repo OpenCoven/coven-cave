@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The app must read --font-sans / --font-mono (which default to Geist in
 // :root) so the font picker can override them. This fails if any of the five
 // CSS files still reads --font-geist-* directly, except the :root alias defs.

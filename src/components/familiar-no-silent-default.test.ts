@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Guards the rule that #4203, #4208 and this change all land on: a surface may
 // not pick WHICH familiar does the work. Familiars are the user's own roster —
 // `familiars[0]` is whichever one happens to sort first, so defaulting to it
@@ -11,11 +10,11 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+const read = (p: string) => readFileSync(new URL(p, import.meta.url), "utf8");
 // Assert against CODE, not prose: these files explain the rule in comments that
 // necessarily quote the anti-pattern, and a blunt source match would trip on
 // its own documentation.
-const code = (p) =>
+const code = (p: string) =>
   read(p)
     .replace(/\/\*[\s\S]*?\*\//g, "")
     .split("\n")
@@ -102,7 +101,7 @@ assert.match(marketplace, /activeFamiliarId=\{activeFamiliarId\}/, "the surface 
 // about whether the drawer is gone, which is the one thing this pins.
 assert.throws(
   () => readFileSync(new URL("./skill-detail-drawer.tsx", import.meta.url)),
-  (error) => error instanceof Error && error.code === "ENOENT",
+  (error: NodeJS.ErrnoException) => error.code === "ENOENT",
   "the orphaned skill drawer is deleted, not merely corrected",
 );
 

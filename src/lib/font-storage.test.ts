@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { setupPreferenceDom } from "./testing/preference-dom.ts";
@@ -52,7 +51,7 @@ test("a sans id stored under the serif key falls back to default", () => {
 test("applyFont(non-default) sets the var to the fontStack", () => {
   const { props } = setupPreferenceDom();
   applyFont("sans", "geist");
-  assert.equal(props.get("--font-sans"), fontStack(fontOptionById("geist")));
+  assert.equal(props.get("--font-sans"), fontStack(fontOptionById("geist")!));
 });
 
 test("applyFont(default) removes the override", () => {
@@ -69,7 +68,7 @@ test("mono slot uses the mono key and --font-mono var", () => {
   writeFontPref("mono", "geist-mono");
   applyFont("mono", "geist-mono");
   assert.equal(readFontPref("mono"), "geist-mono");
-  assert.equal(props.get("--font-mono"), fontStack(fontOptionById("geist-mono")));
+  assert.equal(props.get("--font-mono"), fontStack(fontOptionById("geist-mono")!));
 });
 
 test("serif slot uses the serif key and --font-serif var", () => {
@@ -79,7 +78,7 @@ test("serif slot uses the serif key and --font-serif var", () => {
   writeFontPref("serif", "fraunces");
   applyFont("serif", "fraunces");
   assert.equal(readFontPref("serif"), "fraunces");
-  assert.equal(props.get("--font-serif"), fontStack(fontOptionById("fraunces")));
+  assert.equal(props.get("--font-serif"), fontStack(fontOptionById("fraunces")!));
 });
 
 test("readFontPairPref accepts only curated serif/sans/mono pairs", () => {
@@ -113,7 +112,7 @@ test("applyFontPair applies the curated serif/sans/mono stacks together", () => 
   applyFontPair("editorial-witch");
   // sans + mono match the coven-canon defaults so applyFont clears their overrides.
   // Only serif differs from default (instrument-serif vs eb-garamond) so it's set.
-  assert.equal(props.get("--font-serif"), fontStack(fontOptionById("instrument-serif")));
+  assert.equal(props.get("--font-serif"), fontStack(fontOptionById("instrument-serif")!));
   assert.equal(props.has("--font-sans"), false, "sans matches default; override should be cleared");
   assert.equal(props.has("--font-mono"), false, "mono matches default; override should be cleared");
 });

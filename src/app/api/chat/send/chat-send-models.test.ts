@@ -1,5 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { CaveConfig } from "../../../../lib/cave-config.ts";
+import type { ConversationFile } from "../../../../lib/cave-conversations-types.ts";
+import type { ChatModelState } from "../../../../lib/chat-model-state.ts";
 import {
   buildPromptWithResponseControls,
   modelIntentForSend,
@@ -15,7 +17,28 @@ import {
   turnRetryModel,
 } from "./chat-send-models.ts";
 
-for (const options of [undefined, {}, { origin: null }, { origin: "chat" }]) {
+const configWith = (model: string, familiars: CaveConfig["familiars"]): CaveConfig => ({
+  version: 1,
+  defaults: { harness: "codex", model },
+  familiars,
+  inferenceRoutes: {},
+  roles: [],
+  marketplace: { installed: {} },
+  multiHost: { mode: "local", hubUrl: "", executorUrls: [] },
+  omnigent: {
+    enabled: false,
+    baseUrl: "",
+    defaultAgentId: "",
+    defaultHostId: "",
+    defaultWorkspace: "",
+    hostMap: {},
+    hostWorkspaceMap: {},
+    exposeHostsInComposer: true,
+  },
+  remoteHosts: [],
+});
+
+for (const options of [undefined, {}, { origin: null }, { origin: "chat" }] as const) {
   const prompt = buildPromptWithResponseControls("hi", {}, options);
   for (const directive of ["next_paths", "coven_cards", "citations"]) {
     assert.ok(prompt.includes(`<${directive}>`), `${JSON.stringify(options)} keeps ${directive}`);
@@ -23,7 +46,7 @@ for (const options of [undefined, {}, { origin: null }, { origin: "chat" }]) {
   assert.ok(prompt.endsWith("\nhi"));
 }
 
-for (const origin of ["canvas", "enhance", "journal"]) {
+for (const origin of ["canvas", "enhance", "journal"] as const) {
   assert.equal(
     buildPromptWithResponseControls("hi", {}, { origin }),
     "hi",
@@ -80,12 +103,13 @@ for (const invalidIntent of [
   );
 }
 
-const sessionState = {
+const sessionState: ChatModelState = {
   familiarId: "nyx",
   harness: "claude",
   runtime: null,
   effectiveModel: "anthropic/claude-opus-4-6",
   source: "session",
+  familiarDefaultModel: null,
   applicationState: "saved",
   reason: "Saved for this chat.",
 };
@@ -143,9 +167,11 @@ assert.deepEqual(
   { modelOverrideScope: "runtime-default" },
   "a one-turn Runtime-default retry keeps its semantic intent for another retry without persisting a model id",
 );
+// A queued send carries the whole request body, not only its model fields.
+const sageBody: Parameters<typeof resolveSendModelMetadata>[0]["body"] = { familiarId: "sage" };
 assert.deepEqual(
   offlineQueuedModelIntent({
-    body: { familiarId: "sage" },
+    body: sageBody,
     responseMetadata: {
       model: "openai/gpt-5.5",
       desiredModel: "openai/gpt-5.5",
@@ -157,7 +183,7 @@ assert.deepEqual(
 );
 assert.deepEqual(
   offlineQueuedModelIntent({
-    body: { familiarId: "sage" },
+    body: sageBody,
     responseMetadata: {
       model: "",
       modelSource: "runtime-default",
@@ -169,7 +195,7 @@ assert.deepEqual(
 assert.deepEqual(
   offlineQueuedModelIntent({
     body: {
-      familiarId: "sage",
+      ...sageBody,
       modelOverride: "anthropic/claude-opus-4-6",
       modelOverrideScope: "session",
     },
@@ -182,12 +208,13 @@ assert.deepEqual(
   "offline replay must preserve an explicit per-session model selection",
 );
 
-const inheritedRuntimeDefault = {
+const inheritedRuntimeDefault: ChatModelState = {
   familiarId: "hermes",
   harness: "hermes",
   runtime: null,
   effectiveModel: "",
   source: "runtime-default",
+  familiarDefaultModel: null,
   applicationState: "saved",
   reason: "Using the runtime's configured default model.",
 };
@@ -216,7 +243,7 @@ assert.equal(
   "an immediate first send may race a familiar-default PATCH without pinning that choice into the new chat",
 );
 
-const conversation = {
+const conversation: ConversationFile = {
   sessionId: "session-1",
   familiarId: "nyx",
   harness: "claude",
@@ -241,7 +268,7 @@ assert.equal(
   ),
   true,
 );
-assert.equal(conversation.modelIntent.model, "anthropic/claude-opus-4-6");
+assert.equal(conversation.modelIntent?.model, "anthropic/claude-opus-4-6");
 
 conversation.modelIntent = {
   model: "anthropic/claude-haiku-4-5",
@@ -261,7 +288,7 @@ assert.equal(
   false,
   "an end-of-stream save cannot overwrite a newer mid-stream model PATCH",
 );
-assert.equal(conversation.modelIntent.model, "anthropic/claude-haiku-4-5");
+assert.equal(conversation.modelIntent?.model, "anthropic/claude-haiku-4-5");
 
 conversation.modelIntent = {
   model: "",
@@ -282,14 +309,14 @@ assert.equal(
   "an end-of-stream save cannot collapse a newer Runtime-default sentinel into an absent prior intent",
 );
 assert.equal(
-  conversation.modelIntent.model,
+  conversation.modelIntent?.model,
   "",
   "the newer Runtime-default PATCH wins over the stale explicit-model completion",
 );
 
 const runtimeDefault = resolveSendModelMetadata({
   body: { familiarId: "nyx", modelOverrideScope: "runtime-default" },
-  config: { defaults: { model: "openai/gpt-5.6-sol" }, familiars: { nyx: { model: "anthropic/claude-opus-4-6" } } },
+  config: configWith("openai/gpt-5.6-sol", { nyx: { model: "anthropic/claude-opus-4-6" } }),
   binding: { harness: "claude", model: "anthropic/claude-opus-4-6" },
   existingConversation: conversation,
   modelForwardingEnabled: true,
@@ -302,7 +329,7 @@ const oneTurnRuntimeDefault = resolveSendModelMetadata({
     modelOverride: "",
     modelOverrideScope: "next-message",
   },
-  config: { defaults: { model: "openai/gpt-5.6-sol" }, familiars: { nyx: { model: "anthropic/claude-opus-4-6" } } },
+  config: configWith("openai/gpt-5.6-sol", { nyx: { model: "anthropic/claude-opus-4-6" } }),
   binding: { harness: "claude", model: "anthropic/claude-opus-4-6" },
   existingConversation: {
     ...conversation,
@@ -363,7 +390,7 @@ assert.equal(
 );
 const malformedSavedModel = resolveSendModelMetadata({
   body: { familiarId: "nyx" },
-  config: { defaults: { model: "openai/gpt-5.5" }, familiars: { nyx: { model: "--flag" } } },
+  config: configWith("openai/gpt-5.5", { nyx: { model: "--flag" } }),
   binding: { harness: "codex", model: "--flag" },
   existingConversation: null,
   modelForwardingEnabled: true,
@@ -375,7 +402,7 @@ assert.deepEqual(malformedSavedModel.modelState.replacedModel, { model: null }, 
 // message box shows a model that fits, so the send has to run that one.
 const movedFamiliar = resolveSendModelMetadata({
   body: { familiarId: "nova" },
-  config: { defaults: { model: "openai/gpt-5.5" }, familiars: { nova: { model: "anthropic/claude-opus-5-6" } } },
+  config: configWith("openai/gpt-5.5", { nova: { model: "anthropic/claude-opus-5-6" } }),
   binding: { harness: "codex", model: "anthropic/claude-opus-5-6" },
   existingConversation: { ...conversation, harness: "codex", modelIntent: undefined },
   modelForwardingEnabled: true,
@@ -391,7 +418,7 @@ assert.equal(savedModelSelectionRejection({
 
 const staleGrokModel = resolveSendModelMetadata({
   body: { familiarId: "nyx" },
-  config: { defaults: { model: "openai/gpt-5.6-sol" }, familiars: { nyx: { model: "openai/gpt-5.6-sol" } } },
+  config: configWith("openai/gpt-5.6-sol", { nyx: { model: "openai/gpt-5.6-sol" } }),
   binding: { harness: "grok", model: "" },
   existingConversation: null,
   modelForwardingEnabled: true,

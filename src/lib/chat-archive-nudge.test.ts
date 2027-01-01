@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
 import {
   chatArchiveNudgeDismissKey,
   clearChatArchiveNudgeDismissed,
@@ -10,13 +10,8 @@ import {
 
 // Fresh in-memory storage per case so dismissals from one case don't bleed.
 function makeStorage() {
-  const map = new Map();
-  return {
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
-    _dump: () => Object.fromEntries(map),
-  };
+  const saved = new Map<string, string>();
+  return Object.assign(memoryStorage(saved), { _dump: () => Object.fromEntries(saved) });
 }
 
 // 1. Dismiss key is namespaced per session and deterministic — we rely on this

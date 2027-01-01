@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the task-aware chat starting page (chat-empty-state.tsx)
 // and its card-follows-chat counterpart in chat-view.tsx. These pin the
 // contracts that make the page honest: the rail resumes through the board

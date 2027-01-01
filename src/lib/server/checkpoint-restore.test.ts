@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Checkpoint restore against real repositories (#5756).
  *
@@ -20,10 +19,10 @@ const scratch = mkdtempSync(path.join(tmpdir(), "checkpoint-restore-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
 let repoCount = 0;
-function makeRepo(files) {
+function makeRepo(files: Record<string, string | Buffer>) {
   const repo = path.join(scratch, `repo-${repoCount++}`);
   mkdirSync(repo);
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
   git("init", "-q", "-b", "main");
   git("config", "user.email", "test@example.com");
   git("config", "user.name", "Test");
@@ -33,22 +32,22 @@ function makeRepo(files) {
   git("commit", "-q", "-m", "init");
   return { repo, git };
 }
-function write(repo, rel, content) {
+function write(repo: string, rel: string, content: string | Buffer) {
   const abs = path.join(repo, rel);
   mkdirSync(path.dirname(abs), { recursive: true });
   writeFileSync(abs, content);
 }
-const read = (repo, rel) => (existsSync(path.join(repo, rel)) ? readFileSync(path.join(repo, rel), "utf8") : null);
-const contain = (repo) => (rel) => {
+const read = (repo: string, rel: string) => (existsSync(path.join(repo, rel)) ? readFileSync(path.join(repo, rel), "utf8") : null);
+const contain = (repo: string) => (rel: string) => {
   const abs = path.resolve(repo, rel);
   return abs.startsWith(repo + path.sep) ? abs : null;
 };
-async function checkpoint(repo) {
+async function checkpoint(repo: string) {
   const file = path.join(scratch, `checkpoint-${repoCount}-${Date.now()}-${Math.random()}.patch`);
   writeFileSync(file, await buildCheckpointPatch(repo, contain(repo)));
   return file;
 }
-async function restore(repo, file, beforeWrite = async () => "safety.patch") {
+async function restore(repo: string, file: string, beforeWrite = async () => "safety.patch") {
   return restoreCheckpointPatch(repo, file, { contain: contain(repo), beforeWrite });
 }
 
@@ -146,7 +145,7 @@ async function restore(repo, file, beforeWrite = async () => "safety.patch") {
 
 // ── 7. Binary content round-trips ───────────────────────────────────────────
 {
-  const bytes = (seed) => Buffer.from(Array.from({ length: 256 }, (_, i) => (i * seed) % 256));
+  const bytes = (seed: number) => Buffer.from(Array.from({ length: 256 }, (_, i) => (i * seed) % 256));
   const { repo, git } = makeRepo({ "logo.bin": bytes(3) });
   writeFileSync(path.join(repo, "logo.bin"), bytes(7));
   const file = await checkpoint(repo);
@@ -188,10 +187,10 @@ if (process.platform !== "win32") {
 // It used to diff the working tree against the index, which left a staged new
 // file out entirely (so reverting it deleted it for good) and stored a staged
 // file's later edit against the index, which a restore can't rebuild.
-function makeUnborn(files) {
+function makeUnborn(files: Record<string, string | Buffer>) {
   const repo = path.join(scratch, `repo-${repoCount++}`);
   mkdirSync(repo);
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" });
   git("init", "-q", "-b", "main");
   git("config", "user.email", "test@example.com");
   git("config", "user.name", "Test");
@@ -277,7 +276,7 @@ for (const [key, value] of [
 // Restore put every path on argv: about 10,000 files failed with E2BIG.
 {
   const deep = ["a", "b", "c"].map((letter) => letter.repeat(200)).join("/");
-  const files = {};
+  const files: Record<string, string> = {};
   for (let i = 0; i < 3000; i++) files[`${deep}/f-${i}-${"x".repeat(150)}.txt`] = `${i}\n`;
   const { repo, git } = makeRepo(files);
   for (const rel of Object.keys(files)) write(repo, rel, "edited\n");

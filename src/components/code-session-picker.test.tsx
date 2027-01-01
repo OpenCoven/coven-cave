@@ -1,5 +1,7 @@
-// @ts-nocheck — react-test-renderer ships no types; rendered picker behavior test.
-import { act, create } from "react-test-renderer";
+import type { ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { CodeReviewQueue } from "@/lib/code-review-queue";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { describe, expect, test, vi } from "vitest";
 
@@ -14,49 +16,45 @@ vi.mock("@/components/ui/popover", () => ({
   }: {
     open: boolean;
     ariaLabel?: string;
-    children: unknown;
+    children: ReactNode;
   }) => (open ? <div role="dialog" aria-label={ariaLabel}>{children}</div> : null),
   usePopoverInitialFocus: () => {},
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const QUEUE = {
+const SESSIONS = [
+  sessionRow({
+    id: "s-new",
+    title: "Wire the flux capacitor",
+    project_root: "/repo/alpha",
+    updated_at: "2026-08-08T10:00:00.000Z",
+    status: "running",
+    git: { branch: "feat/flux", repositoryUrl: "https://github.com/acme/alpha" },
+  }),
+  sessionRow({
+    id: "s-local",
+    title: "Scratchpad session",
+    project_root: "/repo/alpha",
+    updated_at: "2026-08-08T09:00:00.000Z",
+    status: "idle",
+    git: { branch: "scratch/local", repositoryUrl: "https://github.com/acme/alpha" },
+  }),
+];
+
+const QUEUE: CodeReviewQueue = {
   reviewableCount: 2,
   allLocalCount: 3,
+  excludedCount: 1,
   outsideCurrentFilter: true,
-  sessions: [
-    {
-      id: "s-new",
-      title: "Wire the flux capacitor",
-      project_root: "/repo/alpha",
-      updated_at: "2026-08-08T10:00:00.000Z",
-      status: "running",
-      git: { branch: "feat/flux", repositoryUrl: "https://github.com/acme/alpha" },
-    },
-    {
-      id: "s-local",
-      title: "Scratchpad session",
-      project_root: "/repo/alpha",
-      updated_at: "2026-08-08T09:00:00.000Z",
-      status: "idle",
-      git: { branch: "scratch/local", repositoryUrl: "https://github.com/acme/alpha" },
-    },
-  ],
-  groups: [
-    {
-      key: "repo:alpha",
-      label: "acme/alpha",
-      sessions: [],
-    },
-  ],
+  sessions: SESSIONS,
+  groups: [{ key: "repo:alpha", label: "acme/alpha", sessions: SESSIONS }],
 };
 
-QUEUE.groups[0].sessions = QUEUE.sessions;
-
-const EMPTY_REVIEWABLE_QUEUE = {
+const EMPTY_REVIEWABLE_QUEUE: CodeReviewQueue = {
   reviewableCount: 0,
   allLocalCount: 4,
+  excludedCount: 4,
   outsideCurrentFilter: false,
   sessions: [],
   groups: [],
@@ -65,7 +63,7 @@ const EMPTY_REVIEWABLE_QUEUE = {
 describe("CodeSessionPicker neutral landing trigger", () => {
   test("renders Search sessions with no selected session, keeps queue controls, and filters typed queries", async () => {
     const onCreate = vi.fn();
-    let renderer;
+    let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(
         <CodeSessionPicker
@@ -115,7 +113,7 @@ describe("CodeSessionPicker neutral landing trigger", () => {
   });
 
   test("renders the approved reviewable empty copy after opening an empty picker", async () => {
-    let renderer;
+    let renderer!: ReactTestRenderer;
     await act(async () => {
       renderer = create(
         <CodeSessionPicker

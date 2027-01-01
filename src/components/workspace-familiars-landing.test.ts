@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -102,18 +101,18 @@ assert.match(
 );
 assert.match(
   workspace,
-  /const openOnboarding = useCallback\(\(\) => \{\s*setOnboardingOpen\(true\);/s,
+  /const openOnboarding = useCallback\(\(\) => \{\s*setOnboardingOpen\(true\);/,
   "shared openOnboarding opens onboarding manually after normal startup",
 );
 assert.match(
   workspace,
-  /const openCreate = \(\) => \{\s*setOnboardingOpen\(true\);/s,
+  /const openCreate = \(\) => \{\s*setOnboardingOpen\(true\);/,
   "the cave:onboarding-open bridge opens onboarding manually",
 );
 assert.doesNotMatch(workspace, /fetch\("\/api\/onboarding\/bootstrap"/, "Workspace does not repeat the server startup bootstrap request");
 assert.match(
   workspace,
-  /onDismiss=\{\(\) => \{\s*setOnboardingMounted\(true\);[\s\S]*closeOnboarding\(\);/s,
+  /onDismiss=\{\(\) => \{\s*setOnboardingMounted\(true\);[\s\S]*closeOnboarding\(\);/,
   "manual overlay dismissal retains its lazy host before closing onboarding",
 );
 

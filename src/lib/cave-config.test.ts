@@ -1,10 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import { mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { stripTypeScriptTypes } from "node:module";
 import { runInNewContext } from "node:vm";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { ReflectionArchiveRequest } from "./cave-config.ts";
+import type { ChatTurn, ConversationFile } from "./cave-conversations.ts";
 
 const originalHomes = { COVEN_HOME: process.env.COVEN_HOME, COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME };
 const tempHome = await mkdtemp(path.join(process.cwd(), ".cave-config-test-"));
@@ -528,7 +530,7 @@ try {
   // ── autoArchiveReflectedSessionLocal: atomic keep / skip guard ───────────────
   // Archives an eligible session and returns the archive timestamp.
   {
-    const reflectionRequest = {
+    const reflectionRequest: ReflectionArchiveRequest = {
       trigger: "manual",
       policy: DEFAULT_CHAT_AUTO_ARCHIVE_POLICY,
       lastActivityAt: null,
@@ -556,7 +558,7 @@ try {
     });
     const eligibleCacheKey = "reflection:eligible";
     await sessionsListCache.get(eligibleCacheKey, async () => ({
-      payload: { ok: true, sessions: [{ id: "reflect-eligible" }] },
+      payload: { ok: true, sessions: [sessionRow({ id: "reflect-eligible" })] },
     }));
     const reflectedAt = await config.autoArchiveReflectedSessionLocal(
       "reflect-eligible",
@@ -601,7 +603,7 @@ try {
     await config.setSessionKeepLocal("reflect-kept", true);
     const keptCacheKey = "reflection:kept";
     await sessionsListCache.get(keptCacheKey, async () => ({
-      payload: { ok: true, sessions: [{ id: "reflect-kept" }] },
+      payload: { ok: true, sessions: [sessionRow({ id: "reflect-kept" })] },
     }));
     const keptResult = await config.autoArchiveReflectedSessionLocal(
       "reflect-kept",
@@ -659,7 +661,7 @@ try {
 
       const reviewCacheKey = "review:eligible";
       await sessionsListCache.get(reviewCacheKey, async () => ({
-        payload: { ok: true, sessions: [{ id: "review-run" }] },
+        payload: { ok: true, sessions: [sessionRow({ id: "review-run" })] },
       }));
       const reviewAt = await config.autoArchiveReviewRunLocal("review-run", async () => true);
       assert.ok(
@@ -721,7 +723,7 @@ try {
         trigger: "auto",
         lastActivityAt: new Date().toISOString(),
       },
-    ]) {
+    ] satisfies ReflectionArchiveRequest[]) {
       assert.equal(
         await config.autoArchiveReflectedSessionLocal("reflect-policy-gated", request),
         null,
@@ -776,7 +778,7 @@ try {
     // daemon; invoking that callback under updateState's reconciliation lock
     // deadlocks because the lock is non-reentrant.
     let daemonExistenceChecks = 0;
-    let deadlockTimer;
+    let deadlockTimer: string | number | NodeJS.Timeout | undefined;
     const daemonOnlyArchive = config.autoArchiveReflectedSessionLocal(
       "reflect-daemon-only",
       {
@@ -858,7 +860,7 @@ try {
   delete rawState.sessionReflected;
   delete rawState.sessionRestored;
   assert.ok(
-    Object.values(rawState.sessionTitleRevision).every(
+    Object.values<number>(rawState.sessionTitleRevision).every(
       (revision) => Number.isSafeInteger(revision) && revision > 0,
     ),
     "persisted title revisions are positive safe integers",
@@ -928,7 +930,7 @@ try {
   const titles = await import("./cave-chat-titles.ts");
   const { resolveActivePath } = await import("./conversation-tree.ts");
   let preserveManualTitles = true;
-  let interleaveTitleWrite = async () => {};
+  let interleaveTitleWrite: () => Promise<unknown> = async () => {};
   const titleContext = {
     ...naming,
     ...titles,
@@ -938,7 +940,7 @@ try {
     loadState: config.loadState,
     sessionTitleRevision: config.sessionTitleRevision,
     setSessionTitleAutoIfOwned: config.setSessionTitleAutoIfOwned,
-    loadConversation: async (id) => {
+    loadConversation: async (id: string) => {
       const result = await conversations.loadConversation(id);
       await interleaveTitleWrite();
       return result;
@@ -948,10 +950,10 @@ try {
     stripTypeScriptTypes(`(${sendSource.slice(checkpointStart, checkpointEnd)})`),
     titleContext,
   );
-  const checkpointConversation = {
+  const checkpointConversation: ConversationFile = {
     sessionId: "checkpoint-title", familiarId: "cody", harness: "copilot",
     createdAt: "2026-09-09T00:00:00Z", updatedAt: "2026-09-09T00:00:00Z",
-    turns: Array.from({ length: 8 }, (_, index) => ({
+    turns: Array.from({ length: 8 }, (_, index): ChatTurn => ({
       id: `turn-${index}`, role: index % 2 ? "assistant" : "user",
       text: "Database migration tests", createdAt: "2026-09-09T00:00:00Z",
     })),
@@ -985,7 +987,7 @@ try {
     { id: "pending-user", role: "user", text: "A different topic" },
     { id: "failed-assistant", role: "assistant", text: "Keychain recovery", isError: true },
     { id: "cancelled-assistant", role: "assistant", text: "Keychain recovery", cancelled: true },
-  ]) {
+  ] as const) {
     await config.setSessionTitleAuto("checkpoint-title", "Database migration");
     await conversations.saveConversation({
       ...checkpointConversation,
@@ -1065,6 +1067,7 @@ try {
   await config.recordKnowledgePackSeed("worldbuilding", { target: "project", root: "/story" });
   await config.recordKnowledgePackSeed("worldbuilding", { target: "project", root: "/story" });
   cfg = await config.loadConfig();
+  assert.ok(cfg.marketplace.knowledgePacks);
   assert.equal(cfg.marketplace.knowledgePacks.length, 2, "knowledge pack seed records dedupe by id, target, and root");
   assert.ok(cfg.marketplace.knowledgePacks.some((entry) => entry.target === "vault"));
   assert.ok(cfg.marketplace.knowledgePacks.some((entry) => entry.target === "project" && entry.root === "/story"));
@@ -1244,6 +1247,7 @@ try {
   );
   assert.equal(
     config.bindingFor({
+      ...cfg,
       defaults: {
         harness: "hermes",
         model: "hermes",
@@ -1261,6 +1265,7 @@ try {
   );
   assert.equal(
     config.bindingFor({
+      ...cfg,
       defaults: { harness: "codex", model: "openai/gpt-5.6-sol" },
       familiars: {
         malformedHermes: {
@@ -1318,6 +1323,7 @@ try {
 {
   assert.equal(config.normalizeOmnigentConfig(undefined).enabled, false, "absent omnigent config → fleet off");
   assert.equal(config.normalizeOmnigentConfig({}).enabled, false, "missing enabled field → fleet off");
+  // @ts-expect-error a hand-edited cave-config.json can hold any value here
   assert.equal(config.normalizeOmnigentConfig({ enabled: "yes" }).enabled, false, "non-boolean enabled → fleet off");
   assert.equal(config.normalizeOmnigentConfig({ enabled: true }).enabled, true, "explicit true persists");
 }

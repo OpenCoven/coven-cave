@@ -1,4 +1,3 @@
-// @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { AutomationCreateDialog, type AutomationCreateInput } from "./automation-create-dialog";
@@ -13,7 +12,7 @@ beforeEach(() => {
 afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; vi.unstubAllGlobals(); });
 const text = (node: unknown): string => typeof node === "string" ? node : ((node as { children?: unknown[] } | null)?.children ?? []).map(text).join("");
 const createButton = () => renderer!.root.findAll((node: { type: unknown }) => node.type === "button")
-  .find((node: unknown) => /^Create|^Creating/.test(text(node)));
+  .find((node: unknown) => /^Create|^Creating/.test(text(node)))!;
 
 test("creation requires one familiar, rejects multiple directories and submits only supported settings paused", async () => {
   const submitted: AutomationCreateInput[] = [];

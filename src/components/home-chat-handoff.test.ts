@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Home-screen chat handoff: a prompt submitted from the HomeComposer must be
 // sent by ChatView's streaming path, not by a fire-and-cancel fetch in the
 // composer. The old pattern (fetch /api/chat/send, reader.cancel() on the
@@ -19,7 +18,7 @@ const view = await readFile(new URL("./chat-view.tsx", import.meta.url), "utf8")
 
 assert.match(
   pendingAction,
-  /kind: "new";[^}]*initialPrompt\?: string \| null/s,
+  /kind: "new";[^}]*initialPrompt\?: string \| null/,
   "PendingChatAction 'new' should carry an optional initialPrompt for home-screen handoff",
 );
 
@@ -31,7 +30,7 @@ assert.match(
 
 assert.match(
   surface,
-  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*pendingChatAction\.initialDraft \?\? undefined,\s*\)/s,
+  /newChat\(\s*pendingChatAction\.projectRoot \?\? undefined,\s*pendingChatAction\.initialPrompt \?\? undefined,\s*pendingChatAction\.familiarId,\s*pendingChatAction\.origin,\s*pendingChatAction\.initialControls \?\? undefined,\s*pendingChatAction\.initialAttachments \?\? undefined,\s*pendingChatAction\.initialDraft \?\? undefined,\s*\)/,
   "ChatSurface should forward the pending origin, initial prompt, attachments, and draft into ChatRouter.newChat",
 );
 

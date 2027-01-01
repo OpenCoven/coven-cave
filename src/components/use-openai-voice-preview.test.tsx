@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -94,7 +93,8 @@ afterEach(async () => {
 describe("useOpenAiVoicePreview ownership", () => {
   test("stale non-ok JSON cannot stop or publish over a replacement preview", async () => {
     const staleJson = Promise.withResolvers<unknown>();
-    globalThis.fetch = vi.fn(async (url: string) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL) => {
+      const url = String(input);
       if (url.endsWith("alloy")) {
         return { ok: false, json: () => staleJson.promise } as Response;
       }
@@ -174,7 +174,7 @@ describe("useOpenAiVoicePreview ownership", () => {
 
   test("stop and unmount detach handlers, abort, pause, and revoke only their owner", async () => {
     const signals: AbortSignal[] = [];
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       signals.push(init!.signal as AbortSignal);
       return audioResponse();
     });

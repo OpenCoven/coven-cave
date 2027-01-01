@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Backdrop vibe (cave-bq7s): unit tests for the pure derivation math, plus
 // source pins for the storage split, the one-var accent cascade, and the
 // layer/settings wiring.
@@ -75,8 +74,8 @@ function pixels(colors: Array<[number, number, number]>, repeat = 1): Uint8Clamp
 {
   // Mostly gray with a strong orange minority — the orange must win.
   const data = pixels([
-    ...Array.from({ length: 30 }, () => [128, 128, 128]),
-    ...Array.from({ length: 10 }, () => [255, 120, 40]),
+    ...Array.from({ length: 30 }, (): [number, number, number] => [128, 128, 128]),
+    ...Array.from({ length: 10 }, (): [number, number, number] => [255, 120, 40]),
   ]);
   const seed = dominantVibrantOklab(data);
   assert.ok(seed, "a vibrant minority against neutral majority still yields a seed");
@@ -227,6 +226,7 @@ function pixels(colors: Array<[number, number, number]>, repeat = 1): Uint8Clamp
   const css = fitAccentToBackground(seed, "oklch(0.97 0.005 293)");
   const rgb = parseThemeColor(css);
   const bg = parseThemeColor("oklch(0.97 0.005 293)");
+  assert.ok(rgb && bg, "both colors parse");
   assert.ok(
     contrastRatio(rgb, bg) >= 3,
     `derived accent must reach 3:1 on the light base (got ${contrastRatio(rgb, bg).toFixed(2)})`,

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   LIVE_TOOL_INPUT_CAP,
@@ -21,11 +20,11 @@ const safeEnd = disclosure.envelopeToolResult("safe-1", "password=private-output
 for (const projection of [safeStart, safeProgress, safeEnd, disclosure.snapshot(), toPersistedTools(disclosure.snapshot(), 0)]) {
   assert.doesNotMatch(JSON.stringify(projection), /private-(input|progress|output)-value/, "credentials never enter emitted or retained tool payloads");
 }
-assert.match(safeStart.input, /safe.ts/);
-assert.match(safeStart.input, /redacted/);
+assert.match(safeStart?.input ?? "", /safe.ts/);
+assert.match(safeStart?.input ?? "", /redacted/);
 const safeHook = disclosure.hookStart("shell", "TOKEN=private-hook-value echo safe");
-assert.doesNotMatch(safeHook.input, /private-hook-value/);
-assert.match(safeHook.input, /echo safe/);
+assert.doesNotMatch(safeHook.input ?? "", /private-hook-value/);
+assert.match(safeHook.input ?? "", /echo safe/);
 assert.equal(disclosure.hookEnd("shell", "x".repeat(256 * 1024 + 1), false).output, "[tool payload omitted: disclosure limit exceeded]");
 const reorderedDisclosure = new ToolCallTracker();
 reorderedDisclosure.envelopeToolResult("late", "password=private-reordered-value", false);
@@ -79,7 +78,8 @@ assert.equal(oversized.envelopeToolResult("call_large", "x".repeat(100_000), fal
 const largeStart = oversized.envelopeToolUse("call_large", "read");
 assert.ok(largeStart, "a bounded deferred result still reconciles once its start arrives");
 const largeEnd = oversized.consumePendingEnvelopeResult("call_large");
-assert.ok((largeEnd?.output.length ?? 0) <= 16_100, "reordered results are capped before tracker and SSE retention");
+assert.ok(largeEnd?.output);
+assert.ok(largeEnd.output.length <= 16_100, "reordered results are capped before tracker and SSE retention");
 assert.ok(
   new TextEncoder().encode(capLiveToolPayload("😀".repeat(10_000), 16_000) ?? "").byteLength <= 16_000,
   "unicode tool payloads respect byte rather than UTF-16 code-unit caps",
@@ -248,8 +248,8 @@ for (let index = 0; index <= MAX_SETTLED_RECONCILIATION_CALLS; index += 1) {
   assert.ok(lateReconciliationWindow.envelopeToolUse(`reconcile-${index}`, name));
   assert.ok(lateReconciliationWindow.envelopeToolResult(`reconcile-${index}`, "ok", false));
 }
-const retainedLateEnvelopeCalls = Array.from((lateReconciliationWindow as any).settledEnvelopeCalls.values())
-  .reduce((total: number, queue: unknown[]) => total + queue.length, 0);
+const retainedLateEnvelopeCalls = Array.from<unknown[]>((lateReconciliationWindow as any).settledEnvelopeCalls.values())
+  .reduce((total, queue) => total + queue.length, 0);
 assert.equal(
   retainedLateEnvelopeCalls,
   MAX_SETTLED_RECONCILIATION_CALLS,

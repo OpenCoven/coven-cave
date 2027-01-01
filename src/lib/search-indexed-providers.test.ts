@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   corpusFingerprint,
@@ -7,12 +6,23 @@ import {
   createProjectsProvider,
   createSessionsProvider,
   createTasksProvider,
+  type CompatibilityRow,
 } from "./search-indexed-providers.ts";
 import { normalizeSearchDocument } from "./search-document.ts";
-import { createProviderRegistry, providerHonorsQuery } from "./search-provider.ts";
+import type { SearchFilter } from "./search-filters.ts";
+import {
+  createProviderRegistry,
+  providerHonorsQuery,
+  type SearchProvider,
+  type SearchRequesterContext,
+} from "./search-provider.ts";
 
-const unrestricted = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
-const filter = (key, value) => ({ key, operator: "is", value, origin: "syntax" });
+const unrestricted: SearchRequesterContext = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
+const filter = (key: string, value: string): SearchFilter => ({ key, operator: "is", value, origin: "syntax" });
+const collect = (provider: SearchProvider) => {
+  assert.ok(provider.collect, `${provider.id} is an indexed provider`);
+  return provider.collect(unrestricted);
+};
 
 /* ---------------------------------------------------------------------- */
 /* Fingerprints                                                            */
@@ -84,7 +94,7 @@ const providers = {
 };
 
 for (const [name, provider] of Object.entries(providers)) {
-  const raw = await provider.collect(unrestricted);
+  const raw = await collect(provider);
   assert.ok(raw.length > 0, `${name} emits documents`);
   for (const item of raw) {
     const document = normalizeSearchDocument(item);
@@ -140,8 +150,9 @@ for (const [name, provider] of Object.entries(providers)) {
 
 // A project-scoped task is hidden from a requester without that project.
 {
-  const [card] = await providers.tasks.collect(unrestricted);
+  const [card] = await collect(providers.tasks);
   const document = normalizeSearchDocument(card);
+  assert.ok(document);
   assert.equal(providers.tasks.permits(document, unrestricted), true);
   assert.equal(
     providers.tasks.permits(document, { ...unrestricted, allowedProjectIds: ["other"] }),
@@ -153,8 +164,9 @@ for (const [name, provider] of Object.entries(providers)) {
 // A session is familiar-scoped, so it fails closed with no active familiar —
 // the leak fixed in the contract, asserted here at the provider level too.
 {
-  const [conversation] = await providers.sessions.collect(unrestricted);
+  const [conversation] = await collect(providers.sessions);
   const document = normalizeSearchDocument(conversation);
+  assert.ok(document);
   assert.equal(
     providers.sessions.permits(document, { ...unrestricted, familiarId: null }),
     false,
@@ -175,8 +187,9 @@ for (const [name, provider] of Object.entries(providers)) {
 // familiars, so scoping each entry to itself would make every familiar
 // invisible from anywhere but inside it.
 {
-  const [familiar] = await providers.familiars.collect(unrestricted);
+  const [familiar] = await collect(providers.familiars);
   const document = normalizeSearchDocument(familiar);
+  assert.ok(document);
   assert.deepEqual(document.permissions, []);
   assert.equal(providers.familiars.permits(document, { ...unrestricted, familiarId: "nova" }), true);
 }
@@ -189,7 +202,7 @@ for (const [name, provider] of Object.entries(providers)) {
 // stable so a refresh does not churn.
 {
   const empty = createTasksProvider({ loadCards: async () => [] });
-  assert.deepEqual(await empty.collect(unrestricted), []);
+  assert.deepEqual(await collect(empty), []);
   assert.equal(await empty.fingerprint(), await empty.fingerprint());
 }
 
@@ -200,31 +213,31 @@ for (const [name, provider] of Object.entries(providers)) {
   ];
   const familiars = createFamiliarsProvider({ listFamiliars: async () => roster });
   const first = await familiars.fingerprint();
-  const [before] = await familiars.collect(unrestricted);
+  const [before] = await collect(familiars);
   const beforeDoc = normalizeSearchDocument(before);
   assert.ok(beforeDoc);
 
   roster = [{ ...roster[0], description: "CHANGED" }];
   assert.notEqual(await familiars.fingerprint(), first, "a familiar description edit moves the fingerprint");
-  const [after] = await familiars.collect(unrestricted);
+  const [after] = await collect(familiars);
   const afterDoc = normalizeSearchDocument(after);
   assert.ok(afterDoc);
   assert.notEqual(afterDoc.sourceVersion, beforeDoc.sourceVersion, "a familiar description edit moves sourceVersion");
 }
 
 {
-  let rows = [
+  let rows: CompatibilityRow[] = [
     { id: "m1", kind: "memory", title: "A memory row", body: "remembered" },
   ];
   const compatibility = createCompatibilityProvider({ loadRows: async () => rows });
   const first = await compatibility.fingerprint();
-  const [before] = await compatibility.collect(unrestricted);
+  const [before] = await collect(compatibility);
   const beforeDoc = normalizeSearchDocument(before);
   assert.ok(beforeDoc);
 
   rows = [{ ...rows[0], body: "CHANGED" }];
   assert.notEqual(await compatibility.fingerprint(), first, "a compatibility body edit moves the fingerprint");
-  const [after] = await compatibility.collect(unrestricted);
+  const [after] = await collect(compatibility);
   const afterDoc = normalizeSearchDocument(after);
   assert.ok(afterDoc);
   assert.notEqual(afterDoc.sourceVersion, beforeDoc.sourceVersion, "a compatibility body edit moves sourceVersion");
@@ -240,14 +253,17 @@ for (const [name, provider] of Object.entries(providers)) {
   ];
   const tasks = createTasksProvider({ loadCards: async () => cards });
   const first = await tasks.fingerprint();
-  const [beforeRaw] = await tasks.collect(unrestricted);
+  const [beforeRaw] = await collect(tasks);
   const before = normalizeSearchDocument(beforeRaw);
+  assert.ok(before);
 
   // Notes edited, updatedAt deliberately UNCHANGED.
   cards = [{ ...cards[0], notes: "after" }];
   assert.notEqual(await tasks.fingerprint(), first, "a notes edit moves the fingerprint even when updatedAt does not");
-  const [afterRaw] = await tasks.collect(unrestricted);
-  assert.notEqual(normalizeSearchDocument(afterRaw).sourceVersion, before.sourceVersion);
+  const [afterRaw] = await collect(tasks);
+  const after = normalizeSearchDocument(afterRaw);
+  assert.ok(after);
+  assert.notEqual(after.sourceVersion, before.sourceVersion);
 }
 
 {
@@ -256,13 +272,16 @@ for (const [name, provider] of Object.entries(providers)) {
   ];
   const sessions = createSessionsProvider({ listConversations: async () => convos });
   const first = await sessions.fingerprint();
-  const [beforeRaw] = await sessions.collect(unrestricted);
+  const [beforeRaw] = await collect(sessions);
   const before = normalizeSearchDocument(beforeRaw);
+  assert.ok(before);
 
   convos = [{ ...convos[0], branch: "feat/b" }];
   assert.notEqual(await sessions.fingerprint(), first, "a branch edit moves the fingerprint even when updatedAt does not");
-  const [afterRaw] = await sessions.collect(unrestricted);
-  assert.notEqual(normalizeSearchDocument(afterRaw).sourceVersion, before.sourceVersion);
+  const [afterRaw] = await collect(sessions);
+  const after = normalizeSearchDocument(afterRaw);
+  assert.ok(after);
+  assert.notEqual(after.sourceVersion, before.sourceVersion);
 }
 
 console.log("search-indexed-providers.test.ts: ok");

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Guards for the "advanced GitHub surface" work: clickable user-profile cards,
 // PR review summaries + reactions merged into the conversation timeline, and the
 // per-PR CI action-details (checks) section. These are source-shape assertions

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Route tests for DELETE /api/chat/conversation/[id] — the voice new-chat
 // discard fix (Finding 1 of the whole-implementation review). COVEN_CAVE_HOME
 // (and CONV_DIR/STATE_PATH derived from it) is computed once at module load
@@ -17,11 +16,13 @@
 // COVEN_HOME is pointed at an empty temp dir too.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
+import { mkdtempSync, mkdirSync, writeFileSync, existsSync, readFileSync, readdirSync, rmSync, type PathLike } from "node:fs";
 import fsPromises from "node:fs/promises";
 import { syncBuiltinESMExports } from "node:module";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import type { CaveState } from "../../../../../lib/cave-config.ts";
+import type { ChatTurn } from "../../../../../lib/cave-conversations-types.ts";
 
 const TMP = mkdtempSync(join(tmpdir(), "conversation-id-route-"));
 const TMP_COVEN = mkdtempSync(join(tmpdir(), "conversation-id-route-coven-"));
@@ -52,7 +53,7 @@ function conversationPath(id: string) {
   return join(CONV_DIR, `${id}.json`);
 }
 
-function readState(): any {
+function readState(): Partial<CaveState> | null {
   if (!existsSync(STATE_PATH)) return null;
   return JSON.parse(readFileSync(STATE_PATH, "utf8"));
 }
@@ -154,7 +155,7 @@ test("default DELETE (no ifEmpty) still deletes AND sacrifices, even with turns"
   assert.equal(json.unlinkedCards, 1);
   assert.equal(existsSync(conversationPath("sess-default")), false, "file removed");
   const state = readState();
-  assert.equal(typeof state.sessionSacrificed["sess-default"], "string", "sacrificed — other callers depend on this");
+  assert.equal(typeof state?.sessionSacrificed?.["sess-default"], "string", "sacrificed — other callers depend on this");
   const board = JSON.parse(readFileSync(BOARD_PATH, "utf8"));
   assert.equal(board.cards[0].sessionId, null, "deleted conversations cannot leave dangling task links");
 });
@@ -188,7 +189,7 @@ test("PUT strips client-forged assistant telemetry (usage/cost/tools/reasoning)"
   );
   const json = await res.json();
   assert.equal(res.status, 200, "legitimate client write still succeeds");
-  const asst = json.conversation.turns.find((t: any) => t.role === "assistant");
+  const asst = json.conversation.turns.find((t: ChatTurn) => t.role === "assistant");
   assert.ok(asst, "assistant turn persisted");
   assert.equal(asst.text, "totally real answer", "text preserved");
   for (const f of ["usage", "costUsd", "tools", "reasoning", "progress"]) {
@@ -475,14 +476,20 @@ test("PATCH model intent preserves valid attention evidence and drops forged or 
   const json = await response.json();
 
   assert.equal(response.status, 200);
-  const turnsById = new Map(json.conversation.turns.map((turn: any) => [turn.id, turn]));
+  const turns: ChatTurn[] = json.conversation.turns;
+  const turnById = (turnId: string) => {
+    const turn = turns.find((candidate) => candidate.id === turnId);
+    assert.ok(turn, `${turnId} is in the response`);
+    return turn;
+  };
   assert.deepEqual(
-    turnsById.get("assistant-valid-model").responseMetadata.attentionRequest,
+    turnById("assistant-valid-model").responseMetadata?.attentionRequest,
     request,
     "valid server-owned evidence survives the model-intent PATCH",
   );
   for (let index = 0; index < invalidRequests.length; index += 1) {
-    const turn = turnsById.get(`assistant-invalid-${index}`);
+    const turn = turnById(`assistant-invalid-${index}`);
+    assert.ok(turn.responseMetadata);
     assert.equal(
       turn.responseMetadata.attentionRequest,
       undefined,
@@ -490,7 +497,7 @@ test("PATCH model intent preserves valid attention evidence and drops forged or 
     );
   }
   assert.equal(
-    turnsById.get("user-forged").responseMetadata,
+    turnById("user-forged").responseMetadata,
     undefined,
     "a user turn cannot own assistant attention evidence",
   );
@@ -841,10 +848,10 @@ test("GET with toolOutputs=recent omits older large outputs; the default GET kee
     { id: "t2", parentId: "t1", role: "assistant", text: "two", createdAt: "2026-06-01T00:00:02Z", tools: [tool("b", big("b")), tool("c", big("c")), tool("d", big("d"))] },
   ]);
   const slim = await (await GET(new Request("http://test/api/chat/conversation/sess-lazy-tools?toolOutputs=recent"), paramsFor("sess-lazy-tools"))).json();
-  const slimTools = slim.conversation.turns.flatMap((turn) => turn.tools);
+  const slimTools = slim.conversation.turns.flatMap((turn: ChatTurn) => turn.tools);
   assert.equal(slimTools[0].output, undefined, "an older large output is omitted");
   assert.equal(slimTools[0].outputChars, big("a").length);
-  assert.deepEqual(slimTools.slice(1).map((t) => t.output), [big("b"), big("c"), big("d")], "the last three stay");
+  assert.deepEqual(slimTools.slice(1).map((t: { output?: string }) => t.output), [big("b"), big("c"), big("d")], "the last three stay");
 
   const full = await (await GET(new Request("http://test/api/chat/conversation/sess-lazy-tools"), paramsFor("sess-lazy-tools"))).json();
   assert.equal(full.conversation.turns[0].tools[0].output, big("a"), "other readers keep the full payload");
@@ -872,6 +879,7 @@ test("GET is conditional: an unchanged transcript answers 304, any change a new 
   const first = await get();
   assert.equal(first.status, 200);
   const tag = first.headers.get("etag");
+  assert.ok(tag);
   assert.match(tag, /^"c-[A-Za-z0-9_-]{32}"$/);
   assert.equal((await first.json()).conversation.turns.length, 1);
 
@@ -942,6 +950,7 @@ test("GET migrates inline images to the attachment store without touching update
   assert.equal(`data:image/png;base64,${image.data.toString("base64")}`, png, "the stored bytes are the pasted image");
 
   const tag = res.headers.get("etag");
+  assert.ok(tag);
   const again = await GET(
     new Request(`http://test/api/chat/conversation/${id}?toolOutputs=recent`, { headers: { "if-none-match": tag } }),
     paramsFor(id),
@@ -950,13 +959,13 @@ test("GET migrates inline images to the attachment store without touching update
 });
 
 const LEGACY_PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
-function writeLegacyImage(id, dataUrl = LEGACY_PNG) {
+function writeLegacyImage(id: string, dataUrl = LEGACY_PNG) {
   writeConversation(id, [{
     id: "image-turn", role: "user", text: "look", createdAt: "2026-06-01T00:00:01Z",
     attachments: [{ name: "shot.png", mimeType: "image/png", dataUrl }],
   }]);
 }
-function getConversation(id, etag) {
+function getConversation(id: string, etag?: string | null) {
   return GET(new Request(`http://test/api/chat/conversation/${id}`, {
     headers: etag ? { "if-none-match": etag } : {},
   }), paramsFor(id));
@@ -1019,7 +1028,7 @@ test("a failed transcript replacement preserves inline data and retries on condi
   const before = readFileSync(conversationPath(id), "utf8");
   const filesBefore = readdirSync(chatAttachmentRoot()).sort();
   const rename = fsPromises.rename;
-  const mocked = t.mock.method(fsPromises, "rename", async (source, target) => {
+  const mocked = t.mock.method(fsPromises, "rename", async (source: PathLike, target: PathLike) => {
     if (target === conversationPath(id)) throw Object.assign(new Error("injected I/O failure"), { code: "EIO" });
     return rename(source, target);
   });
@@ -1050,10 +1059,9 @@ test("migration serializes with other writes, is idempotent, and preserves refus
   writeFileSync(conversationPath(id), JSON.stringify(original));
   const { migrateConversationInlineImages, withConversationLock } = await import("@/lib/cave-conversations");
   const { writeJsonAtomic } = await import("@/lib/server/atomic-write");
-  let release;
-  let entered;
-  const ready = new Promise((resolve) => { entered = resolve; });
-  const held = withConversationLock(id, () => new Promise((resolve) => { release = resolve; entered(); }));
+  const { promise: ready, resolve: entered } = Promise.withResolvers<void>();
+  const { promise: released, resolve: release } = Promise.withResolvers<void>();
+  const held = withConversationLock(id, () => { entered(); return released; });
   await ready;
   const priorWriter = withConversationLock(id, async () => {
     const latest = storedConversation(id);
@@ -1188,6 +1196,7 @@ test("history projection is idempotent and preserves ambiguity in the stored has
   tracker.envelopeToolUse(nativeId, "Read", "safe.ts");
   tracker.envelopeToolResult(nativeId, "Safe output", false);
   const tools = toPersistedTools(tracker.snapshot(), 0);
+  assert.ok(tools);
   const id = "sess-hash-projection";
   writeConversation(id, [{ id: "a", role: "assistant", text: "Answer", createdAt: "2026-10-03T00:00:00Z", tools }]);
   const original = storedConversation(id);
@@ -1204,7 +1213,7 @@ test("resume metadata changes the web history ETag even with unchanged turns, an
   const { openRunBuffer } = await import("@/lib/server/chat-stream-buffer");
   const id = "history-resume-replacement";
   const url = "http://localhost/api/chat/conversation/" + id;
-  const history = (etag?: string) => GET(new Request(url + "?toolOutputs=recent", {
+  const history = (etag?: string | null) => GET(new Request(url + "?toolOutputs=recent", {
     headers: etag ? { "if-none-match": etag } : undefined,
   }), paramsFor(id));
   writeConversation(id, [{ id: "prior", role: "assistant", text: "Prior turn", createdAt: "2026-06-01T00:00:00Z" }]);

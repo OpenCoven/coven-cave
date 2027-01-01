@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile, readdir } from "node:fs/promises";
 import path from "node:path";
@@ -13,7 +12,7 @@ import registry from "./marketplace-logo-registry.gen.json" with { type: "json" 
 
 const root = path.resolve(import.meta.dirname, "../..");
 const catalog = JSON.parse(await readFile(path.join(root, "marketplace/marketplace.json"), "utf8"));
-const catalogIds = catalog.plugins.map((plugin) => plugin.name);
+const catalogIds = catalog.plugins.map((plugin: { name: string }) => plugin.name);
 const registryIds = Object.keys(registry.entries);
 
 assert.deepEqual(
@@ -70,10 +69,10 @@ assert.equal("svgPath" in githubTransport, false, "API identities omit large inl
 assert.equal("source" in githubTransport, false, "API identities omit generator-only metadata");
 
 const expectedAssets = [...new Set(Object.values(registry.entries)
-  .filter((logo) => logo.kind === "brand")
-  .map((logo) => path.basename(logo.assetPath)))].sort();
+  .flatMap((logo) => "assetPath" in logo && logo.kind === "brand" ? [path.basename(logo.assetPath)] : []))].sort();
 for (const [name, logo] of Object.entries(registry.entries)) {
   if (!/^(?:open)?coven-/.test(name)) continue;
+  assert.ok("assetPath" in logo);
   assert.equal(logo.assetPath, "/marketplace-logos/opencoven.png");
   assert.equal(logo.source, "public/marketplace-logos/opencoven.png");
 }

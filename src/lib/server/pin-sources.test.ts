@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -149,21 +148,21 @@ describe("extractHeadingSection", () => {
 describe("githubApiTarget", () => {
   it("maps repo roots to the readme endpoint", () => {
     const t = githubApiTarget(new URL("https://github.com/OpenCoven/coven-cave"));
-    assert.equal(t.api, "https://api.github.com/repos/OpenCoven/coven-cave/readme");
-    assert.equal(t.json, "repo");
+    assert.equal(t?.api, "https://api.github.com/repos/OpenCoven/coven-cave/readme");
+    assert.equal(t?.json, "repo");
   });
 
   it("maps issues and PRs to the issues endpoint", () => {
     const issue = githubApiTarget(new URL("https://github.com/o/r/issues/42"));
-    assert.equal(issue.api, "https://api.github.com/repos/o/r/issues/42");
+    assert.equal(issue?.api, "https://api.github.com/repos/o/r/issues/42");
     const pr = githubApiTarget(new URL("https://github.com/o/r/pull/7"));
-    assert.equal(pr.api, "https://api.github.com/repos/o/r/issues/7");
+    assert.equal(pr?.api, "https://api.github.com/repos/o/r/issues/7");
   });
 
   it("maps blob URLs to raw.githubusercontent.com", () => {
     const t = githubApiTarget(new URL("https://github.com/o/r/blob/main/docs/guide.md"));
-    assert.equal(t.api, "https://raw.githubusercontent.com/o/r/main/docs/guide.md");
-    assert.equal(t.json, "raw");
+    assert.equal(t?.api, "https://raw.githubusercontent.com/o/r/main/docs/guide.md");
+    assert.equal(t?.json, "raw");
   });
 
   it("rejects unsupported or unsafe paths", () => {

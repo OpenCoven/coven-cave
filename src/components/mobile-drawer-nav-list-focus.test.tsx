@@ -1,5 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the convention in
-// mobile-drawer-inert-focus-order.test.tsx.
 //
 // Behavioral regression for the cave-rl980 Task 5 spec finding: nav/list
 // mobile drawers previously had NO focus management at all beyond the

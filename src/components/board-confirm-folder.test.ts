@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard (#6560): a Board task chat refused with 409 project_root_unconfirmed
 // offers Confirm folder in the banner. It confirms the project the server

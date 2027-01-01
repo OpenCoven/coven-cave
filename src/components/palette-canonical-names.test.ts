@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Canonical names in the command palette + shortcut help (issue #3283, bead
 // cave-m4ih.6): the ⌘K launcher and the shortcuts sheet must speak the same
 // vocabulary as the shared workspace destination policy. The policy itself

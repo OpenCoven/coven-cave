@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Behavior test for the pure helpers in src/proxy.ts. Complements the
 // regex-based middleware.test.ts by actually exercising the host /
@@ -201,37 +200,30 @@ assert.equal(
   isAllowedRequestSource(
     "https://cave.tailnet.example.ts.net",
     "http://cave.tailnet.example.ts.net",
-    false,
   ),
   false,
-  "Tailscale Serve HTTPS to HTTP same-origin normalization requires mobile credential",
+  "a Tailscale Serve HTTPS page is not the same source as its HTTP address",
 );
 assert.equal(
   isAllowedRequestSource(
     "https://cave.tailnet.example.ts.net",
     "http://127.0.0.1:3000",
-    false,
-    "cave.tailnet.example.ts.net",
   ),
   false,
-  "Tailscale Serve forwarded Host matching must not bypass mobile invite authentication",
+  "a Tailscale Serve page is not the same source as the local address behind it",
 );
 assert.equal(
   isAllowedRequestSource(
     "https://cave.tailnet.example.ts.net:8443",
     "http://127.0.0.1:3000",
-    false,
-    "cave.tailnet.example.ts.net:8443",
   ),
   false,
-  "Tailscale Serve non-default HTTPS port without mobile credential must be rejected",
+  "nor is one on another HTTPS port",
 );
 assert.equal(
   isAllowedRequestSource(
     "https://cave.tailnet.example.ts.net:8444",
-    "http://127.0.0.1:3000",
-    false,
-    "cave.tailnet.example.ts.net:8443",
+    "https://cave.tailnet.example.ts.net:8443",
   ),
   false,
   "Tailscale Serve origins must not borrow a different HTTPS port from the same host",
@@ -239,12 +231,10 @@ assert.equal(
 assert.equal(
   isAllowedRequestSource(
     "https://other.tailnet.example.ts.net",
-    "http://127.0.0.1:3000",
-    false,
-    "cave.tailnet.example.ts.net",
+    "https://cave.tailnet.example.ts.net",
   ),
   false,
-  "Tailscale Serve origin host must match the forwarded Host",
+  "another machine on the tailnet is another source",
 );
 assert.equal(
   isAllowedRequestSource("https://tailnet.example.ts.net", expected),

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-bmcoe: dependency and next-step suggestions from the bulk Enhance route.
 // Verifies the three auto-application gates (grounding, structural validity,
 // non-conflict), the review-queue records that name the failed gate, and the
@@ -13,9 +12,9 @@ import {
   buildEnrichmentProposalRecord,
   cleanEnrichmentConfidence,
   cleanOrchestrationProposal,
-  ENRICHMENT_GATES,
   enrichmentPatch,
   hasOrchestrationContent,
+  type EnrichmentOrchestrationProposal,
 } from "./enrich-steps-orchestration.ts";
 import type { Card, TaskDependency, TaskNextStep } from "./cave-board-types.ts";
 
@@ -135,7 +134,7 @@ assert.match(collision.dependencies?.[0].id ?? "", /^[0-9a-f-]{36}$/, "synthesiz
 
 const boards = [target, upstream];
 
-function gatesFor(proposal, boardCards = boards) {
+function gatesFor(proposal: EnrichmentOrchestrationProposal, boardCards = boards) {
   const candidate = { ...target, ...enrichmentPatch(proposal) } as Card;
   return assessEnrichmentGates(target, boardCards, proposal, candidate);
 }
@@ -200,19 +199,7 @@ assert.equal(
 const a = card("a");
 const b = card("b");
 const c = card("c");
-const cycleCards = [a, b, c];
-const cycle = assessEnrichmentGates(
-  a,
-  cycleCards,
-  { dependencies: [dependency("a-dep", { kind: "task", label: "Wait on b", taskId: "b" })] },
-  {
-    ...a,
-    dependencies: [dependency("a-dep", { kind: "task", label: "Wait on b", taskId: "b" })],
-    // b depends on c, c depends on a → cycle through the candidate edge
-  } as Card,
-);
 // Direct cycle check: b -> c -> a -> b
-const cycleCards2 = [a, b, c];
 const bDep = dependency("b-dep", { kind: "task", label: "Wait on c", taskId: "c" });
 const cDep = dependency("c-dep", { kind: "task", label: "Wait on a", taskId: "a" });
 const cycleResult = assessEnrichmentGates(
@@ -242,10 +229,6 @@ assert.ok(
   "a task dependency naming a missing card fails the structural gate",
 );
 
-const invalidBlocked = gatesFor({
-  dependencies: [],
-  nextStep: nextStep(),
-});
 const blockedCandidate = { ...target, status: "blocked", dependencies: [], nextStep: nextStep() } as Card;
 const invalidBlockedResult = assessEnrichmentGates(target, boards, { nextStep: nextStep() }, blockedCandidate);
 assert.ok(
@@ -390,7 +373,6 @@ await writeFile(
 );
 
 const board = await import("./cave-board.ts");
-const orchestration = await import("./task-orchestration.ts");
 
 // AT3: the same invalid blocked write is rejected by the mutator with the same
 // codes the structural gate produced — enforcement lives in the lib, so the

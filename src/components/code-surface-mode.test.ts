@@ -1,10 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   codeSessionHasOpenPr,
   resolveCodeWorkbenchPanels,
 } from "../lib/code-surface.ts";
+import type { SessionRow } from "../lib/types.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 // Pin suite for the dedicated Code surface (cave-k0ua).
 //
@@ -21,7 +22,6 @@ import {
 // shape.
 
 const workspace = await readFile(new URL("./workspace.tsx", import.meta.url), "utf8");
-const sidebar = await readFile(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");
 const navigation = await readFile(new URL("../lib/workspace-navigation.ts", import.meta.url), "utf8");
 const modeType = await readFile(new URL("../lib/workspace-mode.ts", import.meta.url), "utf8");
 const pageRegistry = await readFile(new URL("../lib/workspace-page-registry.ts", import.meta.url), "utf8");
@@ -35,7 +35,7 @@ const registerRooms = await readFile(new URL("./role-surfaces/register.tsx", imp
 const codeRoom = await readFile(new URL("./role-surfaces/code-room.tsx", import.meta.url), "utf8");
 const pendingNavigation = await readFile(new URL("../lib/pending-code-navigation.ts", import.meta.url), "utf8");
 
-const reviewRow = (over = {}) => ({
+const reviewRow = (over: Partial<SessionRow> = {}) => sessionRow({
   diff: null,
   pullRequest: null,
   ...over,

@@ -1,10 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   MAX_PAGE,
   runSearch,
   satisfiesHardConstraints,
   validateQuery,
+  type CoordinatorDependencies,
 } from "./search-coordinator.ts";
 import {
   classifyMatch,
@@ -13,14 +13,16 @@ import {
   normalizeByProvider,
   rankResults,
   withinEditDistance,
+  type RankableResult,
 } from "./search-ranking.ts";
-import { SEARCH_QUERY_VERSION } from "./search-filters.ts";
-import { permitsByProject } from "./search-provider.ts";
+import type { SearchDocument } from "./search-document.ts";
+import { SEARCH_QUERY_VERSION, type SearchQueryState } from "./search-filters.ts";
+import { permitsByProject, type SearchProvider } from "./search-provider.ts";
 
 const NOW = Date.parse("2026-08-10T00:00:00Z");
 const unrestricted = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
 
-const doc = (over = {}) => ({
+const doc = (over: Partial<SearchDocument> = {}): SearchDocument => ({
   id: "d1", providerId: "tasks", entityType: "task", title: "Composer rename",
   body: "rename the composer button", excerpt: "", projectId: "p1", projectRoot: null,
   familiarId: "cody", roomId: null, sessionId: null, runtime: null, status: "blocked",
@@ -29,27 +31,43 @@ const doc = (over = {}) => ({
   ...over,
 });
 
-const query = (over = {}) => ({
+const query = (over: Partial<SearchQueryState> = {}): SearchQueryState => ({
   version: SEARCH_QUERY_VERSION, text: "", phrases: [], filters: [], scopes: [],
   presentation: "top", ...over,
 });
 
-const provider = (over = {}) => ({
+const provider = (over: Partial<SearchProvider> = {}): SearchProvider => ({
   id: "tasks", kind: "indexed", entityTypes: ["task"],
   supportedFilters: ["type", "status", "project", "familiar", "tag", "after", "before"],
   fingerprint: async () => "fp", permits: permitsByProject, ...over,
 });
 
-const rowsFrom = (docs, providerId = "tasks", relevance = 1) =>
+const rowsFrom = (docs: SearchDocument[], providerId = "tasks", relevance = 1): RankableResult[] =>
   docs.map((d) => ({ document: d, relevance, providerId }));
 
-const deps = (providers, rows, opts = {}) => ({
+const deps = (
+  providers: SearchProvider[],
+  rows: RankableResult[],
+  opts: { stale?: boolean } = {},
+): CoordinatorDependencies => ({
   providers,
   readIndexed: async (p) => ({
     rows: rows.filter((r) => r.providerId === p.id),
     stale: Boolean(opts.stale),
   }),
 });
+
+const searchOk = async (...args: Parameters<typeof runSearch>) => {
+  const out = await runSearch(...args);
+  assert.equal(out.ok, true);
+  return out;
+};
+
+const refusalCode = (value: unknown) => {
+  const refused = validateQuery(value);
+  assert.equal(refused.ok, false);
+  return refused.code;
+};
 
 /* ---------------------------------------------------------------------- */
 /* Version validation fails closed                                         */
@@ -62,9 +80,9 @@ const deps = (providers, rows, opts = {}) => ({
   assert.equal(bad.ok, false);
   assert.equal(bad.code, "unsupported-version");
 }
-assert.equal(validateQuery("nope").code, "malformed-query");
+assert.equal(refusalCode("nope"), "malformed-query");
 assert.equal(validateQuery(null).ok, false);
-assert.equal(validateQuery({ ...query(), text: "x".repeat(2000) }).code, "query-too-long");
+assert.equal(refusalCode({ ...query(), text: "x".repeat(2000) }), "query-too-long");
 assert.equal(validateQuery(query()).ok, true);
 {
   const validated = validateQuery({
@@ -244,18 +262,19 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
     { query: query({ text: "widget" }), context: restricted, now: NOW },
     deps([strict], rowsFrom([leaked], "strict")),
   );
+  assert.equal(leakyOut.ok, true);
+  assert.equal(strictOut.ok, true);
   assert.deepEqual(leakyOut.results, [], "the coordinator's baseline check hides an unreadable project");
   assert.equal(leakyOut.emptyReason, "permission-denied");
   assert.deepEqual(strictOut.results, [], "the coordinator's re-check hides an unreadable project");
   assert.equal(strictOut.emptyReason, "permission-denied", "and says WHY it is empty");
-  assert.equal(leakyOut.ok, true);
 }
 
 // One provider failing must not take the page down.
 {
   const good = provider({ id: "tasks" });
   const bad = provider({ id: "files", entityTypes: ["file"], supportedFilters: ["type"] });
-  const out = await runSearch(
+  const out = await searchOk(
     { query: query({ text: "widget" }), context: unrestricted, now: NOW },
     {
       providers: [good, bad],
@@ -273,12 +292,12 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 
 // The empty states the spec requires to be distinguishable.
 {
-  const empty = await runSearch({ query: query({ text: "nothing" }), context: unrestricted, now: NOW },
+  const empty = await searchOk({ query: query({ text: "nothing" }), context: unrestricted, now: NOW },
     deps([provider()], []));
   assert.equal(empty.emptyReason, "no-matches");
 
   // A filter no provider can honor is filtered-empty, NOT no-matches.
-  const unhonorable = await runSearch(
+  const unhonorable = await searchOk(
     { query: query({ filters: [{ key: "runtime", operator: "is", value: "claude", origin: "syntax" }] }), context: unrestricted, now: NOW },
     deps([provider()], rowsFrom([doc()])),
   );
@@ -288,7 +307,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 
 // Stale index state is surfaced rather than hidden.
 {
-  const out = await runSearch({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
     deps([provider()], rowsFrom([doc({ title: "widget" })]), { stale: true }));
   assert.equal(out.indexState, "stale");
 }
@@ -296,7 +315,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 // The page is bounded regardless of what a caller asks for.
 {
   const many = Array.from({ length: 200 }, (_, i) => doc({ id: `d${i}`, title: "widget" }));
-  const out = await runSearch({ query: query({ text: "widget" }), context: unrestricted, limit: 10_000, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: unrestricted, limit: 10_000, now: NOW },
     deps([provider()], rowsFrom(many)));
   assert.equal(out.results.length <= MAX_PAGE, true);
   assert.ok(out.cursor, "more results than the page yields a cursor");
@@ -317,16 +336,16 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 // The first page returns a cursor; the second page starts where it stopped.
 {
   const many = Array.from({ length: 120 }, (_, i) => doc({ id: `d${i}`, title: "widget" }));
-  const first = await runSearch({ query: query({ text: "widget" }), context: unrestricted, limit: 50, now: NOW },
+  const first = await searchOk({ query: query({ text: "widget" }), context: unrestricted, limit: 50, now: NOW },
     deps([provider()], rowsFrom(many)));
   assert.equal(first.results.length, 50);
   assert.ok(first.cursor, "more results must yield a cursor");
-  const second = await runSearch({ query: query({ text: "widget" }), context: unrestricted, limit: 50, cursor: first.cursor, now: NOW },
+  const second = await searchOk({ query: query({ text: "widget" }), context: unrestricted, limit: 50, cursor: first.cursor, now: NOW },
     deps([provider()], rowsFrom(many)));
   assert.equal(second.results.length, 50);
   const ids = new Set([...first.results, ...second.results].map((r) => r.document.id));
   assert.equal(ids.size, 100, "cursor pages must not overlap or skip");
-  const third = await runSearch({ query: query({ text: "widget" }), context: unrestricted, limit: 50, cursor: second.cursor, now: NOW },
+  const third = await searchOk({ query: query({ text: "widget" }), context: unrestricted, limit: 50, cursor: second.cursor, now: NOW },
     deps([provider()], rowsFrom(many)));
   assert.equal(third.results.length, 20);
   assert.equal(third.cursor, null, "the final page has no further cursor");
@@ -380,7 +399,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
   const good = provider({ id: "tasks" });
   const controller = new AbortController();
   setTimeout(() => controller.abort(), 10);
-  const out = await runSearch(
+  const out = await searchOk(
     { query: query({ text: "widget" }), context: unrestricted, now: NOW, signal: controller.signal },
     {
       providers: [good],
@@ -398,7 +417,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
   const hanging = provider({ id: "files", entityTypes: ["file"], supportedFilters: ["type"] });
   const controller = new AbortController();
   setTimeout(() => controller.abort(), 5);
-  const out = await runSearch(
+  const out = await searchOk(
     { query: query({ text: "widget" }), context: unrestricted, now: NOW, signal: controller.signal },
     {
       providers: [good, hanging],
@@ -423,7 +442,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 
 // An index still building is reported as warming, never as ready.
 {
-  const out = await runSearch({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
     {
       providers: [provider()],
       readIndexed: async () => ({ rows: rowsFrom([doc({ title: "widget" })]), stale: false, warming: true }),
@@ -434,7 +453,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 
 // Stale beats ready.
 {
-  const stale = await runSearch({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
+  const stale = await searchOk({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
     { providers: [provider()], readIndexed: async () => ({ rows: [], stale: true }) });
   assert.equal(stale.indexState, "stale");
 }
@@ -446,7 +465,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
 // A provider's raw error text must never reach the caller.
 {
   const bad = provider({ id: "files", entityTypes: ["file"], supportedFilters: ["type"] });
-  const out = await runSearch({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
     {
       providers: [bad],
       readIndexed: async () => { throw new Error("/home/secret/.coven/creds.txt: boom"); },
@@ -469,7 +488,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
       diagnostics: [{ providerId: "tasks", code: "malformed-source", message: "C:/Users/timot/secret" }],
     }),
   });
-  const out = await runSearch({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: unrestricted, now: NOW },
     { providers: [noisy], readIndexed: async () => ({ rows: [], stale: false }) });
   assert.equal(out.diagnostics[0].code, "malformed-source");
   assert.doesNotMatch(JSON.stringify(out.diagnostics), /Users|secret/, "provider message text is discarded");
@@ -480,7 +499,7 @@ assert.equal(satisfiesHardConstraints(doc({ updatedAt: "2026-08-09T00:00:00Z" })
   const secret = doc({ id: "s", title: "widget", entityType: "file", projectId: "hidden" });
   const visible = doc({ id: "v", title: "widget", entityType: "task", projectId: "p1" });
   const restricted = { allowedProjectIds: ["p1"], allowedProjectRoots: null, familiarId: null };
-  const out = await runSearch({ query: query({ text: "widget" }), context: restricted, now: NOW },
+  const out = await searchOk({ query: query({ text: "widget" }), context: restricted, now: NOW },
     deps([provider({ entityTypes: ["task", "file"] })], rowsFrom([secret, visible])));
   assert.deepEqual(out.facets, { task: 1 }, "only permitted results are counted");
 }

@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // cave-lryhx — the shared keydown key guard.
 //
@@ -12,13 +11,14 @@ import assert from "node:assert/strict";
 import { eventKey } from "./keyboard-event-key.ts";
 
 /** Dispatch `event` at a listener that calls `fn`, returning what happened. */
-function dispatch(event, fn) {
+function dispatch(event: Event, fn: (event: KeyboardEvent) => unknown) {
   const target = new EventTarget();
-  let threw = null;
-  let result = Symbol("never-ran");
+  let threw: unknown = null;
+  let result: unknown = Symbol("never-ran");
   target.addEventListener("keydown", (e) => {
     try {
-      result = fn(e);
+      // Handlers are written for KeyboardEvent, whatever is really dispatched.
+      result = fn(e as KeyboardEvent);
     } catch (err) {
       threw = err;
     }

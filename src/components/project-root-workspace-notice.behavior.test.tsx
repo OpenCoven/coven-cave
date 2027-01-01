@@ -1,5 +1,4 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { expect, test } from "vitest";
 
@@ -12,7 +11,7 @@ import {
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 test("renders the canonical containment error for the server code", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ProjectRootWorkspaceNotice
@@ -29,7 +28,7 @@ test("renders the canonical containment error for the server code", async () => 
 });
 
 test("keeps unrelated creation errors intact and supports inline spans", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ProjectRootWorkspaceNotice

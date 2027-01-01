@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const { resolveWikiLinkTarget, resolveOutgoingLinks, docRefKey } = await import("./wiki-link-resolve.ts");
 

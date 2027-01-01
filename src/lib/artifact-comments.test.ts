@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildCommentsPrompt, clampFabX, normalizeExcerpt, commentsStorageKey } from "./artifact-comments.ts";
 

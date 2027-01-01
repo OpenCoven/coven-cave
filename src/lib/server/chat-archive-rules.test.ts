@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Every auto-archive rule, end to end (#7104 part 3): what files a chat away,
  * and what must hold it back. Runs the real sweeps, routes and state writes
@@ -12,6 +11,9 @@ import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { after, test } from "node:test";
+import type { ReflectionTrigger } from "../chat-auto-archive.ts";
+import type { MergedAutoArchiveRow } from "../merged-chat-auto-archive.ts";
+import type { SessionOrigin, SessionRow } from "../types.ts";
 
 const root = realpathSync(mkdtempSync(path.join(tmpdir(), "car-")));
 const covenHome = path.join(root, "h");
@@ -23,13 +25,15 @@ process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = path.join(root, "permission
 await mkdir(path.join(covenHome, "cave"), { recursive: true });
 await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify({ version: 1, projects: [] }));
 
-const daemonRows = [];
+const daemonRows: Omit<SessionRow, "attention">[] = [];
 const daemon = createServer((req, res) => {
   const list = req.url === "/api/v1/sessions";
   res.writeHead(list ? 200 : 404, { "content-type": "application/json" });
   res.end(JSON.stringify(list ? daemonRows : { ok: false }));
 });
-await new Promise((resolve) => daemon.listen(0, "127.0.0.1", resolve));
+await new Promise<void>((resolve) => daemon.listen(0, "127.0.0.1", resolve));
+const address = daemon.address();
+assert.ok(address && typeof address === "object");
 
 const POLICY = {
   enabled: true,
@@ -46,7 +50,7 @@ await writeFile(
     defaults: { harness: "codex", model: "openai/gpt-5.6-sol" },
     familiars: {},
     roles: [],
-    multiHost: { mode: "hub", hubUrl: `http://127.0.0.1:${daemon.address().port}`, executorUrls: [] },
+    multiHost: { mode: "hub", hubUrl: `http://127.0.0.1:${address.port}`, executorUrls: [] },
     remoteHosts: [],
     chatAutoArchive: POLICY,
   }),
@@ -76,9 +80,9 @@ after(async () => {
 });
 
 const DAY = 86_400_000;
-const daysAgo = (days) => new Date(Date.now() - days * DAY).toISOString();
+const daysAgo = (days: number) => new Date(Date.now() - days * DAY).toISOString();
 
-async function chat(sessionId, { days = 60, waiting = false, origin } = {}) {
+async function chat(sessionId: string, { days = 60, waiting = false, origin }: { days?: number; waiting?: boolean; origin?: SessionOrigin } = {}) {
   const at = daysAgo(days);
   await conversations.saveConversation({
     sessionId,
@@ -96,7 +100,12 @@ async function chat(sessionId, { days = 60, waiting = false, origin } = {}) {
         text: waiting ? "Which of the two should I keep?" : "Done.",
         createdAt: at,
         parentId: `${sessionId}-u`,
-        ...(waiting ? { responseMetadata: { attentionRequest: { sessionId, turnId: `${sessionId}-a`, reason: "decision", requestedAt: at } } } : {}),
+        ...(waiting ? {
+          responseMetadata: {
+            familiarId: "nova", harness: "claude", model: "anthropic/claude-opus-4-6", runtime: "local",
+            attentionRequest: { sessionId, turnId: `${sessionId}-a`, reason: "decision", requestedAt: at },
+          },
+        } : {}),
       },
     ],
     activeLeafId: `${sessionId}-a`,
@@ -108,20 +117,21 @@ async function chat(sessionId, { days = 60, waiting = false, origin } = {}) {
   return sessionId;
 }
 
-const archived = async (id) => Boolean((await config.loadState()).sessionArchived[id]);
+const archived = async (id: string) => Boolean((await config.loadState()).sessionArchived[id]);
 const poll = () => computeSessionsList(false, null, false, { enrichGit: false });
-const listed = async (id) => (await poll()).payload.sessions.some((row) => row.id === id);
-const nudged = async (id) => (await loadInbox()).items.some((item) =>
+const listed = async (id: string) => (await poll()).payload.sessions.some((row) => row.id === id);
+const nudged = async (id: string) => (await loadInbox()).items.some((item) =>
   item.status !== "done" && JSON.stringify(item).includes(id));
-const patch = (route, id, body) => route.PATCH(
+type PatchRoute = { PATCH(req: Request, context: { params: Promise<{ id: string }> }): Promise<Response> };
+const patch = (route: PatchRoute, id: string, body: Record<string, unknown>) => route.PATCH(
   new Request("http://127.0.0.1/api", { method: "PATCH", headers: { "content-type": "application/json", host: "127.0.0.1" }, body: JSON.stringify(body) }),
   { params: Promise.resolve({ id }) },
 );
-const complete = (id) => lifecycleRoute.POST(
+const complete = (id: string) => lifecycleRoute.POST(
   new Request("http://127.0.0.1/api", { method: "POST", body: JSON.stringify({ to: "completed" }) }),
   { params: Promise.resolve({ id }) },
 );
-async function task(sessionId) {
+async function task(sessionId: string) {
   const card = await board.createCard({ title: `Task for ${sessionId}`, status: "running", familiarId: "nova", sessionId });
   return card.id;
 }
@@ -143,10 +153,10 @@ test("a chat opened outside Chat archives after its own shorter wait", async () 
 });
 
 for (const [hold, apply] of [
-  ["kept", (id) => config.setSessionKeepLocal(id, true)],
-  ["pinned", (id) => config.setSessionPinnedLocal(id, true)],
-  ["given more time", (id) => config.extendSessionAutoArchiveLocal(id, new Date(Date.now() + DAY).toISOString())],
-]) {
+  ["kept", (id: string) => config.setSessionKeepLocal(id, true)],
+  ["pinned", (id: string) => config.setSessionPinnedLocal(id, true)],
+  ["given more time", (id: string) => config.extendSessionAutoArchiveLocal(id, new Date(Date.now() + DAY).toISOString())],
+] as const) {
   test(`an idle chat that is ${hold} stays`, async () => {
     const id = `idle-${hold.split(" ")[0]}`;
     await chat(id);
@@ -172,7 +182,7 @@ for (const [hold, apply] of [
 test("a chat waiting on a person stays, however long ago it asked", async () => {
   await chat("idle-waiting", { waiting: true });
   const { payload } = await computeSessionsList(true, null, false, { sweepArchives: false, enrichGit: false });
-  assert.equal(payload.sessions.find((row) => row.id === "idle-waiting").attention.state, "overdue-human", "the fixture really waits");
+  assert.equal(payload.sessions.find((row) => row.id === "idle-waiting")?.attention.state, "overdue-human", "the fixture really waits");
   await poll();
   assert.equal(await archived("idle-waiting"), false);
 });
@@ -206,7 +216,7 @@ for (const hold of ["pinned", "waiting"]) {
     const id = `pr-${hold}`;
     await chat(id, { days: 1 });
     if (hold === "pinned") await config.setSessionPinnedLocal(id, true);
-    const row = {
+    const row: MergedAutoArchiveRow = {
       id, status: "completed", archived_at: null,
       pullRequest: { repo: "o/r", number: 8, state: "merged" },
       attention: { state: hold === "waiting" ? "awaiting-human" : "none", since: null, reason: null },
@@ -265,10 +275,10 @@ test("with the setting off, closing your own task archives nothing and adds noth
 });
 
 for (const [hold, options, apply] of [
-  ["kept", {}, (id) => config.setSessionKeepLocal(id, true)],
-  ["pinned", {}, (id) => config.setSessionPinnedLocal(id, true)],
+  ["kept", {}, (id: string) => config.setSessionKeepLocal(id, true)],
+  ["pinned", {}, (id: string) => config.setSessionPinnedLocal(id, true)],
   ["waiting", { waiting: true }, async () => {}],
-]) {
+] as const) {
   test(`a finished task only offers to archive a chat that is ${hold}`, async () => {
     const id = `task-${hold}`;
     await chat(id, { days: 0, ...options });
@@ -305,7 +315,7 @@ test("a chat pinned before that reply ends stays", async () => {
 
 // --- Reflections ------------------------------------------------------------
 
-const reflect = (id, trigger = "manual", lastActivityAt = daysAgo(1)) =>
+const reflect = (id: string, trigger: ReflectionTrigger = "manual", lastActivityAt = daysAgo(1)) =>
   config.autoArchiveReflectedSessionLocal(id, { trigger, policy: POLICY, lastActivityAt });
 
 test("a reflection a person asks for archives the chat", async () => {
@@ -314,9 +324,9 @@ test("a reflection a person asks for archives the chat", async () => {
 });
 
 for (const [hold, options, apply] of [
-  ["pinned", {}, (id) => config.setSessionPinnedLocal(id, true)],
+  ["pinned", {}, (id: string) => config.setSessionPinnedLocal(id, true)],
   ["waiting", { waiting: true }, async () => {}],
-]) {
+] as const) {
   test(`a reflection leaves a chat that is ${hold}`, async () => {
     const id = `reflect-${hold}`;
     await chat(id, { days: 1, ...options });
@@ -345,14 +355,15 @@ test("an automatic reflection respects more time, a requested one does not need 
 // An automatic reflection lands seconds after a reply, long before the chat is
 // idle, so it is remembered and the list read files the chat once it is.
 const MINUTE = 60_000;
-const minutes = (count) => count / 1440;
+const minutes = (count: number) => count / 1440;
 
-async function reflectedChat(id, options = {}) {
+async function reflectedChat(id: string, options = {}) {
   await chat(id, { days: minutes(1), ...options });
   assert.equal(await reflect(id, "auto", daysAgo(minutes(1))), null, "not idle yet");
 }
-const later = async (id, count) => {
+const later = async (id: string, count: number) => {
   const row = (await poll()).payload.sessions.find((session) => session.id === id);
+  assert.ok(row, `${id} is listed for the sweep`);
   await sweepAutoArchive([row], await config.loadState(), new Date(Date.now() + count * MINUTE));
 };
 
@@ -371,18 +382,18 @@ test("a chat with no reflection does not archive after 30 minutes", async () => 
 });
 
 for (const [change, apply] of [
-  ["a new message", (id) => config.recordChatSendLocal(id)],
-  ["a pin, even one taken off again", async (id) => {
+  ["a new message", (id: string) => config.recordChatSendLocal(id)],
+  ["a pin, even one taken off again", async (id: string) => {
     await config.setSessionPinnedLocal(id, true);
     await config.setSessionPinnedLocal(id, false);
   }],
-  ["a keep, even one taken off again", async (id) => {
+  ["a keep, even one taken off again", async (id: string) => {
     await config.setSessionKeepLocal(id, true);
     await config.setSessionKeepLocal(id, false);
   }],
-  ["more time, even once it has run out", (id) => config.extendSessionAutoArchiveLocal(id, new Date(Date.now() + MINUTE).toISOString())],
-  ["a restore, even after its week of grace", (id) => config.summonSessionLocal(id)],
-]) {
+  ["more time, even once it has run out", (id: string) => config.extendSessionAutoArchiveLocal(id, new Date(Date.now() + MINUTE).toISOString())],
+  ["a restore, even after its week of grace", (id: string) => config.summonSessionLocal(id)],
+] as const) {
   test(`${change} cancels an automatic reflection's wait`, async () => {
     const id = `auto-cancel-${change.split(" ")[1]}`;
     await reflectedChat(id);
@@ -397,7 +408,7 @@ for (const [reason, request, options] of [
   ["is only a check part-way through", { trigger: "periodic" }, {}],
   ["landed with the setting off", { policy: { ...POLICY, archiveOnReflection: false } }, {}],
   ["landed on a chat that is waiting on a person", {}, { waiting: true }],
-]) {
+] as const) {
   test(`a reflection that ${reason} never archives later`, async () => {
     const id = `auto-never-${reason.split(" ").at(-1)}-${reason.length}`;
     await chat(id, { days: minutes(1), ...options });

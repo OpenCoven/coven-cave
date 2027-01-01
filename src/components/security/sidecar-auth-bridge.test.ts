@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -17,18 +16,22 @@ assert.match(source, /<script\b/, "sidecar auth bridge renders an inline server 
 const TOKEN_HEADER = "x-coven-cave-token";
 
 function makeWindow({ search = "", hash = "", origin = "http://localhost:3210" }) {
-  const store = new Map();
-  const fetchCalls = [];
-  const webSocketCalls = [];
-  function NativeWebSocket(url, protocols) {
-    this.url = url.toString();
-    this.protocols = protocols;
-    webSocketCalls.push({ url: this.url, protocols });
+  const store = new Map<string, string>();
+  const fetchCalls: { input: string; init?: { headers?: Headers } }[] = [];
+  const webSocketCalls: { url: string; protocols?: string | string[] }[] = [];
+  class NativeWebSocket {
+    static CONNECTING = 0;
+    static OPEN = 1;
+    static CLOSING = 2;
+    static CLOSED = 3;
+    url: string;
+    protocols?: string | string[];
+    constructor(url: string | URL, protocols?: string | string[]) {
+      this.url = url.toString();
+      this.protocols = protocols;
+      webSocketCalls.push({ url: this.url, protocols });
+    }
   }
-  NativeWebSocket.CONNECTING = 0;
-  NativeWebSocket.OPEN = 1;
-  NativeWebSocket.CLOSING = 2;
-  NativeWebSocket.CLOSED = 3;
   const win = {
     location: {
       search,
@@ -39,21 +42,22 @@ function makeWindow({ search = "", hash = "", origin = "http://localhost:3210" }
       href: origin + "/" + search + hash,
     },
     sessionStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
+      getItem: (k: string) => store.get(k) ?? null,
+      setItem: (k: string, v: string) => store.set(k, String(v)),
     },
-    history: { state: { a: 1 }, replaceState(_s, _t, url) { win.__replacedUrl = url; } },
-    fetch: (input, init) => { fetchCalls.push({ input, init }); return Promise.resolve("ok"); },
+    history: { state: { a: 1 }, replaceState(_s: unknown, _t: string, url: string) { win.__replacedUrl = url; } },
+    fetch: (input: string, init?: { headers?: Headers }) => { fetchCalls.push({ input, init }); return Promise.resolve("ok"); },
     EventSource: function NativeES() {},
     WebSocket: NativeWebSocket,
+    __store: store,
+    __fetchCalls: fetchCalls,
+    __webSocketCalls: webSocketCalls,
+    __replacedUrl: undefined as string | undefined,
   };
-  win.__store = store;
-  win.__fetchCalls = fetchCalls;
-  win.__webSocketCalls = webSocketCalls;
   return win;
 }
 
-function run(win) {
+function run(win: ReturnType<typeof makeWindow>) {
   // eslint-disable-next-line no-new-func
   new Function("window", SCRIPT)(win);
 }
@@ -84,8 +88,8 @@ test("attaches the token header to same-origin /api/ fetches", async () => {
   run(win);
   await win.fetch("/api/sessions/list", {});
   const last = win.__fetchCalls.at(-1);
-  const headers = last.init.headers;
-  assert.equal(headers.get(TOKEN_HEADER), "tok_api", "/api/ requests carry the sidecar token header");
+  const headers = last?.init?.headers;
+  assert.equal(headers?.get(TOKEN_HEADER), "tok_api", "/api/ requests carry the sidecar token header");
 });
 
 test("attaches the token query param to same-host PTY WebSockets", () => {
@@ -135,6 +139,7 @@ test("does not touch non-/api/ or cross-origin fetches", async () => {
   run(win);
   await win.fetch("https://example.com/thing", {});
   const last = win.__fetchCalls.at(-1);
+  assert.ok(last, "the request still goes out");
   // cross-origin: init passed through unchanged (no Headers injected)
   assert.ok(!last.init || !last.init.headers || typeof last.init.headers.get !== "function" || !last.init.headers.get(TOKEN_HEADER));
 });

@@ -1,29 +1,41 @@
-// @ts-nocheck
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { GeneralSettingsDataProvider, useGeneralSettingsData } from "./settings-general-data";
+import { GeneralSettingsDataProvider, useGeneralSettingsData, type BackupSyncOverview } from "./settings-general-data";
 
 vi.mock("@/lib/use-pausable-poll", () => ({ usePausablePoll: vi.fn() }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let root;
-let data;
-let calls;
-function Consumer() { data = useGeneralSettingsData(); return null; }
+let root: ReactTestRenderer | null;
+let data: NonNullable<ReturnType<typeof useGeneralSettingsData>>;
+let calls: { url: string; signal: AbortSignal; resolve: (response: Response) => void }[];
+function Consumer() {
+  const value = useGeneralSettingsData();
+  if (!value) throw new Error("The provider gave its consumer no data");
+  data = value;
+  return null;
+}
 const workspace = { ok: true, workspacePath: "/old", envPin: null };
-const sync = { ok: true, config: { enabled: false }, status: {} };
+const sync: BackupSyncOverview & { ok: true } = {
+  ok: true,
+  config: { enabled: false, directory: null, retainCount: 7, intervalHours: 24, onQuitPush: false },
+  status: { lastAttemptAt: null, lastSuccessAt: null, lastSuccessFile: null, lastError: null, lastReason: null, retainedCount: null },
+  defaultDirectory: "/backups",
+  effectiveDirectory: "/backups",
+  passphraseSet: false,
+  due: false,
+};
 async function mount() {
   await act(async () => { root = create(<GeneralSettingsDataProvider><Consumer /><Consumer /></GeneralSettingsDataProvider>); });
 }
-async function respond(index, value, status = 200) {
+async function respond(index: number, value: unknown, status = 200) {
   await act(async () => { calls[index].resolve(new Response(JSON.stringify(value), { status })); });
 }
 beforeEach(() => {
   calls = [];
   vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("fetch", vi.fn((url, init) => new Promise((resolve) => { calls.push({ url, signal: init.signal, resolve }); })));
+  vi.stubGlobal("fetch", vi.fn((url: string, init: { signal: AbortSignal }) => new Promise<Response>((resolve) => { calls.push({ url, signal: init.signal, resolve }); })));
 });
 afterEach(async () => {
-  if (root) await act(async () => root.unmount());
+  await act(async () => root?.unmount());
   root = null;
   vi.unstubAllGlobals();
 });
@@ -32,8 +44,8 @@ test("two consumers share one narrow workspace read and one backup read", async 
   await mount();
   expect(calls.map(c => c.url)).toEqual(["/api/config/workspace-path", "/api/backup/sync"]);
   await respond(0, workspace); await respond(1, sync);
-  expect(data.workspace.value.workspacePath).toBe("/old");
-  expect(data.sync.value.config.enabled).toBe(false);
+  expect(data.workspace.value?.workspacePath).toBe("/old");
+  expect(data.sync.value?.config.enabled).toBe(false);
 });
 
 test("a published save cancels an older read and cannot be reverted by its response", async () => {
@@ -41,7 +53,7 @@ test("a published save cancels an older read and cannot be reverted by its respo
   await act(async () => data.workspace.publish({ workspacePath: "/saved" }));
   expect(calls[0].signal.aborted).toBe(true);
   await respond(0, workspace);
-  expect(data.workspace.value.workspacePath).toBe("/saved");
+  expect(data.workspace.value?.workspacePath).toBe("/saved");
   expect(data.workspace.status).toBe("ready");
 });
 
@@ -51,7 +63,7 @@ test("background refresh retains values and exposes partial failure independentl
   expect(data.sync.value).toEqual(sync);
   await respond(2, { ...workspace, workspacePath: "/fresh" });
   await respond(3, { ok: false, error: "Update Cave before changing scheduled backup settings." }, 503);
-  expect(data.workspace.value.workspacePath).toBe("/fresh");
+  expect(data.workspace.value?.workspacePath).toBe("/fresh");
   expect(data.workspace.status).toBe("ready");
   expect(data.sync.status).toBe("error");
   expect(data.sync.value).toEqual(sync);
@@ -87,7 +99,7 @@ test("backup refresh events only reload backup state", async () => {
 
 test("leaving General aborts both pending reads", async () => {
   await mount();
-  await act(async () => root.unmount()); root = null;
+  await act(async () => root!.unmount()); root = null;
   expect(calls.every(c => c.signal.aborted)).toBe(true);
 });
 
@@ -95,13 +107,13 @@ test("a save from an unmounted provider refreshes a newly opened General instanc
   await mount(); await respond(0, workspace); await respond(1, sync);
   const finishedSave = data.sync.publish;
   const oldRefresh = data.refresh;
-  await act(async () => root.unmount()); root = null;
+  await act(async () => root!.unmount()); root = null;
   await act(async () => oldRefresh());
   expect(calls).toHaveLength(2);
   await mount(); await respond(2, workspace); await respond(3, sync);
-  await act(async () => finishedSave({ ...sync, config: { enabled: true } }));
+  await act(async () => finishedSave({ ...sync, config: { ...sync.config, enabled: true } }));
   expect(calls).toHaveLength(5);
   expect(calls[4].url).toBe("/api/backup/sync");
-  await respond(4, { ...sync, config: { enabled: true } });
-  expect(data.sync.value.config.enabled).toBe(true);
+  await respond(4, { ...sync, config: { ...sync.config, enabled: true } });
+  expect(data.sync.value?.config.enabled).toBe(true);
 });

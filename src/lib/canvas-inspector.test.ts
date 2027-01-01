@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import vm from "node:vm";
 
@@ -39,7 +38,7 @@ try {
   const nextFrame = {} as Window;
   const frame = { current: { contentWindow: currentFrame } };
   const messages: string[] = [];
-  const unsubscribe = inspector.listenForCanvasSandboxErrors(frame, (message) => messages.push(message));
+  const unsubscribe = inspector.listenForCanvasSandboxErrors(frame as unknown as { current: HTMLIFrameElement }, (message) => messages.push(message));
   function send(source: Window, message: string) {
     const event = new Event("message");
     Object.assign(event, { source, data: { type: "sandbox-error", message } });
@@ -278,8 +277,9 @@ assert.equal(listeners.get("document:click")?.[0]?.options, true, "click interce
 assert.equal(listeners.get("document:keydown")?.[0]?.options, true, "keyboard interception is registered in capture phase");
 
 const parentMessages: unknown[] = [];
-transferredPort!.onmessage = (event) => parentMessages.push(event.data);
-transferredPort!.start();
+const port = transferredPort as unknown as FakePort;
+port.onmessage = (event) => parentMessages.push(event.data);
+port.start();
 assert.deepEqual(parentMessages, [], "loaded is not sent during bootstrap");
 for (const { listener } of listeners.get("window:load") ?? []) listener({});
 assert.equal(
@@ -355,7 +355,7 @@ function dispatchDocument(type: string, target: FakeElement, key?: string) {
 assert.deepEqual(dispatchDocument("click", button), [], "inspection is inert before the owned port enables it");
 assert.equal(parentMessages.length, 1, "window messages cannot forge a selected target");
 
-transferredPort!.postMessage({ type: CANVAS_INSPECTOR_MESSAGE_TYPE, enabled: true });
+port.postMessage({ type: CANVAS_INSPECTOR_MESSAGE_TYPE, enabled: true });
 assert.equal(staticCard.getAttribute("tabindex"), "0", "visible static candidates become keyboard focusable");
 assert.equal(wrapper.getAttribute("tabindex"), null, "generic outer wrappers are not promoted for descendant text");
 assert.equal(nestedCard.getAttribute("tabindex"), null, "generic nested wrappers are not promoted for descendant text");
@@ -375,7 +375,7 @@ assert.deepEqual(
 );
 FakePort.prototype.postMessage = originalPostMessage;
 assert.equal(button.style.outline, "2px solid #8b5cf6", "selected element is highlighted");
-const selected = parentMessages.at(-1) as {
+const selected = parentMessages.at(-1) as unknown as {
   type: string;
   target: { selector: string; label: string; excerpt: string };
 };
@@ -409,7 +409,7 @@ assert.deepEqual(
   ["preventDefault", "stopPropagation", "stopImmediatePropagation"],
   "Enter selects the focused candidate and intercepts activation",
 );
-assert.equal((parentMessages.at(-1) as { target: { selector: string } }).target.selector, "p");
+assert.equal((parentMessages.at(-1) as unknown as { target: { selector: string } }).target.selector, "p");
 dispatchDocument("keydown", staticCard, " ");
 assert.equal(parentMessages.length, 4, "Space also selects over the authenticated port");
 for (const { listener } of listeners.get("document:keydown") ?? []) {
@@ -424,7 +424,7 @@ for (const { listener } of listeners.get("document:keydown") ?? []) {
 }
 assert.equal(parentMessages.length, 4, "synthetic keydowns cannot forge component selection");
 
-transferredPort!.postMessage({ type: CANVAS_INSPECTOR_MESSAGE_TYPE, enabled: false });
+port.postMessage({ type: CANVAS_INSPECTOR_MESSAGE_TYPE, enabled: false });
 assert.equal(staticCard.getAttribute("tabindex"), "-1", "disabling restores the candidate's prior tabindex");
 assert.equal(staticCard.style.outline, "", "disabling clears the highlight");
 assert.deepEqual(dispatchDocument("click", button), [], "disabling restores normal controls");

@@ -1,6 +1,5 @@
 import type { ComponentProps, ReactNode } from "react";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
-// @ts-expect-error -- react-test-renderer has no bundled declarations.
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Checkbox } from "@opencoven/ui/components/ui/checkbox";
@@ -287,7 +286,7 @@ test("fit remains reachable when all groups are filtered away", () => {
 });
 
 function documentButton(title: string) {
-  return root!.root.findAllByType("button").find((node: { findAllByType: (type: string) => { children: unknown[] }[] }) => node.findAllByType("span").some((span) => span.children.includes(title)))!;
+  return root!.root.findAllByType("button").find((node) => node.findAllByType("span").some((span) => span.children.includes(title)))!;
 }
 
 test("the explorer traverses connections, returns through its trail, and opens the selected document", () => {

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
@@ -14,9 +13,11 @@ import { resetProjectsCacheForTests, useProjects } from "./use-projects.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+type StubResponse = { ok: boolean; status?: number; json: () => Promise<unknown> };
+
 type DeferredResponse = {
   url: string;
-  resolve: (value: { ok: boolean; status?: number; json: () => Promise<unknown> }) => void;
+  resolve: (value: StubResponse) => void;
 };
 
 type Snapshot = {
@@ -48,7 +49,7 @@ function deferredFetch() {
   const pending: DeferredResponse[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<StubResponse>((resolve) => pending.push({ url, resolve }));
   }) as typeof fetch;
   return {
     pending,
@@ -154,11 +155,11 @@ test("project creation preserves the local-only code through nullable and throwi
   resetProjectsCacheForTests();
   const originalFetch = globalThis.fetch;
   const pending: DeferredResponse[] = [];
-  let latestState: ReturnType<typeof useProjects> | null = null;
+  let latestState!: ReturnType<typeof useProjects>;
   let renderer: ReturnType<typeof create> | null = null;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<StubResponse>((resolve) => pending.push({ url, resolve }));
   }) as typeof fetch;
 
   try {
@@ -170,8 +171,8 @@ test("project creation preserves the local-only code through nullable and throwi
     assert.ok(latestState);
 
     const reported: ProjectCreationError[] = [];
-    const nullable = latestState!.createProject("Remote", "/remote", {
-      onError: (error) => reported.push(error),
+    const nullable = latestState.createProject("Remote", "/remote", {
+      onError: (error: ProjectCreationError) => reported.push(error),
     });
     assert.equal(pending.length, 1);
     pending.shift()!.resolve({
@@ -184,7 +185,7 @@ test("project creation preserves the local-only code through nullable and throwi
     assert.equal(reported[0]!.code, LOCAL_REQUEST_REQUIRED_CODE);
     assert.equal(reported[0]!.message, LOCAL_PROJECT_CREATION_MESSAGE);
 
-    const throwing = latestState!.createProjectOrThrow("Remote", "/remote");
+    const throwing = latestState.createProjectOrThrow("Remote", "/remote");
     assert.equal(pending.length, 1);
     pending.shift()!.resolve({
       ok: false,
@@ -199,8 +200,8 @@ test("project creation preserves the local-only code through nullable and throwi
     });
 
     const validationReported: ProjectCreationError[] = [];
-    const invalidRoot = latestState!.createProject("Missing", "/missing", {
-      onError: (error) => validationReported.push(error),
+    const invalidRoot = latestState.createProject("Missing", "/missing", {
+      onError: (error: ProjectCreationError) => validationReported.push(error),
     });
     assert.equal(pending.length, 1);
     pending.shift()!.resolve({
@@ -212,7 +213,7 @@ test("project creation preserves the local-only code through nullable and throwi
     assert.equal(validationReported[0]!.message, "root does not exist");
     assert.equal(validationReported[0]!.code, undefined);
 
-    const validationThrow = latestState!.createProjectOrThrow("Missing", "/missing");
+    const validationThrow = latestState.createProjectOrThrow("Missing", "/missing");
     assert.equal(pending.length, 1);
     pending.shift()!.resolve({
       ok: false,
@@ -244,11 +245,11 @@ test("unscoped project creation is visible before the initial registry load sett
   resetProjectsCacheForTests();
   const originalFetch = globalThis.fetch;
   const pending: DeferredResponse[] = [];
-  let latestState: ReturnType<typeof useProjects> | null = null;
+  let latestState!: ReturnType<typeof useProjects>;
   let renderer: ReturnType<typeof create> | null = null;
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<StubResponse>((resolve) => pending.push({ url, resolve }));
   }) as typeof fetch;
 
   try {
@@ -258,7 +259,7 @@ test("unscoped project creation is visible before the initial registry load sett
     assert.equal(pending.length, 1, "the initial unscoped list is still in flight");
 
     const created = project("created-before-load");
-    const creation = latestState!.createProject("Created", created.root, { emitMutation: false });
+    const creation = latestState.createProject("Created", created.root, { emitMutation: false });
     assert.equal(pending.length, 2, "creation is independent of the pending list request");
     pending[1]!.resolve({ ok: true, status: 201, json: async () => ({ ok: true, project: created }) });
     await act(async () => {
@@ -266,14 +267,14 @@ test("unscoped project creation is visible before the initial registry load sett
     });
 
     assert.deepEqual(
-      latestState!.projects.map((entry) => entry.id),
+      latestState.projects.map((entry) => entry.id),
       [created.id],
       "the successful local registration must not remain masked by the pending GET",
     );
 
     await settle(pending[0]!, [project("existing-before-create")]);
     assert.deepEqual(
-      latestState!.projects.map((entry) => entry.id),
+      latestState.projects.map((entry) => entry.id),
       [created.id, "existing-before-create"],
       "an older in-flight snapshot must not overwrite the new registration or hide existing projects",
     );
@@ -283,13 +284,13 @@ test("unscoped project creation is visible before the initial registry load sett
       await Promise.resolve();
     });
     assert.deepEqual(
-      latestState!.projects.map((entry) => entry.id),
+      latestState.projects.map((entry) => entry.id),
       ["existing-before-create"],
       "a delete from another project hook must remove the locally pending registration",
     );
     await settle(pending[0]!, [project("existing-before-create")]);
     assert.deepEqual(
-      latestState!.projects.map((entry) => entry.id),
+      latestState.projects.map((entry) => entry.id),
       ["existing-before-create"],
       "a delete refresh must not resurrect a locally pending registration",
     );

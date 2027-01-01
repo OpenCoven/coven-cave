@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The in-place "Set up as project" offer (spec 2026-07-24) applies ONLY to a
 // chat actively running in an ad-hoc unregistered folder. Registered projects,
 // bare No-project chats (familiar workspaces carry no unregisteredRoot), and
@@ -12,7 +11,7 @@ import {
 } from "./project-setup-offer.ts";
 import { NO_PROJECT_ID } from "./chat-projects.ts";
 
-const projects = [{ id: "p1", name: "cave", root: "/code/cave" }];
+const projects = [{ id: "p1", name: "cave", root: "/code/cave", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" }];
 
 // Ad-hoc unregistered root → offered, normalized (trailing slash stripped).
 assert.equal(

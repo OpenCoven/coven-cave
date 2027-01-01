@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFixtureJsonLines } from "../../../../lib/testing/chat-cli-fixture-files.ts";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
@@ -82,8 +81,10 @@ await writeFile(claudeExecutable, process.platform === "win32" ? "" : "#!/bin/sh
   mode: 0o755,
 });
 
+const startedClaude = (calls: unknown[]) =>
+  calls.some((args) => Array.isArray(args) && args[0] === "run" && args[1] === "claude");
 
-function assertNoFabricatedAssistantResponse(body, events) {
+function assertNoFabricatedAssistantResponse(body: string, events: Array<{ kind: string }>) {
   assert.doesNotMatch(body, /installed but not authenticated/i);
   assert.doesNotMatch(body, /produced no output/i);
   assert.ok(!events.some((event) => event.kind === "assistant_chunk"));
@@ -102,7 +103,7 @@ try {
   const project = await createProject({ name: "Claude availability fixture", root: familiarWorkspace });
   await grantProjectToFamiliar({ familiarId: "sage", projectId: project.id, source: "human", access: "write" });
 
-  const send = async (prompt) =>
+  const send = async (prompt: string) =>
     readSse(
       await POST(new Request("http://localhost/api/chat/send", {
         method: "POST",
@@ -145,7 +146,7 @@ try {
       assert.match(error.message, /Claude Code CLI not found on PATH/);
       assert.doesNotMatch(error.message, /Coven CLI not found/i, "the copy blames Claude, not Coven");
       assert.ok(
-        !(await readFixtureJsonLines(log)).some((args) => args[0] === "run" && args[1] === "claude"),
+        !startedClaude(await readFixtureJsonLines(log)),
         "an unavailable Claude must never start `coven run claude`",
       );
       const done = events.findLast((event) => event.kind === "done");
@@ -160,7 +161,7 @@ try {
       // must NOT block; the fixture Coven then exits 1 and the failure stays
       // a truthful process failure, never a fabricated missing/auth verdict.
       assert.ok(
-        (await readFixtureJsonLines(log)).some((args) => args[0] === "run" && args[1] === "claude"),
+        startedClaude(await readFixtureJsonLines(log)),
         "a ready Claude launch reaches `coven run claude`",
       );
       assert.equal(error.code, "runtime_process_failed", JSON.stringify(events.slice(0, 6)));
@@ -182,7 +183,7 @@ try {
     assert.doesNotMatch(error.message, /Claude Code CLI/i, "the copy blames Coven, not Claude");
     assertNoFabricatedAssistantResponse(body, events);
     assert.ok(
-      !(await readFixtureJsonLines(log)).slice(callsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
+      !startedClaude((await readFixtureJsonLines(log)).slice(callsBefore)),
       "a missing Coven never reaches the fixture at all",
     );
   }
@@ -205,7 +206,7 @@ try {
     assert.match(error.message, /Claude Code CLI not found on PATH/);
     assertNoFabricatedAssistantResponse(body, events);
     assert.ok(
-      (await readFixtureJsonLines(log)).slice(raceCallsBefore).some((args) => args[0] === "run" && args[1] === "claude"),
+      startedClaude((await readFixtureJsonLines(log)).slice(raceCallsBefore)),
       "the race case DID pass preflight and start Coven",
     );
   }

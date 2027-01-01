@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const t = readFileSync(new URL("./project-tree.tsx", import.meta.url), "utf8");

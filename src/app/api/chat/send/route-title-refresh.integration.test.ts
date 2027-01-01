@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -7,6 +6,7 @@ import { after, test } from "node:test";
 
 import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { COMPATIBILITY_ADAPTERS } from "../../../../lib/harness-adapters.ts";
+import type { ChatTurn } from "../../../../lib/cave-conversations-types.ts";
 
 // #7104: a chat's automatic name is refreshed on every fourth reply, whichever
 // harness wrote it, and a name a person chose never is.
@@ -32,7 +32,7 @@ process.env.COVEN_HOME = home;
 process.env.COVEN_CAVE_HOME = path.join(home, "cave");
 process.env.COVEN_SOCKET = path.join(home, "none.sock");
 
-async function shim(name, source) {
+async function shim(name: string, source: string) {
   const file = path.join(bin, name);
   await writeFile(file, `#!/usr/bin/env node\n${source}`, { mode: 0o755 });
   return file;
@@ -73,10 +73,10 @@ const { POST } = await import("./route.ts");
 await saveConfig({ familiars: Object.fromEntries(HARNESSES.map((id) => [`f-${id}`, { harness: id, model: "" }])) });
 const project = await createProject({ name: "Title refresh", root: workspace });
 
-async function fourthReply(harness, sessionId, prompt) {
+async function fourthReply(harness: string, sessionId: string, prompt: string) {
   const familiarId = `f-${harness}`;
   const now = new Date().toISOString();
-  const turns = Array.from({ length: 6 }, (_, index) => ({
+  const turns = Array.from({ length: 6 }, (_, index): ChatTurn => ({
     id: `${sessionId}-${index}`,
     role: index % 2 ? "assistant" : "user",
     text: index % 2 ? "Done." : "Fix the login page",
@@ -85,7 +85,7 @@ async function fourthReply(harness, sessionId, prompt) {
   }));
   await saveConversation({
     sessionId, familiarId, harness, model: "", runtime: `local:${workspace}`,
-    createdAt: now, updatedAt: now, turns, activeLeafId: turns.at(-1).id,
+    createdAt: now, updatedAt: now, turns, activeLeafId: turns[turns.length - 1].id,
   });
   return async () => {
     const events = await readSse(await POST(new Request("http://localhost/api/chat/send", {
@@ -93,7 +93,9 @@ async function fourthReply(harness, sessionId, prompt) {
       headers: { "content-type": "application/json" },
       body: JSON.stringify({ familiarId, sessionId, projectRoot: workspace, prompt }),
     })));
-    const replies = (await loadConversation(sessionId)).turns.filter((turn) => turn.role === "assistant" && !turn.isError);
+    const saved = await loadConversation(sessionId);
+    assert.ok(saved);
+    const replies = saved.turns.filter((turn) => turn.role === "assistant" && !turn.isError);
     assert.equal(replies.length, 4, `${harness} saved its fourth reply: ${JSON.stringify(events.filter((e) => e.kind === "error" || e.kind === "done")).slice(0, 600)}`);
   };
 }
@@ -102,13 +104,14 @@ const { maybeAutoRenameFromContext } = await import("./chat-send-helpers.ts");
 const NEW_TOPIC = "Now write release notes for the desktop update";
 
 for (const harness of HARNESSES) {
-  async function savedFourthReply(id) {
+  async function savedFourthReply(id: string) {
     await fourthReply(harness, id, NEW_TOPIC);
     const conversation = await loadConversation(id);
-    const leaf = conversation.activeLeafId;
+    assert.ok(conversation?.createdAt);
+    const { activeLeafId: leaf, createdAt } = conversation;
     conversation.turns.push(
-      { id: `${id}-u4`, role: "user", text: NEW_TOPIC, createdAt: conversation.createdAt, parentId: leaf },
-      { id: `${id}-a4`, role: "assistant", text: "All done.", createdAt: conversation.createdAt, parentId: `${id}-u4` },
+      { id: `${id}-u4`, role: "user", text: NEW_TOPIC, createdAt, parentId: leaf },
+      { id: `${id}-a4`, role: "assistant", text: "All done.", createdAt, parentId: `${id}-u4` },
     );
     conversation.activeLeafId = `${id}-a4`;
     await saveConversation(conversation);

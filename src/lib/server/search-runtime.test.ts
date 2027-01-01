@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -7,21 +6,32 @@ import {
   createServerSearchSetup,
   resetServerSearchIndexForTests,
 } from "./search-runtime.ts";
-import { runSearch } from "@/lib/search-coordinator";
+import type { SearchRuntimeLoaders } from "./search-runtime.ts";
+import { runSearch, type SearchOutcome } from "@/lib/search-coordinator";
+import type { SearchRequesterContext } from "@/lib/search-provider";
+import type { Card } from "@/lib/cave-board-types";
+import type { CaveProject } from "@/lib/cave-projects-types";
 import { broadenToGlobal, parseSearchQuery, searchQueryFromUrlParams, searchQueryToUrlParams } from "@/lib/search-query";
-import { SEARCH_QUERY_VERSION } from "@/lib/search-filters";
+import { SEARCH_QUERY_VERSION, type SearchQueryState } from "@/lib/search-filters";
 
 // Fixture corpora: two projects, tasks and chats in both, two familiars.
-const PROJECTS = [
-  { id: "p1", name: "Psyche Build", root: "/work/psyche", repoUrl: "https://github.com/opencoven/psyche" },
-  { id: "p2", name: "Coven", root: "/work/coven" },
+const PROJECTS: CaveProject[] = [
+  { id: "p1", name: "Psyche Build", root: "/work/psyche", repoUrl: "https://github.com/opencoven/psyche",
+    createdAt: "2026-08-01T00:00:00Z", updatedAt: "2026-08-01T00:00:00Z" },
+  { id: "p2", name: "Coven", root: "/work/coven",
+    createdAt: "2026-08-01T00:00:00Z", updatedAt: "2026-08-01T00:00:00Z" },
 ];
 
-const CARDS = [
-  { id: "c1", title: "Fix composer button", notes: "rename the composer button", status: "blocked",
+const CARD_DEFAULTS = {
+  cwd: null, links: [], github: [], asana: [], lifecycle: "queued", lifecycleAt: "2026-08-02T00:00:00Z",
+  retryCount: 0, maxRetries: 0, steps: [],
+} satisfies Partial<Card>;
+
+const CARDS: Card[] = [
+  { ...CARD_DEFAULTS, id: "c1", title: "Fix composer button", notes: "rename the composer button", status: "blocked",
     priority: "high", familiarId: "cody", sessionId: null, projectId: "p1", labels: ["ux"],
     createdAt: "2026-08-01T00:00:00Z", updatedAt: "2026-08-09T00:00:00Z" },
-  { id: "c2", title: "Ship search MVP", notes: "search units six and seven", status: "done",
+  { ...CARD_DEFAULTS, id: "c2", title: "Ship search MVP", notes: "search units six and seven", status: "done",
     priority: "medium", familiarId: "val", sessionId: null, projectId: "p2", labels: [],
     createdAt: "2026-08-02T00:00:00Z", updatedAt: "2026-08-08T00:00:00Z" },
 ];
@@ -45,7 +55,7 @@ const FILE_MATCH = [
   JSON.stringify({ type: "match", data: { path: { text: "./src/lib/composer.ts" }, lines: { text: "export const composer = renameComposer();" }, line_number: 12, submatches: [{ start: 22 }] } }),
 ].join("\n");
 
-const loaders = {
+const loaders: SearchRuntimeLoaders = {
   loadProjects: async () => PROJECTS,
   loadCards: async () => CARDS,
   listConversations: async () => CONVERSATIONS,
@@ -54,9 +64,8 @@ const loaders = {
   runFileSearch: async () => ({ stdout: FILE_MATCH, code: 0 }),
 };
 
-let dir;
-async function withTempIndex(fn) {
-  dir = mkdtempSync(path.join(tmpdir(), "search-runtime-"));
+async function withTempIndex(fn: () => Promise<void>) {
+  const dir = mkdtempSync(path.join(tmpdir(), "search-runtime-"));
   process.env.COVEN_CAVE_SEARCH_INDEX = path.join(dir, "search-index.sqlite");
   await resetServerSearchIndexForTests();
   try {
@@ -68,10 +77,10 @@ async function withTempIndex(fn) {
   }
 }
 
-async function search(queryState, familiarId) {
+async function search(queryState: SearchQueryState, familiarId: string) {
   const setup = await createServerSearchSetup(
     queryState,
-    { familiarId: familiarId ?? "cody", familiarIds: ["cody", "val"] },
+    { familiarId, familiarIds: ["cody", "val"] },
     loaders,
   );
   return runSearch(
@@ -80,7 +89,10 @@ async function search(queryState, familiarId) {
   );
 }
 
-const ids = (outcome) => outcome.results.map((r) => `${r.providerId}:${r.document.id}`);
+const ids = (outcome: SearchOutcome) => {
+  assert.ok(outcome.ok);
+  return outcome.results.map((r) => `${r.providerId}:${r.document.id}`);
+};
 
 /* ---------------------------------------------------------------------- */
 /* Default context: implicit scopes hard-constrain results                */
@@ -140,6 +152,7 @@ await withTempIndex(async () => {
   // outranks the s2 chat within the same evidence tier.
   const s1 = outcome.results.find((r) => r.document.id === "s1");
   const s2 = outcome.results.find((r) => r.document.id === "s2");
+  assert.ok(s1 && s2);
   assert.ok(s1.score > s2.score, "former-context match gets the rank boost");
 });
 
@@ -183,6 +196,7 @@ await withTempIndex(async () => {
     scopes: [{ dimension: "project", id: "p1", label: "Psyche Build", implicit: true }],
   });
   const outcome = await search(state.state, "cody");
+  assert.ok(outcome.ok);
   const fileResult = outcome.results.find((r) => r.providerId === "files");
   assert.ok(fileResult, "file provider returns the scoped project match");
   assert.equal(fileResult.document.title, "composer.ts");
@@ -191,7 +205,7 @@ await withTempIndex(async () => {
   // No project scope -> no file corpus, and that is NOT an error.
   const global = parseSearchQuery("composer", { scopes: [] });
   const globalOutcome = await search(global.state, "cody");
-  assert.ok(!ids(globalOutcome).some((id) => id.startsWith("files:")), "no project scope, no file results");
+  assert.ok(!ids(globalOutcome).some((id: string) => id.startsWith("files:")), "no project scope, no file results");
 });
 
 /* ---------------------------------------------------------------------- */
@@ -256,17 +270,18 @@ await withTempIndex(async () => {
     countedLoaders,
   );
   let collectCalls = 0;
-  const wrappedProviders = setup1.providers.map((p) =>
-    p.collect
+  const wrappedProviders = setup1.providers.map((p) => {
+    const { collect } = p;
+    return collect
       ? {
           ...p,
-          collect: async (ctx) => {
+          collect: async (ctx: SearchRequesterContext) => {
             collectCalls += 1;
-            return p.collect(ctx);
+            return collect(ctx);
           },
         }
-      : p,
-  );
+      : p;
+  });
 
   await runSearch(
     { query: state.state, context: setup1.requesterContext, now: NOW },
@@ -286,17 +301,18 @@ await withTempIndex(async () => {
     { familiarId: "cody", familiarIds: ["cody", "val"] },
     countedLoaders,
   );
-  const wrappedProviders2 = setup2.providers.map((p) =>
-    p.collect
+  const wrappedProviders2 = setup2.providers.map((p) => {
+    const { collect } = p;
+    return collect
       ? {
           ...p,
-          collect: async (ctx) => {
+          collect: async (ctx: SearchRequesterContext) => {
             collectCalls += 1;
-            return p.collect(ctx);
+            return collect(ctx);
           },
         }
-      : p,
-  );
+      : p;
+  });
   const outcome2 = await runSearch(
     { query: state.state, context: setup2.requesterContext, now: NOW },
     { providers: wrappedProviders2, readIndexed: setup2.readIndexed },

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5615: /api/github/item answers repeat asks from a short cache.
 import assert from "node:assert/strict";
 import test from "node:test";
@@ -26,8 +25,7 @@ test("a repeat ask inside the window is served without GitHub", async () => {
 
 test("concurrent asks share one load", async () => {
   let loads = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const load = async () => { loads += 1; await gate; return { status: 200, body: "{}" }; };
   const key = githubItemCacheKey(null, "acme/repo", 1, true);
   const pending = [readGitHubItemThroughCache(key, load), readGitHubItemThroughCache(key, load)];

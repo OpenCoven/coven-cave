@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The changes route against real repositories in unusual git states (#5781):
  * a paused rebase, a repository with no commits yet, and a user whose diff
@@ -35,15 +34,16 @@ writeFileSync(
 
 const { GET, POST } = await import("./route.ts");
 
-const post = async (body) => {
-  const res = await POST(new Request("http://127.0.0.1/api/changes", {
+const post = async (body: Record<string, unknown>) => {
+  const { NextRequest } = await import("next/server");
+  const res = await POST(new NextRequest("http://127.0.0.1/api/changes", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify(body),
   }));
   return { status: res.status, json: await res.json() };
 };
-const get = async (params) => {
+const get = async (params: Record<string, string>) => {
   const { NextRequest } = await import("next/server");
   const res = await GET(new NextRequest(`http://127.0.0.1/api/changes?${new URLSearchParams(params)}`));
   return { status: res.status, json: await res.json() };
@@ -54,7 +54,7 @@ function repo({ commit = true } = {}) {
   const dir = path.join(workspace, `repo-${count++}`);
   mkdirSync(dir);
   // No editor: `rebase --continue` keeps the pick's message.
-  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GIT_EDITOR: "true" } });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"], env: { ...process.env, GIT_EDITOR: "true" } });
   git("init", "-q", "-b", "main");
   writeFileSync(path.join(dir, "f.txt"), "base\n");
   if (commit) {
@@ -63,7 +63,7 @@ function repo({ commit = true } = {}) {
   }
   return { dir, git };
 }
-const read = (dir, rel) => (existsSync(path.join(dir, rel)) ? readFileSync(path.join(dir, rel), "utf8") : null);
+const read = (dir: string, rel: string) => (existsSync(path.join(dir, rel)) ? readFileSync(path.join(dir, rel), "utf8") : null);
 
 // ── 1. No commit and no pull request mid-rebase ─────────────────────────────
 // The desk's commit used to land inside the paused rebase, on a new `cave/`
@@ -137,7 +137,7 @@ const read = (dir, rel) => (existsSync(path.join(dir, rel)) ? readFileSync(path.
   assert.equal(read(dir, "f.txt"), "edited\n");
 }
 
-const listed = async (dir) => (await get({ projectRoot: dir })).json.files.map((file) => [file.path, file.status, file.renamedFrom ?? null]);
+const listed = async (dir: string) => (await get({ projectRoot: dir })).json.files.map((file: { path: string; status: string; renamedFrom?: string }) => [file.path, file.status, file.renamedFrom ?? null]);
 
 // ── 4. A rename reverts as a whole (#5781) ──────────────────────────────────
 // It was refused as "a new file", and the edit card's confirmed Undo deleted
@@ -270,14 +270,14 @@ const listed = async (dir) => (await get({ projectRoot: dir })).json.files.map((
   const checkpoint = await post({ projectRoot: dir, action: "checkpoint" });
   assert.equal(checkpoint.status, 200, JSON.stringify(checkpoint.json));
   const patch = readFileSync(checkpoint.json.checkpointPath, "utf8");
-  assert.equal(patch.match(/^diff --git /gm).length, 400);
+  assert.equal(patch.match(/^diff --git /gm)?.length, 400);
 }
 
 // ── 12. Only the newest checkpoints are kept (#5781) ────────────────────────
 {
   const { dir } = repo();
   writeFileSync(path.join(dir, "f.txt"), "edited\n");
-  const dirOf = (file) => path.dirname(file);
+  const dirOf = (file: string) => path.dirname(file);
   let last = "";
   for (let i = 0; i < 53; i++) {
     const checkpoint = await post({ projectRoot: dir, action: "checkpoint" });
@@ -290,7 +290,7 @@ const listed = async (dir) => (await get({ projectRoot: dir })).json.files.map((
   assert.equal(kept.at(-1), path.basename(last), "the newest stays");
 }
 
-const hook = (dir, name, body) => {
+const hook = (dir: string, name: string, body: string) => {
   writeFileSync(path.join(dir, ".git", "hooks", name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 };
 
@@ -388,10 +388,10 @@ const hook = (dir, name, body) => {
 
 // An independent process, an agent in the session's terminal: outside the
 // commit's process tree, its environment and its private index.
-const agentGit = (dir, args) =>
+const agentGit = (dir: string, args: string) =>
   `env -i PATH="$PATH" HOME="${process.env.HOME}" GIT_CONFIG_GLOBAL="${process.env.GIT_CONFIG_GLOBAL}" GIT_CONFIG_NOSYSTEM=1 git -C "${dir}" ${args}`;
-const reviewed = async (dir) =>
-  (await get({ projectRoot: dir })).json.files.map((file) => ({ path: file.path, changeVersion: file.changeVersion }));
+const reviewed = async (dir: string) =>
+  (await get({ projectRoot: dir })).json.files.map((file: { path: string; changeVersion: string }) => ({ path: file.path, changeVersion: file.changeVersion }));
 
 // ── 20. Another process's commit during the desk's isn't the desk's (#5795) ─
 // It was reported as landed, with the agent's commit (and the desk's reviewed
@@ -457,7 +457,7 @@ const reviewed = async (dir) =>
 }
 
 // A repository with a local bare remote whose default branch is `name`.
-function withRemote(name, { setHead = true } = {}) {
+function withRemote(name: string, { setHead = true } = {}) {
   const { dir, git } = repo({ commit: false });
   git("checkout", "-q", "-b", name);
   git("add", "-A");
@@ -467,7 +467,7 @@ function withRemote(name, { setHead = true } = {}) {
   git("remote", "add", "origin", bare);
   git("push", "-q", "-u", "origin", name);
   if (setHead) git("remote", "set-head", "origin", "-a");
-  const remoteTip = (branch) => execFileSync("git", ["--git-dir", bare, "rev-parse", branch], { encoding: "utf8" }).trim();
+  const remoteTip = (branch: string) => execFileSync("git", ["--git-dir", bare, "rev-parse", branch], { encoding: "utf8" }).trim();
   return { dir, git, bare, remoteTip };
 }
 
@@ -572,7 +572,7 @@ function withRemote(name, { setHead = true } = {}) {
   assert.equal(commit.status, 500, JSON.stringify(commit.json));
   assert.match(
     commit.json.error,
-    /^commit failed: lint failed; the files the desk staged are still staged, because the index couldn't be put back: .*index\.lock/s,
+    /^commit failed: lint failed; the files the desk staged are still staged, because the index couldn't be put back: [\s\S]*index\.lock/,
   );
   rmSync(path.join(dir, ".git", "index.lock"));
   assert.equal(git("status", "--porcelain"), "M  f.txt\n", "which is so");

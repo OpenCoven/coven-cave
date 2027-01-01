@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { test } from "node:test";
 import {
   READER_MEASURE_BIG_STEP_PX,
@@ -70,15 +70,9 @@ test("stored widths are validated and clamped", () => {
 });
 
 test("widths persist per surface and clear back to the preset", () => {
-  const store = new Map();
+  const store = new Map<string, string>();
   const previous = globalThis.window;
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
+  globalThis.window = testWindow({ localStorage: memoryStorage(store) });
   try {
     assert.equal(loadReaderMeasure("library"), null);
     saveReaderMeasure("library", 1024);
@@ -94,7 +88,7 @@ test("widths persist per surface and clear back to the preset", () => {
 
 test("unavailable storage never throws", () => {
   const previous = globalThis.window;
-  globalThis.window = {
+  globalThis.window = testWindow({
     localStorage: {
       getItem: () => {
         throw new Error("denied");
@@ -106,7 +100,7 @@ test("unavailable storage never throws", () => {
         throw new Error("denied");
       },
     },
-  };
+  });
   try {
     assert.equal(loadReaderMeasure("library"), null);
     assert.doesNotThrow(() => saveReaderMeasure("library", 900));

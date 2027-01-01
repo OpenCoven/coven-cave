@@ -1,7 +1,6 @@
-// @ts-nocheck
 import { createElement, useState } from "react";
-import { act, create } from "react-test-renderer";
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from "vitest";
 import { PROMPT_ENHANCE_NO_FAMILIAR_REASON, usePromptEnhance } from "./use-prompt-enhance";
 import { prepareChatPromptEnhancement, applyChatPromptEnhancement } from "./chat-prompt-enhance";
 
@@ -24,14 +23,23 @@ const GENERATION_TIMEOUT_MESSAGE = `Couldn't enhance the prompt: the familiar di
 // Assembled at runtime so the fixture is not a literal credential in source.
 const FAKE_KEY = ["sk", "ant", "api03", "A".repeat(40)].join("-");
 
-describe("prompt enhancement generation", () => {
-  let renderer;
-  let current;
-  let editDraft;
-  let streams;
-  let fetchMock;
+type ProbeProps = { context?: unknown; overrideDraft?: string | null; familiarId?: string | null };
 
-  function Probe({ context = null, overrideDraft = null, familiarId = "cody" }) {
+type EnhanceStream = {
+  request: { runId: string; familiarId: string };
+  signal: AbortSignal;
+  frame: (frame: Record<string, unknown>) => void;
+  close: () => void;
+};
+
+describe("prompt enhancement generation", () => {
+  let renderer: ReactTestRenderer | null;
+  let current: { draft: string } & ReturnType<typeof usePromptEnhance>;
+  let editDraft: (draft: string) => void;
+  let streams: EnhanceStream[];
+  let fetchMock: Mock<(url: string, init: { body: string; signal: AbortSignal }) => Promise<Response>>;
+
+  function Probe({ context = null, overrideDraft = null, familiarId = "cody" }: ProbeProps) {
     const [draft, setDraft] = useState(overrideDraft === null ? ORIGINAL : `/improve ${ORIGINAL}`);
     editDraft = setDraft;
     const enhance = usePromptEnhance({
@@ -59,7 +67,7 @@ describe("prompt enhancement generation", () => {
       expect(url).toBe("/api/chat/generate/enhance");
       const body = new ReadableStream({
         start(controller) {
-          const stream = {
+          const stream: EnhanceStream = {
             request: JSON.parse(init.body),
             signal: init.signal,
             frame: (frame) => controller.enqueue(
@@ -79,17 +87,17 @@ describe("prompt enhancement generation", () => {
   });
 
   afterEach(async () => {
-    if (renderer) await act(async () => renderer.unmount());
+    if (renderer) await act(async () => renderer!.unmount());
     renderer = null;
     vi.unstubAllGlobals();
     vi.useRealTimers();
   });
 
-  async function begin(context = null) {
+  async function begin(context: unknown = null) {
     await act(async () => {
       renderer = create(createElement(Probe, { context }));
     });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(1);
     expect(streams[0].request).toMatchObject({
@@ -100,7 +108,7 @@ describe("prompt enhancement generation", () => {
     });
   }
 
-  async function finish(stream = streams.at(-1), text = `<enhanced>${ENHANCED}</enhanced>`) {
+  async function finish(stream = streams.at(-1)!, text = `<enhanced>${ENHANCED}</enhanced>`) {
     await act(async () => {
       stream.frame({ kind: "assistant_chunk", text });
       stream.frame({ kind: "done", sessionId: "enhancement-fixture" });
@@ -108,7 +116,7 @@ describe("prompt enhancement generation", () => {
     });
   }
 
-  async function fail(stream = streams.at(-1), message = "the harness exited unexpectedly") {
+  async function fail(stream = streams.at(-1)!, message = "the harness exited unexpectedly") {
     await act(async () => {
       stream.frame({ kind: "error", message });
       stream.close();
@@ -121,7 +129,7 @@ describe("prompt enhancement generation", () => {
     announce.mock.calls.filter(([message]) => /^Prompt enhanced|^Enhanced prompt/.test(message));
 
   /** Every failure keeps the composer exactly as the user left it. */
-  function expectDraftKept(message, draft = ORIGINAL) {
+  function expectDraftKept(message: string, draft = ORIGINAL) {
     expect(current.state).toEqual({ phase: "error", message, retryable: true });
     expect(current.draft).toBe(draft);
     expect(enhancedAnnouncements()).toEqual([]);
@@ -142,7 +150,7 @@ describe("prompt enhancement generation", () => {
       return createElement("button", { onClick: () => enhance.enhance() }, "Enhance");
     }
     await act(async () => { renderer = create(createElement(CommandProbe)); });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(1);
     await act(async () => editDraft(`/image ${ORIGINAL}`));
@@ -177,7 +185,7 @@ describe("prompt enhancement generation", () => {
       return createElement("button", { onClick: () => enhance.enhance() }, "Enhance");
     }
     await act(async () => { renderer = create(createElement(CommandProbe)); });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(1);
     // The user deletes the whole "/research " prefix while the stream runs.
@@ -188,7 +196,7 @@ describe("prompt enhancement generation", () => {
     expect(stopRequests()).toHaveLength(1);
     // A fresh Enhance on the now-plain draft starts its own clean run rather
     // than resurrecting the discarded `/research` request.
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(2);
     await finish(streams[1]);
@@ -202,7 +210,7 @@ describe("prompt enhancement generation", () => {
     await act(async () => {
       renderer = create(createElement(Probe, { overrideDraft: ORIGINAL }));
     });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(current.draft).toBe(ORIGINAL);
     expect(streams).toHaveLength(1);
@@ -224,6 +232,7 @@ describe("prompt enhancement generation", () => {
     expect(current.state).toMatchObject({ phase: "applied", original: ORIGINAL });
     // Success carries no offline/scripted marker: only model output applies.
     expect(current.state).not.toHaveProperty("offline");
+    if (current.state.phase !== "applied") throw new Error("the rewrite was not applied");
     expect(current.state.recommendation.payload).not.toHaveProperty("offline");
     expect(current.draft).toBe(ENHANCED);
     expect(announce).toHaveBeenCalledWith("Prompt enhanced.", "polite");
@@ -273,7 +282,7 @@ describe("prompt enhancement generation", () => {
     await act(async () => {
       renderer = create(createElement(Probe));
     });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(enhanceRequests()).toHaveLength(1);
     expectDraftKept(`Couldn't enhance the prompt: chat bridge 503. ${KEPT}`);
@@ -286,7 +295,7 @@ describe("prompt enhancement generation", () => {
     await act(async () => {
       renderer = create(createElement(Probe));
     });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expectDraftKept(`Couldn't enhance the prompt: failed to fetch. ${KEPT}`);
   });
@@ -370,9 +379,9 @@ describe("prompt enhancement generation", () => {
     await act(async () => current.cancel());
     const selectedFile = `${PROJECT_ROOT}/src/components/composer.tsx`;
     await act(async () => {
-      renderer.update(createElement(Probe, { context: { selectedFiles: [selectedFile] } }));
+      renderer!.update(createElement(Probe, { context: { selectedFiles: [selectedFile] } }));
     });
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(2);
     const enhanced = `Review \`${selectedFile}\`. ${ENHANCED}`;
@@ -384,7 +393,7 @@ describe("prompt enhancement generation", () => {
   it("cancels when switching between long project paths", async () => {
     await begin(PROJECT_CONTEXT);
     await act(async () => {
-      renderer.update(createElement(Probe, {
+      renderer!.update(createElement(Probe, {
         context: { activeProject: { name: "OpenCoven", root: `${PROJECT_ROOT}/other` } },
       }));
     });
@@ -419,7 +428,7 @@ describe("prompt enhancement generation", () => {
   it("discards generation when the selected context changes", async () => {
     await begin({ selectedFiles: ["before.ts"] });
     await act(async () => {
-      renderer.update(createElement(Probe, { context: { selectedFiles: ["after.ts"] } }));
+      renderer!.update(createElement(Probe, { context: { selectedFiles: ["after.ts"] } }));
     });
     expect(current.state.phase).toBe("idle");
     expect(current.draft).toBe(ORIGINAL);
@@ -442,7 +451,7 @@ describe("prompt enhancement generation", () => {
     });
     expect(current.unavailableReason).toBe(PROMPT_ENHANCE_NO_FAMILIAR_REASON);
     expect(PROMPT_ENHANCE_NO_FAMILIAR_REASON).toBe("Choose a familiar to enhance this prompt.");
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(FIRST_TOKEN_BUDGET_MS));
     expect(enhanceRequests()).toHaveLength(0);
     expect(current.state).toEqual({
@@ -460,10 +469,10 @@ describe("prompt enhancement generation", () => {
 
     // Choosing a familiar makes the same control generate with it.
     await act(async () => {
-      renderer.update(createElement(Probe, { familiarId: "cody" }));
+      renderer!.update(createElement(Probe, { familiarId: "cody" }));
     });
     expect(current.unavailableReason).toBeNull();
-    await act(async () => renderer.root.findByType("button").props.onClick());
+    await act(async () => renderer!.root.findByType("button").props.onClick());
     await act(async () => vi.advanceTimersByTimeAsync(100));
     expect(streams).toHaveLength(1);
     expect(streams[0].request.familiarId).toBe("cody");

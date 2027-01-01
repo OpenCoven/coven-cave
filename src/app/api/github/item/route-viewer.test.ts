@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5930: the PR card and the Code PR panel offer Comment only on your own
 // pull request. The item route's `pull` block and the checks route say
 // whether the token's login wrote the PR (`viewerIsAuthor`), from REST only.
@@ -14,11 +13,11 @@ process.env.COVEN_CAVE_HOME = path.join(home, ".coven", "cave");
 process.env.GITHUB_TOKEN = "test-token-viewer";
 
 let viewer = "bunsdev";
-const urls = [];
+const urls: string[] = [];
 globalThis.fetch = async (url) => {
   const href = String(url);
   urls.push(href);
-  const json = (body, status = 200) =>
+  const json = (body: unknown, status = 200) =>
     new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
   if (href === "https://api.github.com/user") return json({ login: viewer });
   const issue = href.match(/\/repos\/OpenCoven\/coven-cave\/issues\/(\d+)$/);
@@ -53,7 +52,7 @@ globalThis.fetch = async (url) => {
 
 const item = await import("./route.ts");
 const checks = await import("../checks/route.ts");
-const ask = (route, query) => route.GET(new Request(`http://localhost/api/github/x?${query}`));
+const ask = (route: { GET: (req: Request) => Promise<Response> }, query: string) => route.GET(new Request(`http://localhost/api/github/x?${query}`));
 
 const mine = await (await ask(item, "repo=OpenCoven/coven-cave&number=1&pull=1")).json();
 assert.equal(mine.pull.viewerIsAuthor, true, "your own PR (logins compare case-insensitively)");

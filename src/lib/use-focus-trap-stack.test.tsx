@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the convention in
 // mobile-drawer-inert-focus-order.test.tsx and use-surface-history.test.tsx.
 //
 // Behavioral companion to use-focus-trap.test.ts. That file pins the source
@@ -76,7 +75,7 @@ function makeElement(name: string, activeHolder: { current: FakeElement | null }
  *  touches (querySelector/querySelectorAll/contains/focus). querySelectorAll
  *  calls are counted so tests can prove a BACKGROUND trap's Tab handler
  *  never even inspects its own focusables while a trap above it is topmost. */
-function makeContainer(elements: FakeElement[], activeHolder: { current: FakeElement | null }) {
+function makeContainer(elements: FakeElement[]) {
   let querySelectorAllCalls = 0;
   return {
     elements,
@@ -100,7 +99,7 @@ function makeContainer(elements: FakeElement[], activeHolder: { current: FakeEle
  *  file-level constraint note in mobile-drawer-inert-focus-order.test.tsx). */
 function makeWindowStub() {
   const listeners: Array<(e: unknown) => void> = [];
-  const focusListeners: Array<() => void> = [];
+  const focusListeners: Array<(e: unknown) => void> = [];
   return {
     listeners,
     addEventListener: (type: string, fn: (e: unknown) => void) => {
@@ -135,7 +134,7 @@ function makeWindowStub() {
       return { defaultPrevented };
     },
     dispatchFocusin() {
-      for (const fn of [...focusListeners]) fn();
+      for (const fn of [...focusListeners]) fn({});
     },
   };
 }
@@ -206,7 +205,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const win = makeWindowStub();
     restoreGlobals = stubDomGlobals(activeHolder, win);
     const controls = ["first", "copy", "last"].map((name) => makeElement(name, activeHolder));
-    const container = makeContainer(controls, activeHolder);
+    const container = makeContainer(controls);
     const textarea = Object.assign(makeElement("clipboard-textarea", activeHolder), {
       style: {}, value: "", setAttribute: () => {}, setSelectionRange: () => {},
       select: () => { textarea.focus(); win.dispatchFocusin(); },
@@ -240,7 +239,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const hidden = Object.assign(makeElement("hidden-action", activeHolder), {
       getClientRects: () => [],
     });
-    const container = makeContainer([hidden, first, middle, last, hidden], activeHolder);
+    const container = makeContainer([hidden, first, middle, last, hidden]);
     act(() => {
       renderer = create(<TrapProbe probeId="reader" active containTabFocus onEscape={() => {}} />, {
         createNodeMock: () => container,
@@ -278,7 +277,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
       tabIndex: 0, compareDocumentPosition: () => 4,
     });
     const background = makeElement("background", activeHolder);
-    const container = makeContainer([first, middle, last], activeHolder);
+    const container = makeContainer([first, middle, last]);
     const contains = container.contains;
     container.contains = (node) => node === nativeControl || contains(node);
     act(() => {
@@ -311,7 +310,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const win = makeWindowStub();
     restoreGlobals = stubDomGlobals(activeHolder, win);
     const controls = ["first", "middle", "last"].map((name) => makeElement(name, activeHolder));
-    const container = makeContainer(controls, activeHolder);
+    const container = makeContainer(controls);
     act(() => {
       renderer = create(<TrapProbe probeId="dialog" active onEscape={() => {}} />, {
         createNodeMock: () => container,
@@ -328,9 +327,9 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     restoreGlobals = stubDomGlobals(activeHolder, win);
     const trigger = makeElement("voice-trigger", activeHolder);
     const option = makeElement("portaled-voice-option", activeHolder);
-    const container = makeContainer([trigger], activeHolder);
+    const container = makeContainer([trigger]);
     const portalLayers = createFocusTrapPortalLayers();
-    const portal = makeContainer([option], activeHolder) as unknown as HTMLElement;
+    const portal = makeContainer([option]) as unknown as HTMLElement;
     const removeFirst = portalLayers.register(portal);
     const removeSecond = portalLayers.register(portal);
     expect(portalLayers.elements()).toEqual([portal]);
@@ -361,7 +360,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
 
     const trigger = makeElement("trigger", activeHolder);
     const dialogControl = makeElement("dialog-control", activeHolder);
-    const container = makeContainer([dialogControl], activeHolder);
+    const container = makeContainer([dialogControl]);
     let shouldRestore = true;
 
     activeHolder.current = trigger;
@@ -400,8 +399,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const parentTrigger = makeElement("parent-trigger", activeHolder);
     const parentFocusable = makeElement("parent-focusable", activeHolder);
     const childFocusable = makeElement("child-focusable", activeHolder);
-    const parentContainer = makeContainer([parentFocusable], activeHolder);
-    const childContainer = makeContainer([childFocusable], activeHolder);
+    const parentContainer = makeContainer([parentFocusable]);
+    const childContainer = makeContainer([childFocusable]);
 
     activeHolder.current = parentTrigger;
 
@@ -475,8 +474,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const trigger = makeElement("trigger", activeHolder);
     const parentFocusable = makeElement("parent-focusable", activeHolder);
     const childFocusable = makeElement("child-focusable", activeHolder);
-    const parentContainer = makeContainer([parentFocusable], activeHolder);
-    const childContainer = makeContainer([childFocusable], activeHolder);
+    const parentContainer = makeContainer([parentFocusable]);
+    const childContainer = makeContainer([childFocusable]);
     activeHolder.current = trigger;
     let parentEscapeCount = 0;
     let childEscapeCount = 0;
@@ -530,8 +529,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const trigger = makeElement("trigger", activeHolder);
     const parentFocusable = makeElement("parent-focusable", activeHolder);
     const childFocusable = makeElement("child-focusable", activeHolder);
-    const parentContainer = makeContainer([parentFocusable], activeHolder);
-    const childContainer = makeContainer([childFocusable], activeHolder);
+    const parentContainer = makeContainer([parentFocusable]);
+    const childContainer = makeContainer([childFocusable]);
     let parentEscapeCount = 0;
     let childEscapeCount = 0;
     activeHolder.current = trigger;
@@ -595,8 +594,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
 
     const oldFocusable = makeElement("old-focusable", activeHolder);
     const newFocusable = makeElement("new-focusable", activeHolder);
-    const oldContainer = makeContainer([oldFocusable], activeHolder);
-    const newContainer = makeContainer([newFocusable], activeHolder);
+    const oldContainer = makeContainer([oldFocusable]);
+    const newContainer = makeContainer([newFocusable]);
     let oldEscapeCount = 0;
     let newEscapeCount = 0;
 
@@ -652,8 +651,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
 
     const parentFocusable = makeElement("parent-focusable", activeHolder);
     const childOnlyFocusable = makeElement("child-focusable", activeHolder);
-    const parentContainer = makeContainer([parentFocusable], activeHolder);
-    const childContainer = makeContainer([childOnlyFocusable], activeHolder);
+    const parentContainer = makeContainer([parentFocusable]);
+    const childContainer = makeContainer([childOnlyFocusable]);
 
     function Scene() {
       return (
@@ -700,8 +699,8 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const outerTrigger = makeElement("outer-trigger", activeHolder);
     const parentFocusable = makeElement("parent-focusable", activeHolder);
     const childFocusable = makeElement("child-focusable", activeHolder);
-    const parentContainer = makeContainer([parentFocusable], activeHolder);
-    const childContainer = makeContainer([childFocusable], activeHolder);
+    const parentContainer = makeContainer([parentFocusable]);
+    const childContainer = makeContainer([childFocusable]);
     activeHolder.current = outerTrigger;
 
     function Scene({ parentActive, childActive }: { parentActive: boolean; childActive: boolean }) {
@@ -762,7 +761,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     restoreGlobals = stubDomGlobals(activeHolder, win);
 
     const focusable = makeElement("focusable", activeHolder);
-    const container = makeContainer([focusable], activeHolder);
+    const container = makeContainer([focusable]);
     let escapeCount = 0;
 
     function Scene() {
@@ -797,7 +796,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     restoreGlobals = stubDomGlobals(activeHolder, win);
 
     const focusable = makeElement("focusable", activeHolder);
-    const container = makeContainer([focusable], activeHolder);
+    const container = makeContainer([focusable]);
     let escapeCount = 0;
 
     function Scene({ hidden }: { hidden: boolean }) {
@@ -829,7 +828,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     restoreGlobals = stubDomGlobals(activeHolder, win);
 
     const focusable = makeElement("focusable", activeHolder);
-    const container = makeContainer([focusable], activeHolder);
+    const container = makeContainer([focusable]);
     let escapeCount = 0;
 
     act(() => {
@@ -859,7 +858,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const activeHolder: { current: FakeElement | null } = { current: null };
     const win = makeWindowStub();
     restoreGlobals = stubDomGlobals(activeHolder, win);
-    const container = makeContainer([], activeHolder);
+    const container = makeContainer([]);
 
     function ChatArtifactViewerLike({
       onFullscreenChange,
@@ -933,7 +932,7 @@ describe("useFocusTrap stack-awareness (cave-rl980 Task 5 nested modal findings)
     const chip = make("chip", 0);
     const rowA = make("row-a", -1);
     const rowB = make("row-b", -1);
-    const container = makeContainer([input, chip, rowA, rowB], activeHolder);
+    const container = makeContainer([input, chip, rowA, rowB]);
 
     act(() => {
       renderer = create(<TrapProbe probeId="palette" active onEscape={() => {}} />, {

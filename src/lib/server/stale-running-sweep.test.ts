@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -76,7 +75,7 @@ const row = (over = {}) => ({
 // log is still a ghost (the real-world "codex patch_metadata" leak); an
 // incomplete or malformed page is unrulable and must fail open.
 {
-  const page = (events, hasMore = false) => ({ events, nextCursor: null, hasMore });
+  const page = (events: { kind: string }[], hasMore = false) => ({ events, nextCursor: null, hasMore });
   assert.equal(ghostVerdictFromEventsResponse(page([])), true, "empty event log = ghost");
   assert.equal(
     ghostVerdictFromEventsResponse(page([{ kind: "patch_metadata" }])),
@@ -107,8 +106,8 @@ const row = (over = {}) => ({
 // sessions always do. Probe failures fail open (row keeps its status).
 {
   resetStaleRunningSweepCache();
-  const probes = [];
-  const probe = async (id) => {
+  const probes: string[] = [];
+  const probe = async (id: string) => {
     probes.push(id);
     if (id === "ghost") return true; // zero events
     if (id === "pty") return false; // has events — a live daemon child
@@ -138,7 +137,7 @@ const row = (over = {}) => ({
 {
   resetStaleRunningSweepCache();
   let calls = 0;
-  const probe = async (id) => {
+  const probe = async (id: string) => {
     calls += 1;
     return id === "ghost" ? true : id === "pty" ? false : null;
   };

@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Start-from deck: the row must always be filled.
  *

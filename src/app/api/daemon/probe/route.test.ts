@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
@@ -22,11 +21,13 @@ test("probe rejects a bearer-protected remote HTTP hub before calling it", async
   let calls = 0;
   const result = await probeDaemonUrl(
     "http://hub.example.test:8787/?coven_access_token=v1.signed",
-    async () => {
-      calls += 1;
-      return { ok: true, status: 200, data: { ok: true } };
+    {
+      call: async () => {
+        calls += 1;
+        return { ok: true, status: 200, data: { ok: true } };
+      },
+      now: () => 5,
     },
-    () => 5,
   );
 
   assert.equal(calls, 0);

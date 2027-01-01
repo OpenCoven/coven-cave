@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildSafeToolDiagnostics, sanitizeAboutDiagnosticText } from "./about-diagnostics.ts";
 
 const secret = "ghp_1234567890abcdefghijklmnopqrstuv";
 const checkedAt = "2026-07-12T12:00:00.000Z";
-const baseTool = {
+const baseTool: Parameters<typeof buildSafeToolDiagnostics>[0]["tools"][number] = {
   id: "coven-cli",
   label: "Coven CLI",
   packageName: "@opencoven/cli",

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import path from "node:path";
@@ -102,9 +101,9 @@ const familiars = {
   opal: { harness: "opencode", model: "" },
   grokky: { harness: "grok", model: "" },
   claw: { harness: "openclaw", model: "" },
-  remote: { harness: "claude", model: "", runtime: { kind: "ssh", host: "fixture-host", cwd: "/remote/project", command: "coven" } },
-  remoteGrok: { harness: "grok", model: "", runtime: { kind: "ssh", host: "fixture-host", cwd: "/remote/project", command: "coven" } },
-  remoteClaw: { harness: "openclaw", model: "", runtime: { kind: "ssh", host: "fixture-host", cwd: "/remote/project", command: "coven" } },
+  remote: { harness: "claude", model: "", runtime: { kind: "ssh" as const, host: "fixture-host", cwd: "/remote/project", command: "coven" } },
+  remoteGrok: { harness: "grok", model: "", runtime: { kind: "ssh" as const, host: "fixture-host", cwd: "/remote/project", command: "coven" } },
+  remoteClaw: { harness: "openclaw", model: "", runtime: { kind: "ssh" as const, host: "fixture-host", cwd: "/remote/project", command: "coven" } },
 };
 await saveConfig({ familiars });
 const project = await createProject({ name: "Launch path activity", root: workspace });

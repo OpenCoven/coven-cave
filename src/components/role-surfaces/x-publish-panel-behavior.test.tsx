@@ -1,10 +1,9 @@
-// @ts-nocheck
 // The panel's behaviour against a scripted `/api/x/publish`. The model rules
 // live in src/lib/x-publish-composer.test.ts; what is checked here is the wiring
 // the model cannot see — which request goes out, with which token, and what the
 // room does when the answer is a refusal rather than a failure.
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ComponentProps } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@/lib/icon", () => ({
@@ -35,7 +34,7 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 // Each rendered panel is unmounted when its test ends, so the announcer's timer
 // is cleared rather than firing during Vitest's teardown (#7140).
-const mounted = [];
+const mounted: ReactTestRenderer[] = [];
 afterEach(async () => {
   for (const renderer of mounted.splice(0)) await act(async () => renderer.unmount());
 });
@@ -61,8 +60,8 @@ beforeEach(() => {
   }) as typeof fetch;
 });
 
-async function render(props = {}) {
-  let renderer;
+async function render(props: Partial<ComponentProps<typeof XPublishPanel>> = {}) {
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       createElement(LiveRegionProvider, null, createElement(XPublishPanel, { familiarId: "nyx", ...props })),
@@ -89,12 +88,12 @@ const DRAFT = {
   updatedAt: "2026-08-01T00:00:00.000Z",
 };
 
-function textarea(renderer) {
+function textarea(renderer: ReactTestRenderer) {
   return renderer.root.find((node) => node.type === "textarea");
 }
 
 /** Type, confirm, and publish once against whatever `handler` is scripted to do. */
-async function draftAndPublish(renderer, wording: string) {
+async function draftAndPublish(renderer: ReactTestRenderer, wording: string) {
   await act(async () => textarea(renderer).props.onChange({ target: { value: wording } }));
   await act(async () => button(renderer, "Review this wording").props.onClick());
   await act(async () => button(renderer, "Publish to X").props.onClick());
@@ -110,24 +109,30 @@ async function draftAndPublish(renderer, wording: string) {
  * visible error element outright left all thirteen tests green — while the
  * announcement it would have been standing in for is cleared after 250ms.
  */
-function panelText(renderer): string {
+function panelText(renderer: ReactTestRenderer): string {
   const tree = renderer.toJSON();
   const roots = Array.isArray(tree) ? tree : [tree];
   return JSON.stringify(roots.filter((node) => node && node.type === "section"));
 }
 
 /** The wording previews the panel renders, in order. */
-function previews(renderer): string[] {
+function previews(renderer: ReactTestRenderer): string[] {
   return renderer.root
     .findAll((node) => node.type === "pre" && node.props.className === "role-surface-content")
     .map((node) => node.children.join(""));
 }
 
-function button(renderer, label: string) {
-  const textOf = (node) => typeof node === "string" ? node : (node.children ?? []).map(textOf).join("");
+function findButton(renderer: ReactTestRenderer, label: string): ReactTestInstance | undefined {
+  const textOf = (node: ReactTestInstance | string): string => typeof node === "string" ? node : (node.children ?? []).map(textOf).join("");
   return renderer.root
     .findAll((node) => node.type === "button")
     .find((node) => textOf(node).includes(label));
+}
+
+function button(renderer: ReactTestRenderer, label: string): ReactTestInstance {
+  const found = findButton(renderer, label);
+  if (!found) throw new Error(`No button reads "${label}"`);
+  return found;
 }
 
 test("a refused grant is stated, and no composer is offered underneath it", async () => {
@@ -158,7 +163,7 @@ test("publishing sends the token minted for the exact text that was confirmed", 
     createdAt: "2026-08-01T00:00:00.000Z",
     updatedAt: "2026-08-01T00:00:00.000Z",
   };
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -178,7 +183,7 @@ test("publishing sends the token minted for the exact text that was confirmed", 
 
   // Before confirming there is nothing to publish with — "Publish to X" lives
   // only inside the confirmation modal, so it does not exist at all yet.
-  expect(button(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
 
   await act(async () => button(renderer, "Review this wording").props.onClick());
   // Confirming opens the modal, and "Publish to X" now lives inside it.
@@ -202,7 +207,7 @@ test("publishing sends the token minted for the exact text that was confirmed", 
 });
 
 test("editing after confirming withdraws the approval before it can be used", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     return {
       body: {
@@ -229,7 +234,7 @@ test("editing after confirming withdraws the approval before it can be used", as
   // The approval is withdrawn outright — not merely disabled — which is what
   // closes the confirmation modal the moment the reviewed wording no longer
   // matches what is on screen.
-  expect(button(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
   expect(panelText(renderer)).not.toContain("This exact text is confirmed");
 });
 
@@ -243,7 +248,7 @@ test("an unresolved attempt holds the composer until a human settles it", async 
     dispatchedAt: "2026-08-02T10:00:00.000Z",
   };
   let resolved = false;
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") {
       return { body: { ok: true, publications: resolved ? [{ ...uncertain, status: "abandoned" }] : [uncertain] } };
     }
@@ -260,7 +265,7 @@ test("an unresolved attempt holds the composer until a human settles it", async 
   expect(renderer.root.find((node) => node.type === "textarea").props.disabled).toBe(true);
   // Held before any wording is even confirmable — "Publish to X" lives only
   // inside a confirmation modal that never opens while the composer is held.
-  expect(button(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
 
   await act(async () => button(renderer, "It did not post").props.onClick());
   expect(requests.at(-2)?.body).toMatchObject({
@@ -281,7 +286,7 @@ test("resolving as posted refuses without the post id, and never guesses one", a
     updatedAt: "2026-08-02T10:00:00.000Z",
     dispatchedAt: "2026-08-02T10:00:00.000Z",
   };
-  handler = (url, init) =>
+  handler = (_url, init) =>
     init?.method === "POST"
       ? { body: { ok: true, publication: uncertain } }
       : { body: { ok: true, publications: [uncertain] } };
@@ -293,7 +298,7 @@ test("resolving as posted refuses without the post id, and never guesses one", a
 });
 
 test("a pasted post address is refused by the field, not by a round trip", async () => {
-  handler = (url, init) =>
+  handler = (_url, init) =>
     init?.method === "POST"
       ? { body: { ok: true, publication: UNCERTAIN } }
       : { body: { ok: true, publications: [UNCERTAIN] } };
@@ -335,7 +340,7 @@ test("an ok envelope with no list is a failure, not a refusal", async () => {
 
 test("a failed publish surfaces the record it left behind", async () => {
   let stored: Array<Record<string, unknown>> = [];
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: stored } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -363,7 +368,7 @@ test("a failed publish surfaces the record it left behind", async () => {
   // never learns about the record, so nothing holds the composer and the
   // resolve form that settles it is unreachable from the room that made it.
   expect(panelText(renderer)).toContain("may or may not be posted");
-  expect(button(renderer, "It posted")).toBeTruthy();
+  expect(findButton(renderer, "It posted")).toBeTruthy();
   expect(textarea(renderer).props.disabled).toBe(true);
 });
 
@@ -371,7 +376,7 @@ test("settling the attempt leaves the composer usable, not wedged on a spent id"
   const SECOND_ID = "33333333-3333-4333-8333-333333333333";
   let stored: Array<Record<string, unknown>> = [];
   let minted = 0;
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: stored } };
     const body = JSON.parse(String(init.body));
 
@@ -415,7 +420,7 @@ test("settling the attempt leaves the composer usable, not wedged on a spent id"
   expect(textarea(renderer).props.value).toBe("ship it");
   expect(textarea(renderer).props.disabled).toBe(false);
   // The spent approval's modal is gone along with it — not merely disabled.
-  expect(button(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
   expect(button(renderer, "Review this wording").props.disabled).toBe(false);
 
   await act(async () => button(renderer, "Review this wording").props.onClick());
@@ -426,7 +431,7 @@ test("settling the attempt leaves the composer usable, not wedged on a spent id"
 });
 
 test("a publish the store had already sent says so rather than implying a second post", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -458,7 +463,7 @@ test("a lost publish response is reconciled from the record, not left inviting a
     publishedAt: "2026-08-02T10:00:00.000Z",
   };
   let stored: Array<Record<string, unknown>> = [];
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: stored } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -506,7 +511,7 @@ test("an approval survives a list that does not name its record", async () => {
   // that window — a list that never names the record at all — because it is
   // the one a test can pin deterministically. Verified by mutation: clearing on
   // `!record` fails five of the tests in this file.
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     return {
       body: { ok: true, publication: { ...DRAFT, text: "ship it" }, confirmationToken: "t" },
@@ -522,7 +527,7 @@ test("an approval survives a list that does not name its record", async () => {
 });
 
 test("the confirmation modal names the account the post would go out as", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -550,7 +555,7 @@ test("the confirmation modal names the account the post would go out as", async 
 });
 
 test("a draft response without account identity states it is unknown rather than guessing", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     const body = JSON.parse(String(init.body));
     return {
@@ -578,7 +583,7 @@ test("two rapid Publish clicks dispatch exactly one request", async () => {
   // requirement — this is what proves `run`'s own reentrancy guard, not the
   // button's `disabled` prop, is what makes "exactly one" true).
   let publishCalls = 0;
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -608,7 +613,7 @@ test("two rapid Publish clicks dispatch exactly one request", async () => {
 });
 
 test("an expired publish exposes a fresh-review action inside the modal", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [DRAFT] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") {
@@ -628,8 +633,8 @@ test("an expired publish exposes a fresh-review action inside the modal", async 
   await act(async () => button(renderer, "Publish to X").props.onClick());
 
   expect(panelText(renderer)).toContain("confirmation has expired");
-  expect(button(renderer, "Publish to X")).toBeUndefined();
-  expect(button(renderer, "Review again")).toBeTruthy();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Review again")).toBeTruthy();
   await act(async () => button(renderer, "Review again").props.onClick());
   expect(button(renderer, "Publish to X").props.disabled).toBe(false);
 });
@@ -641,14 +646,14 @@ test("an expired publish exposes a fresh-review action inside the modal", async 
 // uncertain records already use — outcome "abandoned" takes no network.
 
 test("a stranded draft is listed with its wording and a retire action", async () => {
-  handler = (url, init) =>
+  handler = (_url, init) =>
     init?.method === "POST"
       ? { body: { ok: true, publication: { ...DRAFT, status: "abandoned" } } }
       : { body: { ok: true, publications: [DRAFT] } };
   const renderer = await render();
 
   expect(panelText(renderer)).toContain("ship it");
-  expect(button(renderer, "Retire")).toBeTruthy();
+  expect(findButton(renderer, "Retire")).toBeTruthy();
   // A draft is not an attempt that may have posted, so it does NOT hold the
   // composer — the room must stay usable while a draft waits to be retired.
   expect(textarea(renderer).props.disabled).toBe(false);
@@ -656,7 +661,7 @@ test("a stranded draft is listed with its wording and a retire action", async ()
 
 test("retiring a draft resolves it to abandoned with no post id", async () => {
   let stored: Array<Record<string, unknown>> = [DRAFT];
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: stored } };
     stored = [{ ...DRAFT, status: "abandoned" }];
     return { body: { ok: true, publication: stored[0] } };
@@ -673,7 +678,7 @@ test("retiring a draft resolves it to abandoned with no post id", async () => {
   // A draft was never dispatched, so nothing is sent that would name a post.
   expect(resolve?.body).not.toHaveProperty("postId");
   // Retired: the draft leaves the list once the reload lands.
-  expect(button(renderer, "Retire")).toBeUndefined();
+  expect(findButton(renderer, "Retire")).toBeUndefined();
   expect(panelText(renderer)).not.toContain("ship it");
 });
 
@@ -687,7 +692,7 @@ test("a draft is never rendered among sent posts", async () => {
     canonicalUrl: "https://x.com/nyx/status/1234567890123456789",
     publishedAt: "2026-08-02T10:00:00.000Z",
   };
-  handler = (url, init) =>
+  handler = (_url, init) =>
     init?.method === "POST"
       ? { body: { ok: true, publication: { ...DRAFT, status: "abandoned" } } }
       : { body: { ok: true, publications: [DRAFT, published] } };
@@ -699,14 +704,14 @@ test("a draft is never rendered among sent posts", async () => {
   expect(lists).toHaveLength(2);
   expect(panelText(renderer)).toContain("ship it");
   expect(panelText(renderer)).toContain("actually posted");
-  expect(button(renderer, "Retire")).toBeTruthy();
+  expect(findButton(renderer, "Retire")).toBeTruthy();
   // Only the sent row carries the post id.
   expect(panelText(renderer)).toContain("1234567890123456789");
 });
 
 
 test("a disconnected post offers in-place settings and preserves wording and fresh review", async () => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [DRAFT] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") return { body: { ok: true, publication: DRAFT, confirmationToken: "t", account: { username: "val" } } };
@@ -719,11 +724,11 @@ test("a disconnected post offers in-place settings and preserves wording and fre
   expect(panelText(renderer)).toContain("Existing X settings");
   expect(textarea(renderer).props.value).toBe("ship it");
   await act(async () => button(renderer, "Back to draft").props.onClick());
-  expect(button(renderer, "Publish to X")).toBeUndefined();
-  expect(button(renderer, "Review again")).toBeTruthy();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Review again")).toBeTruthy();
   expect(requests.filter(r => r.body?.action === "publish")).toHaveLength(1);
   await act(async () => button(renderer, "Review again").props.onClick());
-  expect(button(renderer, "Publish to X")).toBeTruthy();
+  expect(findButton(renderer, "Publish to X")).toBeTruthy();
   expect(requests.filter(r => r.body?.action === "publish")).toHaveLength(1);
 });
 
@@ -735,7 +740,7 @@ test.each([
   ["upstream-unavailable", "X is temporarily unavailable", false],
   ["ambiguous-write", "Check whether your post appeared", false],
 ])("%s gives an actionable recovery without reposting", async (code, headline, settings) => {
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return { body: { ok: true, publications: [DRAFT] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") return { body: { ok: true, publication: DRAFT, confirmationToken: "t" } };
@@ -744,7 +749,7 @@ test.each([
   const renderer = await render({ connectionSettings: createElement("p", null, "Existing X settings") });
   await draftAndPublish(renderer, "ship it");
   expect(panelText(renderer)).toContain(headline);
-  expect(Boolean(button(renderer, "Open X settings"))).toBe(settings);
+  expect(Boolean(findButton(renderer, "Open X settings"))).toBe(settings);
   if (code === "rate-limited") expect(renderer.root.findByType("time").props.dateTime).toBe("2030-01-01T12:30:00.000Z");
   expect(textarea(renderer).props.value).toBe("ship it");
   expect(requests.filter(r => r.body?.action === "publish")).toHaveLength(1);
@@ -753,7 +758,7 @@ test.each([
 test("lost post response and history outage keep wording visible and publishing held until refreshed", async () => {
   let postAttempted = false;
   let historyAvailable = false;
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") {
       if (postAttempted && !historyAvailable) return { status: 503, body: null };
       return { body: { ok: true, publications: postAttempted ? [{ ...DRAFT, status: "uncertain" }] : [] } };
@@ -780,7 +785,7 @@ test("lost post response and history outage keep wording visible and publishing 
 test("a revoked publish grant retains wording and settings without offering a composer until refreshed", async () => {
   let revoked = false;
   const refusal = { status: 403, body: { ok: false, code: "capability-disabled", error: "Enable X publishing for this familiar" } };
-  handler = (url, init) => {
+  handler = (_url, init) => {
     if (init?.method !== "POST") return revoked ? refusal : { body: { ok: true, publications: [DRAFT] } };
     const body = JSON.parse(String(init.body));
     if (body.action === "draft") return { body: { ok: true, publication: DRAFT, confirmationToken: "t" } };
@@ -791,14 +796,14 @@ test("a revoked publish grant retains wording and settings without offering a co
   await draftAndPublish(renderer, "ship it");
   expect(panelText(renderer)).toContain("Allow publishing on X");
   expect(previews(renderer)).toContain("ship it");
-  expect(renderer.root.findAll(node => node.type === "textarea")).toHaveLength(0);
+  expect(renderer.root.findAll((node) => node.type === "textarea")).toHaveLength(0);
   await act(async () => button(renderer, "Open X settings").props.onClick());
   expect(panelText(renderer)).toContain("Existing X settings");
   await act(async () => button(renderer, "Back to draft").props.onClick());
   revoked = false;
   await act(async () => button(renderer, "Refresh post history").props.onClick());
   expect(textarea(renderer).props.value).toBe("ship it");
-  expect(button(renderer, "Publish to X")).toBeUndefined();
-  expect(button(renderer, "Review again")).toBeTruthy();
+  expect(findButton(renderer, "Publish to X")).toBeUndefined();
+  expect(findButton(renderer, "Review again")).toBeTruthy();
   expect(requests.filter(r => r.body?.action === "publish")).toHaveLength(1);
 });

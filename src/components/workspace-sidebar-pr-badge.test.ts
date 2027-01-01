@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the workspace-sidebar PR-status badge — the sidebar twin of
 // the chat list's badge (#2983): thread rows swap the status dot (and the
 // title-heuristic PR/branch glyph) for a clickable GitHub PR-state icon when

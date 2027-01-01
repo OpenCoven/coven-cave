@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Packaged Cave runs the status module directly on Windows. Reproduce npm's
 // global shim layout (including its extensionless PATH shadow) and verify the
 // API reports the verified launcher from explicit PATH entries and never lets
@@ -59,7 +58,7 @@ console.log("opencoven-tools-status.test.ts: composition cases passed");
 if (process.platform !== "win32") {
   const lookupRoot = await mkdtemp(path.join(os.tmpdir(), "coven-tool-lookup-"));
   try {
-    const lookupEnv = { PATH: lookupRoot, HOME: lookupRoot };
+    const lookupEnv = { PATH: lookupRoot, HOME: lookupRoot } as unknown as NodeJS.ProcessEnv;
     const failed = await discoverOpenCovenTool(OPEN_COVEN_TOOLS[0], { env: lookupEnv });
     assert.equal(failed.error, "lookup-failed");
     const { openCovenToolPresentation } = await import("./opencoven-tools-state.ts");
@@ -73,7 +72,7 @@ if (process.platform !== "win32") {
       assert.equal(status.state, "unavailable");
       assert.equal(openCovenToolPresentation(status).action, null);
       assert.doesNotMatch(toolStatusText(status), /not found|up to date/i);
-      const step = covenCliReadinessStep(status, { state: "absent" });
+      const step = covenCliReadinessStep(status as Parameters<typeof covenCliReadinessStep>[0], { state: "absent" });
       assert.equal(step.state, "unavailable");
       assert.equal(onboardingStatusPayload({ covenCli: step }, [status]).tools, null);
     }

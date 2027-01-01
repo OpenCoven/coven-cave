@@ -1,11 +1,8 @@
-// @ts-nocheck
 // Pins for the celebrations-off contract on milestone delivery: quieting is a
 // presentation choice, never data loss. The inbox append is unconditional;
 // only the toast + native ping consult the pref, and only for milestones.
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
 import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
 
 const source = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const created = source.match(/if \(e\.type === "created"\) \{[\s\S]*?return;\n\s*\}/)?.[0] ?? "";

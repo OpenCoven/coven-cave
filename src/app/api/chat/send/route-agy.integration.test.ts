@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -88,6 +87,12 @@ async function argvCalls(): Promise<string[][]> {
   }
 }
 
+async function lastArgs(): Promise<string[]> {
+  const args = (await argvCalls()).at(-1);
+  assert.ok(args, "AGY was launched");
+  return args;
+}
+
 try {
   const { saveConfig } = await import("@/lib/cave-config");
   const { loadConversation } = await import("@/lib/cave-conversations");
@@ -165,14 +170,14 @@ try {
     "its DONE event completes it with AGY's output");
   const firstDone = first.events.findLast((event) => event.kind === "done");
   assert.equal(typeof firstDone?.sessionId, "string");
-  const firstArgs = (await argvCalls()).at(-1);
+  const firstArgs = await lastArgs();
   assert.deepEqual(firstArgs.slice(0, 3), ["--output-format", "stream-json", "--disable-slash-commands"]);
   assert.ok(!firstArgs.includes("--model"), "a familiar on Cave's global default lets AGY pick its model");
   assert.deepEqual(firstArgs.slice(firstArgs.indexOf("--mode"), firstArgs.indexOf("--mode") + 2), ["--mode", "accept-edits"]);
   assert.ok(!firstArgs.includes("--settings"), "Full access has no deny rules");
   assert.ok(!firstArgs.includes("--sandbox") && !firstArgs.includes("--dangerously-skip-permissions"));
   assert.ok(firstArgs.includes(granted), "a write grant becomes --add-dir");
-  const prompt = firstArgs.at(-1);
+  const prompt = firstArgs.at(-1) ?? "";
   assert.ok(prompt.startsWith("-p=[Identity: You are Lyra."), "the identity rides the prompt, bound to -p");
   assert.ok(prompt.includes("-list the files"));
   assert.match(prompt, /\[Access: [^\]]*Shell commands are refused/, "the familiar is told AGY runs no shell in Cave");
@@ -186,7 +191,7 @@ try {
 
   // A resumed turn reports this turn's usage, not the conversation total.
   const second = await readSse(await send({ prompt: "which is markdown?", sessionId: firstDone.sessionId }));
-  const secondArgs = (await argvCalls()).at(-1);
+  const secondArgs = await lastArgs();
   assert.deepEqual(secondArgs.slice(secondArgs.indexOf("--conversation"), secondArgs.indexOf("--conversation") + 2),
     ["--conversation", "00000000-0000-4000-8000-000000000040"]);
   assert.match(second.body, /b\.md/);
@@ -197,14 +202,14 @@ try {
 
   // Read only adds AGY's deny rules for this session only.
   await readSse(await send({ prompt: "read only please", permissionMode: "read" }));
-  const readArgs = (await argvCalls()).at(-1);
+  const readArgs = await lastArgs();
   const settings = readArgs[readArgs.indexOf("--settings") + 1];
   assert.deepEqual(JSON.parse(settings), { permissions: { deny: ["write_file(*)", "command(*)"] } });
 
   // A model pick launches as family plus --effort; AGY's rejection is fixed copy.
   process.env.AGY_TEST_MODE = "bad-model";
   const badModel = await readSse(await send({ prompt: "x", modelOverride: "gemini-4-neon-low", modelOverrideScope: "next-message" }));
-  const badArgs = (await argvCalls()).at(-1);
+  const badArgs = await lastArgs();
   assert.deepEqual(badArgs.slice(badArgs.indexOf("--model"), badArgs.indexOf("--model") + 4),
     ["--model", "gemini-4-neon", "--effort", "low"]);
   assert.match(badModel.body, /rejected the selected model or effort/);
@@ -219,7 +224,7 @@ try {
     modelOverrideScope: "next-message",
     modelControls: { reasoning: "xhigh" },
   }));
-  const effortArgs = (await argvCalls()).at(-1);
+  const effortArgs = await lastArgs();
   assert.deepEqual(effortArgs.slice(effortArgs.indexOf("--model"), effortArgs.indexOf("--model") + 4),
     ["--model", "gemini-4-neon", "--effort", "xhigh"]);
   const callsBeforeRefusal = (await argvCalls()).length;
@@ -333,10 +338,10 @@ try {
     assert.equal(switched.status, 200, JSON.stringify(await switched.clone().json()));
     process.env.AGY_TEST_MODE = "turn";
     const handoffTurn = await readSse(await send({ prompt: "which word?", sessionId: "switched-chat" }));
-    const handoffArgs = (await argvCalls()).at(-1);
+    const handoffArgs = await lastArgs();
     assert.ok(!handoffArgs.includes("--conversation"), "the first AGY turn after a switch starts fresh");
     assert.ok(!handoffArgs.join(" ").includes("0000000000c0"), "the old runtime's thread id never reaches AGY");
-    assert.match(handoffArgs.at(-1), /heliotrope/, "the earlier history is replayed into the fresh conversation");
+    assert.match(handoffArgs.at(-1) ?? "", /heliotrope/, "the earlier history is replayed into the fresh conversation");
     assert.ok(handoffTurn.events.some((event) => event.kind === "done"));
     const afterSwitch = await loadConversation("switched-chat");
     assert.equal(afterSwitch?.harness, "agy");

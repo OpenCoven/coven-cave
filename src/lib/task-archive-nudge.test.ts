@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   ARCHIVE_NUDGE_AUTO,
@@ -7,8 +6,10 @@ import {
   shouldCreateArchiveNudge,
   archiveNudgesToResolve,
 } from "./task-archive-nudge.ts";
+import type { Card } from "./cave-board-types.ts";
+import type { InboxItem } from "./cave-inbox.ts";
 
-function card(overrides = {}) {
+function card(overrides: Partial<Card> = {}): Card {
   return {
     id: "card-1",
     title: "Nudge Archive",
@@ -17,12 +18,23 @@ function card(overrides = {}) {
     priority: "medium",
     familiarId: "cody",
     sessionId: "sess-1",
+    cwd: null,
+    links: [],
+    github: [],
+    asana: [],
+    labels: [],
+    createdAt: "2026-06-15T00:00:00.000Z",
+    updatedAt: "2026-06-15T00:00:00.000Z",
     lifecycle: "completed",
+    lifecycleAt: "2026-06-15T00:00:00.000Z",
+    retryCount: 0,
+    maxRetries: 0,
+    steps: [],
     ...overrides,
   };
 }
 
-function nudge(overrides = {}) {
+function nudge(overrides: Partial<InboxItem> = {}): InboxItem {
   return {
     id: "nudge-1",
     kind: "reminder",

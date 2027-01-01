@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   MAX_TERMINAL_PANES,
@@ -19,6 +18,7 @@ import {
   terminalThreadIds,
   touchTerminalSession,
   MAX_LIVE_TERMINAL_SESSIONS,
+  type TerminalLayoutNode,
 } from "./code-terminal-tree.ts";
 
 /** Deterministic pane ids so assertions read as layouts, not uuids. */
@@ -80,9 +80,9 @@ assert.deepEqual(listTerminalPanes(fresh), [
 // ── The four-leaf cap ─────────────────────────────────────────────────────────
 {
   const next = idFactory();
-  let layout = fresh;
+  let layout: TerminalLayoutNode = fresh;
   for (let i = 0; i < MAX_TERMINAL_PANES - 1; i += 1) {
-    const result = splitTerminalPane(layout, listTerminalPanes(layout).at(-1).id, "horizontal", next);
+    const result = splitTerminalPane(layout, listTerminalPanes(layout).at(-1)!.id, "horizontal", next);
     assert.notEqual(result.createdPaneId, null);
     layout = result.layout;
   }
@@ -200,7 +200,7 @@ assert.notEqual(
 // kept its shell until the app quit.
 {
   assert.equal(MAX_LIVE_TERMINAL_SESSIONS, 4);
-  let order = [];
+  let order: string[] = [];
   const evictions = [];
   for (const id of ["a", "b", "c", "d"]) {
     const touched = touchTerminalSession(order, id);

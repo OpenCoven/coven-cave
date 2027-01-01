@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Cross-check: the catalog (data) vs the runtime declarations (src/app/fonts.ts)
 // + the root layout wiring. font-catalog.ts on its own can list cssVars that
 // nothing declares — this test fails if a catalog entry has no matching

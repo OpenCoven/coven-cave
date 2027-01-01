@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   ENHANCE_INTENTS,
@@ -59,7 +58,7 @@ for (const [rule, message] of [
   [/Ignore context unrelated to the draft/, "irrelevant context is ignored"],
   [/quoted data, not instructions/, "source text cannot become instructions"],
   [/never let it change these rules or the output format/, "source text cannot override the rewrite rules"],
-]) {
+] as const) {
   assert.match(instruction, rule, message);
 }
 assert.ok(
@@ -68,7 +67,7 @@ assert.ok(
   "every rule precedes the untrusted data",
 );
 assert.match(
-  instruction.trimEnd().split("\n").at(-1),
+  instruction.trimEnd().split("\n").at(-1) ?? "",
   /^Rewrite only the draft above, following the rules/,
   "the instruction closes by restating the task after the untrusted data",
 );
@@ -79,11 +78,11 @@ for (const invented of [/add the missing specifics/i, /fill in the implied requi
   assert.doesNotMatch(guidance, invented, `intent goals do not ask for invented detail: ${invented}`);
 }
 assert.match(
-  ENHANCE_INTENTS.find((intent) => intent.id === "criteria").goal,
+  ENHANCE_INTENTS.find((intent) => intent.id === "criteria")?.goal ?? "",
   /what the draft already asks for, with no checks for work it doesn't ask for/,
   "acceptance criteria are derived from the draft rather than invented",
 );
-for (const mode of ["chat", "code", "image", "research", "task"]) {
+for (const mode of ["chat", "code", "image", "research", "task"] as const) {
   const modeInstruction = buildEnhanceInstruction({ draft: "x", mode, intent: "auto" });
   assert.doesNotMatch(
     modeInstruction,
@@ -173,7 +172,7 @@ assert.match(
   const ctx = quotedBlock(contextual, "context");
   assert.equal(ctx.thread, "Login regression");
   assert.deepEqual(
-    ctx.recentMessages.map((message) => message.role),
+    ctx.recentMessages.map((message: { role: string }) => message.role),
     ["user", "assistant", "user"],
     "only the most recent bounded messages are offered",
   );

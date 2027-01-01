@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   slugifyIssueTitle,
@@ -38,7 +37,7 @@ assert.match(
 );
 
 // ── worktree slug / dir / branch ─────────────────────────────────────────────
-const issue = { kind: "issue", number: 267, title: "Attach CFD tokens" };
+const issue: Parameters<typeof issueWorktreeSlug>[0] = { kind: "issue", number: 267, title: "Attach CFD tokens" };
 assert.equal(issueWorktreeSlug(issue), "issue-267-attach-cfd-tokens");
 assert.equal(issueWorktreeDir(issue), ".worktrees/issue-267-attach-cfd-tokens");
 assert.equal(issueWorktreeBranch(issue), "cave/issue-267-attach-cfd-tokens");

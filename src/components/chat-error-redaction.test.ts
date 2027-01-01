@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The chat error strip is a support boundary. Raw tool I/O may include local
 // paths, project content, or credentials, so it must not reach rendered or
 // copied diagnostics even though the recovery classifier may inspect it.

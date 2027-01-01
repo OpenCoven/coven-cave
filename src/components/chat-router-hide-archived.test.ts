@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard: chat-router fallback-familiar selection must skip archived familiars.
 //

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the strand inspection wiring (threads-986.17.5, redesigned
 // in cave-f8rdi). Behavior lives in src/lib/strand-inspect.test.ts; these pins
 // hold the React layer to the fail-closed diff treatment and the lineage

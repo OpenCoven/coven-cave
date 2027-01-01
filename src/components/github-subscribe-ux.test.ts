@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-hlxn: subscribing/unsubscribing to GitHub events is one click away
 // everywhere the events surface — the Routines overview (manager + per-row
 // unwatch) and the GitHub surface (watch chip for the repo you're viewing).

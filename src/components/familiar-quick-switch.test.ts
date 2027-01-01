@@ -1,11 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
 const railHeader = readFileSync(new URL("./sidebar-rail-header.tsx", import.meta.url), "utf8");
 const contextSwitcher = readFileSync(new URL("./workspace-context-switcher.tsx", import.meta.url), "utf8");
 const source = readFileSync(new URL("./familiar-quick-switch.tsx", import.meta.url), "utf8");
-const sidebar = readFileSync(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 const workspace = readFileSync(new URL("./workspace.tsx", import.meta.url), "utf8");
 const familiarStyles = readFileSync(new URL("../styles/globals/desktop-chrome.css", import.meta.url), "utf8");
 const sidenav = readFileSync(new URL("./sidebar-minimal.tsx", import.meta.url), "utf8");

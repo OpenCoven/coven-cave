@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Day view's chrome after cave-25914.
 //
 // Three things were saying what one thing should say, and one thing was saying

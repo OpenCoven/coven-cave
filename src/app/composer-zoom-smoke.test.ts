@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // iOS Safari auto-zooms when a focused input/textarea has font-size
 // < 16px. Phase 1 established a global `input, textarea, select {
@@ -60,7 +59,7 @@ const PROBLEMATIC = /font-size\s*:\s*(\d+(?:\.\d+)?)px/g;
 // bare-px scan above. Values pinned by design-token-drift.test.ts against
 // globals.css.
 const SUB16_TOKENS = /font-size\s*:\s*var\((--text-(?:2xs|xs|sm|base|md))\)/g;
-const TOKEN_PX = { "--text-2xs": 10, "--text-xs": 11, "--text-sm": 12, "--text-base": 13, "--text-md": 14 };
+const TOKEN_PX: Record<string, number> = { "--text-2xs": 10, "--text-xs": 11, "--text-sm": 12, "--text-base": 13, "--text-md": 14 };
 
 // iOS Safari focus-zoom only affects touch (coarse-pointer) devices, so a
 // <16px size scoped to `@media (pointer: fine)` is desktop-only and safe.
@@ -68,7 +67,7 @@ const TOKEN_PX = { "--text-2xs": 10, "--text-xs": 11, "--text-sm": 12, "--text-b
 // sizing doesn't false-positive. Every other context — including mobile
 // `@media (max-width: …)` — is still scanned and enforced.
 const DESKTOP_ONLY_MEDIA = ["@media (pointer: fine)", "@media (hover: hover) and (pointer: fine)"];
-function stripDesktopOnlyMedia(css) {
+function stripDesktopOnlyMedia(css: string) {
   let out = "";
   let i = 0;
   while (i < css.length) {

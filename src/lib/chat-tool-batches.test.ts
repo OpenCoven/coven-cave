@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The tool-activity card's pure model (Chat.dc.html 2a ④): batches derived
 // from the transcript's own textOffset, and the skill/MCP chips above them.
 import assert from "node:assert/strict";
@@ -11,14 +10,10 @@ import {
   toolActivitySummary,
   toolBatches,
   turnSkills,
+  type BatchTool,
 } from "./chat-tool-batches.ts";
 
-const tool = (over) => ({
-  id: over.id,
-  name: over.name,
-  status: over.status ?? "ok",
-  ...over,
-});
+const tool = (over: Partial<BatchTool> & Pick<BatchTool, "id" | "name">): BatchTool => ({ status: "ok", ...over });
 
 test("consecutive calls sharing a text offset are one batch", () => {
   const batches = toolBatches([
@@ -122,12 +117,12 @@ test("activity summary counts calls and says what was read, changed and run", ()
     "4 calls · read 1 file, made 2 searches, ran 1 command",
     "says what the calls did, in plain words",
   );
-  const edit = (id: string, status: string, path: string) => ({ ...tool({ id, name: "Edit", textOffset: 0 }), status, input: JSON.stringify({ file_path: path }) });
+  const edit = (id: string, status: BatchTool["status"], path: string) => ({ ...tool({ id, name: "Edit", textOffset: 0 }), status, input: JSON.stringify({ file_path: path }) });
   assert.equal(toolActivitySummary([edit("a", "ok", "/w/a"), edit("b", "ok", "/w/a"), edit("c", "ok", "/w/b")]), "3 calls · changed 2 files", "one file edited twice is one file");
-  for (const status of ["rejected", "policy-rejected", "user-rejected", "cancelled", "unknown", "requested", "running", "error"]) {
+  for (const status of ["rejected", "policy-rejected", "user-rejected", "cancelled", "unknown", "requested", "running", "error"] as const) {
     assert.equal(toolActivitySummary([edit("a", status, "/w/a")]), "1 call", `a ${status} edit never counts as a change`);
   }
-  const failed = { ...tool({ id: "f", name: "Bash", textOffset: 0 }), status: "error" };
+  const failed = tool({ id: "f", name: "Bash", textOffset: 0, status: "error" });
   assert.equal(toolActivitySummary([failed]), "1 call · ran 1 command", "a command that exited with an error still ran");
   assert.equal(toolActivitySummary([{ ...failed, status: "rejected" }]), "1 call", "a refused command did not");
 });
@@ -197,7 +192,7 @@ test("ordinary tools are not mistaken for capabilities", () => {
 });
 
 test("a group of one tool names each thing it did", () => {
-  const change = (kind: string) => ({ name: "file_change", input: JSON.stringify({ changes: [{ path: "/w/a.md", kind }] }) });
+  const change = (kind: string) => tool({ id: kind, name: "file_change", input: JSON.stringify({ changes: [{ path: "/w/a.md", kind }] }) });
   assert.equal(batchLabel([change("delete"), change("update")]), "Delete a file · Edit a file");
   assert.equal(batchLabel([change("delete"), change("delete")]), "Delete files");
 });

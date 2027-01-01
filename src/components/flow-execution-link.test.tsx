@@ -1,6 +1,5 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ComponentProps, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { readFileSync } from "node:fs";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -11,19 +10,19 @@ vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: navigation.replace }),
 }));
 vi.mock("./flow-executions-dialog", () => ({
-  FlowExecutionsDialog: (props) => createElement("dialog", { ...props, "data-flow-dialog": true }),
+  FlowExecutionsDialog: (props: Record<string, unknown>) => createElement("dialog", { ...props, "data-flow-dialog": true }),
 }));
 vi.mock("@/components/ui/modal", () => ({
-  Modal: ({ open, children, footerActions }) => open ? createElement("section", null, children, footerActions) : null,
+  Modal: ({ open, children, footerActions }: { open: boolean; children: ReactNode; footerActions?: ReactNode }) => open ? createElement("section", null, children, footerActions) : null,
 }));
 
 import { FlowExecutionLink } from "./flow-execution-link";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const renderers = [];
-const familiar = { id: "sage", display_name: "Sage" };
-async function mount(props = {}) {
-  let renderer;
+const renderers: ReactTestRenderer[] = [];
+const familiar = { id: "sage", display_name: "Sage", role: "Researcher" };
+async function mount(props: Partial<ComponentProps<typeof FlowExecutionLink>> = {}) {
+  let renderer!: ReactTestRenderer;
   const allProps = {
     familiars: [familiar], familiarsLoaded: true, activeFamiliarId: null,
     onSelectFamiliar: vi.fn(), onNavigate: vi.fn(), onOpenSession: vi.fn(), ...props,
@@ -49,7 +48,7 @@ afterEach(async () => {
   await act(async () => { renderers.splice(0).forEach((renderer) => renderer.unmount()); });
   vi.unstubAllGlobals();
 });
-function query(value) {
+function query(value: string) {
   navigation.search = value;
   window.location.search = `?${value}`;
 }
@@ -80,7 +79,7 @@ test("waits for an exact familiar match and never guesses from display names", a
   const { renderer, props } = await mount({ familiars: [], familiarsLoaded: false });
   expect(props.onSelectFamiliar).not.toHaveBeenCalled();
   await act(async () => renderer.update(createElement(FlowExecutionLink, {
-    ...props, familiars: [{ id: "not-sage", display_name: "sage" }], familiarsLoaded: true,
+    ...props, familiars: [{ id: "not-sage", display_name: "sage", role: "Researcher" }], familiarsLoaded: true,
   })));
   expect(props.onSelectFamiliar).not.toHaveBeenCalled();
   await act(async () => renderer.update(createElement(FlowExecutionLink, {

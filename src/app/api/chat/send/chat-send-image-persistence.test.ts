@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The send route's half of "attached images survive a reload" (cave-cysu4):
 // the payload still gets stripped from the transcript, but an image now leaves
 // behind a durable copy whose id the transcript keeps.

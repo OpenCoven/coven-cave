@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Unit tests for the Codex OAuth port preflight helper.
 //
@@ -115,7 +114,7 @@ test("pidHoldingPort returns null when no process holds the port", async () => {
 });
 
 test("pidHoldingPort identifies listeners but ignores established connections", {
-  skip: process.platform === "win32" || spawnSync("lsof", ["-v"], { stdio: "ignore" }).error?.code === "ENOENT",
+  skip: process.platform === "win32" || (spawnSync("lsof", ["-v"], { stdio: "ignore" }).error as NodeJS.ErrnoException | undefined)?.code === "ENOENT",
 }, async () => {
   const server = createServer();
   let client;
@@ -124,7 +123,9 @@ test("pidHoldingPort identifies listeners but ignores established connections", 
   try {
     server.listen(0, "127.0.0.1");
     await once(server, "listening");
-    const port = server.address().port;
+    const address = server.address();
+    assert.ok(address && typeof address === "object");
+    const { port } = address;
     assert.equal(await pidHoldingPort(port), process.pid, "identify our actual listener");
     const connection = once(server, "connection");
     client = connect(port, "127.0.0.1");
@@ -184,21 +185,11 @@ test("preflightCodexOAuthPort refuses to kill a non-codex holder of port 1455", 
     return;
   }
 
-  let close: (() => Promise<void>) | null = null;
+  const server = createServer();
   try {
     await new Promise<void>((resolve, reject) => {
-      const server = createServer();
       server.once("error", reject);
-      server.listen(
-        { port: CODEX_OAUTH_PORT, host: "127.0.0.1" },
-        () => {
-          close = () =>
-            new Promise<void>((r) => {
-              server.close(() => r());
-            });
-          resolve();
-        },
-      );
+      server.listen({ port: CODEX_OAUTH_PORT, host: "127.0.0.1" }, resolve);
     });
   } catch (err) {
     t.diagnostic(`could not bind port ${CODEX_OAUTH_PORT} for the test: ${err}`);
@@ -222,7 +213,7 @@ test("preflightCodexOAuthPort refuses to kill a non-codex holder of port 1455", 
       );
     }
   } finally {
-    if (close) await close();
+    await new Promise((resolve) => server.close(resolve));
   }
 });
 

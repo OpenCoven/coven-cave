@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   TOAST_CLEARANCE_HEADER_SELECTOR,

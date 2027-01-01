@@ -1,27 +1,23 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
 // Minimal localStorage + window mock so the store can run under Node.
-const storage = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-    setItem: (k, v) => storage.set(k, v),
-    removeItem: (k) => storage.delete(k),
-  },
+const storage = new Map<string, string>();
+globalThis.window = testWindow({
+  localStorage: memoryStorage(storage),
   addEventListener: () => {},
   removeEventListener: () => {},
-};
+});
 
 const mod = await import("./cave-familiar-overrides.ts");
 async function waitForPatchBody(
-  calls: Array<{ input: string; init: { method?: string; body?: string } }>,
-  predicate: (body: unknown) => boolean,
+  calls: Array<{ input: string; init: RequestInit }>,
+  predicate: (body: { familiars?: Record<string, { display_name?: string | null; color?: string }> }) => boolean,
 ) {
   for (let attempt = 0; attempt < 100; attempt += 1) {
     const match = calls.find((call) => {
       try {
-        return predicate(JSON.parse(call.init.body ?? "{}"));
+        return predicate(JSON.parse(String(call.init.body ?? "{}")));
       } catch {
         return false;
       }
@@ -81,10 +77,10 @@ async function waitForPatchBody(
 // Browser-side overrides also sync into Cave config so server-side familiar
 // settings (voice calls, chat identity hydration, /api/familiars reloads) see them.
 {
-  const calls: Array<{ input: string; init: { method?: string; body?: string } }> = [];
+  const calls: Array<{ input: string; init: RequestInit }> = [];
   globalThis.fetch = async (input, init = {}) => {
     calls.push({ input: String(input), init });
-    return { ok: true, status: 200 };
+    return new Response(null, { status: 200 });
   };
 
   mod.setFamiliarOverride("milo", { display_name: "Milo Prime", color: "#123456" });
@@ -96,7 +92,7 @@ async function waitForPatchBody(
   );
   assert.equal(setCall?.input, "/api/config");
   assert.equal(setCall?.init.method, "PATCH");
-  assert.deepEqual(JSON.parse(setCall?.init.body ?? "{}"), {
+  assert.deepEqual(JSON.parse(String(setCall?.init.body ?? "{}")), {
     familiars: {
       milo: {
         display_name: "Milo Prime",
@@ -110,7 +106,7 @@ async function waitForPatchBody(
     calls,
     (body) => body?.familiars?.milo?.display_name === null,
   );
-  assert.deepEqual(JSON.parse(clearCall?.init.body ?? "{}"), {
+  assert.deepEqual(JSON.parse(String(clearCall?.init.body ?? "{}")), {
     familiars: {
       milo: {
         display_name: null,

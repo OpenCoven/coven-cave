@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Where a desk pull request belongs (#5795): in origin's parent when origin
  * is a fork, headed `<origin owner>:<branch>`, and always with `--repo`, so
@@ -21,6 +20,7 @@ import {
   remoteUrlHost,
   resolvePrTarget,
   targetFromRepo,
+  type GhRunner,
 } from "./github-pr-target.ts";
 
 assert.equal(githubSlug("https://github.com/forkuser/widget.git"), "forkuser/widget");
@@ -60,14 +60,14 @@ assert.deepEqual(
 // From a checkout's origin, with GitHub's answer injected (no network).
 const scratch = mkdtempSync(path.join(tmpdir(), "github-pr-target-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
-const repo = (name, url) => {
+const repo = (name: string, url?: string) => {
   const dir = path.join(scratch, name);
   execFileSync("git", ["init", "-q", dir]);
   if (url) execFileSync("git", ["-C", dir, "remote", "add", "origin", url]);
   return dir;
 };
-const calls = [];
-const gh = (answer) => async (cwd, args) => {
+const calls: string[] = [];
+const gh = (answer: unknown): GhRunner => async (_cwd, args) => {
   calls.push(args.join(" "));
   if (answer instanceof Error) throw answer;
   return JSON.stringify(answer);
@@ -99,9 +99,9 @@ assert.equal(remoteUrlHost("../widget.git"), null);
 assert.equal(remoteUrlHost("file:///srv/git/widget.git"), null);
 assert.equal(remoteUrlHost("C:\\repos\\widget.git"), null, "a Windows drive isn't a host");
 
-const hostRunner = (signedIn) => {
-  const asked = [];
-  const run = async (cwd, args) => {
+const hostRunner = (signedIn: string[] | "missing") => {
+  const asked: string[] = [];
+  const run: GhRunner = async (_cwd, args) => {
     asked.push(args.join(" "));
     if (signedIn === "missing") throw Object.assign(new Error("spawn gh ENOENT"), { code: "ENOENT" });
     if (!signedIn.includes(args[3])) throw Object.assign(new Error("no oauth token"), { code: 1 });

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -103,7 +102,7 @@ assert.match(
 );
 assert.match(
   page,
-  /await Promise\.all\(\[\s*onboardingBootstrapStatus\(\),\s*cookies\(\),\s*\]\)/s,
+  /await Promise\.all\(\[\s*onboardingBootstrapStatus\(\),\s*cookies\(\),\s*\]\)/,
   "the root route resolves bootstrap state before choosing the first surface",
 );
 assert.match(

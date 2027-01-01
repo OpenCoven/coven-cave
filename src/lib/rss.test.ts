@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import {
@@ -139,9 +138,11 @@ const DIGEST = `<rss version="2.0"><channel>
 
 const digest = parseFeed(DIGEST);
 assert.equal(digest.items.length, 1, "digest has a single item");
-assert.ok(digest.items[0].descriptionHtml?.includes("<a href"), "descriptionHtml keeps the <a> tags");
+const digestHtml = digest.items[0].descriptionHtml;
+assert.ok(digestHtml, "the digest item has a description");
+assert.ok(digestHtml.includes("<a href"), "descriptionHtml keeps the <a> tags");
 
-const links = extractLinks(digest.items[0].descriptionHtml);
+const links = extractLinks(digestHtml);
 assert.equal(links.length, 2, "two key stories extracted");
 assert.deepEqual(
   links.map((l) => l.url),

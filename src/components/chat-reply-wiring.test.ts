@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Reply to Chat — UI wiring guards. The reply action must be reachable from
 // both roles' settled action rows, staged through a dismissible composer chip,
 // and folded into the outgoing prompt (not dropped) at send time.

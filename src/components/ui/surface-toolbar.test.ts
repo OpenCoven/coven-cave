@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "vitest";
@@ -7,8 +6,8 @@ import { Button } from "./button";
 import { OverflowMenu } from "./overflow-menu";
 import { PopoverItem } from "./popover";
 import { ViewHeader } from "./view-header";
-import { Children, createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { Children, createElement, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -32,13 +31,13 @@ assert.doesNotMatch(
   "the controls row must not be the container that its own responsive rule targets",
 );
 
-function elementText(children) {
+function elementText(children: ReactNode) {
   return Array.isArray(children) ? children.join("") : String(children ?? "");
 }
 
 test("renders title metadata, enforces the three-action chrome budget, and preserves overflow callbacks and disabled state", async () => {
-  const calls = [];
-  let renderer = null;
+  const calls: string[] = [];
+  let renderer!: ReactTestRenderer;
 
   await act(async () => {
     renderer = create(
@@ -110,7 +109,7 @@ test("renders title metadata, enforces the three-action chrome budget, and prese
   const controls = root.findByProps({ className: "ui-surface-toolbar__controls" });
   assert.ok(
     Children.toArray(controls.props.children).some(
-      (child) => child.props?.className === "ui-surface-toolbar__filters",
+      (child) => isValidElement<{ className?: string }>(child) && child.props.className === "ui-surface-toolbar__filters",
     ),
     "filters stay inside the shared controls wrapper",
   );
@@ -139,7 +138,10 @@ test("renders title metadata, enforces the three-action chrome budget, and prese
 
   const overflow = root.findByType(OverflowMenu);
   assert.equal(overflow.props.ariaLabel, "More surface actions");
-  const overflowItems = Children.toArray(overflow.props.children);
+  const overflowItems = Children.toArray(overflow.props.children).map((item) => {
+    assert.ok(isValidElement<ComponentProps<typeof PopoverItem>>(item), "overflow children are elements");
+    return item;
+  });
   assert.equal(overflowItems.length, 3, "excess visible and explicit overflow actions share one menu");
   assert.ok(
     overflowItems.every((item) => item.type === PopoverItem),
@@ -161,8 +163,8 @@ test("renders title metadata, enforces the three-action chrome budget, and prese
     "overflow entries preserve disabled state",
   );
 
-  overflowItems[0].props.onSelect();
-  overflowItems[1].props.onSelect();
+  overflowItems[0].props.onSelect!();
+  overflowItems[1].props.onSelect!();
   assert.deepEqual(
     calls,
     ["create", "refresh", "history", "archive"],
@@ -171,7 +173,7 @@ test("renders title metadata, enforces the three-action chrome budget, and prese
 });
 
 test("sets aria-pressed on visible buttons when active is true and omits it when unset", async () => {
-  let renderer = null;
+  let renderer!: ReactTestRenderer;
 
   await act(async () => {
     renderer = create(
@@ -192,7 +194,7 @@ test("sets aria-pressed on visible buttons when active is true and omits it when
 });
 
 test("omits the overflow trigger when every action fits within the visible budget", async () => {
-  let renderer = null;
+  let renderer!: ReactTestRenderer;
 
   await act(async () => {
     renderer = create(

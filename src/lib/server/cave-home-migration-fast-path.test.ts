@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Steady-state reconciliation must classify entries with cheap stats instead
 // of re-hashing canonical stores on every startup (cave-573l). These probes
 // pin the lazy-hash contract: journal entries for settled bridges carry no

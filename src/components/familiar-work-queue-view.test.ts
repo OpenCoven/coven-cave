@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Familiar Work Queue view — source pins for the triage-at-scale affordances
 // (collapsible lanes, the visible cap, issue-row age stamps) AND the "Tasks list
 // redesign refresh" handoff (Queue.dc.html): the meta row, the All/Unassigned

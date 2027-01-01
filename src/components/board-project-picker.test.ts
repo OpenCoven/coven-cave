@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Project grouping (PR #755) buckets cards by `card.projectId`, but the value
 // was only ever auto-derived from cwd — there was no UI to assign it. The card
 // inspector and the new-card modal now expose a Project picker so users can set

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const { diffStat } = await import("./tool-edit-stat.ts");
 const diff = ["@@ -1,2 +1,3 @@", " ctx", "-old line", "+new line", "+extra line"].join("\n");

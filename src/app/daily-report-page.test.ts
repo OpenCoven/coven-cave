@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -7,7 +6,7 @@ const pageUrl = new URL("./daily-report/[date]/page.tsx", import.meta.url);
 assert.equal(existsSync(pageUrl), true, "daily report route should exist at /daily-report/[date]");
 
 const page = existsSync(pageUrl) ? readFileSync(pageUrl, "utf8") : "";
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const view = read("../components/daily-report-day.tsx");
 const carousel = read("../components/daily-report-carousel.tsx");
 const shipped = read("../components/daily-report-shipped.tsx");
@@ -117,7 +116,7 @@ assert.match(modals, /shareImageUrl/, "the share modal renders the frozen genera
   // Below md the page scrolls normally — that is correct for a phone. Scope
   // the check to the mobile block itself by brace-matching; a loose regex
   // here just reaches forward into the md block and always "passes".
-  const blockAt = (source, header) => {
+  const blockAt = (source: string, header: string) => {
     const start = source.indexOf(header);
     if (start === -1) return "";
     let depth = 0;

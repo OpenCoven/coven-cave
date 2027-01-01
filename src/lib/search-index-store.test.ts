@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, statSync, symlinkSync, writeFileSync, existsSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -11,7 +10,7 @@ import {
 import { normalizeSearchDocument, searchDocumentKey } from "./search-document.ts";
 
 const root = mkdtempSync(path.join(tmpdir(), "cave-search-index-"));
-const dbPath = (name) => path.join(root, `${name}.sqlite`);
+const dbPath = (name: string) => path.join(root, `${name}.sqlite`);
 
 function doc(overrides = {}) {
   return {
@@ -51,6 +50,7 @@ assert.equal(normalizeSearchDocument({ id: "x" }), null);
 assert.equal(normalizeSearchDocument({ id: "x", providerId: "p" }), null);
 {
   const normalized = normalizeSearchDocument({ id: "x", providerId: "p", entityType: "task" });
+  assert.ok(normalized);
   assert.equal(normalized.title, "", "missing text becomes empty, never undefined, so FTS sees no null");
   assert.deepEqual(normalized.tags, []);
   assert.deepEqual(normalized.permissions, []);
@@ -185,17 +185,19 @@ assert.notEqual(
 {
   const index = await openSearchIndex(dbPath("stale"));
   index.refreshProvider("tasks", "fp-1", () => [doc()]);
-  assert.equal(index.providerState("tasks").stale, false);
+  assert.equal(index.providerState("tasks")?.stale, false);
 
   const failed = index.refreshProvider("tasks", "fp-2", () => {
     throw new Error("source unavailable");
   });
   assert.equal(failed.stale, true);
+  assert.ok(failed.error);
   assert.match(failed.error, /source unavailable/);
 
   // The point: the previous snapshot is intact and searchable, just flagged.
   assert.equal(index.documentCount(), 1, "a failed refresh must not empty the index");
   const state = index.providerState("tasks");
+  assert.ok(state);
   assert.equal(state.stale, true);
   assert.equal(
     state.fingerprint,
@@ -207,7 +209,7 @@ assert.notEqual(
   // A stale provider is never skipped, even if the fingerprint matches.
   const recovered = index.refreshProvider("tasks", "fp-1", () => [doc()]);
   assert.equal(recovered.skipped, false, "a stale provider must re-scan");
-  assert.equal(index.providerState("tasks").stale, false);
+  assert.equal(index.providerState("tasks")?.stale, false);
 
   index.close();
 }

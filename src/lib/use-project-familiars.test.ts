@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement, Fragment } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 import { useProjectFamiliars, useProjectFamiliarsByProject } from "./use-project-familiars.ts";
 import { PROJECT_ACCESS_CHANGED_EVENT } from "./project-access-events.ts";
@@ -48,6 +47,8 @@ type FetchControl = {
   reject(err: unknown): void;
 };
 
+type BatchSnapshot = ReturnType<typeof useProjectFamiliarsByProject>;
+
 function deferFetches() {
   const pending: FetchControl[] = [];
   const original = globalThis.fetch;
@@ -68,12 +69,16 @@ function deferFetches() {
   };
 }
 
-function BatchProbe({ projectIds, enabled = true, snapshots }) {
+function BatchProbe({ projectIds, enabled = true, snapshots }: {
+  projectIds: string[];
+  enabled?: boolean;
+  snapshots: BatchSnapshot[];
+}) {
   snapshots.push(useProjectFamiliarsByProject({ projectIds, enabled }));
   return createElement("div");
 }
 
-function batchResponse(familiarsByProject) {
+function batchResponse(familiarsByProject: Record<string, { id: string }[]>) {
   return { ok: true, json: async () => ({ ok: true, familiarsByProject }) };
 }
 
@@ -357,8 +362,8 @@ test("two consumers share one read and switching/unmounting aborts only unobserv
   const deferred = deferFetches();
   const first: Snapshot[] = [];
   const second: Snapshot[] = [];
-  let renderer = null;
-  const tree = (projectId, includeSecond = true) => createElement(Fragment, null,
+  let renderer: ReactTestRenderer | null = null;
+  const tree = (projectId: string, includeSecond = true) => createElement(Fragment, null,
     createElement(Probe, { key: "first", projectId, enabled: true, snapshots: first }),
     includeSecond && createElement(Probe, { key: "second", projectId: "proj-a", enabled: true, snapshots: second }),
   );
@@ -367,19 +372,19 @@ test("two consumers share one read and switching/unmounting aborts only unobserv
     assert.equal(deferred.pending.length, 1);
     assert.equal(deferred.pending[0].signal.aborted, false);
 
-    await act(async () => { renderer.update(tree("proj-b")); });
+    await act(async () => { renderer!.update(tree("proj-b")); });
     assert.equal(deferred.pending.length, 2);
     assert.equal(deferred.pending[0].signal.aborted, false, "second consumer still needs A");
-    assert.deepEqual(first.at(-1).familiars, []);
+    assert.deepEqual(first.at(-1)!.familiars, []);
 
-    await act(async () => { renderer.update(tree("proj-b", false)); });
+    await act(async () => { renderer!.update(tree("proj-b", false)); });
     assert.equal(deferred.pending[0].signal.aborted, true, "A has no subscribers");
     assert.equal(deferred.pending[1].signal.aborted, false, "B is still observed");
     const before = first.length;
     await act(async () => { deferred.pending[0].resolve(goodResponse(CREW)); });
     assert.equal(first.length, before, "an aborted transport ignoring its signal cannot publish");
     await act(async () => { deferred.pending[1].resolve(goodResponse([{ id: "sage" }])); });
-    assert.deepEqual(first.at(-1).familiars, [{ id: "sage" }]);
+    assert.deepEqual(first.at(-1)!.familiars, [{ id: "sage" }]);
   } finally {
     await cleanupRenderer(deferred, renderer);
   }
@@ -389,7 +394,7 @@ for (const batchFirst of [true, false]) {
   test(`single and batch hooks share overlapping reads (${batchFirst ? "batch" : "single"} mounts first)`, async () => {
     const deferred = deferFetches();
     const single: Snapshot[] = [];
-    const batch = [];
+    const batch: BatchSnapshot[] = [];
     let renderer = null;
     const elements = [
       createElement(Probe, { key: "single", projectId: "proj-a", enabled: true, snapshots: single }),
@@ -410,11 +415,11 @@ for (const batchFirst of [true, false]) {
           deferred.pending[1].resolve(goodResponse([]));
         }
       });
-      assert.equal(single.at(-1).loadedSuccessfully, true);
-      assert.equal(batch.at(-1).loadedProjectIds.size, 2);
-      assert.equal(batch.at(-1).loadingProjectIds.size, 0);
-      assert.equal(single.at(-1).familiars, batch.at(-1).familiarsByProject.get("proj-a"));
-      assert.deepEqual(batch.at(-1).familiarsByProject.get("proj-b"), []);
+      assert.equal(single.at(-1)!.loadedSuccessfully, true);
+      assert.equal(batch.at(-1)!.loadedProjectIds.size, 2);
+      assert.equal(batch.at(-1)!.loadingProjectIds.size, 0);
+      assert.equal(single.at(-1)!.familiars, batch.at(-1)!.familiarsByProject.get("proj-a"));
+      assert.deepEqual(batch.at(-1)!.familiarsByProject.get("proj-b"), []);
     } finally {
       await cleanupRenderer(deferred, renderer);
     }
@@ -423,10 +428,10 @@ for (const batchFirst of [true, false]) {
 
 test("overlapping batch consumers retain transport until its last observed project leaves", async () => {
   const deferred = deferFetches();
-  const first = [];
-  const second = [];
-  let renderer = null;
-  const tree = (includeFirst) => createElement(Fragment, null,
+  const first: BatchSnapshot[] = [];
+  const second: BatchSnapshot[] = [];
+  let renderer: ReactTestRenderer | null = null;
+  const tree = (includeFirst: boolean) => createElement(Fragment, null,
     includeFirst && createElement(BatchProbe, { key: "first", projectIds: ["proj-a", "proj-b"], snapshots: first }),
     createElement(BatchProbe, { key: "second", projectIds: ["proj-b", "proj-c"], snapshots: second }),
   );
@@ -434,14 +439,14 @@ test("overlapping batch consumers retain transport until its last observed proje
     await act(async () => { renderer = create(tree(true)); });
     assert.equal(deferred.pending.length, 2);
     assert.deepEqual(new URL(deferred.pending[1].url, "http://localhost").searchParams.getAll("projectId"), ["proj-c"]);
-    await act(async () => { renderer.update(tree(false)); });
+    await act(async () => { renderer!.update(tree(false)); });
     assert.equal(deferred.pending[0].signal.aborted, false, "B still needs the A/B transport");
     await act(async () => {
       deferred.pending[0].resolve(batchResponse({ "proj-a": CREW, "proj-b": CREW }));
     });
-    assert.deepEqual([...second.at(-1).loadedProjectIds], ["proj-b"]);
-    assert.deepEqual([...second.at(-1).loadingProjectIds], ["proj-c"]);
-    await act(async () => { renderer.unmount(); });
+    assert.deepEqual([...second.at(-1)!.loadedProjectIds], ["proj-b"]);
+    assert.deepEqual([...second.at(-1)!.loadingProjectIds], ["proj-c"]);
+    await act(async () => { renderer!.unmount(); });
     renderer = null;
     assert.equal(deferred.pending[1].signal.aborted, true, "C lost its last subscriber");
   } finally {
@@ -453,16 +458,16 @@ for (const initiallyLoaded of [false, true]) {
   test(`A → B → A requires a new load and rejects stale replies (${initiallyLoaded ? "loaded" : "pending"} A)`, async () => {
     const deferred = deferFetches();
     const snapshots: Snapshot[] = [];
-    let renderer = null;
-    const probe = (projectId) => createElement(Probe, { projectId, enabled: true, snapshots });
+    let renderer: ReactTestRenderer | null = null;
+    const probe = (projectId: string) => createElement(Probe, { projectId, enabled: true, snapshots });
     try {
       await act(async () => { renderer = create(probe("proj-a")); });
       if (initiallyLoaded) {
         await act(async () => { deferred.pending[0].resolve(goodResponse(CREW)); });
       }
-      await act(async () => { renderer.update(probe("proj-b")); });
+      await act(async () => { renderer!.update(probe("proj-b")); });
       const before = snapshots.length;
-      act(() => { renderer.update(probe("proj-a")); });
+      act(() => { renderer!.update(probe("proj-a")); });
       assert.deepEqual(snapshots[before].familiars, []);
       assert.equal(snapshots[before].loadedSuccessfully, false);
       assert.equal(snapshots[before].loading, true);
@@ -476,8 +481,8 @@ for (const initiallyLoaded of [false, true]) {
       });
       assert.equal(snapshots.length, beforeStale);
       await act(async () => { deferred.pending[2].resolve(goodResponse([])); });
-      assert.deepEqual(snapshots.at(-1).familiars, []);
-      assert.equal(snapshots.at(-1).loadedSuccessfully, true);
+      assert.deepEqual(snapshots.at(-1)!.familiars, []);
+      assert.equal(snapshots.at(-1)!.loadedSuccessfully, true);
     } finally {
       await cleanupRenderer(deferred, renderer);
     }
@@ -486,32 +491,32 @@ for (const initiallyLoaded of [false, true]) {
 
 test("batch selection masks loaded identities before effects and normalizes reorder-only changes", async () => {
   const deferred = deferFetches();
-  const snapshots = [];
-  let renderer = null;
-  const probe = (projectIds, enabled = true) => createElement(BatchProbe, { projectIds, enabled, snapshots });
+  const snapshots: BatchSnapshot[] = [];
+  let renderer: ReactTestRenderer | null = null;
+  const probe = (projectIds: string[], enabled = true) => createElement(BatchProbe, { projectIds, enabled, snapshots });
   try {
     await act(async () => { renderer = create(probe(["proj-a", "proj-b"])); });
     await act(async () => {
       deferred.pending[0].resolve(batchResponse({ "proj-a": CREW, "proj-b": CREW }));
     });
-    const loadedMap = snapshots.at(-1).familiarsByProject;
-    await act(async () => { renderer.update(probe([" proj-b ", "proj-a", "proj-a", ""])); });
+    const loadedMap = snapshots.at(-1)!.familiarsByProject;
+    await act(async () => { renderer!.update(probe([" proj-b ", "proj-a", "proj-a", ""])); });
     assert.equal(deferred.pending.length, 1);
-    assert.equal(snapshots.at(-1).familiarsByProject, loadedMap);
+    assert.equal(snapshots.at(-1)!.familiarsByProject, loadedMap);
 
     const before = snapshots.length;
-    act(() => { renderer.update(probe(["proj-c"])); });
+    act(() => { renderer!.update(probe(["proj-c"])); });
     assert.equal(snapshots[before].familiarsByProject.size, 0);
     assert.equal(snapshots[before].loadedProjectIds.size, 0);
     assert.deepEqual([...snapshots[before].loadingProjectIds], ["proj-c"]);
     const beforeReturn = snapshots.length;
-    act(() => { renderer.update(probe(["proj-a", "proj-b"])); });
+    act(() => { renderer!.update(probe(["proj-a", "proj-b"])); });
     assert.equal(snapshots[beforeReturn].familiarsByProject.size, 0);
     assert.equal(snapshots[beforeReturn].loadedProjectIds.size, 0);
     assert.equal(deferred.pending.length, 3);
     assert.equal(deferred.pending[1].signal.aborted, true);
     const beforeDisable = snapshots.length;
-    act(() => { renderer.update(probe(["proj-a", "proj-b"], false)); });
+    act(() => { renderer!.update(probe(["proj-a", "proj-b"], false)); });
     assert.equal(snapshots[beforeDisable].familiarsByProject.size, 0);
     assert.equal(snapshots[beforeDisable].loadedProjectIds.size, 0);
     assert.equal(snapshots[beforeDisable].loadingProjectIds.size, 0);
@@ -524,7 +529,7 @@ test("batch selection masks loaded identities before effects and normalizes reor
 test("access changes fence a shared in-flight generation without cancelling unaffected batch projects", async () => {
   const deferred = deferFetches();
   const single: Snapshot[] = [];
-  const batch = [];
+  const batch: BatchSnapshot[] = [];
   let renderer = null;
   const previousWindow = globalThis.window;
   const eventTarget = new EventTarget();
@@ -544,29 +549,29 @@ test("access changes fence a shared in-flight generation without cancelling unaf
     await act(async () => {
       deferred.pending[0].resolve(batchResponse({ "proj-a": CREW, "proj-b": CREW }));
     });
-    assert.deepEqual(single.at(-1).familiars, []);
-    assert.equal(single.at(-1).loadedSuccessfully, false);
-    assert.equal(single.at(-1).loading, true);
-    assert.equal(batch.at(-1).familiarsByProject.has("proj-a"), false);
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-a"), false);
-    assert.equal(batch.at(-1).loadingProjectIds.has("proj-a"), true);
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-b"), true);
+    assert.deepEqual(single.at(-1)!.familiars, []);
+    assert.equal(single.at(-1)!.loadedSuccessfully, false);
+    assert.equal(single.at(-1)!.loading, true);
+    assert.equal(batch.at(-1)!.familiarsByProject.has("proj-a"), false);
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-a"), false);
+    assert.equal(batch.at(-1)!.loadingProjectIds.has("proj-a"), true);
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-b"), true);
     await act(async () => { deferred.pending[1].resolve(goodResponse([])); });
-    assert.equal(single.at(-1).loadedSuccessfully, true);
-    assert.deepEqual(single.at(-1).familiars, [], "revoked membership replaces old crew");
-    assert.deepEqual(batch.at(-1).familiarsByProject.get("proj-a"), []);
+    assert.equal(single.at(-1)!.loadedSuccessfully, true);
+    assert.deepEqual(single.at(-1)!.familiars, [], "revoked membership replaces old crew");
+    assert.deepEqual(batch.at(-1)!.familiarsByProject.get("proj-a"), []);
 
     await act(async () => {
       eventTarget.dispatchEvent(new CustomEvent(PROJECT_ACCESS_CHANGED_EVENT, { detail: { projectId: "proj-a" } }));
     });
-    assert.equal(single.at(-1).loadedSuccessfully, false);
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-a"), false);
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-b"), true);
+    assert.equal(single.at(-1)!.loadedSuccessfully, false);
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-a"), false);
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-b"), true);
     await act(async () => { deferred.pending[2].resolve(badResponse()); });
-    assert.equal(single.at(-1).loadedSuccessfully, false);
-    assert.equal(single.at(-1).error, "Couldn't load project crew");
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-a"), false);
-    assert.equal(batch.at(-1).loadingProjectIds.has("proj-a"), false);
+    assert.equal(single.at(-1)!.loadedSuccessfully, false);
+    assert.equal(single.at(-1)!.error, "Couldn't load project crew");
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-a"), false);
+    assert.equal(batch.at(-1)!.loadingProjectIds.has("proj-a"), false);
   } finally {
     await cleanupRenderer(deferred, renderer);
     globalThis.window = previousWindow;
@@ -576,12 +581,11 @@ test("access changes fence a shared in-flight generation without cancelling unaf
 test("revocation while parsing a response prevents it from repopulating after the replacement succeeds", async () => {
   const deferred = deferFetches();
   const snapshots: Snapshot[] = [];
-  let renderer = null;
+  let renderer: ReactTestRenderer | null = null;
   const previousWindow = globalThis.window;
   const eventTarget = new EventTarget();
   globalThis.window = eventTarget as Window & typeof globalThis;
-  let resolveBody;
-  const body = new Promise((resolve) => { resolveBody = resolve; });
+  const { promise: body, resolve: resolveBody } = Promise.withResolvers<unknown>();
   try {
     await act(async () => {
       renderer = create(createElement(Probe, { projectId: "proj-a", enabled: true, snapshots }));
@@ -598,9 +602,9 @@ test("revocation while parsing a response prevents it from repopulating after th
     const beforeStale = snapshots.length;
     await act(async () => { resolveBody({ ok: true, familiars: CREW }); });
     assert.equal(snapshots.length, beforeStale);
-    assert.deepEqual(snapshots.at(-1).familiars, []);
-    assert.equal(snapshots.at(-1).loadedSuccessfully, true);
-    await act(async () => { renderer.unmount(); });
+    assert.deepEqual(snapshots.at(-1)!.familiars, []);
+    assert.equal(snapshots.at(-1)!.loadedSuccessfully, true);
+    await act(async () => { renderer!.unmount(); });
     renderer = null;
     eventTarget.dispatchEvent(new CustomEvent(PROJECT_ACCESS_CHANGED_EVENT, { detail: { projectId: "proj-a" } }));
     assert.equal(deferred.pending.length, 2, "unmount releases the access event subscription");
@@ -613,36 +617,36 @@ test("revocation while parsing a response prevents it from repopulating after th
 test("a new consumer never inherits completed membership and shared reload retries failures truthfully", async () => {
   const deferred = deferFetches();
   const single: Snapshot[] = [];
-  const batch = [];
-  let renderer = null;
-  const tree = (includeBatch) => createElement(Fragment, null,
+  const batch: BatchSnapshot[] = [];
+  let renderer: ReactTestRenderer | null = null;
+  const tree = (includeBatch: boolean) => createElement(Fragment, null,
     createElement(Probe, { key: "single", projectId: "proj-a", enabled: true, snapshots: single }),
     includeBatch && createElement(BatchProbe, { key: "batch", projectIds: ["proj-a"], snapshots: batch }),
   );
   try {
     await act(async () => { renderer = create(tree(false)); });
-    const reload = single.at(-1).reload;
+    const reload = single.at(-1)!.reload;
     await act(async () => { deferred.pending[0].resolve(goodResponse(CREW)); });
-    await act(async () => { renderer.update(tree(true)); });
+    await act(async () => { renderer!.update(tree(true)); });
     assert.equal(deferred.pending.length, 2, "completed membership is not a reusable cache");
     assert.equal(batch[0].loadedProjectIds.size, 0);
     assert.equal(batch[0].familiarsByProject.size, 0);
-    assert.equal(single.at(-1).loadedSuccessfully, false, "revalidation clears existing authority too");
-    assert.deepEqual(single.at(-1).familiars, []);
+    assert.equal(single.at(-1)!.loadedSuccessfully, false, "revalidation clears existing authority too");
+    assert.deepEqual(single.at(-1)!.familiars, []);
     await act(async () => { deferred.pending[1].reject(new Error("offline")); });
-    assert.equal(batch.at(-1).loadedProjectIds.size, 0);
-    assert.equal(batch.at(-1).loadingProjectIds.size, 0);
-    assert.equal(single.at(-1).error, "Couldn't load project crew");
-    assert.equal(single.at(-1).loadedSuccessfully, false);
-    assert.equal(single.at(-1).reload, reload);
+    assert.equal(batch.at(-1)!.loadedProjectIds.size, 0);
+    assert.equal(batch.at(-1)!.loadingProjectIds.size, 0);
+    assert.equal(single.at(-1)!.error, "Couldn't load project crew");
+    assert.equal(single.at(-1)!.loadedSuccessfully, false);
+    assert.equal(single.at(-1)!.reload, reload);
     await act(async () => { reload(); });
     assert.equal(deferred.pending.length, 3);
-    assert.equal(batch.at(-1).loadingProjectIds.has("proj-a"), true);
-    assert.equal(single.at(-1).error, null);
+    assert.equal(batch.at(-1)!.loadingProjectIds.has("proj-a"), true);
+    assert.equal(single.at(-1)!.error, null);
     await act(async () => { deferred.pending[2].resolve(batchResponse({ "proj-a": CREW })); });
-    assert.equal(single.at(-1).loadedSuccessfully, true);
-    assert.equal(batch.at(-1).loadedProjectIds.has("proj-a"), true);
-    assert.equal(single.at(-1).reload, reload);
+    assert.equal(single.at(-1)!.loadedSuccessfully, true);
+    assert.equal(batch.at(-1)!.loadedProjectIds.has("proj-a"), true);
+    assert.equal(single.at(-1)!.reload, reload);
   } finally {
     await cleanupRenderer(deferred, renderer);
   }
@@ -650,26 +654,26 @@ test("a new consumer never inherits completed membership and shared reload retri
 
 test("malformed and partial batches never mark missing membership as successfully authorized", async () => {
   const deferred = deferFetches();
-  const snapshots = [];
-  let renderer = null;
+  const snapshots: BatchSnapshot[] = [];
+  let renderer: ReactTestRenderer | null = null;
   try {
     await act(async () => {
       renderer = create(createElement(BatchProbe, { projectIds: ["proj-a", "proj-b"], snapshots }));
     });
     await act(async () => { deferred.pending[0].resolve(batchResponse({ "proj-a": [] })); });
-    assert.deepEqual([...snapshots.at(-1).loadedProjectIds], ["proj-a"]);
-    assert.deepEqual(snapshots.at(-1).familiarsByProject.get("proj-a"), []);
-    assert.equal(snapshots.at(-1).familiarsByProject.has("proj-b"), false);
-    assert.equal(snapshots.at(-1).loadingProjectIds.size, 0);
+    assert.deepEqual([...snapshots.at(-1)!.loadedProjectIds], ["proj-a"]);
+    assert.deepEqual(snapshots.at(-1)!.familiarsByProject.get("proj-a"), []);
+    assert.equal(snapshots.at(-1)!.familiarsByProject.has("proj-b"), false);
+    assert.equal(snapshots.at(-1)!.loadingProjectIds.size, 0);
     await act(async () => {
-      renderer.update(createElement(BatchProbe, { projectIds: ["proj-c"], snapshots }));
+      renderer!.update(createElement(BatchProbe, { projectIds: ["proj-c"], snapshots }));
     });
     await act(async () => {
       deferred.pending[1].resolve({ ok: true, json: async () => { throw new Error("invalid JSON"); } });
     });
-    assert.equal(snapshots.at(-1).loadedProjectIds.size, 0);
-    assert.equal(snapshots.at(-1).loadingProjectIds.size, 0);
-    assert.equal(snapshots.at(-1).familiarsByProject.size, 0);
+    assert.equal(snapshots.at(-1)!.loadedProjectIds.size, 0);
+    assert.equal(snapshots.at(-1)!.loadingProjectIds.size, 0);
+    assert.equal(snapshots.at(-1)!.familiarsByProject.size, 0);
   } finally {
     await cleanupRenderer(deferred, renderer);
   }
@@ -678,29 +682,29 @@ test("malformed and partial batches never mark missing membership as successfull
 test("empty scopes stay idle and disabling/re-enabling never restores old authority", async () => {
   const deferred = deferFetches();
   const single: Snapshot[] = [];
-  const batch = [];
-  let renderer = null;
-  const tree = (projectId, enabled) => createElement(Fragment, null,
+  const batch: BatchSnapshot[] = [];
+  let renderer: ReactTestRenderer | null = null;
+  const tree = (projectId: string | null, enabled: boolean) => createElement(Fragment, null,
     createElement(Probe, { projectId, enabled, snapshots: single }),
     createElement(BatchProbe, { projectIds: ["", " "], snapshots: batch }),
   );
   try {
     await act(async () => { renderer = create(tree(null, true)); });
-    await act(async () => { renderer.update(tree(" ", true)); });
+    await act(async () => { renderer!.update(tree(" ", true)); });
     assert.equal(deferred.pending.length, 0);
-    assert.equal(single.at(-1).loading, false);
-    assert.equal(single.at(-1).loadedSuccessfully, false);
-    assert.equal(batch.at(-1).loadingProjectIds.size, 0);
-    await act(async () => { renderer.update(tree("proj-a", true)); });
+    assert.equal(single.at(-1)!.loading, false);
+    assert.equal(single.at(-1)!.loadedSuccessfully, false);
+    assert.equal(batch.at(-1)!.loadingProjectIds.size, 0);
+    await act(async () => { renderer!.update(tree("proj-a", true)); });
     await act(async () => { deferred.pending[0].resolve(goodResponse(CREW)); });
-    await act(async () => { renderer.update(tree("proj-a", false)); });
+    await act(async () => { renderer!.update(tree("proj-a", false)); });
     const before = single.length;
-    act(() => { renderer.update(tree("proj-a", true)); });
+    act(() => { renderer!.update(tree("proj-a", true)); });
     assert.equal(single[before].loadedSuccessfully, false);
     assert.deepEqual(single[before].familiars, []);
     assert.equal(single[before].loading, true);
     assert.equal(deferred.pending.length, 2);
-    await act(async () => { renderer.unmount(); });
+    await act(async () => { renderer!.unmount(); });
     renderer = null;
     assert.equal(deferred.pending[1].signal.aborted, true);
   } finally {

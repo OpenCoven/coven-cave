@@ -1,10 +1,9 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
-//
 // Behavioral test for the native UI tier renderer: local State drives
 // computed values, State survives streamed re-parses (including the real
 // StreamingMarkdownBlocks seam), a Button only sets State or prefills the
 // composer, and every failure stays an inline chip beside rendered siblings,
 // followed by the failed node's validated text in reading order (#6067).
+import type { ComponentProps, ReactElement } from "react";
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { describe, expect, it, vi } from "vitest";
 import { Switch } from "@opencoven/ui/components/ui/switch";
@@ -41,7 +40,7 @@ vi.mock("@/components/ui/button", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/components/ui/button")>();
   return {
     ...actual,
-    Button: (props) => {
+    Button: (props: ComponentProps<typeof actual.Button>) => {
       if (props.variant === "ghost") throw new Error("button exploded");
       return <actual.Button {...props} />;
     },
@@ -59,7 +58,12 @@ vi.mock("@/components/ui/charts/donut-chart", () => ({
 }));
 
 vi.mock("@/components/ui/select", () => ({
-  StandardSelect: ({ label, value, options, onChange }) => (
+  StandardSelect: ({ label, value, options, onChange }: {
+    label: string;
+    value: string;
+    options: Array<{ value: string; label: string }>;
+    onChange: (value: string) => void;
+  }) => (
     <select aria-label={label} value={value} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
@@ -75,7 +79,7 @@ function textOf(node: ReactTestInstance | string): string {
   return node.children.map((child) => textOf(child as ReactTestInstance | string)).join("");
 }
 
-function render(element: JSX.Element): ReactTestRenderer {
+function render(element: ReactElement): ReactTestRenderer {
   let renderer: ReactTestRenderer;
   act(() => {
     renderer = create(element);
@@ -114,7 +118,7 @@ function hostText(node: HostNode | string | undefined): string {
 
 /** Each failure chip, in document order, with the host node right after it. */
 function chipsInOrder(renderer: ReactTestRenderer): Array<{ label: string; role: unknown; text: string; next: HostNode | string | undefined }> {
-  const out = [];
+  const out: ReturnType<typeof chipsInOrder> = [];
   const visit = (node: HostNode | string) => {
     if (typeof node === "string") return;
     const children = node.children ?? [];
@@ -205,7 +209,7 @@ describe("ChatUiBlock", () => {
         </UiBlockStateScope>
       </UiBlockHostContext.Provider>
     );
-    const ranges = (renderer) => renderer.root.findAll((node) => node.type === "input" && node.props.type === "range");
+    const ranges = (renderer: ReactTestRenderer) => renderer.root.findAll((node) => node.type === "input" && node.props.type === "range");
     const renderer = render(at(false));
     act(() => ranges(renderer)[0].props.onChange({ currentTarget: { value: "12" } }));
     act(() => ranges(renderer)[1].props.onChange({ currentTarget: { value: "30" } }));
@@ -221,7 +225,7 @@ describe("ChatUiBlock", () => {
         : <ChatUiBlock source={PRICING_CALCULATOR} streaming />}
     </UiBlockStateScope>;
     const at = (settled: boolean, second = true) => <>{span("first", settled)}{second ? span("second", settled) : null}</>;
-    const ranges = (renderer) => renderer.root.findAll((node) => node.type === "input" && node.props.type === "range");
+    const ranges = (renderer: ReactTestRenderer) => renderer.root.findAll((node) => node.type === "input" && node.props.type === "range");
     const renderer = render(at(false));
     act(() => ranges(renderer)[1].props.onChange({ currentTarget: { value: "40" } }));
     act(() => renderer.update(at(true)));

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -51,7 +50,7 @@ async function statuses() {
   const payload = await response.json();
   assert.equal(response.status, 200);
   assert.equal(payload.ok, true);
-  assert.deepEqual(payload.credentials.map((entry) => entry.key).sort(), [
+  assert.deepEqual(payload.credentials.map((entry: { key: string }) => entry.key).sort(), [
     "ELEVENLABS_API_KEY",
     "OPENAI_API_KEY",
   ]);
@@ -68,7 +67,7 @@ test("reports process environment precedence without exposing values", async () 
   writeFileSync(envFile, "OPENAI_API_KEY=dotenv-secret\n");
 
   const result = await statuses();
-  assert.deepEqual(result.find((entry) => entry.key === "OPENAI_API_KEY"), {
+  assert.deepEqual(result.find((entry: { key: string }) => entry.key === "OPENAI_API_KEY"), {
     key: "OPENAI_API_KEY",
     status: "env-only",
     hasValue: true,
@@ -81,7 +80,7 @@ test("reports process environment precedence without exposing values", async () 
 test("reports a dotenv-only key as externally owned", async () => {
   writeFileSync(envFile, "ELEVENLABS_API_KEY=dotenv-only-secret\n");
   const result = await statuses();
-  assert.deepEqual(result.find((entry) => entry.key === "ELEVENLABS_API_KEY"), {
+  assert.deepEqual(result.find((entry: { key: string }) => entry.key === "ELEVENLABS_API_KEY"), {
     key: "ELEVENLABS_API_KEY",
     status: "env-only",
     hasValue: true,
@@ -95,14 +94,14 @@ test("reports encrypted, missing, and encrypted-read errors independently", asyn
   resetFiles("OPENAI_API_KEY:\n  storage: encrypted");
   setLocalEncryptedSecret("OPENAI_API_KEY", "encrypted-secret");
   let result = await statuses();
-  assert.deepEqual(result.find((entry) => entry.key === "OPENAI_API_KEY"), {
+  assert.deepEqual(result.find((entry: { key: string }) => entry.key === "OPENAI_API_KEY"), {
     key: "OPENAI_API_KEY",
     status: "encrypted",
     hasValue: true,
     storage: "encrypted",
     source: "vault",
   });
-  assert.deepEqual(result.find((entry) => entry.key === "ELEVENLABS_API_KEY"), {
+  assert.deepEqual(result.find((entry: { key: string }) => entry.key === "ELEVENLABS_API_KEY"), {
     key: "ELEVENLABS_API_KEY",
     status: "no-ref",
     hasValue: false,
@@ -114,7 +113,7 @@ test("reports encrypted, missing, and encrypted-read errors independently", asyn
   delete process.env.OPENAI_API_KEY;
   writeFileSync(localVaultKeyFile, "not-a-valid-key\n");
   result = await statuses();
-  const failed = result.find((entry) => entry.key === "OPENAI_API_KEY");
+  const failed = result.find((entry: { key: string }) => entry.key === "OPENAI_API_KEY");
   assert.equal(failed.status, "error");
   assert.equal(failed.hasValue, false);
   assert.equal(failed.storage, "encrypted");

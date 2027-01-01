@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-32ks — capture → task → done. Phase 1 (send a card to a familiar) was
 // verified already shipped (tile/stack/inspector "Start chat" + the
 // /api/board/[id]/chat backlink route); these pins hold the two NEW deltas:

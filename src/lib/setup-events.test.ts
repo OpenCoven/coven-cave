@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
 // The module reads `window` at call time, so a bare EventTarget stands in for
 // it: enough for the host count, the latch and the dispatched CustomEvents.
-globalThis.window = new EventTarget();
+Object.assign(globalThis, { window: new EventTarget() });
 
 const {
   SETUP_BACKGROUNDED_EVENT,
@@ -30,8 +29,8 @@ test("requestOpenSetup is a no-op without a host, so a caller can fall back", ()
 });
 
 test("a registered host receives the open request with its origin", () => {
-  const origins = [];
-  const listener = (event) => origins.push(readSetupOpenOrigin(event));
+  const origins: ReturnType<typeof readSetupOpenOrigin>[] = [];
+  const listener = (event: Event) => origins.push(readSetupOpenOrigin(event));
   window.addEventListener(SETUP_OPEN_EVENT, listener);
   const unregister = registerSetupHost();
   assert.equal(hasSetupHost(), true);

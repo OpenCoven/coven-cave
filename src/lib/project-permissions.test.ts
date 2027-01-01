@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -166,7 +165,7 @@ try {
   assert.equal(requiredAccessLevel("file-write"), "write", "file-write demands write");
   assert.equal(requiredAccessLevel("shell"), "write", "shell demands write");
   assert.equal(requiredAccessLevel("project-sources"), "write", "project sources are for Full access only");
-  for (const surface of ["chat", "session-launch", "file-browse", "file-read", "project-api", "mobile", "project-picker"]) {
+  for (const surface of ["chat", "session-launch", "file-browse", "file-read", "project-api", "mobile", "project-picker"] as const) {
     assert.equal(requiredAccessLevel(surface), "read", `${surface} demands only read`);
   }
 
@@ -317,7 +316,7 @@ try {
   const accepting = await resolveGrantProposal({ proposalId: undoable.id, decision: "accepted" });
   assert.equal(accepting.status, "accepting", "accepting parks the proposal in the undo window");
   assert.ok(accepting.finalizesAt, "the undo window records its deadline");
-  const windowMs = Date.parse(accepting.finalizesAt) - Date.parse(accepting.acceptedAt);
+  const windowMs = Date.parse(accepting.finalizesAt) - Date.parse(accepting.acceptedAt!);
   assert.equal(windowMs, GRANT_ACCEPT_UNDO_WINDOW_MS, "window spans GRANT_ACCEPT_UNDO_WINDOW_MS");
   assert.equal(
     canAccessProject(await loadProjectPermissions(), { familiarId: "ember" }, "docs"),
@@ -348,13 +347,13 @@ try {
   await resolveGrantProposal({ proposalId: undoable.id, decision: "accepted" });
   const permissionsPath = process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE;
   const raw = JSON.parse(await readFile(permissionsPath, "utf8"));
-  const stored = raw.grantProposals.find((p) => p.id === undoable.id);
+  const stored = raw.grantProposals.find((p: { id: string }) => p.id === undoable.id);
   stored.finalizesAt = new Date(Date.now() - 1_000).toISOString();
   await writeFile(permissionsPath, JSON.stringify(raw, null, 2), "utf8");
 
   const finalized = await loadProjectPermissions();
   const finalizedProposal = finalized.grantProposals.find((p) => p.id === undoable.id);
-  assert.equal(finalizedProposal.status, "accepted", "an elapsed window finalizes on load");
+  assert.equal(finalizedProposal?.status, "accepted", "an elapsed window finalizes on load");
   assert.equal(
     canAccessProject(finalized, { familiarId: "ember" }, "docs"),
     true,
@@ -484,7 +483,7 @@ try {
     registrationEntered();
     await registrationGate;
     await writeFile(
-      process.env.CAVE_PROJECTS_PATH_OVERRIDE,
+      process.env.CAVE_PROJECTS_PATH_OVERRIDE!,
       JSON.stringify({ version: 1, projects: [...currentProjects, restoredProject] }),
       "utf8",
     );

@@ -1,21 +1,22 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { ChildProcess, type spawn } from "node:child_process";
+import { PassThrough } from "node:stream";
 import { listGrokModels } from "./grok-models.ts";
 
 function fakeChild() {
-  const child = new EventEmitter();
-  child.stdout = new EventEmitter();
-  child.stderr = new EventEmitter();
+  const child = new ChildProcess();
   child.kill = () => true;
-  return child;
+  return Object.assign(child, { stdin: null, stdout: new PassThrough(), stderr: new PassThrough() });
 }
+
+// The cast is only for spawn's overloads: no single function can return them all.
+const spawns = (child: ChildProcess) => (() => child) as typeof spawn;
 
 const failedChild = fakeChild();
 const failed = listGrokModels("sage", {
   binary: () => "grok",
-  env: () => ({}),
-  spawnImpl: () => failedChild,
+  env: () => ({ NODE_ENV: "test" }),
+  spawnImpl: spawns(failedChild),
 });
 failedChild.stdout.emit(
   "data",
@@ -31,8 +32,8 @@ assert.deepEqual(
 const successfulChild = fakeChild();
 const successful = listGrokModels("sage", {
   binary: () => "grok",
-  env: () => ({}),
-  spawnImpl: () => successfulChild,
+  env: () => ({ NODE_ENV: "test" }),
+  spawnImpl: spawns(successfulChild),
 });
 successfulChild.stdout.emit(
   "data",

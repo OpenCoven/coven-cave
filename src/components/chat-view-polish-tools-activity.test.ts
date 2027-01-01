@@ -1,14 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   activityCss,
-  attachmentsLib,
-  attachStagingHook,
-  emptyStateSource,
-  globalsSrc,
   menuModel,
-  menusHookSource,
   sessionHeader,
   source,
   splitReasoning,

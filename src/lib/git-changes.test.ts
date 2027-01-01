@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { statusOf, parsePorcelainZ, parseNumstatZ, planRevert, isCheckpointName } = await import("./git-changes.ts");
@@ -122,7 +121,7 @@ const { statusOf, parsePorcelainZ, parseNumstatZ, planRevert, isCheckpointName }
   assert.deepEqual(parsePorcelainZ("RM new.txt\0old.txt\0"), [{ path: "new.txt", status: "renamed", renamedFrom: "old.txt" }]);
 }
 {
-  const renamed = { status: "renamed", renamedFrom: "old.txt" };
+  const renamed = { status: "renamed", renamedFrom: "old.txt" } as const;
   // A rename reverts as a whole, with no "new file" confirmation.
   assert.deepEqual(planRevert({ inHead: false, tracked: true, confirmDelete: false, entry: renamed, fromInHead: true }), { action: "unrename", from: "old.txt" });
   assert.deepEqual(planRevert({ inHead: false, tracked: true, confirmDelete: true, entry: renamed, fromInHead: true }), { action: "unrename", from: "old.txt" });

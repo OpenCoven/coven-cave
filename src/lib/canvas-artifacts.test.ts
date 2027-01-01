@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 import {
@@ -359,25 +358,25 @@ assert.deepEqual(
   { kind: "react", code: "export default function App(){return <h1>hi</h1>}" },
   "a tsx fence is classified as React",
 );
-assert.equal(extractArtifact("```jsx\n<App/>\n```").kind, "react", "jsx fence ⇒ react");
+assert.equal(extractArtifact("```jsx\n<App/>\n```")?.kind, "react", "jsx fence ⇒ react");
 assert.equal(
-  extractArtifact("```html\n<!doctype html><html></html>\n```").kind,
+  extractArtifact("```html\n<!doctype html><html></html>\n```")?.kind,
   "html",
   "html fence ⇒ html",
 );
 // A react fence wins even if an html fence is also present.
 assert.equal(
-  extractArtifact("```html\n<div/>\n```\n```tsx\nexport default ()=><i/>\n```").kind,
+  extractArtifact("```html\n<div/>\n```\n```tsx\nexport default ()=><i/>\n```")?.kind,
   "react",
   "react fence is preferred over html",
 );
 // Untagged fence classified by content.
 assert.equal(
-  extractArtifact("```\nexport default function App(){const [n]=React.useState(0);return null}\n```").kind,
+  extractArtifact("```\nexport default function App(){const [n]=React.useState(0);return null}\n```")?.kind,
   "react",
   "untagged fence with export default + hooks ⇒ react",
 );
-assert.equal(extractArtifact("```\n<section>hi</section>\n```").kind, "html", "untagged markup ⇒ html");
+assert.equal(extractArtifact("```\n<section>hi</section>\n```")?.kind, "html", "untagged markup ⇒ html");
 assert.equal(extractArtifact("nothing renderable"), null, "no code ⇒ null");
 // extractHtmlArtifact stays for back-compat.
 assert.equal(typeof extractHtmlArtifact, "function", "extractHtmlArtifact is still exported");

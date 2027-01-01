@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral test for the server.ts heap monitor (cave-ksjt).
 //
 // server.ts is transpiled standalone (it cannot import src/), so the monitor
@@ -31,9 +30,20 @@ assert.ok(
 // exact logic that ships in server.mjs.
 const section = transformSync(src.slice(startIdx, endIdx), { loader: "ts", format: "esm" }).code;
 
+type MonitorState = {
+  logs: string[];
+  warns: string[];
+  snapshots: string[];
+  tick: (() => void) | null;
+  intervalMs: number | null;
+  unrefd: boolean;
+  heap: { used_heap_size: number; heap_size_limit: number };
+  dir: string;
+};
+
 /** Evaluate the monitor section with fakes; returns handles to drive it. */
-function harness({ env = {} } = {}) {
-  const state = {
+function harness({ env = {} }: { env?: Record<string, string> } = {}) {
+  const state: MonitorState = {
     logs: [],
     warns: [],
     snapshots: [],
@@ -50,15 +60,15 @@ function harness({ env = {} } = {}) {
     pid: 4242,
   };
   const fakeConsole = {
-    log: (...args) => state.logs.push(args.join(" ")),
-    warn: (...args) => state.warns.push(args.join(" ")),
+    log: (...args: unknown[]) => state.logs.push(args.join(" ")),
+    warn: (...args: unknown[]) => state.warns.push(args.join(" ")),
   };
-  const fakeSetInterval = (fn, ms) => {
+  const fakeSetInterval = (fn: () => void, ms: number) => {
     state.tick = fn;
     state.intervalMs = ms;
     return { unref: () => { state.unrefd = true; } };
   };
-  const fakeWriteHeapSnapshot = (file) => {
+  const fakeWriteHeapSnapshot = (file: string) => {
     writeFileSync(file, "{}");
     state.snapshots.push(file);
   };
@@ -71,19 +81,18 @@ function harness({ env = {} } = {}) {
     "mkdirSync", "readdirSync", "unlinkSync", "join", "homedir", "sessions", "activePtySessionCount",
     `${section}\nstartHeapMonitor();\nreturn { logStartupHeapCeiling };`,
   );
-  const handles = factory(
+  const handles: { logStartupHeapCeiling: () => void } = factory(
     fakeProcess, fakeConsole, fakeSetInterval,
     () => state.heap, fakeWriteHeapSnapshot,
-    (dir, opts) => mkdirSync(dir, opts),
-    (dir) => readdirSync(dir),
-    (file) => rmSync(file),
+    (dir: string, opts: { recursive: true }) => mkdirSync(dir, opts),
+    (dir: string) => readdirSync(dir),
+    (file: string) => rmSync(file),
     join,
     () => state.dir,
     sessions,
     () => sessions.size,
   );
-  Object.assign(state, handles);
-  return state;
+  return Object.assign(state, handles);
 }
 
 // ── Startup ceiling is observable even when periodic telemetry is disabled ──
@@ -146,6 +155,7 @@ function harness({ env = {} } = {}) {
 {
   const h = harness({ env: { COVEN_CAVE_HEAP_MONITOR_INTERVAL_MS: "1234" } });
   assert.equal(h.intervalMs, 1234, "interval is env-tunable");
+  assert.ok(h.tick);
 
   for (let episode = 0; episode < 4; episode++) {
     h.heap = { used_heap_size: 100, heap_size_limit: 1000 };

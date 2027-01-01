@@ -1,16 +1,19 @@
-// @ts-nocheck
 // Direct copilot spawn for flow sessions (cave-lhc0): the run must launch the
 // CLI with a real argv (prompt as ONE argument after -p) and persist the
 // finished transcript as a Cave conversation under its session id — where the
 // flow transcript endpoint and the research-mission reconcile look first.
 import { test, after } from "node:test";
 import assert from "node:assert/strict";
-import { spawn as nodeSpawn } from "node:child_process";
-import { EventEmitter, once } from "node:events";
+import { ChildProcess, spawn as nodeSpawn, type SpawnOptions } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { PassThrough } from "node:stream";
+
+import type { ConversationFile } from "../cave-conversations-types.ts";
+import type { ResearchMission } from "../research-missions.ts";
+import type { CopilotFlowLaunch, CopilotFlowRuntimeOptions } from "./flow-copilot-session.ts";
 
 const REAL_HOME = process.env.HOME;
 const REAL_CAVE_HOME = process.env.COVEN_CAVE_HOME;
@@ -121,7 +124,6 @@ const {
   COPILOT_SHUTDOWN_TERMINATION_ATTEMPTS,
   COPILOT_TREE_TERMINATION_BUDGET_MS,
   CopilotArgvTransportError,
-  CopilotProcessSupervisorError,
   CopilotPromptTransportError,
   CopilotSupervisorRequestTransportError,
   PACKAGED_UNIX_SIDECAR_SHUTDOWN_LEASE_MS,
@@ -161,7 +163,7 @@ const SPEC = {
 };
 const FAKE_LAUNCH = { command: process.execPath, fixedArgs: [FAKE] };
 
-async function startConfirmed(launch, runtime = {}) {
+async function startConfirmed(launch: CopilotFlowLaunch, runtime: CopilotFlowRuntimeOptions = {}) {
   const started = await startCopilotFlowRun(launch, {
     supervisorCommand: TEST_SUPERVISOR,
     ...runtime,
@@ -170,7 +172,7 @@ async function startConfirmed(launch, runtime = {}) {
   return started;
 }
 
-function researchMission(intent, overrides = {}) {
+function researchMission(intent: string, overrides: Partial<ResearchMission> = {}): ResearchMission {
   return {
     version: 1,
     id: "prompt-boundary",
@@ -198,7 +200,7 @@ function researchMission(intent, overrides = {}) {
   };
 }
 
-function flowLaunchArgs(prompt) {
+function flowLaunchArgs(prompt: string) {
   return buildCopilotStreamArgs({
     spec: SPEC,
     prompt: `${copilotIdentityPreamble("sage", "Sage", "Researcher")}\n\n${prompt}`,
@@ -224,7 +226,19 @@ function flowLaunchStdinArgs() {
   });
 }
 
-async function waitUntil(predicate, timeoutMs = 2_000) {
+/** The real spawn, with each launch shown to the test first. */
+function observedSpawn(
+  onSpawn: (command: string, args: readonly string[], options: SpawnOptions) => void,
+): typeof nodeSpawn {
+  return new Proxy(nodeSpawn, {
+    apply(spawn, _self, call: [string, readonly string[], SpawnOptions]) {
+      onSpawn(...call);
+      return spawn(...call);
+    },
+  });
+}
+
+async function waitUntil(predicate: () => boolean, timeoutMs = 2_000) {
   const deadline = Date.now() + timeoutMs;
   while (Date.now() < deadline) {
     if (predicate()) return;
@@ -334,7 +348,7 @@ test("every final argv token rejects NUL safely before spawn on every platform",
   for (const [command, args, expectedToken] of [
     [`copilot\0${secret}.exe`, ["-p", "safe"], "command"],
     ["copilot.exe", ["-p", `unsafe\0${secret}`], "argument 2"],
-  ]) {
+  ] as const) {
     let error;
     try {
       assertCopilotCommandLineFitsWindows(command, args, "linux");
@@ -581,7 +595,7 @@ test("the current maximum Research input is measured and pathological quoting fa
   );
 });
 
-function readConversation(sessionId) {
+function readConversation(sessionId: string): ConversationFile {
   return JSON.parse(readFileSync(
     join(TMP, ".coven", "cave", "conversations", `${sessionId}.json`),
     "utf8",
@@ -690,6 +704,7 @@ test("Flow Copilot preserves reported identity, tool evidence and disclosure on 
       assert.match(conversation.turns[0].text, /PRIVATE_USER_PROMPT/, "user input stays unchanged");
       assert.ok(assistant.text.startsWith(`${visibleText}\n${marker}`), "visible orchestration markers survive the legacy projection");
       assert.equal(conversation.harnessSessionId, started.sessionId, "provider payload cannot replace local session ownership");
+      assert.ok(assistant.responseMetadata);
       assert.deepEqual(assistant.responseMetadata.runtimeIdentity, {
         schemaVersion: 1, harness: "copilot", version: reportsModel ? "1.0.70" : null,
         model: reportsModel ? "gpt-6.1" : null,
@@ -698,17 +713,29 @@ test("Flow Copilot preserves reported identity, tool evidence and disclosure on 
       assert.equal(assistant.responseMetadata.requestedModel, "gpt-6");
       assert.equal(assistant.responseMetadata.forwardedModel, "gpt-6");
       assert.equal(assistant.responseMetadata.confirmedModel, undefined, "a process exit cannot confirm model intent");
-      const byId = new Map(assistant.tools.map((tool) => [tool.id, tool]));
+      assert.ok(assistant.tools);
+      const tools = assistant.tools.map((tool) => {
+        assert.ok(tool.activity, `${tool.id} keeps its activity record`);
+        return { ...tool, activity: tool.activity };
+      });
+      const byId = new Map(tools.map((tool) => [tool.id, tool]));
+      const call = (id: string) => {
+        const tool = byId.get(id);
+        assert.ok(tool, `${id} is saved`);
+        return tool;
+      };
       assert.deepEqual([...byId].map(([id, tool]) => [id, tool.status]), [
         ["requested", "unknown"], ["started", "unknown"], ["success", "ok"], ["reordered", "error"],
       ]);
-      assert.equal(byId.get("requested").activity.executionObservedAt, null);
-      assert.equal(typeof byId.get("started").activity.executionObservedAt, "number", "only a native start establishes execution");
-      assert.equal(typeof byId.get("success").activity.executionObservedAt, "number");
-      assert.equal(byId.get("reordered").activity.executionObservedAt, null, "a late start cannot rewrite a known result");
-      assert.equal(byId.get("reordered").output, "native failure");
-      assert.match(byId.get("success").output, /saved result/);
-      for (const tool of assistant.tools) {
+      assert.equal(call("requested").activity.executionObservedAt, null);
+      assert.equal(typeof call("started").activity.executionObservedAt, "number", "only a native start establishes execution");
+      assert.equal(typeof call("success").activity.executionObservedAt, "number");
+      assert.equal(call("reordered").activity.executionObservedAt, null, "a late start cannot rewrite a known result");
+      assert.equal(call("reordered").output, "native failure");
+      const { output } = call("success");
+      assert.ok(output);
+      assert.match(output, /saved result/);
+      for (const tool of tools) {
         const activity = tool.activity;
         assert.equal(activity.callId, tool.id);
         assert.equal(activity.phase, tool.status);
@@ -717,10 +744,10 @@ test("Flow Copilot preserves reported identity, tool evidence and disclosure on 
         assert.deepEqual(activity.authority, { binding: "unavailable", approval: "unavailable", effect: "unavailable" });
         assert.equal(activity.terminalObservedAt === null, tool.status === "unknown");
       }
-      assert.equal(byId.get("success").textOffset, visibleText.length, "tool offsets refer to displayed text");
-      const activity = assistant.tools[0].activity;
-      assert.equal(new Set(assistant.tools.map((tool) => tool.activity.runId)).size, 1);
-      assert.equal(new Set(assistant.tools.map((tool) => tool.activity.attemptId)).size, 1);
+      assert.equal(call("success").textOffset, visibleText.length, "tool offsets refer to displayed text");
+      const activity = tools[0].activity;
+      assert.equal(new Set(tools.map((tool) => tool.activity.runId)).size, 1);
+      assert.equal(new Set(tools.map((tool) => tool.activity.attemptId)).size, 1);
       assert.equal(seenRunIds.has(activity.runId), false);
       assert.equal(seenAttemptIds.has(activity.attemptId), false);
       seenRunIds.add(activity.runId);
@@ -751,6 +778,7 @@ test("Flow Copilot tracks later assistant model reports without trusting tool or
       started.confirmBookkeeping();
       await started.done;
       const assistant = readConversation(started.sessionId).turns[1];
+      assert.ok(assistant.responseMetadata?.runtimeIdentity);
       assert.equal(assistant.responseMetadata.runtimeIdentity.model,
         reported === "unknown" ? null : reported ?? "gpt-6.1-sol");
       assert.equal(assistant.responseMetadata.runtimeIdentity.version, "1.0.70");
@@ -783,7 +811,7 @@ test("the direct fallback pipes the complete prompt through stdin with argv prom
   const argv = JSON.parse(readFileSync(join(TMP, "argv.json"), "utf8"));
   assert.ok(!argv.includes("-p"), "the stdin transport drops the prompt flag from argv");
   assert.ok(
-    !argv.some((arg) => arg.includes("Mission: cave-test")),
+    !argv.some((arg: string) => arg.includes("Mission: cave-test")),
     "prompt content never rides argv",
   );
   assert.ok(argv.includes("--session-id"), "fresh session id is pre-assigned");
@@ -808,7 +836,7 @@ test("the direct fallback pipes the complete prompt through stdin with argv prom
 test("the exact supervisor launch is hidden, shell-free, piped, and not detached", async () => {
   const quick = join(TMP, "fake-copilot-spawn-options.js");
   writeFileSync(quick, "process.exit(0);\n");
-  let observed;
+  let observed!: { command: string; args: readonly string[]; options: SpawnOptions };
   const started = await startConfirmed({
     spec: SPEC,
     prompt: "verify supervisor launch options",
@@ -816,10 +844,9 @@ test("the exact supervisor launch is hidden, shell-free, piped, and not detached
     familiarId: null,
     spawnCommand: { command: process.execPath, fixedArgs: [quick] },
   }, {
-    spawnImpl(command, args, options) {
+    spawnImpl: observedSpawn((command, args, options) => {
       observed = { command, args, options };
-      return nodeSpawn(command, args, options);
-    },
+    }),
     saveConversationImpl: async () => {},
   });
   await started.done;
@@ -845,9 +872,9 @@ test("addDirs remain deduplicated target argv grants ahead of the prompt", async
   });
   await done;
   const argv = JSON.parse(readFileSync(join(runRoot, "argv.json"), "utf8"));
-  const flagIndexes = argv.flatMap((arg, index) => arg === "--add-dir" ? [index] : []);
+  const flagIndexes = argv.flatMap((arg: string, index: number) => arg === "--add-dir" ? [index] : []);
   assert.deepEqual(
-    flagIndexes.map((index) => argv[index + 1]),
+    flagIndexes.map((index: number) => argv[index + 1]),
     [workspace, secondWorkspace],
   );
   assert.ok(flagIndexes[0] < argv.indexOf("-p"));
@@ -866,7 +893,7 @@ test("a provider spawn error fails closed before bookkeeping or transcript persi
     spawnCommand: { command: join(TMP, "missing-copilot-native"), fixedArgs: [] },
   }, async () => {
     bookkeeping += 1;
-    return { ok: true };
+    return { ok: true as const };
   }, (launch) => startCopilotFlowRun(launch, { supervisorCommand: TEST_SUPERVISOR }));
   assert.equal(result.ok, false);
   assert.equal(result.status, 409);
@@ -893,6 +920,7 @@ process.exit(3);
   });
   await done;
   const assistant = readConversation(sessionId).turns.find((turn) => turn.role === "assistant");
+  assert.ok(assistant);
   assert.ok(assistant.isError);
   assert.match(assistant.text, /partial findings before the crash/);
   assert.match(assistant.text, /Copilot exited with code 3\./);
@@ -914,12 +942,13 @@ console.log(JSON.stringify({ type: "result", sessionId: "result-failure", exitCo
   });
   await done;
   const assistant = readConversation(sessionId).turns.find((turn) => turn.role === "assistant");
+  assert.ok(assistant);
   assert.ok(assistant.isError);
   assert.match(assistant.text, /Copilot reported a failed result\./);
 });
 
 function supervisorDouble() {
-  return Object.assign(new EventEmitter(), {
+  return Object.assign(new ChildProcess(), {
     pid: 4242,
     exitCode: null,
     signalCode: null,
@@ -959,7 +988,7 @@ test("Windows cancellation fails closed when EOF lacks orderly quiescence proof"
 
 test("POSIX cancellation may use one orderly TERM fallback but never SIGKILL as proof", async () => {
   const child = supervisorDouble();
-  const signals = [];
+  const signals: NodeJS.Signals[] = [];
   let waits = 0;
   await terminateCopilotFlowProcessTree(child, {
     platform: "linux",
@@ -970,7 +999,7 @@ test("POSIX cancellation may use one orderly TERM fallback but never SIGKILL as 
   assert.deepEqual(signals, ["SIGTERM"]);
 
   const unproved = supervisorDouble();
-  const failedSignals = [];
+  const failedSignals: NodeJS.Signals[] = [];
   await assert.rejects(
     terminateCopilotFlowProcessTree(unproved, {
       platform: "linux",
@@ -1061,7 +1090,7 @@ process.on("SIGTERM", () => process.exit(0));
 setInterval(() => appendFileSync(marker, "direct\\n"), 10);
 `);
 
-async function startTreeFixture(runRoot, marker, runtime = {}, fixture = TREE_FIXTURE) {
+async function startTreeFixture(runRoot: string, marker: string, runtime: CopilotFlowRuntimeOptions = {}, fixture = TREE_FIXTURE) {
   return startConfirmed({
     spec: SPEC,
     prompt: "keep working until the owner stops the complete tree",
@@ -1176,6 +1205,7 @@ test("failed bookkeeping cleanup retains the exact owner for an idempotent retry
   }));
   assert.equal(result.ok, false);
   assert.equal(result.cleanupUnconfirmed, true);
+  assert.ok(result.sessionId);
   assert.match(result.sessionId, /^[0-9a-f-]{36}$/);
   assert.equal(isCopilotFlowRunActive(result.sessionId), true);
   allowCleanup = true;
@@ -1188,10 +1218,8 @@ test("failed bookkeeping cleanup retains the exact owner for an idempotent retry
 test("cancel racing a closed child waits for transcript persistence", async () => {
   const quick = join(TMP, "fake-copilot-quick.js");
   writeFileSync(quick, "process.exit(0);\n");
-  let saveStarted!: () => void;
-  const saving = new Promise((resolve) => { saveStarted = resolve; });
-  let releaseSave!: () => void;
-  const saveGate = new Promise((resolve) => { releaseSave = resolve; });
+  const { promise: saving, resolve: saveStarted } = Promise.withResolvers<void>();
+  const { promise: saveGate, resolve: releaseSave } = Promise.withResolvers<void>();
   const started = await startConfirmed({
     spec: SPEC,
     prompt: "finish immediately",
@@ -1251,7 +1279,7 @@ console.log(JSON.stringify({ type: "assistant.message", data: { messageId: "m-ti
 process.on("SIGTERM", () => process.exit(0));
 setInterval(() => {}, 1000);
 `);
-  let persisted;
+  let persisted!: ConversationFile;
   const secretPrompt = "sensitive-timeout-prompt-must-not-enter-diagnostics";
   const started = await startConfirmed({
     spec: SPEC,
@@ -1267,6 +1295,7 @@ setInterval(() => {}, 1000);
   await started.done;
   const assistant = persisted.turns.find((turn) => turn.role === "assistant");
   assert.equal(persisted.flowOutcome?.status, "failed", "timeout persists authoritative failure for poll retries");
+  assert.ok(assistant);
   assert.equal(assistant.isError, true, "timeout wins over the child's cooperative zero exit");
   assert.match(assistant.text, /exceeded its execution timeout and was stopped/);
   assert.doesNotMatch(assistant.text, new RegExp(secretPrompt), "the timeout diagnostic never echoes the prompt");
@@ -1283,6 +1312,7 @@ const NATIVE_SUPERVISOR = NATIVE_SUPERVISOR_PATH
 test("the real native provider proves EOF cancellation and descendant quiescence", {
   skip: NATIVE_SUPERVISOR ? false : "set COVEN_PROCESS_SUPERVISOR_NATIVE to the exact provider binary",
 }, async () => {
+  assert.ok(NATIVE_SUPERVISOR);
   const runRoot = mkdtempSync(join(TMP, "native-provider-cancel-"));
   const marker = join(runRoot, "heartbeat.log");
   const started = await startConfirmed({
@@ -1372,10 +1402,8 @@ test("app shutdown seals admission, proves trees before persistence, and retains
   const successRoot = mkdtempSync(join(TMP, "shutdown-success-tree-"));
   const successMarker = join(successRoot, "heartbeat.log");
   let successfulTerminations = 0;
-  let saveStarted!: () => void;
-  const saving = new Promise((resolve) => { saveStarted = resolve; });
-  let releaseSave!: () => void;
-  const saveGate = new Promise((resolve) => { releaseSave = resolve; });
+  const { promise: saving, resolve: saveStarted } = Promise.withResolvers<void>();
+  const { promise: saveGate, resolve: releaseSave } = Promise.withResolvers<void>();
   const successful = await startTreeFixture(successRoot, successMarker, {
     terminateProcessTree: async (child, dependencies) => {
       successfulTerminations += 1;
@@ -1397,8 +1425,7 @@ test("app shutdown seals admission, proves trees before persistence, and retains
       await terminateCopilotFlowProcessTree(child, dependencies);
     },
   });
-  let releaseResolution!: () => void;
-  const resolutionGate = new Promise((resolve) => { releaseResolution = resolve; });
+  const { promise: resolutionGate, resolve: releaseResolution } = Promise.withResolvers<void>();
   let raceSpawns = 0;
   const racingAdmission = startCopilotFlowRun({
     spec: SPEC,
@@ -1409,12 +1436,12 @@ test("app shutdown seals admission, proves trees before persistence, and retains
   }, {
     resolveSupervisorCommand: async () => {
       await resolutionGate;
-      return TEST_SUPERVISOR;
+      return {
+        command: TEST_SUPERVISOR.command,
+        fixedArgs: ["process-supervisor", "--protocol", "coven.process-supervisor.v1"],
+      };
     },
-    spawnImpl: (...args) => {
-      raceSpawns += 1;
-      return nodeSpawn(...args);
-    },
+    spawnImpl: observedSpawn(() => { raceSpawns += 1; }),
   });
   const racingAdmissionRefused = assert.rejects(
     racingAdmission,
@@ -1474,7 +1501,7 @@ const admitStarts = () => { globalThis.__covenCaveCopilotFlowShutdownStarted = f
 
 test("an absent native supervisor falls back to spawning Copilot directly", async () => {
   admitStarts();
-  let spawned = null;
+  let spawned!: { command: string; args: readonly string[] };
   const started = await startCopilotFlowRun({
     spec: SPEC,
     prompt: "hello",
@@ -1485,10 +1512,9 @@ test("an absent native supervisor falls back to spawning Copilot directly", asyn
     resolveSupervisorCommand: async () => {
       throw new CovenProcessSupervisorUnavailableError();
     },
-    spawnImpl: (command, args, options) => {
+    spawnImpl: observedSpawn((command, args) => {
       spawned = { command, args };
-      return nodeSpawn(command, args, options);
-    },
+    }),
   });
   started.confirmBookkeeping();
   await started.done;

@@ -1,11 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
 import { tabForScrollTarget } from "../lib/settings-section-tab-map.ts";
 
 // Identity idOf so the test is independent of the real settingsGroupId slugger.
-const idOf = (label) => label;
+const idOf = (label: string) => label;
 
 const GROUPS = {
   theme: ["Mode", "Theme", "Import from tweakcn"],
@@ -32,7 +31,7 @@ test("returns null for an unknown group", () => {
 });
 
 test("uses idOf to compare (so it works on derived DOM ids, not raw labels)", () => {
-  const slug = (label) => `settings-group-${label.toLowerCase().replace(/\s+/g, "-")}`;
+  const slug = (label: string) => `settings-group-${label.toLowerCase().replace(/\s+/g, "-")}`;
   assert.equal(tabForScrollTarget(GROUPS, "settings-group-corners", slug), "interface");
   assert.equal(tabForScrollTarget(GROUPS, "Corners", slug), null); // raw label no longer matches
 });

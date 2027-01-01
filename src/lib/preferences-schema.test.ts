@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
@@ -774,7 +773,9 @@ for (const style of ["waves", "letter-glitch"]) {
   const patch = validatePreferencesPatch({ appearance: { backdrop: { style, enabled: true } } });
   const saved = applyPreferencesPatch(defaults, patch);
   assert.equal(normalizeCavePreferences(saved).appearance.backdrop.style, style);
-  assert.equal(legacyStorageToPreferencesPatch(preferencesToLegacyStorage(saved)).appearance.backdrop.style, style);
+  const legacy = legacyStorageToPreferencesPatch(preferencesToLegacyStorage(saved));
+  assert.ok(legacy.appearance?.backdrop);
+  assert.equal(legacy.appearance.backdrop.style, style);
 }
 
 for (const style of ["blaze", "galaxy", "ripple"]) {

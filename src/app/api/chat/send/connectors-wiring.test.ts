@@ -1,6 +1,4 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 import { readChatSendRouteSource } from "./chat-send-source.ts";
 
 // Pins how chat send wires per-chat connectors (src/lib/connectors.ts).

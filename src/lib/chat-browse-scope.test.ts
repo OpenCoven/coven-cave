@@ -1,20 +1,21 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { blankChatProjectRoot, chatBrowseEmptyMessage, effectiveChatBrowseScope, retainOpenChatSession, scopeChatBrowseSessions } from "./chat-browse-scope.ts";
 import { selectionKey } from "./chat-project-selection.ts";
 
+const at = "2026-01-01T00:00:00.000Z";
 const projects = [
-  { id: "alpha", name: "Alpha", root: "/work/alpha/" },
-  { id: "beta", name: "Beta", root: "/work/beta" },
+  { id: "alpha", name: "Alpha", root: "/work/alpha/", createdAt: at, updatedAt: at },
+  { id: "beta", name: "Beta", root: "/work/beta", createdAt: at, updatedAt: at },
 ];
-const alpha = { id: "a", project_root: " /work\\alpha ", familiarId: "cody" };
-const beta = { id: "b", project_root: "/work/beta", familiarId: "sage" };
-const remote = {
+const alpha = sessionRow({ id: "a", project_root: " /work\\alpha ", familiarId: "cody" });
+const beta = sessionRow({ id: "b", project_root: "/work/beta", familiarId: "sage" });
+const remote = sessionRow({
   id: "remote",
   project_root: "/work/alpha",
   familiarId: "cody",
   runtime: "ssh:builder:/work/alpha",
-};
+});
 const otherRemote = { ...remote, id: "other-remote", runtime: "ssh:other:/work/alpha" };
 const sessions = [beta, alpha, remote, otherRemote];
 const scope = { selection: "alpha", ready: true };
@@ -77,9 +78,9 @@ console.log("chat-browse-scope.test.ts: ok");
     "a failed project fetch is unavailable");
   assert.deepEqual(effectiveChatBrowseScope({ selection: "all", ready: true }, fetching), { selection: "all", ready: true, loading: false },
     "All needs no project fetch");
-  assert.equal(effectiveChatBrowseScope({ selection: "alpha", ready: false, loading: true }, loaded).loading, true,
+  assert.equal(effectiveChatBrowseScope({ selection: "alpha", ready: false, loading: true }, loaded)?.loading, true,
     "a workspace still hydrating stays loading");
-  assert.equal(effectiveChatBrowseScope({ selection: "alpha", ready: false }, loaded).loading, false,
+  assert.equal(effectiveChatBrowseScope({ selection: "alpha", ready: false }, loaded)?.loading, false,
     "a workspace that is not ready for another reason is unavailable");
   assert.equal(effectiveChatBrowseScope(undefined, loaded), undefined);
 

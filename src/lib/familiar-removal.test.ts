@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const {
@@ -11,13 +10,14 @@ const {
 } = await import("./familiar-removal.ts");
 
 const HEADER = "# User familiars for this Coven.\n";
-const block = (id, name) =>
+const block = (id: string, name: string) =>
   `[[familiar]]\nid = "${id}"\ndisplay_name = "${name}"\nrole = "Familiar"\ndescription = "Helps with familiar work."\nharness = "codex"\nmodel = "gpt-5.2-codex"\n`;
 const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${block("cyra", "Cyra")}`;
 
 // Remove the middle block: neighbors and the header survive byte-for-byte order.
 {
   const { toml, removed } = removeFamiliarBlockFromToml(THREE, "bel");
+  assert.ok(removed);
   assert.match(removed, /^\[\[familiar\]\]/);
   assert.match(removed, /id = "bel"/);
   assert.match(removed, /display_name = "Bel"/);
@@ -32,11 +32,13 @@ const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${bloc
 // Remove the first and last blocks.
 {
   const first = removeFamiliarBlockFromToml(THREE, "ada");
+  assert.ok(first.removed);
   assert.match(first.removed, /id = "ada"/);
   assert.doesNotMatch(first.toml, /"ada"/);
   assert.match(first.toml, /id = "bel"/);
 
   const last = removeFamiliarBlockFromToml(THREE, "cyra");
+  assert.ok(last.removed);
   assert.match(last.removed, /id = "cyra"/);
   assert.doesNotMatch(last.toml, /"cyra"/);
   assert.match(last.toml, /id = "bel"/);
@@ -46,6 +48,7 @@ const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${bloc
 // Removing the sole familiar leaves the header, no dangling block.
 {
   const { toml, removed } = removeFamiliarBlockFromToml(`${HEADER}\n${block("ada", "Ada")}`, "ada");
+  assert.ok(removed);
   assert.match(removed, /id = "ada"/);
   assert.doesNotMatch(toml, /\[\[familiar\]\]/);
   assert.ok(toml.startsWith("# User familiars"), "header survives a full clear-out");
@@ -63,6 +66,7 @@ const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${bloc
 {
   const doc = `${HEADER}\n[[familiar]]\nid = "ada"\n\n[other.section]\nkey = "v"\n`;
   const { toml, removed } = removeFamiliarBlockFromToml(doc, "ada");
+  assert.ok(removed);
   assert.match(removed, /id = "ada"/);
   assert.doesNotMatch(removed, /other\.section/);
   assert.match(toml, /\[other\.section\]/);
@@ -75,6 +79,7 @@ const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${bloc
   const cut = removeFamiliarBlockFromToml(THREE, "bel");
   const restored = `${cut.toml}\n${cut.removed}\n`;
   const again = removeFamiliarBlockFromToml(restored, "bel");
+  assert.ok(again.removed);
   assert.match(again.removed, /display_name = "Bel"/, "restored block is removable again");
   assert.match(again.toml, /id = "ada"/);
   assert.match(again.toml, /id = "cyra"/);
@@ -117,7 +122,7 @@ const THREE = `${HEADER}\n${block("ada", "Ada")}\n${block("bel", "Bel")}\n${bloc
 {
   const now = Date.parse("2026-07-09T12:00:00.000Z");
   const day = 24 * 60 * 60 * 1000;
-  const entry = (id, daysAgo) => ({
+  const entry = (id: string, daysAgo: number) => ({
     id,
     displayName: id,
     removedAt: new Date(now - daysAgo * day).toISOString(),

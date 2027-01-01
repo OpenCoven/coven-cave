@@ -1,8 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+
+import type { LocalModelsStatus } from "../../../lib/local-codex.ts";
 
 // Settings → Local models API (#6049): anyone signed in may read; only this
 // computer may change where prompts go.
@@ -15,7 +16,7 @@ for (const key of ["CAVE_OLLAMA_URL", "CAVE_LMSTUDIO_URL", "CAVE_LOCAL_MODELS_AL
 const realFetch = globalThis.fetch;
 globalThis.fetch = async (input, init) => {
   const url = String(input);
-  const json = (value) => ({ ok: true, status: 200, json: async () => value });
+  const json = (value: unknown) => Response.json(value);
   if (url === "http://127.0.0.1:11500/api/version") return json({ version: "0.21.0" });
   if (url === "http://127.0.0.1:11500/api/tags") return json({ models: [{ name: "qwen3:8b" }] });
   if (url === "http://127.0.0.1:11500/api/show") return json({ capabilities: ["completion", "tools"], model_info: { "qwen3.context_length": 40960 } });
@@ -25,7 +26,7 @@ globalThis.fetch = async (input, init) => {
 
 const local = { host: "127.0.0.1:3000" };
 const phone = { host: "phone.example:3000" };
-const request = (method, headers, body) => new Request("http://127.0.0.1:3000/api/local-models", {
+const request = (method: string, headers: Record<string, string>, body?: unknown) => new Request("http://127.0.0.1:3000/api/local-models", {
   method,
   headers: { ...headers, ...(body === undefined ? {} : { "content-type": "application/json" }) },
   ...(body === undefined ? {} : { body: typeof body === "string" ? body : JSON.stringify(body) }),
@@ -35,9 +36,9 @@ const file = path.join(scratch, "local-models.json");
 try {
   const { GET, PUT } = await import("./route.ts");
 
-  let response = await GET(request("GET", phone));
+  let response: Response = await GET(request("GET", phone));
   assert.equal(response.status, 200, "another device can read the status");
-  let status = await response.json();
+  let status: LocalModelsStatus = await response.json();
   assert.equal(status.editable, false, "…and is told it cannot change it");
   assert.deepEqual(status.backends.map((backend) => [backend.backend, backend.source, backend.server.state]), [
     ["ollama", "default", "stopped"],

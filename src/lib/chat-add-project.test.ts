@@ -1,6 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { addChatProject, projectNameForRoot } from "./chat-add-project.ts";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
+import type { CaveProject } from "./cave-projects-types.ts";
+import { addChatProject, projectNameForRoot, type CreateProjectOptions } from "./chat-add-project.ts";
 import {
   LOCAL_PROJECT_CREATION_MESSAGE,
   LOCAL_REQUEST_REQUIRED_CODE,
@@ -16,6 +17,14 @@ import {
 } from "./project-registry-events.ts";
 import { PROJECT_ACCESS_CHANGED_EVENT } from "./project-access-events.ts";
 
+const project = (id: string, name: string, root: string): CaveProject => ({
+  id,
+  name,
+  root,
+  createdAt: "2026-01-01T00:00:00.000Z",
+  updatedAt: "2026-01-01T00:00:00.000Z",
+});
+
 // projectNameForRoot: the leaf folder is the human name.
 assert.equal(projectNameForRoot("/Users/me/code/coven-cave"), "coven-cave");
 assert.equal(projectNameForRoot("C:\\Users\\me\\proj"), "proj");
@@ -27,37 +36,37 @@ assert.equal(projectNameForRoot(""), "");
 {
   resetProjectRegistryListenersForTests();
   let notifications = 0;
-  const accessChanges = [];
+  const accessChanges: Array<string | undefined> = [];
   const unsubscribe = subscribeProjectRegistryMutation(() => {
     notifications += 1;
   });
   const previousWindow = globalThis.window;
-  globalThis.window = {
-    dispatchEvent: (event) => {
+  globalThis.window = testWindow({
+    dispatchEvent: (event: CustomEvent<{ projectId?: string }>) => {
       if (event.type === PROJECT_ACCESS_CHANGED_EVENT) {
         accessChanges.push(event.detail?.projectId);
       }
       return true;
     },
-  };
-  const calls = [];
-  const createProject = async (name, root, options) => {
+  });
+  const calls: Array<[kind: string, nameOrUrl: string, rootOrBody: unknown, options?: CreateProjectOptions]> = [];
+  const createProject = async (name: string, root: string, options?: CreateProjectOptions) => {
     calls.push(["create", name, root, options]);
-    return { id: "p1", name, root };
+    return project("p1", name, root);
   };
-  const fetchImpl = async (url, init) => {
-    calls.push(["fetch", url, JSON.parse(init.body)]);
-    return { ok: true, json: async () => ({ ok: true }) };
+  const fetchImpl: typeof fetch = async (url, init) => {
+    calls.push(["fetch", String(url), JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true });
   };
   const result = await addChatProject({ root: "/code/orphan", familiarId: "sage", createProject, fetchImpl });
-  if (previousWindow === undefined) delete globalThis.window;
+  if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
   else globalThis.window = previousWindow;
   assert.deepEqual(result, { ok: true, projectId: "p1" });
   assert.equal(calls[0][0], "create");
   assert.equal(calls[0][1], "orphan");
   assert.equal(calls[0][2], "/code/orphan");
-  assert.equal(calls[0][3].emitMutation, false);
-  assert.equal(typeof calls[0][3].onError, "function");
+  assert.equal(calls[0][3]?.emitMutation, false);
+  assert.equal(typeof calls[0][3]?.onError, "function");
   assert.equal(calls[1][1], "/api/project-grants");
   // The grant route rejects any `familiarId` field — only targetFamiliarId is sent.
   assert.deepEqual(calls[1][2], { targetFamiliarId: "sage", projectId: "p1" });
@@ -73,10 +82,10 @@ assert.equal(projectNameForRoot(""), "");
     created = true;
     return null;
   };
-  let grantBody = null;
-  const fetchImpl = async (_url, init) => {
-    grantBody = JSON.parse(init.body);
-    return { ok: true, json: async () => ({ ok: true }) };
+  let grantBody: unknown = null;
+  const fetchImpl: typeof fetch = async (_url, init) => {
+    grantBody = JSON.parse(String(init?.body));
+    return Response.json({ ok: true });
   };
   const result = await addChatProject({
     root: "/code/known",
@@ -98,10 +107,10 @@ assert.equal(projectNameForRoot(""), "");
     notifications += 1;
   });
   let granted = false;
-  const createProject = async (name, root) => ({ id: "p2", name, root });
+  const createProject = async (name: string, root: string) => project("p2", name, root);
   const fetchImpl = async () => {
     granted = true;
-    return { ok: true, json: async () => ({ ok: true }) };
+    return Response.json({ ok: true });
   };
   const result = await addChatProject({ root: "/code/solo", familiarId: null, createProject, fetchImpl });
   assert.deepEqual(result, { ok: true, projectId: "p2" });
@@ -116,7 +125,7 @@ assert.equal(projectNameForRoot(""), "");
   const createProject = async () => null;
   const fetchImpl = async () => {
     granted = true;
-    return { ok: true, json: async () => ({}) };
+    return Response.json({});
   };
   const result = await addChatProject({ root: "/x", familiarId: "sage", createProject, fetchImpl });
   assert.deepEqual(result, { ok: false, error: "could not register project" });
@@ -136,7 +145,7 @@ assert.equal(projectNameForRoot(""), "");
     },
     fetchImpl: async () => {
       granted = true;
-      return { ok: true, json: async () => ({ ok: true }) };
+      return Response.json({ ok: true });
     },
   });
   assert.deepEqual(result, {
@@ -164,7 +173,7 @@ assert.equal(projectNameForRoot(""), "");
     },
     fetchImpl: async () => {
       granted = true;
-      return { ok: true, json: async () => ({ ok: true }) };
+      return Response.json({ ok: true });
     },
   });
   assert.deepEqual(result, {
@@ -185,7 +194,7 @@ assert.equal(projectNameForRoot(""), "");
   };
   const fetchImpl = async () => {
     granted = true;
-    return { ok: true, json: async () => ({}) };
+    return Response.json({});
   };
   const result = await addChatProject({ root: "/x", familiarId: "sage", createProject, fetchImpl });
   assert.deepEqual(result, { ok: false, error: message });
@@ -205,7 +214,7 @@ assert.equal(projectNameForRoot(""), "");
   };
   const fetchImpl = async () => {
     granted = true;
-    return { ok: true, json: async () => ({ ok: true }) };
+    return Response.json({ ok: true });
   };
   const result = await addChatProject({
     root: "/Users/me",
@@ -229,12 +238,9 @@ assert.equal(projectNameForRoot(""), "");
   const unsubscribe = subscribeProjectRegistryMutation(() => {
     notifications += 1;
   });
-  const createProject = async (name, root) => ({ id: "p3", name, root });
-  const fetchImpl = async () => ({
-    ok: false,
-    status: 403,
-    json: async () => ({ error: "grant changes must be confirmed directly by the human" }),
-  });
+  const createProject = async (name: string, root: string) => project("p3", name, root);
+  const fetchImpl = async () =>
+    Response.json({ error: "grant changes must be confirmed directly by the human" }, { status: 403 });
   const result = await addChatProject({ root: "/y", familiarId: "sage", createProject, fetchImpl });
   assert.equal(result.ok, false);
   assert.match(result.error, /confirmed directly/);
@@ -250,7 +256,7 @@ assert.equal(projectNameForRoot(""), "");
   const unsubscribe = subscribeProjectRegistryMutation(() => {
     notifications += 1;
   });
-  const createProject = async (name, root) => ({ id: "p4", name, root });
+  const createProject = async (name: string, root: string) => project("p4", name, root);
   const fetchImpl = async () => {
     throw new Error("network down");
   };
@@ -273,11 +279,7 @@ assert.equal(projectNameForRoot(""), "");
     created = true;
     return null;
   };
-  const fetchImpl = async () => ({
-    ok: false,
-    status: 403,
-    json: async () => ({ error: "grant failed" }),
-  });
+  const fetchImpl = async () => Response.json({ error: "grant failed" }, { status: 403 });
   const result = await addChatProject({
     root: "/scoped/new-project",
     familiarId: "sage",
@@ -295,7 +297,7 @@ assert.equal(projectNameForRoot(""), "");
 // Create can succeed even when the grant fetch rejects later → surface the
 // grant failure as a normal result so callers can keep the created project.
 {
-  const createProject = async (name, root) => ({ id: "p4", name, root });
+  const createProject = async (name: string, root: string) => project("p4", name, root);
   const fetchImpl = async () => {
     throw new Error("network down");
   };
@@ -311,11 +313,11 @@ assert.equal(projectNameForRoot(""), "");
     familiarId: "sage",
     createProject: async () => {
       touched = true;
-      return { id: "z" };
+      return project("z", "z", "/z");
     },
     fetchImpl: async () => {
       touched = true;
-      return { ok: true, json: async () => ({}) };
+      return Response.json({});
     },
   });
   assert.equal(result.ok, false);

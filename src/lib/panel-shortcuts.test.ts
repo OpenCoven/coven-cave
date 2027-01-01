@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   DEFAULT_PANEL_SHORTCUTS,
@@ -69,13 +68,16 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
 // crash (cave-lryhx) took out the shell's whole keydown handler, so ONE
 // malformed event disabled every panel shortcut until reload.
 {
-  const keyless = { metaKey: true, ctrlKey: false, shiftKey: false, altKey: false };
+  const keyless: { key?: unknown; metaKey: boolean; ctrlKey: boolean; shiftKey: boolean; altKey: boolean } =
+    { metaKey: true, ctrlKey: false, shiftKey: false, altKey: false };
   assert.equal(eventKey(keyless), null, "a missing key reads as null, not a crash");
   assert.doesNotThrow(
+    // @ts-expect-error a browser extension can send a keydown with no key
     () => matchesPanelShortcut(keyless, DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel),
     "an event with no key must not throw",
   );
   assert.equal(
+    // @ts-expect-error a browser extension can send a keydown with no key
     matchesPanelShortcut(keyless, DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel),
     false,
     "an unreadable event matches no shortcut",
@@ -96,7 +98,7 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
   // A well-formed keydown: every modifier present as a boolean, the way a real
   // KeyboardEvent reports them. The malformed events below deliberately omit
   // them, which is exactly what makes them malformed.
-  const goodEvent = (key, mods = {}) =>
+  const goodEvent = (key: string, mods = {}) =>
     Object.assign(new Event("keydown"), {
       key,
       metaKey: false,
@@ -106,10 +108,11 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
       ...mods,
     });
 
-  const served = [];
-  let escaped = null;
+  const served: string[] = [];
+  let escaped: unknown = null;
   const target = new EventTarget();
-  target.addEventListener("keydown", (e) => {
+  // @ts-expect-error the shell's handler expects a KeyboardEvent, but a page can dispatch any Event as "keydown"
+  target.addEventListener("keydown", (e: KeyboardEvent) => {
     try {
       if (matchesPanelShortcut(e, DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel)) {
         served.push("left");
@@ -159,6 +162,7 @@ Object.defineProperty(globalThis, "window", { configurable: true, value: priorWi
 for (const bad of [null, undefined, 42, {}]) {
   const event = { key: bad, metaKey: true, ctrlKey: false, shiftKey: false, altKey: false };
   assert.equal(eventKey(event), null, `key=${String(bad)} reads as null`);
+  // @ts-expect-error a hand-rolled synthetic event can carry a key that is not a string
   assert.doesNotThrow(() => matchesPanelShortcut(event, DEFAULT_PANEL_SHORTCUTS.toggleLeftPanel));
 }
 

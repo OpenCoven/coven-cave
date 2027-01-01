@@ -1,19 +1,22 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
-//
 // Settings → Local models (#6049): each server says whether it answers and
 // what to do next, an address set by the environment or viewed from another
 // device can't be edited, and a save re-reads the server and tells model
 // menus to refresh.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { LiveRegionProvider } from "@/components/ui/live-region";
+import type { LocalModelDeviceCheck, LocalModelSummary, LocalModelsBackendStatus, LocalModelsStatus } from "@/lib/local-codex";
 import { LocalModelsSection, serverStatusLine } from "./settings-local-models";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const backend = (overrides) => ({
+const model = (overrides: Partial<LocalModelSummary> & { name: string }): LocalModelSummary => ({
+  tools: true, contextLength: 40960, lmLink: null, cloud: null, ...overrides,
+});
+
+const backend = (overrides: Partial<LocalModelsBackendStatus>): LocalModelsBackendStatus => ({
   backend: "ollama",
   harness: "codex-ollama",
   product: "Ollama",
@@ -29,7 +32,7 @@ const backend = (overrides) => ({
   ...overrides,
 });
 
-const lmstudio = (overrides = {}) => backend({
+const lmstudio = (overrides: Partial<LocalModelsBackendStatus> = {}) => backend({
   backend: "lmstudio",
   harness: "codex-lmstudio",
   product: "LM Studio",
@@ -42,7 +45,7 @@ const lmstudio = (overrides = {}) => backend({
   ...overrides,
 });
 
-const statusOf = (backends, extra = {}) => ({
+const statusOf = (backends: LocalModelsBackendStatus[], extra: Partial<LocalModelsStatus> = {}): LocalModelsStatus => ({
   ok: true,
   editable: true,
   allowRemote: { value: false, source: "default" },
@@ -50,20 +53,20 @@ const statusOf = (backends, extra = {}) => ({
   ...extra,
 });
 
-const reply = (body, status = 200) => ({ ok: status < 400, status, json: async () => body });
+const reply = (body: unknown, status = 200) => Response.json(body, { status });
 
-async function render(fetchMock) {
+async function render(fetchMock: unknown) {
   vi.stubGlobal("fetch", fetchMock);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<LiveRegionProvider><LocalModelsSection /></LiveRegionProvider>);
   });
   return renderer;
 }
 
-const statusLines = (renderer) => renderer.root.findAll((node) => node.props?.className === "settings-local-models__status").map(textContent);
-const inputs = (renderer) => renderer.root.findAllByType("input").filter((node) => node.props.inputMode === "url");
-const buttonNamed = (renderer, name) => renderer.root.findAllByType("button").find((node) => textContent(node) === name);
+const statusLines = (renderer: ReactTestRenderer) => renderer.root.findAll((node) => node.props?.className === "settings-local-models__status").map(textContent);
+const inputs = (renderer: ReactTestRenderer) => renderer.root.findAllByType("input").filter((node) => node.props.inputMode === "url");
+const buttonNamed = (renderer: ReactTestRenderer, name: string) => renderer.root.findAllByType("button").find((node) => textContent(node) === name);
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -74,8 +77,8 @@ describe("LocalModelsSection", () => {
     const renderer = await render(vi.fn(async () => reply(statusOf([
       backend({
         server: {
-          state: "running", version: "0.21.0",
-          models: [{ name: "llama2:7b", tools: false, contextLength: 4096 }, { name: "qwen3:8b", tools: true, contextLength: 40960 }],
+          state: "running", version: "0.21.0", deviceCheck: "not-needed",
+          models: [model({ name: "llama2:7b", tools: false, contextLength: 4096 }), model({ name: "qwen3:8b" })],
         },
       }),
       lmstudio(),
@@ -111,9 +114,9 @@ describe("LocalModelsSection", () => {
   });
 
   it("saves an address, shows the server at it, and tells model menus to refresh", async () => {
-    const fetchMock = vi.fn(async (_url, init) => init?.method === "PUT"
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PUT"
       ? reply(statusOf([
-        backend({ source: "settings", endpoint: "http://127.0.0.1:11500", savedEndpoint: "http://127.0.0.1:11500", server: { state: "running", version: "0.21.0", models: [] } }),
+        backend({ source: "settings", endpoint: "http://127.0.0.1:11500", savedEndpoint: "http://127.0.0.1:11500", server: { state: "running", version: "0.21.0", deviceCheck: "not-needed", models: [] } }),
         lmstudio(),
       ]))
       : reply(statusOf([backend({}), lmstudio()])));
@@ -124,14 +127,15 @@ describe("LocalModelsSection", () => {
     target.addEventListener("cave:familiars-refresh", refreshed);
     try {
       const renderer = await render(fetchMock);
-      expect(buttonNamed(renderer, "Save address").props.disabled).toBe(true);
+      expect(buttonNamed(renderer, "Save address")!.props.disabled).toBe(true);
       await act(async () => inputs(renderer)[0].props.onChange({ target: { value: " http://127.0.0.1:11500 " } }));
-      expect(buttonNamed(renderer, "Save address").props.disabled).toBe(false);
+      expect(buttonNamed(renderer, "Save address")!.props.disabled).toBe(false);
       const form = renderer.root.findAllByType("form")[0];
       await act(async () => form.props.onSubmit({ preventDefault: () => {} }));
       const put = fetchMock.mock.calls.find(([, init]) => init?.method === "PUT");
+      if (!put) throw new Error("No address was saved");
       expect(put[0]).toBe("/api/local-models");
-      expect(JSON.parse(put[1].body)).toEqual({ endpoints: { ollama: "http://127.0.0.1:11500" } });
+      expect(JSON.parse(String(put[1]?.body))).toEqual({ endpoints: { ollama: "http://127.0.0.1:11500" } });
       expect(statusLines(renderer)[0]).toBe("Running · version 0.21.0, but no model has tool support. Pull a model with tool support, for example `ollama pull qwen3:8b`.");
       expect(inputs(renderer)[0].props.value).toBe("http://127.0.0.1:11500");
       expect(refreshed).toHaveBeenCalledTimes(1);
@@ -142,7 +146,7 @@ describe("LocalModelsSection", () => {
 
   it("keeps a refused address in the field with the reason beside it", async () => {
     const refusal = "The Ollama address points at gpu-box.lan:11434, which isn't this computer.";
-    const fetchMock = vi.fn(async (_url, init) => init?.method === "PUT"
+    const fetchMock = vi.fn(async (_url: string, init?: RequestInit) => init?.method === "PUT"
       ? reply({ ok: false, error: refusal, field: "ollama" }, 400)
       : reply(statusOf([backend({}), lmstudio()])));
     const renderer = await render(fetchMock);
@@ -154,11 +158,11 @@ describe("LocalModelsSection", () => {
   });
 
   it("marks LM Link models and says when chats offer them (#6094)", async () => {
-    const running = (deviceCheck) => ({
+    const running = (deviceCheck: LocalModelDeviceCheck): LocalModelsBackendStatus["server"] => ({
       state: "running", version: null, deviceCheck,
       models: [
-        { name: "qwen/qwen3.8-27b", tools: true, contextLength: 262144, lmLink: { deviceName: "studio-mac.local" } },
-        { name: "qwen3-8b", tools: true, contextLength: 40960, lmLink: null },
+        model({ name: "qwen/qwen3.8-27b", contextLength: 262144, lmLink: { deviceName: "studio-mac.local" } }),
+        model({ name: "qwen3-8b" }),
       ],
     });
     const off = await render(vi.fn(async () => reply(statusOf([backend({}), lmstudio({ server: running("checked") })]))));
@@ -174,7 +178,7 @@ describe("LocalModelsSection", () => {
     expect(textContent(on.root)).toContain("Chats offer them because servers on other computers are allowed.");
 
     const unchecked = await render(vi.fn(async () => reply(statusOf([backend({}), lmstudio({
-      server: { state: "running", version: null, deviceCheck: "unavailable", models: [{ name: "qwen3-8b", tools: true, contextLength: 40960, lmLink: null }] },
+      server: { state: "running", version: null, deviceCheck: "unavailable", models: [model({ name: "qwen3-8b" })] },
     })]))));
     expect(textContent(unchecked.root)).toContain("Cave couldn't check which computer each model runs on, because LM Studio's lms command didn't answer.");
     expect(textContent(unchecked.root)).not.toContain("Models marked LM Link");
@@ -183,8 +187,8 @@ describe("LocalModelsSection", () => {
   it("marks Ollama cloud models as not offered and leaves them out of the count", async () => {
     const renderer = await render(vi.fn(async () => reply(statusOf([backend({
       server: { state: "running", version: "0.40.6", deviceCheck: "not-needed", models: [
-        { name: "gpt-oss:20b-cloud", tools: true, contextLength: 131072, lmLink: null, cloud: { host: "ollama.com" } },
-        { name: "qwen3:8b", tools: true, contextLength: 40960, lmLink: null, cloud: null },
+        model({ name: "gpt-oss:20b-cloud", contextLength: 131072, cloud: { host: "ollama.com" } }),
+        model({ name: "qwen3:8b" }),
       ] },
     }), lmstudio()]))));
     const models = renderer.root.findAll((node) => node.props?.className === "settings-local-models__model").map(textContent);
@@ -199,7 +203,7 @@ describe("LocalModelsSection", () => {
       .mockResolvedValueOnce(reply(statusOf([backend({}), lmstudio()])));
     const renderer = await render(fetchMock);
     expect(textContent(renderer.root)).toContain("Couldn't load local model servers");
-    await act(async () => buttonNamed(renderer, "Retry").props.onClick());
+    await act(async () => buttonNamed(renderer, "Retry")!.props.onClick());
     expect(fetchMock.mock.calls[1][0]).toBe("/api/local-models?fresh=1");
     expect(statusLines(renderer)).toHaveLength(2);
   });
@@ -213,7 +217,7 @@ describe("serverStatusLine", () => {
     expect(serverStatusLine(backend({ endpoint: null, server: { state: "invalid-address", reason: "The saved Ollama address isn't a URL." } }))).toEqual({
       tone: "danger", text: "The saved Ollama address isn't a URL.",
     });
-    expect(serverStatusLine(lmstudio({ server: { state: "running", version: null, models: [{ name: "qwen3-8b", tools: true, contextLength: null }, { name: "b", tools: true, contextLength: null }] } })).text)
+    expect(serverStatusLine(lmstudio({ server: { state: "running", version: null, deviceCheck: "checked", models: [model({ name: "qwen3-8b", contextLength: null }), model({ name: "b", contextLength: null })] } })).text)
       .toBe("Running · 2 models with tool support");
   });
 });

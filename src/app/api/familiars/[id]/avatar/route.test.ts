@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guards for the familiar avatar route. GET serves a downscaled image; POST
 // (added for the "New familiar" dialog's photo upload) accepts raw image bytes,
@@ -47,7 +46,7 @@ assert.match(
 );
 assert.match(
   source,
-  /avatarUrl:.*revision/s,
+  /avatarUrl:[\s\S]*revision/,
   "POST should return the revisioned avatar URL for immediate cache busting",
 );
 assert.match(

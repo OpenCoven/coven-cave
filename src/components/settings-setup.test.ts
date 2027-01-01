@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Settings › General › Setup (#5982): the re-entry point for "Set up Cave".
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";

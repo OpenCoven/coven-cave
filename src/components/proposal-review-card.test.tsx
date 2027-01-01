@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
 //
 // Behavioral test for the proposal-review receipt card: every rendered field
 // is text (verdict, subject, reason, answers with confidence, reviewer, the

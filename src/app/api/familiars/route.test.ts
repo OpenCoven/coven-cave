@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -460,10 +459,10 @@ test("project rosters report configured effective access without hiding read-onl
     grantProposals: [], permissionAudit: [],
   }));
   const single = await (await GET(new Request("http://test/api/familiars?projectId=alpha"))).json();
-  assert.deepEqual(Object.fromEntries(single.familiars.map((f) => [f.id, f.projectAccess])), { writer: "write", reader: "read", "group-writer": "write" });
-  assert.deepEqual(single.familiars.filter((f) => f.projectAccess === "write").map((f) => f.id).sort(), ["group-writer", "writer"]);
+  assert.deepEqual(Object.fromEntries(single.familiars.map((f: { id: string; projectAccess: string }) => [f.id, f.projectAccess])), { writer: "write", reader: "read", "group-writer": "write" });
+  assert.deepEqual(single.familiars.filter((f: { projectAccess: string }) => f.projectAccess === "write").map((f: { id: string }) => f.id).sort(), ["group-writer", "writer"]);
   const batch = await (await GET(new Request("http://test/api/familiars?projectId=alpha&projectId=beta"))).json();
-  assert.deepEqual(Object.fromEntries(batch.familiarsByProject.alpha.map((f) => [f.id, f.projectAccess])), { writer: "write", reader: "read", "group-writer": "write" });
+  assert.deepEqual(Object.fromEntries(batch.familiarsByProject.alpha.map((f: { id: string; projectAccess: string }) => [f.id, f.projectAccess])), { writer: "write", reader: "read", "group-writer": "write" });
   assert.deepEqual(batch.familiarsByProject.beta, []);
 });
 
@@ -475,11 +474,11 @@ test("an overridden identity reports what it replaced, and an untouched one repo
     toml,
   );
   const { familiars } = await (await GET(new Request("http://test/api/familiars"))).json();
-  const renamed = familiars.find((f) => f.id === "renamed");
+  const renamed = familiars.find((f: { id: string }) => f.id === "renamed");
   assert.equal(renamed.display_name, "Nova Prime");
   assert.equal(renamed.original.display_name, "renamed");
   assert.equal(renamed.original.role, "Orchestrator");
-  assert.equal("original" in familiars.find((f) => f.id === "plain"), false);
+  assert.equal("original" in familiars.find((f: { id: string }) => f.id === "plain"), false);
 });
 
 test("GET distinguishes a missing local socket from a hub failure", async () => {

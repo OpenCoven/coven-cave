@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source-text test for PR review action controls.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

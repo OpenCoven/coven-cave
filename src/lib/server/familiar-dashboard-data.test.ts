@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Behaviour of the dashboard aggregate loader under real failure.
  *
@@ -12,15 +11,21 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { loadFamiliarDashboard } from "./familiar-dashboard-data.ts";
+import type { FamiliarDashboardDependencies } from "./familiar-dashboard-data.ts";
 import {
   FAMILIAR_DASHBOARD_ISSUE_CODES,
   FAMILIAR_DASHBOARD_LIMITS,
   serializedDashboardBytes,
 } from "../familiar-dashboard.ts";
+import type { FamiliarDashboardSuccess } from "../familiar-dashboard.ts";
+import type { CaveConfig } from "../cave-config.ts";
+import type { ThreadSelfReport } from "../thread-self-report.ts";
+import type { VisibleFamiliarRosterResult } from "./familiar-roster.ts";
+import { sessionRow } from "../../../tests/fixtures/session-row.ts";
 
 const NOW = new Date("2026-08-23T12:00:00.000Z");
 
-function selfReport(index = 0) {
+function selfReport(index = 0): ThreadSelfReport {
   return {
     id: `r${index}`,
     familiarId: "sage",
@@ -40,12 +45,13 @@ function selfReport(index = 0) {
   };
 }
 
-const CONFIG = {
+const CONFIG: CaveConfig = {
   version: 1,
   defaults: { harness: "claude", model: "claude-sonnet" },
   familiars: {
     sage: { harness: "codex", model: "gpt-5.3", autoSelfReport: true },
   },
+  inferenceRoutes: {},
   roles: [],
   marketplace: { installed: {} },
   multiHost: { mode: "local", hubUrl: "", executorUrls: [] },
@@ -62,7 +68,7 @@ const CONFIG = {
   remoteHosts: [],
 };
 
-const ROSTER_OK = {
+const ROSTER_OK: Extract<VisibleFamiliarRosterResult, { ok: true }> = {
   ok: true,
   config: CONFIG,
   target: { mode: "local", label: "Local daemon", socketPath: "/tmp/coven.sock" },
@@ -77,8 +83,22 @@ const ROSTER_OK = {
   ],
 };
 
+/** A memory row as the canonical vault sent it, with fields the overview doesn't read. */
+function memoryRow(over: { id: string; title: string; familiarId?: string; updatedAt?: string; excerpt?: string; verification?: { state: string } }) {
+  return {
+    familiarId: "sage",
+    updatedAt: "2026-08-23T09:00:00.000Z",
+    relativeUpdatedAt: "3h",
+    excerpt: "",
+    source: "note",
+    privacy: { classification: null, revealRequired: null },
+    verification: { state: "verified" },
+    ...over,
+  };
+}
+
 /** Every dependency healthy, and every source genuinely EMPTY. */
-function healthyDependencies(overrides = {}) {
+function healthyDependencies(overrides: Partial<FamiliarDashboardDependencies> = {}): FamiliarDashboardDependencies {
   return {
     loadRoster: async () => ROSTER_OK,
     loadConfig: async () => CONFIG,
@@ -87,14 +107,14 @@ function healthyDependencies(overrides = {}) {
     loadTasks: async () => [],
     loadReminders: async () => [],
     loadMemory: async () => [],
-    loadContract: async () => ({ properties: [], violations: [], warnings: [] }),
+    loadContract: async () => ({ specVersion: "1", pass: true, properties: [], violations: [], warnings: [] }),
     loadSelfReports: async () => ({ reports: [], total: 0 }),
     loadMetricSnapshots: async () => ({ snapshots: [], total: 0 }),
     ...overrides,
   };
 }
 
-async function load(overrides = {}) {
+async function load(overrides: Partial<FamiliarDashboardDependencies> = {}) {
   return loadFamiliarDashboard({
     familiarId: "sage",
     dependencies: healthyDependencies(overrides),
@@ -102,7 +122,7 @@ async function load(overrides = {}) {
   });
 }
 
-function allIssues(response) {
+function allIssues(response: FamiliarDashboardSuccess) {
   return Object.values(response.sections).flatMap((section) => section.issues);
 }
 
@@ -115,7 +135,7 @@ test("an unreadable roster is `unavailable`, never `not_found`", async () => {
       loadRoster: async () => ({
         ok: false,
         config: CONFIG,
-        target: {},
+        target: ROSTER_OK.target,
         status: 503,
         error: "connect ENOENT /Users/buns/.coven/daemon.sock",
       }),
@@ -171,6 +191,7 @@ test("one failing source degrades only its own section; the read still succeeds"
     "empty",
     "a section whose source failed must never present as an honest empty",
   );
+  assert.ok(sections.overview.data);
   assert.deepEqual(
     sections.overview.data.now,
     { kind: "unknown" },
@@ -212,7 +233,7 @@ test("every source failing still yields a truthful 200-shaped payload", async ()
   // The survivable sections degrade rather than vanish.
   assert.equal(sections.overview.state, "partial");
   assert.equal(sections.profile.state, "partial");
-  for (const name of ["overview", "profile"]) {
+  for (const name of ["overview", "profile"] as const) {
     assert.notEqual(sections[name].data, null, `${name} kept renderable data`);
     assert.ok(sections[name].issues.length > 0, `${name} declared its degradation`);
   }
@@ -222,20 +243,21 @@ test("a degraded (daemon-down, local-only) session list is not reported as fresh
   const result = await load({
     loadSessions: async () => ({
       sessions: [
-        {
+        sessionRow({
           id: "s1",
           title: "Local chat",
           status: "completed",
           updated_at: "2026-08-23T11:00:00.000Z",
-        },
+        }),
       ],
       degraded: true,
     }),
   });
 
+  assert.equal(result.outcome, "ok");
   const { overview } = result.response.sections;
   assert.equal(overview.state, "partial");
-  assert.ok(overview.issues.some((issue) => issue.code === "sessions_degraded"));
+  assert.ok(overview.issues.some((issue: { code: string }) => issue.code === "sessions_degraded"));
   assert.notEqual(
     overview.state,
     "fresh",
@@ -249,11 +271,11 @@ test("healthy sources with nothing in them produce `empty` and ZERO issues", asy
   const result = await load({
     loadRoster: async () => ({
       ...ROSTER_OK,
-      roster: ROSTER_OK.roster.map((familiar) => ({ ...familiar, status: null })),
+      roster: ROSTER_OK.roster.map((familiar) => ({ ...familiar, status: undefined })),
     }),
     loadConfig: async () => ({
       ...CONFIG,
-      defaults: { harness: null, model: null },
+      defaults: { harness: "", model: "" },
       familiars: { sage: {} },
     }),
   });
@@ -262,7 +284,7 @@ test("healthy sources with nothing in them produce `empty` and ZERO issues", asy
   const { overview, analytics } = result.response.sections;
   assert.equal(overview.state, "empty");
   assert.deepEqual(overview.issues, [], "a positive empty carries no issues");
-  assert.notEqual(overview.data, null, "an empty section still carries readable data");
+  assert.ok(overview.data, "an empty section still carries readable data");
   assert.deepEqual(
     overview.data.now,
     { kind: "idle" },
@@ -271,27 +293,29 @@ test("healthy sources with nothing in them produce `empty` and ZERO issues", asy
 
   assert.equal(analytics.state, "empty");
   assert.deepEqual(analytics.issues, []);
+  assert.ok(analytics.data);
   assert.equal(analytics.data.sampleSize, 0);
 });
 
 test("analytics retains independent activity, canonical memory, and contract-heal evidence without reports", async () => {
   const result = await load({
     loadSessions: async () => ({
-      sessions: [{ id: "s1", title: "Human chat", status: "completed", updated_at: "2026-08-23T10:00:00.000Z" }],
+      sessions: [sessionRow({ id: "s1", title: "Human chat", status: "completed", updated_at: "2026-08-23T10:00:00.000Z" })],
       degraded: false,
     }),
-    loadMemory: async () => [{
-      id: "m1", familiarId: "sage", title: "Durable context", updatedAt: "2026-08-23T09:00:00.000Z",
-      relativeUpdatedAt: "now", excerpt: "", source: {}, privacy: {}, verification: { state: "unknown" },
-    }],
+    loadMemory: async () => [memoryRow({ id: "m1", title: "Durable context", verification: { state: "unknown" } })],
     loadContract: async () => ({
+      specVersion: "1",
+      pass: false,
       properties: [],
       violations: [{ file: "SOUL.md", field: "purpose", message: "missing" }],
       warnings: [],
     }),
   });
+  assert.equal(result.outcome, "ok");
   const analytics = result.response.sections.analytics;
   assert.equal(analytics.state, "fresh");
+  assert.ok(analytics.data);
   assert.equal(analytics.data.activity.totalSessions, 1);
   assert.equal(analytics.data.memory.total, 1);
   assert.equal(analytics.data.attention.healRequests.total, 1);
@@ -353,25 +377,28 @@ test("a secret embedded in successfully-loaded source DATA is redacted", async (
   const result = await load({
     loadSessions: async () => ({
       sessions: [
-        {
+        sessionRow({
           id: "s1",
           title: `Deploy with token ${SECRET}`,
           status: "running",
           updated_at: "2026-08-23T11:00:00.000Z",
-        },
+        }),
       ],
       degraded: false,
     }),
   });
 
+  assert.equal(result.outcome, "ok");
   const serialized = JSON.stringify(result.response);
   assert.equal(
     serialized.includes(SECRET),
     false,
     "a secret a familiar typed into a session title must not be relayed verbatim",
   );
+  const overview = result.response.sections.overview.data;
+  assert.ok(overview);
   assert.equal(
-    result.response.sections.overview.data.sessions.active.total,
+    overview.sessions.active.total,
     1,
     "redaction must not drop the row it cleaned",
   );
@@ -382,7 +409,7 @@ test("a secret embedded in successfully-loaded source DATA is redacted", async (
 test("an enormous source is bounded and the response stays under 128 KiB", async () => {
   const result = await load({
     loadSessions: async () => ({
-      sessions: Array.from({ length: 10_000 }, (_, index) => ({
+      sessions: Array.from({ length: 10_000 }, (_, index) => sessionRow({
         id: `session-${index}`,
         title: "T".repeat(5_000),
         status: index % 2 === 0 ? "running" : "completed",
@@ -391,17 +418,8 @@ test("an enormous source is bounded and the response stays under 128 KiB", async
       degraded: false,
     }),
     loadMemory: async () =>
-      Array.from({ length: 5_000 }, (_, index) => ({
-        id: `m${index}`,
-        familiarId: "sage",
-        title: "M".repeat(5_000),
-        updatedAt: "2026-08-23T09:00:00.000Z",
-        relativeUpdatedAt: "3h",
-        excerpt: "E".repeat(5_000),
-        source: "note",
-        privacy: { classification: null, revealRequired: null },
-        verification: { state: "verified" },
-      })),
+      Array.from({ length: 5_000 }, (_, index) =>
+        memoryRow({ id: `m${index}`, title: "M".repeat(5_000), excerpt: "E".repeat(5_000) })),
     loadSelfReports: async () => ({
       reports: Array.from({ length: 500 }, (_, index) => selfReport(index)),
       total: 500,
@@ -416,6 +434,7 @@ test("an enormous source is bounded and the response stays under 128 KiB", async
   );
 
   const { overview, analytics } = result.response.sections;
+  assert.ok(overview.data && analytics.data);
   assert.equal(
     overview.data.sessions.active.items.length,
     FAMILIAR_DASHBOARD_LIMITS.activeSessions,
@@ -441,32 +460,15 @@ test("an enormous source is bounded and the response stays under 128 KiB", async
 test("memory is scoped to the requested familiar", async () => {
   const result = await load({
     loadMemory: async () => [
-      {
-        id: "mine",
-        familiarId: "sage",
-        title: "Sage note",
-        updatedAt: "2026-08-23T09:00:00.000Z",
-        relativeUpdatedAt: "3h",
-        excerpt: "",
-        source: "note",
-        privacy: { classification: null, revealRequired: null },
-        verification: { state: "verified" },
-      },
-      {
-        id: "theirs",
-        familiarId: "moss",
-        title: "Moss note",
-        updatedAt: "2026-08-23T09:30:00.000Z",
-        relativeUpdatedAt: "2h",
-        excerpt: "",
-        source: "note",
-        privacy: { classification: null, revealRequired: null },
-        verification: { state: "verified" },
-      },
+      memoryRow({ id: "mine", title: "Sage note" }),
+      memoryRow({ id: "theirs", familiarId: "moss", title: "Moss note", updatedAt: "2026-08-23T09:30:00.000Z" }),
     ],
   });
 
-  const entries = result.response.sections.overview.data.memory.entries;
+  assert.equal(result.outcome, "ok");
+  const overview = result.response.sections.overview.data;
+  assert.ok(overview);
+  const entries = overview.memory.entries;
   assert.equal(entries.total, 1, "another familiar's memory must not be counted here");
   assert.equal(entries.items[0].id, "mine");
 });

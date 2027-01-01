@@ -1,14 +1,14 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { LocalTtsSynthesisError } from "../../../../../lib/voice/local-tts-server.ts";
+import type { SpeechModelReadiness } from "../../../../../lib/voice/speech-models.ts";
 import {
   handleLocalTtsPost,
   LOCAL_TTS_MAX_BODY_BYTES,
   LOCAL_TTS_MAX_CHARS,
 } from "./route.ts";
 
-const readyVoice = {
+const readyVoice: SpeechModelReadiness = {
   id: "piper-amy-medium-en-us",
   name: "Piper Amy medium en_US",
   engine: "piper",
@@ -24,12 +24,11 @@ const readyVoice = {
   path: "C:\\voice-models\\model.onnx",
 };
 
-function request(body, signal) {
+function request(body: unknown) {
   return new Request("http://test/api/voice/local/tts", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: typeof body === "string" ? body : JSON.stringify(body),
-    signal,
   });
 }
 
@@ -109,7 +108,8 @@ test("POST local TTS bounds declared and streamed request bodies before JSON par
   assert.equal(declaredTooLarge.status, 413);
   assert.equal((await declaredTooLarge.json()).error, "payload_too_large");
 
-  const streamedTooLarge = await handleLocalTtsPost(new Request("http://test/api/voice/local/tts", {
+  // Node needs `duplex` for a streamed body; the DOM types don't have it.
+  const streamed: RequestInit & { duplex: "half" } = {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: new ReadableStream({
@@ -119,7 +119,8 @@ test("POST local TTS bounds declared and streamed request bodies before JSON par
       },
     }),
     duplex: "half",
-  }));
+  };
+  const streamedTooLarge = await handleLocalTtsPost(new Request("http://test/api/voice/local/tts", streamed));
   assert.equal(streamedTooLarge.status, 413);
   assert.equal((await streamedTooLarge.json()).error, "payload_too_large");
 });
@@ -183,6 +184,7 @@ test("POST local TTS rejects unknown, unready, and unsupported-engine voices", a
   const unsupported = await handleLocalTtsPost(
     request({ text: "hello", voiceName: readyVoice.id }),
     {
+      // @ts-expect-error a voice entry can name an engine this build has no runner for
       readiness: async () => ({
         ...readyVoice,
         engine: "espeak",
@@ -278,7 +280,7 @@ test("POST local TTS preserves runner machine codes and hints", async () => {
 });
 
 test("POST local TTS routes a derived named speaker to the shared bundle with its sid", async () => {
-  let invocation = null;
+  let invocation!: { assets: unknown; text: string; signal?: AbortSignal };
   const req = request({ text: "Hello Emma.", voiceName: "kokoro-en-v0-19-emma" });
   const res = await handleLocalTtsPost(
     req,

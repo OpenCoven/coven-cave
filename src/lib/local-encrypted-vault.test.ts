@@ -1,6 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, type ChildProcess } from "node:child_process";
 import { existsSync } from "node:fs";
 import { mkdtemp, readFile, readdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -15,14 +14,14 @@ const vaultKeyFile = path.join(temporaryRoot, "local-vault.key");
 process.env.COVEN_CAVE_LOCAL_VAULT_FILE = vaultFile;
 process.env.COVEN_CAVE_LOCAL_VAULT_KEY_FILE = vaultKeyFile;
 
-const activeChildren = new Set();
+const activeChildren = new Set<ChildProcess>();
 
-function restoreEnv(name, value) {
+function restoreEnv(name: string, value: string | undefined) {
   if (value === undefined) delete process.env[name];
   else process.env[name] = value;
 }
 
-async function waitForFile(file, timeoutMs = 10_000) {
+async function waitForFile(file: string, timeoutMs = 10_000) {
   const deadline = Date.now() + timeoutMs;
   while (!existsSync(file)) {
     if (Date.now() >= deadline) {
@@ -32,13 +31,13 @@ async function waitForFile(file, timeoutMs = 10_000) {
   }
 }
 
-function childExit(processHandle) {
+function childExit(processHandle: ChildProcess) {
   return new Promise((resolve) => {
     processHandle.once("exit", (code, signal) => resolve({ code, signal }));
   });
 }
 
-function valueMatches(actual, expected, message) {
+function valueMatches(actual: unknown, expected: string, message: string) {
   assert.equal(
     typeof actual === "string" && actual.length > 0 && actual === expected,
     true,
@@ -264,7 +263,7 @@ try {
     "stale child CAS leaves the parent encrypted revision unchanged",
   );
 
-  const spawnVaultWorker = (source) => {
+  const spawnVaultWorker = (source: string) => {
     const worker = spawn(
       process.execPath,
       [
@@ -335,7 +334,7 @@ try {
   const writerBReady = path.join(temporaryRoot, "writer-b-ready");
   const writerAResult = path.join(temporaryRoot, "writer-a-result");
   const writerBResult = path.join(temporaryRoot, "writer-b-result");
-  const writerSource = (key, value, ready, result) => `
+  const writerSource = (key: string, value: string, ready: string, result: string) => `
     import { existsSync, writeFileSync } from "node:fs";
     import { setLocalEncryptedSecret } from ${JSON.stringify(moduleUrl)};
     writeFileSync(${JSON.stringify(ready)}, "ready", { mode: 0o600 });
@@ -402,7 +401,7 @@ try {
   const casBReady = path.join(temporaryRoot, "cas-b-ready");
   const casAResult = path.join(temporaryRoot, "cas-a-result");
   const casBResult = path.join(temporaryRoot, "cas-b-result");
-  const casSource = (value, ready, result) => `
+  const casSource = (value: string, ready: string, result: string) => `
     import { existsSync, writeFileSync } from "node:fs";
     import { setLocalEncryptedSecretIfRevision } from ${JSON.stringify(moduleUrl)};
     writeFileSync(${JSON.stringify(ready)}, "ready", { mode: 0o600 });

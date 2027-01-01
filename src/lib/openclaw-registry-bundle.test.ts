@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -10,9 +9,9 @@ import {
   selectOpenClawToolProfile,
   validateOpenClawToolProfiles,
   type OpenClawSchemaBundle,
-  type OpenClawToolProfile,
 } from "./openclaw-compatibility.ts";
 import {
+  type OpenClawRegistryBundleAdoption,
   OpenClawRegistryBundleLedger,
   adoptOpenClawRegistryProfileBundle,
 } from "./openclaw-registry-bundle.ts";
@@ -59,7 +58,7 @@ const concurrentProfile = {
   source: { ...beta5Profile.source, blobSha: "b".repeat(40) },
 };
 
-function unsignedBundle(overrides = {}) {
+function unsignedBundle(overrides: Partial<OpenClawSchemaBundle> = {}): OpenClawSchemaBundle {
   return {
     format: 1,
     runtime: "openclaw",
@@ -72,14 +71,13 @@ function unsignedBundle(overrides = {}) {
   };
 }
 
-function signBundle(bundle, signingKey = privateKeyPem, keyId = "fixture") {
-  const unsigned = { ...bundle, ...(keyId === undefined ? {} : { keyId }) };
+function signBundle(bundle: OpenClawSchemaBundle, signingKey = privateKeyPem): OpenClawSchemaBundle {
   const signature = sign(
     null,
-    Buffer.from(openClawSchemaBundleSigningPayload(unsigned), "utf8"),
+    Buffer.from(openClawSchemaBundleSigningPayload(bundle), "utf8"),
     signingKey,
   );
-  return { ...unsigned, signature: { algorithm: "ed25519", value: signature.toString("base64") } };
+  return { ...bundle, signature: { algorithm: "ed25519", value: signature.toString("base64") } };
 }
 
 // ── Adoption happy path ──────────────────────────────────────────────────────
@@ -173,7 +171,7 @@ assert.equal(
 assert.equal(tamperedCacheAdoption.diagnostic, "registry-bundle-signature-unverified");
 
 // ── Rejection modes ──────────────────────────────────────────────────────────
-function assertRetained(adoption, diagnostic, label) {
+function assertRetained(adoption: OpenClawRegistryBundleAdoption, diagnostic: string, label: string) {
   assert.equal(adoption.outcome, "retained", `${label}: the candidate is retained, not adopted`);
   assert.equal(adoption.diagnostic, diagnostic, `${label}: the rejection names its diagnostic`);
   assert.deepEqual(
@@ -210,7 +208,7 @@ assertRetained(
 assertRetained(
   adoptOpenClawRegistryProfileBundle({
     conversationId: "conv-wrongkey",
-    bundle: signBundle(unsignedBundle(), attackerPrivateKeyPem, "other"),
+    bundle: signBundle(unsignedBundle({ keyId: "other" }), attackerPrivateKeyPem),
     publicKeys: { other: publicKeyPem },
     now: NOW,
     ledger: new OpenClawRegistryBundleLedger(),
@@ -302,7 +300,7 @@ assert.equal(
   "an older validated bundle is a rollback",
 );
 assert.deepEqual(
-  rollbackLedger.lastValidated("conv-rollback").sequence,
+  rollbackLedger.lastValidated("conv-rollback")?.sequence,
   3,
   "a rejected rollback never replaces the last validated set",
 );
@@ -323,7 +321,7 @@ assert.equal(
   "the same sequence with a different payload is a rewrite, never an adoption",
 );
 assert.deepEqual(
-  rollbackLedger.lastValidated("conv-rollback").payloadHash,
+  rollbackLedger.lastValidated("conv-rollback")?.payloadHash,
   openClawSchemaBundlePayloadHash(seq3Bundle),
   "the rewritten candidate never replaces the validated payload",
 );
@@ -350,9 +348,10 @@ assert.equal(
 
 // ── Concurrent schema versions across conversations ──────────────────────────
 const concurrentLedger = new OpenClawRegistryBundleLedger();
+const { keyId: _keyId, ...bundleWithoutKeyId } = unsignedBundle();
 const convA = adoptOpenClawRegistryProfileBundle({
   conversationId: "conv-a",
-  bundle: signBundle(unsignedBundle({ keyId: undefined })),
+  bundle: signBundle(bundleWithoutKeyId),
   publicKeys: fixtureKeyring,
   now: NOW,
   ledger: concurrentLedger,
@@ -425,6 +424,7 @@ assert.equal(
   "without an adopted bundle the refreshed version has no validated profile",
 );
 assert.equal(withoutBundleTurn.negotiation.diagnostic, "unsupported-gateway-version");
+assert.ok(withoutBundleTurn.diagnostic);
 assert.match(
   withoutBundleTurn.diagnostic,
   /gateway version 2026\.8\.0 has no validated compatibility profile; plain chat is retained\./,

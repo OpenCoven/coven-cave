@@ -1,5 +1,4 @@
 import { type ReactNode } from "react";
-// @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { FirstFamiliarRoutes } from "./first-familiar-boundary";
@@ -105,7 +104,7 @@ async function openWithCovenStopped(start: () => Promise<Response>, rosterAfterS
   return calls;
 }
 const button = (label: string) => renderer.root.findAllByType(Button)
-  .find((node: { props: { children?: unknown } }) => node.props.children === label).findByType("button");
+  .find((node: { props: { children?: unknown } }) => node.props.children === label)!.findByType("button");
 const shown = () => JSON.stringify(renderer.toJSON());
 
 test("Coven stopped before a first familiar is started from the screen, never by itself", async () => {

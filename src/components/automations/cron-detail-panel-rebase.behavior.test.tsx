@@ -1,7 +1,6 @@
 // The detail panel never wipes an unsaved edit when Coven's copy changes
 // underneath it, saves against the definition the form was loaded from, and
 // shows the revision review when the owner hands one in (#5217).
-// @ts-expect-error -- the repository's renderer dependency has no declarations.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { CodexAutomation, CodexAutomationPatch } from "@/lib/codex-automations-types";

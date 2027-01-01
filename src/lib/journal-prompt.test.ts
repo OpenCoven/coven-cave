@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import {
   DEFAULT_JOURNAL_PROMPT,
   JOURNAL_PROMPT_PLACEHOLDERS,
@@ -70,14 +70,8 @@ assert.equal(readStoredJournalPrompt(), null, "no window → read is null (SSR s
 writeStoredJournalPrompt("x"); // must not throw without a window
 
 {
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, String(v)),
-      removeItem: (k) => store.delete(k),
-    },
-  };
+  const store = new Map<string, string>();
+  globalThis.window = testWindow({ localStorage: memoryStorage(store) });
   try {
     assert.equal(readStoredJournalPrompt(), null, "empty storage → default applies");
     writeStoredJournalPrompt("My custom template {context}");
@@ -91,7 +85,7 @@ writeStoredJournalPrompt("x"); // must not throw without a window
     writeStoredJournalPrompt(null);
     assert.equal(readStoredJournalPrompt(), null, "null clears the override");
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
   }
 }
 

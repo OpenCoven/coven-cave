@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { FileRefDispatch } from "./file-ref-open.ts";
 
 const { isMarkdownRefPath, openFileRef, openToolFile, fileRefLinkTitle } = await import("./file-ref-open.ts");
 
@@ -12,11 +12,13 @@ assert.equal(isMarkdownRefPath("src/foo.ts"), false);
 assert.equal(isMarkdownRefPath("src/md.ts"), false, "a path that merely contains 'md' is not markdown");
 
 // A dispatcher that records calls; `claim` names the event a listener cancels.
-function recorder(claim) {
-  const seen = [];
+function recorder(claim: string | null) {
+  type Name = Parameters<FileRefDispatch>[0];
+  type Init = Parameters<FileRefDispatch>[1];
+  const seen: Array<{ name: Name } & Init> = [];
   return {
     seen,
-    dispatch: (name, init) => {
+    dispatch: (name: Name, init: Init) => {
       seen.push({ name, ...init });
       return name !== claim; // false == preventDefault(), i.e. claimed
     },

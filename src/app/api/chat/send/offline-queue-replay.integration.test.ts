@@ -1,9 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import http from "node:http";
 import path from "node:path";
 import { mkdir, rm } from "node:fs/promises";
+import type { CaveTravelQueueItem } from "../../../../lib/cave-config.ts";
 
 const previousEnv = {
   COVEN_HOME: process.env.COVEN_HOME,
@@ -62,6 +62,11 @@ async function closeHub(): Promise<void> {
   await new Promise<void>((resolve, reject) => closing.close((error) => (error ? reject(error) : resolve())));
 }
 
+/** What a queued chat saved to replay later; the app types it as unknown. */
+function payloadOf(item: CaveTravelQueueItem): Record<string, unknown> {
+  assert.ok(item.payload && typeof item.payload === "object", "a queued chat carries its payload");
+  return { ...item.payload };
+}
 
 try {
   await rm(scratchRoot, { recursive: true, force: true });
@@ -84,6 +89,7 @@ try {
     settleChatAttentionClear,
   } = await import("@/lib/chat-attention-projection.ts");
   const { mergeSessionRows } = await import("@/lib/session-list-merge.ts");
+  const { caveState } = await import("../../../../../tests/fixtures/cave-state.ts");
 
   await config.saveConfig({
     defaults: { harness: "codex", model: "openai/gpt-5.6-sol" },
@@ -120,24 +126,25 @@ try {
   const queuedState = await config.loadState();
   const queuedItem = queuedState.travel.offlineQueue[0];
   assert.ok(queuedItem, "offline chat send should queue one travel item");
-  assert.equal(queuedItem.payload?.sessionId, "offline-chat-1");
-  assert.equal(queuedItem.payload?.runId, "run-offline-1");
-  assert.equal(typeof queuedItem.payload?.userTurnId, "string");
-  assert.equal(queuedItem.payload?.parentTurnId, null);
-  assert.deepEqual(queuedItem.payload?.attachments, [{
+  const queuedPayload = payloadOf(queuedItem);
+  assert.equal(queuedPayload.sessionId, "offline-chat-1");
+  assert.equal(queuedPayload.runId, "run-offline-1");
+  assert.equal(typeof queuedPayload.userTurnId, "string");
+  assert.equal(queuedPayload.parentTurnId, null);
+  assert.deepEqual(queuedPayload.attachments, [{
     name: "queue-context.txt",
     type: "text/plain",
     size: 11,
     text: "queue proof",
   }]);
-  assert.equal("replaySessionId" in (queuedItem.payload ?? {}), false);
-  assert.equal("daemonSessionId" in (queuedItem.payload ?? {}), false);
-  assert.equal("conversationId" in (queuedItem.payload ?? {}), false);
+  assert.equal("replaySessionId" in queuedPayload, false);
+  assert.equal("daemonSessionId" in queuedPayload, false);
+  assert.equal("conversationId" in queuedPayload, false);
 
   const queuedConversation = await conversations.loadConversation("offline-chat-1");
   assert.equal(queuedConversation?.turns.length, 1, "queue acceptance should persist the original user turn");
   assert.equal(queuedConversation?.turns[0]?.role, "user");
-  assert.equal(queuedConversation?.turns[0]?.id, queuedItem.payload?.userTurnId);
+  assert.equal(queuedConversation?.turns[0]?.id, queuedPayload.userTurnId);
   assert.equal(queuedConversation?.turns[0]?.parentId, null);
   assert.deepEqual(queuedConversation?.turns[0]?.attachments, [{
     name: "queue-context.txt",
@@ -175,7 +182,7 @@ try {
   const syncedItem = syncedState.travel.offlineQueue[0];
   assert.equal(syncedItem?.status, "synced");
   assert.equal(
-    syncedItem?.payload?.harnessSessionId,
+    payloadOf(syncedItem).harnessSessionId,
     "hub-session-1",
     "successful replay should durably record the daemon session id for retries",
   );
@@ -187,7 +194,7 @@ try {
     1,
     "successful replay should not duplicate the already persisted offline user turn",
   );
-  assert.equal(replayedConversation?.turns[0]?.id, queuedItem.payload?.userTurnId);
+  assert.equal(replayedConversation?.turns[0]?.id, queuedPayload.userTurnId);
   assert.equal(replayedConversation?.turns[0]?.attentionClearOperationId, "run-offline-1");
 
   const merged = mergeSessionRows({
@@ -205,7 +212,7 @@ try {
       },
     ],
     localConversations: await conversations.listConversations(),
-    state: { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+    state: caveState(),
     includeArchived: false,
   });
   assert.equal(merged[0]?.id, "offline-chat-1");
@@ -305,12 +312,11 @@ try {
   const archiveEvents = await readSse(archiveResponse);
   assert.equal(archiveEvents.findLast((event) => event.kind === "done")?.isError, false);
   const archiveItem = (await config.loadState()).travel.offlineQueue.find(
-    (item) => item.payload?.sessionId === "offline-chat-attachment",
+    (item) => payloadOf(item).sessionId === "offline-chat-attachment",
   );
   assert.ok(archiveItem, "the attachment-bearing chat should remain durably queued");
-  const queuedArchive = Array.isArray(archiveItem.payload?.attachments)
-    ? archiveItem.payload.attachments[0]
-    : null;
+  const { attachments: archiveAttachments } = payloadOf(archiveItem);
+  const queuedArchive = Array.isArray(archiveAttachments) ? archiveAttachments[0] : null;
   assert.equal(typeof queuedArchive?.storedId, "string");
   assert.equal("dataUrl" in (queuedArchive ?? {}), false);
 

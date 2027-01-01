@@ -1,27 +1,27 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildDashboardModel } from "./dashboard-model.ts";
 import { nextItemsAfterAction } from "./dashboard-model.ts";
+import type { InboxItem } from "./cave-inbox.ts";
 
 const ISO = "2026-06-20T09:00:00.000Z";
 const now = new Date(ISO);
 
-function item(over) {
+function item(over: Partial<InboxItem>): InboxItem {
   return {
-    id: over.id ?? "x",
-    kind: over.kind ?? "reminder",
-    title: over.title ?? "t",
-    status: over.status ?? "fired",
+    id: "x",
+    kind: "reminder",
+    title: "t",
+    status: "fired",
     createdAt: ISO,
     updatedAt: ISO,
     firedAt: ISO,
-    recurrence: null,
+    recurrence: { type: "none" },
     source: "user",
     ...over,
   };
 }
 
-function summary(slug) {
+function summary(slug: string) {
   return item({
     id: `s-${slug}`,
     kind: "daily-summary",

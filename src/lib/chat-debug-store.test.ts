@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -10,7 +9,7 @@ import {
   subscribeChatDebugSurface,
 } from "./chat-debug-store.ts";
 
-const snap = (sessionId, extra = {}) => ({
+const snap = (sessionId: string | null, extra = {}) => ({
   sessionId,
   session: null,
   familiar: null,
@@ -24,7 +23,7 @@ const empty = getChatDebugSnapshot();
 assert.equal(empty.sessionId, null, "store starts empty");
 assert.throws(
   () => {
-    empty.turns.push({ id: "x" });
+    empty.turns.push({ id: "x" } as never);
   },
   "the EMPTY sentinel's turns array is frozen — accidental mutation must throw",
 );

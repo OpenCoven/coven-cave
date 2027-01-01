@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The editor's save and the changes route share one lock key (#5781): the
  * git toplevel. The save used the allow-listed project root, which differs

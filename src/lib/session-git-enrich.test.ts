@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/session-git-enrich.ts (cave-n37w): the async replacement
  * for /api/sessions/list's execFileSync git enrichment.
@@ -31,28 +30,40 @@ import {
   MAX_DIFF_CALLS,
   ROOT_CONCURRENCY,
   createRootEnrichmentCache,
+  type GitRunner,
 } from "./session-git-enrich.ts";
+import type { BranchPrCache, PrUrlCache } from "./branch-pr-context.ts";
+import type { SessionPullRequestContext } from "./types.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 // Real directories: the lib stat-gates roots before probing git.
 const scratch = realpathSync(mkdtempSync(path.join(tmpdir(), "session-git-enrich-")));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
-function makeRoot(name) {
+function makeRoot(name: string) {
   const dir = path.join(scratch, name);
   mkdirSync(dir, { recursive: true });
   return dir;
 }
 
-function session(id, root) {
-  return { id, project_root: root, harness: "codex", title: id, status: "completed" };
+function session(id: string, root: string) {
+  return sessionRow({ id, project_root: root, harness: "codex", title: id });
+}
+
+/** A BranchPrCache that only answers reads: listing sessions must do nothing else. */
+function prCacheReading(get: BranchPrCache["get"]): BranchPrCache {
+  const refuse = (): never => { throw new Error("listing sessions only reads the PR cache"); };
+  return { get, resolve: refuse, invalidate: refuse, invalidatePullRequest: refuse };
 }
 
 /**
  * Fake git runner scripted per argv key. Records every call. `script` maps a
  * space-joined argv prefix to a value (string | null) or function(root).
  */
-function fakeGit(script) {
-  const calls = [];
-  const answer = async (root, args) => {
+type GitScript = Record<string, string | null | ((root: string, args: string[]) => string | null | Promise<string | null>)>;
+
+function fakeGit(script: GitScript) {
+  const calls: { root: string; args: string[] }[] = [];
+  const answer: GitRunner = async (root, args) => {
     const key = args.join(" ");
     for (const [prefix, value] of Object.entries(script)) {
       if (key.startsWith(prefix)) {
@@ -61,11 +72,11 @@ function fakeGit(script) {
     }
     return null;
   };
-  const runner = async (root, args) => {
+  const runner: GitRunner = async (root, args) => {
     calls.push({ root, args });
     // Like real git, a multi-flag rev-parse prints one line per flag and fails
     // as a whole when any flag fails (#5608), so scripts stay per-flag.
-    if (args[0] === "rev-parse" && args.length > 2 && args.slice(1).every((arg) => arg.startsWith("--"))) {
+    if (args[0] === "rev-parse" && args.length > 2 && args.slice(1).every((arg: string) => arg.startsWith("--"))) {
       const lines = [];
       for (const flag of args.slice(1)) {
         const line = await answer(root, ["rev-parse", flag]);
@@ -82,7 +93,7 @@ function fakeGit(script) {
 const REPO_SCRIPT = {
   "rev-parse --is-inside-work-tree": "true",
   "branch --show-current": "feat/thing",
-  "rev-parse --show-toplevel": (root) => root,
+  "rev-parse --show-toplevel": (root: string) => root,
   "rev-parse --git-dir": ".git",
   "rev-parse --git-common-dir": ".git",
   "config --get remote.origin.url": "git@github.com:acme/repo-a.git",
@@ -119,7 +130,7 @@ const REPO_SCRIPT = {
     "diff origin/main...abc1234 --shortstat": " 1 file changed, 1 insertion(+)",
   });
   const rows = await enrichSessionsWithGitContext([session("s1", root)], runner);
-  assert.equal(rows[0].git.branch, "abc1234");
+  assert.equal(rows[0].git?.branch, "abc1234");
   assert.deepEqual(rows[0].diff, { additions: 1, deletions: 0 });
   assert.ok(calls.some((c) => c.args.join(" ") === "rev-parse --short HEAD"));
 }
@@ -155,7 +166,7 @@ const REPO_SCRIPT = {
   );
   assert.equal(rows.length, 3);
   for (const row of rows) {
-    assert.equal(row.git.branch, "feat/thing");
+    assert.equal(row.git?.branch, "feat/thing");
     assert.deepEqual(row.diff, { additions: 10, deletions: 2 });
   }
   const diffCalls = calls.filter((c) => c.args[0] === "diff");
@@ -236,7 +247,7 @@ const REPO_SCRIPT = {
   const diffCalls = calls.filter((c) => c.args[0] === "diff");
   assert.equal(diffCalls.length, MAX_DIFF_CALLS, "diff calls must stop at MAX_DIFF_CALLS");
   // Every root still gets branch context even past the diff cap.
-  for (const row of rows) assert.equal(row.git.branch, "feat/thing");
+  for (const row of rows) assert.equal(row.git?.branch, "feat/thing");
   assert.equal(
     rows.filter((r) => r.diff).length,
     MAX_DIFF_CALLS,
@@ -250,7 +261,7 @@ const REPO_SCRIPT = {
   const withBase = makeRoot("repo-with-base");
   const { runner, calls } = fakeGit({
     ...REPO_SCRIPT,
-    "symbolic-ref --short refs/remotes/origin/HEAD": (root) =>
+    "symbolic-ref --short refs/remotes/origin/HEAD": (root: string) =>
       root === noBase ? null : "origin/main",
     "rev-parse --verify --quiet": null,
   });
@@ -270,7 +281,7 @@ const REPO_SCRIPT = {
   let inFlight = 0;
   let peak = 0;
   const perRootActive = new Set();
-  const runner = async (root, args) => {
+  const runner: GitRunner = async (root, args) => {
     // Count distinct roots being probed at once (the unit of parallelism).
     if (!perRootActive.has(root)) {
       perRootActive.add(root);
@@ -307,7 +318,7 @@ const REPO_SCRIPT = {
 // ── 11. rootless rows pass through untouched ────────────────────────────────
 {
   const { runner, calls } = fakeGit(REPO_SCRIPT);
-  const bare = { id: "s1", project_root: "", harness: "codex", title: "s1", status: "completed" };
+  const bare = session("s1", "");
   const rows = await enrichSessionsWithGitContext([bare], runner);
   // Value equality (not identity): rootless rows now flow through the map so
   // transcript PR attribution can reach them (cave-u9wl) — but with no
@@ -321,17 +332,17 @@ const REPO_SCRIPT = {
 // sharing the root let one merged PR mass-archive unrelated chats.)
 {
   /** Fake BranchPrCache scripted per branch; records lookups. */
-  function fakePrCache(byBranch) {
-    const lookups = [];
+  function fakePrCache(byBranch: Record<string, SessionPullRequestContext>) {
+    const lookups: { root: string; branch: string }[] = [];
     return {
       lookups,
-      get(root, branch) {
+      ...prCacheReading((root, branch) => {
         lookups.push({ root, branch });
         return byBranch[branch] ?? null;
-      },
+      }),
     };
   }
-  const mergedPr = (branch) => ({
+  const mergedPr = (branch: string) => ({
     repo: "acme/app",
     number: 189,
     url: "https://github.com/acme/app/pull/189",
@@ -388,8 +399,8 @@ const REPO_SCRIPT = {
     });
     const prCache = fakePrCache({ "feat/thing": mergedPr("feat/thing") });
     const rows = await enrichSessionsWithGitContext([session("wt", root)], runner, prCache);
-    assert.equal(rows[0].git.isWorktree, true);
-    assert.equal(rows[0].git.repositoryRoot, root);
+    assert.equal(rows[0].git?.isWorktree, true);
+    assert.equal(rows[0].git?.repositoryRoot, root);
     assert.deepEqual(rows[0].pullRequest, { ...mergedPr("feat/thing"), attribution: "branch" });
   }
 }
@@ -399,8 +410,8 @@ const REPO_SCRIPT = {
 // with no project root — and branch attribution always wins when present.
 {
   /** Fake PrUrlCache scripted per URL; records lookups. */
-  function fakeUrlCache(byUrl) {
-    const lookups = [];
+  function fakeUrlCache(byUrl: Record<string, SessionPullRequestContext>): PrUrlCache & { lookups: string[] } {
+    const lookups: string[] = [];
     return {
       lookups,
       get(url) {
@@ -412,7 +423,7 @@ const REPO_SCRIPT = {
   const url = "https://github.com/acme/app/pull/77";
   const transcriptPr = { repo: "acme/app", number: 77, url, state: "merged" };
   const noGit = async () => null;
-  const noPrCache = { get: () => null };
+  const noPrCache = prCacheReading(() => null);
 
   // 12a. Rootless chat with a reported PR URL → transcript-attributed badge.
   {
@@ -450,7 +461,7 @@ const REPO_SCRIPT = {
     const rows = await enrichSessionsWithGitContext(
       [{ ...session("chat", root), workBranch: "feat/mine", chatPrUrl: url }],
       runner,
-      { get: (_root, branch) => (branch === "feat/mine" ? branchPr : null) },
+      prCacheReading((_root, branch) => (branch === "feat/mine" ? branchPr : null)),
       urlCache,
     );
     assert.deepEqual(rows[0].pullRequest, { ...branchPr, attribution: "branch" });
@@ -473,9 +484,9 @@ const REPO_SCRIPT = {
 
 // ── 13. per-root cache between computes (#5448) ─────────────────────────────
 {
-  const noPrs = { get: () => null };
+  const noPrs = prCacheReading(() => null);
   const noUrls = { get: () => null };
-  const scripted = (root, fingerprint, now) => {
+  const scripted = (root: string, fingerprint: { value: string }, now: { value: number }) => {
     const { runner, calls } = fakeGit(REPO_SCRIPT);
     const cache = createRootEnrichmentCache({
       now: () => now.value,
@@ -537,7 +548,7 @@ const REPO_SCRIPT = {
     assert.equal(skipped.length, 1, "exactly one root exceeds the diff budget");
     const second = await enrichSessionsWithGitContext(rows, runner, noPrs, noUrls, cache);
     assert.ok(
-      second.find((row) => row.project_root === skipped[0]).diff,
+      second.find((row) => row.project_root === skipped[0])?.diff,
       "the budget-skipped root is re-read and gets its diff on the next compute",
     );
   }
@@ -573,16 +584,16 @@ const REPO_SCRIPT = {
   const roots = [makeRoot("shared-wt-a"), makeRoot("shared-wt-b"), makeRoot("shared-wt-c")];
   const { runner, calls } = fakeGit({
     ...REPO_SCRIPT,
-    "rev-parse --git-dir": (root) => path.join(common, "worktrees", path.basename(root)),
+    "rev-parse --git-dir": (root: string) => path.join(common, "worktrees", path.basename(root)),
     "rev-parse --git-common-dir": common,
   });
   const rows = await enrichSessionsWithGitContext(roots.map((root, i) => session(`w${i}`, root)), runner);
   for (const row of rows) {
-    assert.equal(row.git.isWorktree, true);
-    assert.equal(row.git.repositoryUrl, "https://github.com/acme/repo-a");
+    assert.equal(row.git?.isWorktree, true);
+    assert.equal(row.git?.repositoryUrl, "https://github.com/acme/repo-a");
     assert.deepEqual(row.diff, { additions: 10, deletions: 2 });
   }
-  const count = (prefix) => calls.filter((c) => c.args.join(" ").startsWith(prefix)).length;
+  const count = (prefix: string) => calls.filter((c) => c.args.join(" ").startsWith(prefix)).length;
   assert.equal(count("config --get remote.origin.url"), 0, "the plain shared origin is read without spawning git");
   assert.equal(count("symbolic-ref"), 1, "one base-ref probe per repository");
   assert.equal(count("diff"), 3, "diffs stay per worktree");
@@ -596,8 +607,8 @@ const REPO_SCRIPT = {
   const globalConfig = path.join(scratch, "global.gitconfig");
   writeFileSync(globalConfig, '[remote "origin"]\n\turl = git@github.com:acme/inherited.git\n');
   const env = { ...process.env, GIT_CONFIG_GLOBAL: globalConfig, GIT_CONFIG_NOSYSTEM: "1" };
-  const run = async (root, ...args) => (await exec("git", args, { cwd: root, env })).stdout.trim();
-  const runner = async (root, args) => {
+  const run = async (root: string, ...args: string[]) => (await exec("git", args, { cwd: root, env })).stdout.trim();
+  const runner: GitRunner = async (root, args) => {
     try { return (await run(root, ...args)) || null; } catch { return null; }
   };
   const root = makeRoot("config-real");
@@ -608,13 +619,13 @@ const REPO_SCRIPT = {
   await run(root, "config", "extensions.worktreeConfig", "true");
   await run(root, "config", "--worktree", "remote.origin.url", "git@github.com:acme/primary.git");
   await run(sibling, "config", "--worktree", "remote.origin.url", "git@github.com:acme/sibling.git");
-  const noPrs = { get: () => null };
+  const noPrs = prCacheReading(() => null);
   const noUrls = { get: () => null };
-  const enrich = (roots) => enrichSessionsWithGitContext(roots.map((dir, i) => session(`real-${i}`, dir)), runner, noPrs, noUrls);
+  const enrich = (roots: string[]) => enrichSessionsWithGitContext(roots.map((dir, i) => session(`real-${i}`, dir)), runner, noPrs, noUrls);
   for (const roots of [[root, sibling], [sibling, root]]) {
     const rows = await enrich(roots);
     for (const [i, dir] of roots.entries()) {
-      assert.equal(rows[i].git.repositoryUrl, dir === root ? "https://github.com/acme/primary" : "https://github.com/acme/sibling", "each worktree uses its own Git config regardless of row order");
+      assert.equal(rows[i].git?.repositoryUrl, dir === root ? "https://github.com/acme/primary" : "https://github.com/acme/sibling", "each worktree uses its own Git config regardless of row order");
     }
   }
 
@@ -630,22 +641,23 @@ const REPO_SCRIPT = {
   await run(root, "config", `includeIf.gitdir:${siblingGitDir}.path`, include);
   assert.equal(await run(sibling, "config", "--get", "remote.origin.url"), "git@github.com:acme/conditional.git");
   const rows = await enrich([root, sibling]);
-  assert.equal(rows[0].git.repositoryUrl, "https://github.com/acme/inherited", "a missing local origin inherits the global value");
-  assert.equal(rows[1].git.repositoryUrl, "https://github.com/acme/conditional", "the sibling's includeIf overrides the inherited origin");
+  assert.equal(rows[0].git?.repositoryUrl, "https://github.com/acme/inherited", "a missing local origin inherits the global value");
+  assert.equal(rows[1].git?.repositoryUrl, "https://github.com/acme/conditional", "the sibling's includeIf overrides the inherited origin");
 
   await run(root, "config", "--remove-section", `includeIf.gitdir:${siblingGitDir}`);
-  assert.equal((await enrich([root]))[0].git.repositoryUrl, "https://github.com/acme/inherited", "plain local config without an origin still asks Git");
+  assert.equal((await enrich([root]))[0].git?.repositoryUrl, "https://github.com/acme/inherited", "plain local config without an origin still asks Git");
   await run(root, "config", "remote.origin.url", "");
   assert.equal(await run(root, "config", "--get", "remote.origin.url"), "");
-  assert.equal((await enrich([root]))[0].git.repositoryUrl, undefined, "explicitly empty local config suppresses the inherited origin");
+  const [emptied] = await enrich([root]);
+  assert.ok(emptied.git);
+  assert.equal(emptied.git.repositoryUrl, undefined, "explicitly empty local config suppresses the inherited origin");
 }
 
 // ── 14. deadline: a slow root never holds the list (#5608) ─────────────────
 {
-  const noPrs = { get: () => null };
+  const noPrs = prCacheReading(() => null);
   const noUrls = { get: () => null };
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   let slow = true;
   const { runner } = fakeGit({
     ...REPO_SCRIPT,
@@ -692,8 +704,7 @@ const REPO_SCRIPT = {
     const cache = createRootEnrichmentCache({ fingerprint: () => fingerprint.value });
     await enrichSessionsWithGitContext([session("s", root)], runner, noPrs, noUrls, cache);
     fingerprint.value = "f2";
-    let releaseAgain;
-    const gateAgain = new Promise((resolve) => { releaseAgain = resolve; });
+    const { promise: gateAgain, resolve: releaseAgain } = Promise.withResolvers<void>();
     const { runner: slowRunner } = fakeGit({
       ...REPO_SCRIPT,
       "rev-parse --is-inside-work-tree": async () => {
@@ -722,14 +733,14 @@ const REPO_SCRIPT = {
 // recorded branch stays main until its next turn, so the PR opened from the
 // desk branch was never attributed.
 {
-  const lookupsOf = (byBranch) => {
-    const lookups = [];
-    return { lookups, get: (root, branch) => (lookups.push(branch), byBranch[branch] ?? null) };
+  const lookupsOf = (byBranch: Record<string, SessionPullRequestContext>) => {
+    const lookups: string[] = [];
+    return { lookups, ...prCacheReading((_root, branch) => (lookups.push(branch), byBranch[branch] ?? null)) };
   };
   const deskPr = { repo: "acme/app", number: 77, url: "https://github.com/acme/app/pull/77", state: "open", branch: "cave/fix-the-widget-mh2x" };
   const mainPr = { repo: "acme/app", number: 5, url: "https://github.com/acme/app/pull/5", state: "open", branch: "main" };
   const script = { ...REPO_SCRIPT, "branch --show-current": "cave/fix-the-widget-mh2x" };
-  const row = (id, workBranch, updatedAt) => ({ ...session(id, root), workBranch, updated_at: updatedAt });
+  const row = (id: string, workBranch: string, updatedAt: string) => ({ ...session(id, root), workBranch, updated_at: updatedAt });
   const root = makeRoot("repo-desk-branch");
 
   // 15a. The chat most recently active on main gets the desk branch's PR.

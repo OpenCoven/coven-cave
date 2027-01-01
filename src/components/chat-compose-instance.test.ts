@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Behavior/source pins for the compose-instance nonce that fixes the
  * null→null navigation race (Task 1 final gap).
@@ -16,7 +15,7 @@ import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement, useLayoutEffect, useRef, useState } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 const routerSource = readFileSync(new URL("./chat-router.tsx", import.meta.url), "utf8");
 const viewSource = readChatViewSource();
@@ -189,7 +188,7 @@ function StatefulChatViewProbe({ label }: { label: string }) {
   return createElement("div", null, transcript.join(""));
 }
 
-let renderer;
+let renderer!: ReactTestRenderer;
 await act(async () => {
   renderer = create(createElement(StatefulChatViewProbe, {
     key: "chat-compose-1",

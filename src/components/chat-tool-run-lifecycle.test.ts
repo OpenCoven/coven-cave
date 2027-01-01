@@ -1,21 +1,27 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement, useCallback, useEffect, useState } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 import { ChatToolRunDisclosure } from "./chat-tool-run-disclosure.ts";
 import { groupConsecutiveTools } from "../lib/turn-segments.ts";
+import type { ToolRunStatus } from "../lib/use-tool-run-disclosure.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function StatefulTool({ tool, controllers, lifecycle }) {
+type Tool = { id: string; name: string; status: ToolRunStatus };
+type Shared = {
+  controllers: Record<string, { expanded?: boolean; open?: () => void; node?: unknown }>;
+  lifecycle: Record<string, { mounts: number; unmounts: number }>;
+};
+
+function StatefulTool({ tool, controllers, lifecycle }: Shared & { tool: Tool }) {
   const [expanded, setExpanded] = useState(false);
   const life = lifecycle[tool.id] ??= { mounts: 0, unmounts: 0 };
   const controller = controllers[tool.id] ??= {};
   controller.expanded = expanded;
   controller.open = () => setExpanded(true);
-  const setNode = useCallback((node) => {
+  const setNode = useCallback((node: unknown) => {
     controller.node = node;
   }, [controller]);
   useEffect(() => {
@@ -27,7 +33,7 @@ function StatefulTool({ tool, controllers, lifecycle }) {
   return createElement("tool-control", { ref: setNode, toolId: tool.id, expanded });
 }
 
-function ToolRunsProbe({ tools, controllers, lifecycle }) {
+function ToolRunsProbe({ tools, controllers, lifecycle }: Shared & { tools: Tool[] }) {
   return createElement(
     "tool-runs",
     null,
@@ -41,23 +47,23 @@ function ToolRunsProbe({ tools, controllers, lifecycle }) {
           category: "read",
           ariaLabel: `${run.name}, ${run.tools.length} calls`,
           summary: createElement("run-summary", null, `${run.name} ×${run.tools.length}`),
+          children: run.tools.map((tool) =>
+            createElement(StatefulTool, {
+              key: tool.id,
+              tool,
+              controllers,
+              lifecycle,
+            }),
+          ),
         },
-        run.tools.map((tool) =>
-          createElement(StatefulTool, {
-            key: tool.id,
-            tool,
-            controllers,
-            lifecycle,
-          }),
-        ),
       ),
     ),
   );
 }
 
 test("one call becoming a repeated run preserves the first focused tool instance", async () => {
-  const controllers = {};
-  const lifecycle = {};
+  const controllers: Shared["controllers"] = {};
+  const lifecycle: Shared["lifecycle"] = {};
   const firstNode = {};
   const secondNode = {};
   const outside = {};
@@ -65,13 +71,13 @@ test("one call becoming a repeated run preserves the first focused tool instance
     ["read-1", firstNode],
     ["read-2", secondNode],
   ]);
-  const toolNodeCreations = {};
+  const toolNodeCreations: Record<string, number> = {};
   const detailsNode = {
     open: true,
-    contains: (node) => node === firstNode || node === secondNode,
+    contains: (node: {}) => node === firstNode || node === secondNode,
   };
   const originalDocument = globalThis.document;
-  let renderer;
+  let renderer!: ReactTestRenderer;
   Object.defineProperty(globalThis, "document", {
     configurable: true,
     value: { activeElement: firstNode },
@@ -97,7 +103,7 @@ test("one call becoming a repeated run preserves the first focused tool instance
         },
       );
     });
-    await act(async () => { controllers["read-1"].open(); });
+    await act(async () => { controllers["read-1"].open!(); });
     assert.equal(controllers["read-1"].expanded, true);
 
     await act(async () => {
@@ -116,7 +122,7 @@ test("one call becoming a repeated run preserves the first focused tool instance
     assert.equal(controllers["read-1"].expanded, true, "the first tool keeps local disclosure state");
     assert.equal(globalThis.document.activeElement, firstNode, "focus remains on the first tool");
     assert.deepEqual(
-      renderer.root.findAllByType("tool-control").map((node) => node.props.toolId),
+      renderer.root.findAll((node) => node.type === "tool-control").map((node) => node.props.toolId),
       ["read-1", "read-2"],
       "the repeated subgroup keeps transcript order",
     );
@@ -141,7 +147,7 @@ test("one call becoming a repeated run preserves the first focused tool instance
     assert.equal(renderer.root.findByType("button").props["aria-expanded"], false, "the settled subgroup collapses after blur");
   } finally {
     await act(async () => { renderer?.unmount(); });
-    if (originalDocument === undefined) delete globalThis.document;
+    if (originalDocument === undefined) Reflect.deleteProperty(globalThis, "document");
     else Object.defineProperty(globalThis, "document", { configurable: true, value: originalDocument });
   }
 });

@@ -1,14 +1,14 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
   CODE_ROOM_SHORTCUT_HINTS,
   isCodeRoomTypingTarget,
   resolveCodeRoomShortcut,
+  type CodeRoomShortcut,
 } from "./code-room-shortcuts.ts";
 
 /** A keypress descriptor with every modifier off unless named. */
-function press(key, mods = {}) {
+function press(key: string, mods = {}) {
   return {
     key,
     shiftKey: false,
@@ -23,7 +23,7 @@ const MOD_SHIFT = { shiftKey: true, metaKey: true };
 
 // ── Every advertised binding resolves ────────────────────────────────────────
 {
-  const expected = [
+  const expected: [string, CodeRoomShortcut][] = [
     ["ArrowRight", "focus-next-terminal"],
     ["ArrowLeft", "focus-previous-terminal"],
     ["D", "split-right"],
@@ -169,11 +169,12 @@ if (typeof document !== "undefined") {
 // That matters more here than anywhere else in the family, because this
 // resolver runs on EVERY keystroke typed into a live shell.
 {
-  const resolved = [];
+  const resolved: CodeRoomShortcut[] = [];
   let escaped = null;
   const target = new EventTarget();
   target.addEventListener("keydown", (e) => {
     try {
+      // @ts-expect-error an extension or automation can dispatch a plain Event with no key
       const shortcut = resolveCodeRoomShortcut(e);
       if (shortcut) resolved.push(shortcut);
     } catch (err) {

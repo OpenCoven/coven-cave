@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Marketplace-hub wiring for locally owned skills.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

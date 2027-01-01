@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Rolling back a refused or failed commit, against real repositories (#5756).
  * The route used to leave the files staged and the branch it made behind, and
@@ -20,7 +19,7 @@ let count = 0;
 function makeRepo() {
   const repo = path.join(scratch, `repo-${count++}`);
   mkdirSync(repo);
-  const git = (...args) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: repo, encoding: "utf8" }).trim();
   git("init", "-q", "-b", "main");
   git("config", "user.email", "test@example.com");
   git("config", "user.name", "Test");
@@ -149,6 +148,7 @@ function makeRepo() {
     assert.equal(git2("diff", "--cached", "--name-only"), "", "the real index is untouched");
     execFileSync("git", ["commit", "-q", "-m", "any message"], { cwd: repo2, env: { ...process.env, ...index.env } });
     assert.equal(await deskCommitLanded(repo2, start2, { indexEnv: index.env, message: "desk: change" }), git2("rev-parse", "HEAD"), "with a private index, the tree decides");
+    assert.ok(start2.oid);
     git2("reset", "-q", "--hard", start2.oid);
     writeFileSync(path.join(repo2, "b.txt"), "agent\n");
     git2("add", "b.txt");

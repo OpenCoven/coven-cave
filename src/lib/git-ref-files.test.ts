@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5608: the chat list reads branch, origin URL and base ref from a
 // repository's files instead of spawning git. Each answer must match what git
 // itself reports, and anything the files cannot settle must come back
@@ -13,7 +12,7 @@ import { readDefaultBaseRef, readHeadBranch, readOriginUrl } from "./git-ref-fil
 const scratch = mkdtempSync(path.join(tmpdir(), "git-ref-files-"));
 process.on("exit", () => rmSync(scratch, { recursive: true, force: true }));
 
-function fixture(name, files) {
+function fixture(name: string, files: Record<string, string>) {
   const dir = path.join(scratch, name);
   for (const [file, content] of Object.entries(files)) {
     mkdirSync(path.dirname(path.join(dir, file)), { recursive: true });
@@ -101,8 +100,8 @@ try {
   hasGit = false;
 }
 if (hasGit) {
-  const run = (cwd, ...args) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
-  const tryRun = (cwd, ...args) => {
+  const run = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+  const tryRun = (cwd: string, ...args: string[]) => {
     try {
       return run(cwd, ...args) || null;
     } catch {

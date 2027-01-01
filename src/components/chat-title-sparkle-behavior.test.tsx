@@ -1,5 +1,5 @@
-// @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => <span /> }));
@@ -21,11 +21,7 @@ import { ChatTitleEditable } from "./chat-session-header";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const session = {
-  id: "session-1",
-  title: "Observed title",
-  titleRevision: 4,
-};
+const session = sessionRow({ title: "Observed title", titleRevision: 4 });
 
 function response(body: unknown, status = 200) {
   return {

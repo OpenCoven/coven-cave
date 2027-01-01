@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Tailnet identity gate (cave-zm6pn). Remote access is authorized by per-device
 // Tailscale identity instead of a shared pairing secret. Two halves are tested

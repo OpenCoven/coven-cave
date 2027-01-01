@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const {
@@ -216,7 +215,7 @@ const FILE = [
 
 // Below the modal cutoff every pin collapses to a modal.
 {
-  for (const pin of ["auto", "split", "overlay"]) {
+  for (const pin of ["auto", "split", "overlay"] as const) {
     assert.equal(resolveInspectorMode(pin, MODAL_MAX_VIEWPORT), "modal", `${pin} at the cutoff`);
     assert.equal(resolveInspectorMode(pin, 320), "modal", `${pin} on a phone`);
   }

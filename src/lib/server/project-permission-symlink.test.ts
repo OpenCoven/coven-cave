@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * A familiar's project grant holds where the path really leads (#5795).
  *
@@ -49,7 +48,7 @@ writeFileSync(
 );
 
 const { assertProjectApiAccess } = await import("./project-permission-requests.ts");
-const write = (p) => assertProjectApiAccess({ familiarId: "famA", path: p, surface: "file-write" });
+const write = (p: string) => assertProjectApiAccess({ familiarId: "famA", path: p, surface: "file-write" });
 const outside = { name: "ProjectAccessDeniedError", message: "this path leads outside its project" };
 
 await write(path.join(A, "a.txt"));

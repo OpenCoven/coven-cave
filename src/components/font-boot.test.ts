@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { SERIF_FALLBACK, SANS_FALLBACK, MONO_FALLBACK } from "../lib/font-catalog.ts";

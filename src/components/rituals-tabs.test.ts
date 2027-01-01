@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Routines surface (nav id `inbox`, formerly "Schedules") is the
 // unified schedule home: a week ribbon, Needs-you queue, and manual Log/Agenda
 // switch. Full Calendar and Crons remain secondary operational destinations.

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 import * as inspector from "./canvas-inspector.ts";

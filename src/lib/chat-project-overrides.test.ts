@@ -1,26 +1,18 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { test } from "node:test";
 
 // Minimal localStorage + window shim so the module's browser guards run.
-const store = new Map();
+const store = new Map<string, string>();
 let dispatched = 0;
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-  },
+globalThis.window = testWindow({
+  localStorage: memoryStorage(store),
   dispatchEvent: () => {
     dispatched += 1;
     return true;
   },
-};
-globalThis.CustomEvent = class {
-  constructor(type) {
-    this.type = type;
-  }
-};
+});
 
 const {
   readProjectOverrides,
@@ -65,8 +57,8 @@ test('empty-string override = ungrouped bucket', () => {
 
 test("applyProjectOverrides replaces project_root, keeps reference when unchanged", () => {
   const sessions = [
-    { id: "s1", project_root: "/repo/a" },
-    { id: "s2", project_root: "/repo/a" },
+    sessionRow({ id: "s1", project_root: "/repo/a" }),
+    sessionRow({ id: "s2", project_root: "/repo/a" }),
   ];
   assert.equal(applyProjectOverrides(sessions, {}), sessions, "no overrides → same reference");
   const moved = applyProjectOverrides(sessions, { s1: "/repo/b" });

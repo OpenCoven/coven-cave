@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { BUILTIN_OPENCODE_SCHEMA_BUNDLE } from "./opencode-compatibility.ts";
 import { handleOpenCodeJsonLine, parseOpenCodeRunEvent } from "./opencode-stream.ts";
@@ -360,7 +359,7 @@ const shapedSchema = {
     terminalStates: ["done", "failed"],
     errorStates: ["failed"],
   },
-};
+} as unknown as Parameters<typeof parseOpenCodeRunEvent>[1];
 assert.deepEqual(
   parseOpenCodeRunEvent(
     { event: { payload: { event: "tool", kind: "tool", session: "ses_v2", call_id: "call_v2", tool_name: "Read", phase: { state: "done", arguments: { path: "README.md" }, result: "ok" } } } },

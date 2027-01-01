@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Onboarding status: when the daemon is offline the familiar count is
 // unknown, so the binding step must point at the daemon rather than
 // blaming the user's bindings. Source-pattern assertions (the route's

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { getVoiceProvider, listVoiceProviders } from "./registry.ts";
@@ -19,6 +18,7 @@ test("getVoiceProvider returns gemini stub", () => {
 
 test("gemini stub mintSession rejects with not_implemented", async () => {
   const gemini = getVoiceProvider("gemini");
+  assert.ok(gemini);
   await assert.rejects(
     () => gemini.mintSession("fake-key", {
       familiarId: "x", model: "x", voice: "x", instructions: "x",

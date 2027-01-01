@@ -1,6 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
+import type { InboxItem } from "./cave-inbox.ts";
+import type { DailyReportBreakdown } from "./daily-report.ts";
 import {
   buildDayModel,
   clockLabel,
@@ -22,15 +23,15 @@ import {
 const DAY = new Date(2026, 6, 27); // Mon Jul 27 2026, local
 
 /** Local ISO for the report day at HH:MM — the model is local-day based. */
-function at(hh, mm = 0) {
+function at(hh: number, mm = 0) {
   return new Date(2026, 6, 27, hh, mm).toISOString();
 }
 
-function emptyBreakdown(over = {}) {
+function emptyBreakdown(over: Partial<DailyReportBreakdown> = {}): DailyReportBreakdown {
   return { reminders: [], responses: [], familiars: [], openItems: [], ...over };
 }
 
-function reminder(id, hour, title = "Sync the registry") {
+function reminder(id: string, hour: number, title = "Sync the registry"): InboxItem {
   return {
     id,
     kind: "reminder",
@@ -39,12 +40,12 @@ function reminder(id, hour, title = "Sync the registry") {
     createdAt: at(hour),
     updatedAt: at(hour),
     firedAt: at(hour),
-    recurrence: "none",
+    recurrence: { type: "none" },
     source: "user",
   };
 }
 
-function agentNotice(id, hour, minute, auto, title = "PR opened") {
+function agentNotice(id: string, hour: number, minute: number, auto: string, title = "PR opened"): InboxItem {
   return {
     id,
     kind: "agent",
@@ -53,7 +54,7 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
     createdAt: at(hour, minute),
     updatedAt: at(hour, minute),
     firedAt: at(hour, minute),
-    recurrence: "none",
+    recurrence: { type: "none" },
     source: "agent",
     auto,
   };
@@ -237,6 +238,7 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
   assert.equal(lanes[0].marks.length, 2, "each merge is a mark");
 
   const sage = lanes.find((l) => l.familiarId === "sage");
+  assert.ok(sage);
   assert.equal(sage.span, null, "untimestamped work yields no bar rather than a fake one");
   assert.equal(sage.sessionCount, 1);
 }
@@ -282,7 +284,7 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
 
 // ── streak ──────────────────────────────────────────────────────────────────
 {
-  const slug = (d) =>
+  const slug = (d: Date) =>
     `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
   const recent = [];
   for (let i = 0; i < 5; i++) {
@@ -435,14 +437,14 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
 
 // ── the trailing week as bars ───────────────────────────────────────────────
 {
-  const stats = (sessions, prsMerged) => ({
+  const stats = (sessions: number, prsMerged: number | undefined) => ({
     reminders: 0,
     responses: 0,
     familiars: 0,
     sessions,
     ...(prsMerged === undefined ? {} : { prsMerged }),
   });
-  const report = (slug, sessions, prsMerged) => ({
+  const report = (slug: string, sessions: number, prsMerged: number | undefined) => ({
     date: slug,
     slug,
     title: "",
@@ -554,10 +556,10 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
   assert.equal(model.quiet, false);
   assert.equal(model.additions, 100);
   assert.equal(model.projectCount, 1);
-  assert.equal(model.deltas.sessions.label, "+2 vs yesterday");
-  assert.equal(model.deltas.sessions.tone, "success");
-  assert.equal(model.deltas.prsMerged.label, "−3 vs yesterday", "a drop reads muted, not alarming");
-  assert.equal(model.deltas.prsMerged.tone, "muted");
+  assert.equal(model.deltas.sessions?.label, "+2 vs yesterday");
+  assert.equal(model.deltas.sessions?.tone, "success");
+  assert.equal(model.deltas.prsMerged?.label, "−3 vs yesterday", "a drop reads muted, not alarming");
+  assert.equal(model.deltas.prsMerged?.tone, "muted");
   assert.ok(model.chapters.length > 0);
   assert.equal(model.events.length, 3, "every timestamped event is kept for the chapter views");
   assert.equal(model.spine.length, 3, "two merges is under the collapse threshold");
@@ -603,7 +605,7 @@ function agentNotice(id, hour, minute, auto, title = "PR opened") {
       { ...reminder("done", 16), status: "fired", fireAt: at(16, 0) },
     ],
   });
-  assert.equal(model.carries.nextReminder.id, "soon", "the next reminder is the soonest still ahead");
+  assert.equal(model.carries.nextReminder?.id, "soon", "the next reminder is the soonest still ahead");
 }
 
 console.log("daily-report-day.test.ts: ok");

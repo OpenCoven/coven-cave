@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Projects page (#6811) is its own workspace page. These pins hold the
 // wiring a refactor could silently undo: the page keeps its own stylesheet,
 // stays lazy, stays off the phone tab bar, and never shares storage with the
@@ -11,7 +10,7 @@ import { PRIMARY_WORKSPACE_NAV_ITEMS, WORKSPACE_NAV_ITEMS } from "../../lib/work
 import { paletteDestinations, sidebarDestinations } from "../../lib/workspace-destination-policy.ts";
 import { INDEX_VIEW_STORAGE_KEY } from "../../lib/projects/projects-page-state.ts";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const page = read("./projects-page.tsx");
 const workspace = read("../workspace.tsx");
 const lazy = read("../lazy-surfaces.tsx");

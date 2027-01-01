@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import path from "node:path";
 import {
@@ -171,7 +170,7 @@ const makeSentinel = () =>
 // Classification never throws on hostile input.
 {
   const s = makeSentinel();
-  const cyclic = {};
+  const cyclic: { self?: unknown } = {};
   cyclic.self = cyclic;
   s.observe("Weird", cyclic);
   s.observe("Weird", 42);

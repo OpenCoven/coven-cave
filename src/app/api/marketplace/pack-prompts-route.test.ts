@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { PromptOption } from "../../../lib/slash-prompt.ts";
 import { scanPromptsDir } from "../../../lib/server/prompt-scan.ts";
 
 const routeSrc = await readFile(new URL("./pack-prompts/route.ts", import.meta.url), "utf8");
@@ -31,7 +31,7 @@ try {
   const prompts = path.join(root, "prompts");
   await mkdir(prompts);
   await writeFile(path.join(prompts, "standup.md"), "---\nname: Standup\ndescription: Team status\n---\n\nTeam {{team|the team}}. Blockers: {{blockers|none}}.");
-  const scanned = [];
+  const scanned: PromptOption[] = [];
   await scanPromptsDir(prompts, "pack:example", scanned);
   assert.equal(scanned.length, 1);
   assert.equal(scanned[0].name, "Standup");

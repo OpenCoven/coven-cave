@@ -1,19 +1,21 @@
-// @ts-nocheck
-import { act, create } from "react-test-renderer";
+import type { ComponentProps } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
+import type { ToolStatus } from "@/lib/chat-tool-state";
+import type { ToolEvent } from "@/lib/chat-turn-state";
 import { ToolCardBody, toolStatusIcon } from "./chat-tool-card";
 
 const spies = vi.hoisted(() => ({ announce: vi.fn(), copy: vi.fn(), openUrl: vi.fn(), openFile: vi.fn() }));
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: spies.announce }) }));
-vi.mock("@/components/message-bubble", () => ({ SyntaxBlock: ({ text, lang, bare, highlightLine }) => <pre data-lang={lang} data-bare={bare} data-line={highlightLine}>{text}</pre> }));
-vi.mock("@/components/image-carousel", () => ({ ImageCarousel: ({ images }) => images.map((image) => <img key={image.src} src={image.src} alt={image.alt} />) }));
+vi.mock("@/components/message-bubble", () => ({ SyntaxBlock: ({ text, lang, bare, highlightLine }: { text: string; lang?: string; bare?: boolean; highlightLine?: number }) => <pre data-lang={lang} data-bare={bare} data-line={highlightLine}>{text}</pre> }));
+vi.mock("@/components/image-carousel", () => ({ ImageCarousel: ({ images }: { images: { src: string; alt: string }[] }) => images.map((image) => <img key={image.src} src={image.src} alt={image.alt} />) }));
 vi.mock("@/lib/use-copy", () => ({ useCopy: () => ({ copied: false, copy: spies.copy }) }));
 vi.mock("@/lib/open-external", () => ({ openExternalUrl: spies.openUrl }));
 vi.mock("@/lib/file-ref-open", () => ({ openToolFile: spies.openFile, dispatchFileRefEvent: () => true }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const renderers = [];
+const renderers: ReactTestRenderer[] = [];
 afterEach(async () => {
   for (const renderer of renderers.splice(0)) await act(async () => renderer.unmount());
   vi.clearAllMocks();
@@ -21,26 +23,26 @@ afterEach(async () => {
 });
 
 const REPLY = JSON.stringify({ content: [{ type: "text", text: "Completion summary received." }], _meta: "[withheld provider state]" });
-async function mount(tool = {}, props = {}) {
-  let renderer;
-  const call = { id: "t", name: "cua_repl:js", status: "ok", input: JSON.stringify({ completion_summary: "Still blocked" }), output: REPLY, ...tool };
+async function mount(tool: Partial<ToolEvent> = {}, props: Partial<ComponentProps<typeof ToolCardBody>> = {}) {
+  let renderer!: ReactTestRenderer;
+  const call: ToolEvent = { id: "t", name: "cua_repl:js", status: "ok", input: JSON.stringify({ completion_summary: "Still blocked" }), output: REPLY, ...tool };
   await act(async () => {
     renderer = create(<ToolCardBody tool={call} category="mcp" output={call.output} pending={null} projectRoot="/repo" {...props} />);
   });
   renderers.push(renderer);
   return renderer.root;
 }
-const text = (node) => node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
-const sections = (root) => root.findAllByType("section").map((node) => node.props["aria-label"]);
-const buttons = (root) => root.findAll((node) => node.type === "button");
-const button = (root, label) => buttons(root).find((node) => node.props["aria-label"] === label || text(node).includes(label));
+const text = (node: ReactTestInstance): string => node.children.map((child) => (typeof child === "string" ? child : text(child))).join("");
+const sections = (root: ReactTestInstance) => root.findAllByType("section").map((node) => node.props["aria-label"]);
+const buttons = (root: ReactTestInstance) => root.findAll((node) => node.type === "button");
+const button = (root: ReactTestInstance, label: string) => buttons(root).find((node) => node.props["aria-label"] === label || text(node).includes(label));
 
 test("the reply comes first, in words, and the details stay closed", async () => {
   const root = await mount();
   expect(sections(root)).toEqual(["Result", "Request"]);
   expect(text(root.findAllByType("section")[0])).toContain("Completion summary received.");
   expect(root.findAllByType("pre")).toHaveLength(0);
-  const details = button(root, "Details");
+  const details = button(root, "Details")!;
   expect(details.props["aria-expanded"]).toBe(false);
   await act(async () => details.props.onClick({ defaultPrevented: false }));
   expect(details.props["aria-expanded"]).toBe(true);
@@ -54,10 +56,10 @@ test("hidden data is mentioned only when some was hidden", async () => {
 
 test("Raw shows the saved text for both sides, and Readable brings the card back", async () => {
   const root = await mount();
-  await act(async () => button(root, "Raw").props.onClick({}));
+  await act(async () => button(root, "Raw")!.props.onClick({}));
   const raw = root.findAllByType("pre").map(text);
-  expect(raw.map((value) => JSON.parse(value))).toEqual([JSON.parse(REPLY), { completion_summary: "Still blocked" }]);
-  await act(async () => button(root, "Readable").props.onClick({}));
+  expect(raw.map((value: string) => JSON.parse(value))).toEqual([JSON.parse(REPLY), { completion_summary: "Still blocked" }]);
+  await act(async () => button(root, "Readable")!.props.onClick({}));
   expect(root.findAllByType("pre")).toHaveLength(0);
 });
 
@@ -68,7 +70,7 @@ test("Raw isn't offered when it would show the same thing", async () => {
 
 test("Copy takes the reply, not its wrapper, and says so", async () => {
   const root = await mount();
-  await act(async () => button(root, "Copy result").props.onClick());
+  await act(async () => button(root, "Copy result")!.props.onClick());
   expect(spies.copy).toHaveBeenCalledWith("Completion summary received.");
   expect(spies.announce).toHaveBeenCalledWith("Copied result.");
 });
@@ -84,9 +86,9 @@ test("a few lines of code lose the header and keep one Copy; longer code uses it
 
 test("links and project files open; other paths stay text", async () => {
   const root = await mount({ input: JSON.stringify({ url: "https://example.com/a", file_path: "/repo/a.ts", cwd: "/repo/src", path: "src/b.ts" }), output: "Done." });
-  await act(async () => button(root, "https://example.com/a").props.onClick());
+  await act(async () => button(root, "https://example.com/a")!.props.onClick());
   expect(spies.openUrl).toHaveBeenCalledWith("https://example.com/a");
-  await act(async () => button(root, "a.ts").props.onClick());
+  await act(async () => button(root, "a.ts")!.props.onClick());
   expect(spies.openFile.mock.calls[0].slice(0, 2)).toEqual(["/repo/a.ts", false]);
   expect(button(root, "/repo/src")).toBeUndefined();
   expect(button(root, "src/b.ts")).toBeUndefined();
@@ -101,7 +103,7 @@ test("a missing, loading or failed output says which it is", async () => {
   expect(loading.findByProps({ role: "status" }).props["aria-label"]).toBe("Loading output…");
   const retry = vi.fn();
   const failed = await mount({ output: undefined }, { pending: { status: "error", retry } });
-  await act(async () => button(failed, "Retry").props.onClick());
+  await act(async () => button(failed, "Retry")!.props.onClick());
   expect(retry).toHaveBeenCalledOnce();
 });
 
@@ -112,11 +114,12 @@ test("an edit leads with its diff and doesn't add an empty result", async () => 
 });
 
 test("every outcome has an icon, and refusals don't borrow success's", () => {
-  const icons = Object.fromEntries(["ok", "error", "rejected", "cancelled", "unknown", "running", "approval-requested"].map((status) => [status, toolStatusIcon(status)]));
+  const statuses: ToolStatus[] = ["ok", "error", "rejected", "cancelled", "unknown", "running", "approval-requested"];
+  const icons = Object.fromEntries(statuses.map((status) => [status, toolStatusIcon(status)]));
   expect(new Set(Object.values(icons)).size).toBe(7);
 });
 
-const shell = (output, extra = {}) => mount({ name: "Bash", input: JSON.stringify({ command: "pnpm test", description: "Run tests" }), output, ...extra }, { category: "shell" });
+const shell = (output: string, extra: Partial<ToolEvent> = {}) => mount({ name: "Bash", input: JSON.stringify({ command: "pnpm test", description: "Run tests" }), output, ...extra }, { category: "shell" });
 
 test("a command shows what ran, its exit code and its output, and isn't repeated in the request", async () => {
   const root = await shell("one\ntwo\n<shellId: 3 completed with exit code 1>");
@@ -125,7 +128,7 @@ test("a command shows what ran, its exit code and its output, and isn't repeated
   expect(all).toContain("Exit code 1");
   expect(all).not.toContain("shellId");
   expect(text(root.findAllByType("section")[1])).toContain("Run tests");
-  await act(async () => button(root, "Copy output").props.onClick());
+  await act(async () => button(root, "Copy output")!.props.onClick());
   expect(spies.copy).toHaveBeenCalledWith("one\ntwo");
   expect(button(root, "Copy result")).toBeUndefined();
   expect(text(await shell("<exited with exit code 0>"))).toContain("It printed nothing.");
@@ -145,14 +148,14 @@ test("records are a table that keeps its roles, ten rows at a time", async () =>
   expect(root.findAllByType("tr")).toHaveLength(11);
   expect(text(root)).toContain("12 rows");
   expect(text(root)).toContain("1 more field is in Raw.");
-  await act(async () => button(root, "Show all 12 rows").props.onClick());
+  await act(async () => button(root, "Show all 12 rows")!.props.onClick());
   expect(root.findAllByType("tr")).toHaveLength(13);
   expect(root.findAllByProps({ role: "cell" })[1].props["data-label"]).toBe("Title");
 });
 
 test("files a search found open, and a pointer Cave can't open is only a name", async () => {
   const root = await mount({ name: "Glob", output: "/repo/a.ts\n/repo/b.ts" }, { category: "search" });
-  await act(async () => button(root, "b.ts").props.onClick());
+  await act(async () => button(root, "b.ts")!.props.onClick());
   expect(spies.openFile.mock.calls[0][0]).toBe("/repo/b.ts");
   const odd = await mount({ input: "x", output: JSON.stringify({ content: [{ type: "resource_link", uri: "javascript:alert(1)", name: "Report" }] }) });
   expect(text(odd)).toContain("Report");
@@ -161,7 +164,7 @@ test("files a search found open, and a pointer Cave can't open is only a name", 
 
 test("a picture the tool read comes from the open project, and only when the route allows it", async () => {
   const read = { name: "Read", input: JSON.stringify({ file_path: "/repo/shot.png" }), output: "Viewed image" };
-  const fetcher = vi.fn(async () => ({ json: async () => ({ ok: true, kind: "image", dataUrl: "data:image/png;base64,aGk=" }) }));
+  const fetcher = vi.fn(async (_url: string) => ({ json: async () => ({ ok: true, kind: "image", dataUrl: "data:image/png;base64,aGk=" }) }));
   vi.stubGlobal("fetch", fetcher);
   const root = await mount(read, { category: "read" });
   expect(fetcher.mock.calls[0][0]).toBe("/api/project-file?path=%2Frepo%2Fshot.png");

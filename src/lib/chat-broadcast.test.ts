@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Broadcast fan-out mechanics (cave-g7yg6).
 //
 // The concurrency ceiling is the point of this module. Every /api/chat/send
@@ -78,7 +77,7 @@ test("a retry targets the failures and nothing else", () => {
   // Nothing about a send is idempotent — runId is a Stop token, not a dedupe
   // key — so re-broadcasting the whole selection would double-post to every
   // target that already succeeded.
-  const results = [
+  const results: Parameters<typeof failedTargets>[0] = [
     { sessionId: "a", ok: true, runId: "r1" },
     { sessionId: "b", ok: false, error: "conversation not found", code: "conversation_not_found" },
     { sessionId: "c", ok: true, runId: "r2" },

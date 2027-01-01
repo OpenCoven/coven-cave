@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFileSync } from "node:fs";
@@ -34,7 +33,7 @@ test("getSectionMeta / settingsSectionLabel resolve, with a safe fallback", () =
   assert.equal(getSectionMeta("appearance").label, "Appearance");
   assert.equal(settingsSectionLabel("mobile"), "Phone");
   // Unknown id falls back to the first section rather than throwing.
-  assert.equal(getSectionMeta("nope").id, "profile");
+  assert.equal(getSectionMeta("nope" as never).id, "profile");
 });
 
 // ── SettingsOverview header (source-text) ────────────────────────────────────

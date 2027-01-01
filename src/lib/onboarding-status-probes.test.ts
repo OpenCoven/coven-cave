@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   bindingReadinessStep,
@@ -10,6 +9,7 @@ import {
   onboardingStatusPayload,
   withinDeadline,
 } from "./onboarding-status-probes.ts";
+import type { OpenCovenToolProbe } from "./opencoven-tools-status.ts";
 
 function controlledTimer() {
   let callback: (() => void) | null = null;
@@ -194,40 +194,43 @@ console.log("onboarding-status-probes.test.ts: ok");
 
 // Exercise actual local fact composition through the readiness consumer.
 const { composeOpenCovenToolReadinessStatus, OPEN_COVEN_TOOLS } = await import("./opencoven-tools-status.ts");
-const cliProbe = {
+const cliProbe: OpenCovenToolProbe = {
   path: "/synthetic/bin/coven", executablePath: "/synthetic/node_modules/@opencoven/cli/bin/coven.js",
   executableVerified: true, packageName: "@opencoven/cli", packagePath: "/synthetic/node_modules/@opencoven/cli",
   version: "0.4.10-110-ga95aa9ed",
 };
-const cliStatus = (patch = {}) => composeOpenCovenToolReadinessStatus(OPEN_COVEN_TOOLS[0], { ...cliProbe, ...patch });
+const cliStatus = (patch: Partial<OpenCovenToolProbe> = {}) => composeOpenCovenToolReadinessStatus(OPEN_COVEN_TOOLS[0], { ...cliProbe, ...patch });
 const unverifiedStep = covenCliReadinessStep(cliStatus({ packageName: null, packagePath: null, executableVerified: false }), { state: "ready" });
 assert.equal(unverifiedStep.ok, false);
+assert.ok(unverifiedStep.detail);
 assert.match(unverifiedStep.detail, /unverified/i);
 assert.doesNotMatch(unverifiedStep.detail, /below|minimum/i);
+assert.ok(unverifiedStep.hint);
 assert.match(unverifiedStep.hint, /Repair Coven CLI/);
 assert.match(unverifiedStep.hint, /reviewed/);
 const unreadableStep = covenCliReadinessStep(cliStatus({ version: null, error: "version-probe-failed" }), { state: "ready" });
 assert.equal(unreadableStep.ok, false);
-assert.match(unreadableStep.detail, /unreadable/i);
-assert.match(unreadableStep.hint, /Repair Coven CLI/);
+assert.match(unreadableStep.detail ?? "", /unreadable/i);
+assert.match(unreadableStep.hint ?? "", /Repair Coven CLI/);
 const oldStep = covenCliReadinessStep(cliStatus({ version: "0.3.9" }), { state: "ready" });
 assert.equal(oldStep.ok, false);
-assert.match(oldStep.detail, /minimum.*0\.4\.0/i);
-assert.match(oldStep.hint, /Update Coven CLI/);
+assert.match(oldStep.detail ?? "", /minimum.*0\.4\.0/i);
+assert.match(oldStep.hint ?? "", /Update Coven CLI/);
 const repairedStep = covenCliReadinessStep(cliStatus(), { state: "ready" });
 assert.equal(repairedStep.ok, true);
-assert.match(repairedStep.detail, /0\.4\.10-110-ga95aa9ed/);
+assert.match(repairedStep.detail ?? "", /0\.4\.10-110-ga95aa9ed/);
 assert.equal(repairedStep.hint, undefined);
 const missingCli = cliStatus({ path: null, executablePath: null, executableVerified: false, packageName: null, packagePath: null, version: null });
 const missingStep = covenCliReadinessStep(missingCli, { state: "absent" });
 assert.equal(missingStep.ok, false);
-assert.match(missingStep.hint, /Install.*reviewed/);
-for (const [tool, pathProbe] of [
+assert.match(missingStep.hint ?? "", /Install.*reviewed/);
+const unusableProbes: Parameters<typeof covenCliReadinessStep>[] = [
   [undefined, { state: "unavailable" }],
   [missingCli, { state: "unavailable" }],
   [missingCli, { state: "ready" }],
   [{ ...missingCli, discoveryError: "lookup-failed" }, { state: "absent" }],
-]) {
+];
+for (const [tool, pathProbe] of unusableProbes) {
   const step = covenCliReadinessStep(tool, pathProbe);
   assert.equal(step.state, "unavailable");
   assert.equal(step.ok, false);
@@ -236,5 +239,5 @@ for (const [tool, pathProbe] of [
 
 const brokenLauncher = covenCliReadinessStep(cliStatus({ version: null, executablePath: null, executableVerified: false, error: "launcher-unreadable" }), { state: "ready" });
 assert.equal(brokenLauncher.ok, false);
-assert.match(brokenLauncher.hint, /Repair Coven CLI/);
+assert.match(brokenLauncher.hint ?? "", /Repair Coven CLI/);
 assert.notEqual(onboardingStatusPayload({ covenCli: brokenLauncher }, [missingCli]).tools, null);

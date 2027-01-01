@@ -1,14 +1,13 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ReconciliationLockDiagnostic } from "./cave-home-reconciliation-types.ts";
 
 const roots: string[] = [];
-const { ensureCaveHomeReconciled, migrateCaveHome, withCaveHomeReconciledStore } = await import("./cave-home-migration.ts");
+const { migrateCaveHome } = await import("./cave-home-migration.ts");
 const { reconcileCaveHome, withCaveHomeReconciliationLock } = await import("./cave-home-reconciliation.ts");
 const { caveHomeMigrationStatus } = await import("./cave-home-migration-status.ts");
-const { createDefaultPreferences } = await import("../preferences-schema.ts");
 
 async function home(name: string) {
   const root = await mkdtemp(path.join(tmpdir(), `cave-home-${name}-`));
@@ -45,15 +44,6 @@ const RETRY_TEST_TIMEOUT_MS = 500;
 const RETRY_TEST_STEP_MS = 100;
 const RETRY_TEST_ATTEMPTS = Math.ceil(RETRY_TEST_TIMEOUT_MS / RETRY_TEST_STEP_MS);
 
-const baseState = () => ({
-  sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {},
-  sessionKeep: {}, sessionArchiveExtendedUntil: {}, sessionOwned: {}, mergedPrAutoArchived: {},
-  travel: {
-    manualOffline: false, hubUnreachableSince: null, lastHubReachableAt: null,
-    staleCache: false, localSubdaemonWakeRequestedAt: null, localBindHost: "127.0.0.1",
-    offlineQueue: [],
-  },
-});
 
 try {
   // Every write boundary resumes idempotently. Backup-boundary faults return
@@ -207,7 +197,7 @@ try {
     await home("same-process-store-reentrant");
     await assert.rejects(
       withCaveHomeReconciliationLock(() => withCaveHomeReconciliationLock(async () => "nested")),
-      (error) => error?.code === "EDEADLK",
+      (error: NodeJS.ErrnoException) => error?.code === "EDEADLK",
     );
   }
 
@@ -220,7 +210,7 @@ try {
       detached = Promise.resolve().then(() => withCaveHomeReconciliationLock(async () => {
         assert.fail("detached work must not bypass its active parent lock");
       }));
-      await assert.rejects(detached, (error) => error?.code === "EDEADLK");
+      await assert.rejects(detached, (error: NodeJS.ErrnoException) => error?.code === "EDEADLK");
     });
     await detached.catch(() => {});
     assert.equal(await withCaveHomeReconciliationLock(async () => "successor"), "successor");
@@ -273,7 +263,7 @@ try {
     await firstEntered;
     await assert.rejects(
       withCaveHomeReconciliationLock(async () => undefined, { storeQueueTimeoutMs: 75 }),
-      (error) => error?.code === "ETIMEDOUT",
+      (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
     );
     releaseFirst();
     await first;
@@ -596,18 +586,18 @@ try {
       token: "active-parent-owner",
       startedAt: new Date().toISOString(),
     }));
-    const diagnostics = [];
+    const diagnostics: ReconciliationLockDiagnostic[] = [];
     const startedAt = Date.now();
     await assert.rejects(
       migrateCaveHome({ lockTimeoutMs: 150, lockDiagnostic: (event) => diagnostics.push(event) }),
-      (error) => error?.code === "ETIMEDOUT",
+      (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
     );
     assert.ok(Date.now() - startedAt >= 100 && Date.now() - startedAt < 1_500);
     assert.equal(diagnostics[0]?.phase, "waiting");
     assert.deepEqual(diagnostics.at(-1), {
       phase: "failed",
       result: "timeout",
-      durationMs: diagnostics.at(-1).durationMs,
+      durationMs: diagnostics.at(-1)?.durationMs,
       errorCode: "ETIMEDOUT",
     });
     assert.equal(
@@ -649,10 +639,10 @@ try {
     let renameAttempts = 0;
     let retryClock = 0;
     const candidates = new Set<string>();
-    const epermRename = async (candidate: string) => {
+    const epermRename: typeof rename = async (candidate) => {
       renameAttempts += 1;
       retryClock += RETRY_TEST_STEP_MS;
-      candidates.add(candidate);
+      candidates.add(String(candidate));
       const error = new Error("injected Windows candidate failure") as NodeJS.ErrnoException;
       error.code = "EPERM";
       throw error;
@@ -663,7 +653,7 @@ try {
         lockNow: () => retryClock,
         lockCandidateRename: epermRename,
       }),
-      (error) => error?.code === "ETIMEDOUT",
+      (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
     );
     assert.equal(renameAttempts, RETRY_TEST_ATTEMPTS, "candidate publication retries exactly until the injected deadline");
     assert.equal(candidates.size, 1, "candidate publication reuses one directory for every retry");
@@ -701,7 +691,7 @@ try {
         lockNow: () => retryClock,
         lockFenceRename: epermRename,
       }),
-      (error) => error?.code === "ETIMEDOUT",
+      (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
     );
     assert.equal(fenceAttempts, RETRY_TEST_ATTEMPTS, "released-lock fencing retries exactly until the injected deadline");
     assert.equal(await kind(lock), "dir", "failed fencing never removes the owned lock");

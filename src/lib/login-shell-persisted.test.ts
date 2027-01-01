@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5643: a fresh process uses the last login-shell answer at once and
 // re-checks it in the background, instead of every app launch waiting on the
 // shell's rc startup. Each "launch" is its own node process.
@@ -25,7 +24,7 @@ chmodSync(shell, 0o755);
 const probes = () => readFileSync(counter, "utf8").length;
 
 const moduleUrl = new URL("./coven-bin.ts", import.meta.url).href;
-const launch = (script) => {
+const launch = (script: string) => {
   const result = spawnSync(process.execPath, ["--experimental-strip-types", "--input-type=module", "-e", script], {
     env: {
       ...process.env,
@@ -37,10 +36,10 @@ const launch = (script) => {
     encoding: "utf8",
   });
   assert.equal(result.status, 0, result.stderr);
-  return JSON.parse(result.stdout.trim().split("\n").pop());
+  return JSON.parse(result.stdout.trim().split("\n").at(-1)!);
 };
 // Cave puts its own directories first; which fake-shell answer is in effect?
-const firstDir = (value) => (value ?? "").split(":").find((entry) => /^\/opt\/(first|second)\/bin$/.test(entry));
+const firstDir = (value: string | undefined) => (value ?? "").split(":").find((entry) => /^\/opt\/(first|second)\/bin$/.test(entry));
 
 // Launch 1: nothing persisted, so the probe runs (and is remembered).
 const first = launch(`

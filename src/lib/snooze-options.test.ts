@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The shared snooze durations and the announcement a snooze makes (#6483).
 import assert from "node:assert/strict";
 import { DEFAULT_SNOOZE_OPTIONS, minutesUntilTomorrowMorning, snoozedUntilLabel } from "./snooze-options.ts";

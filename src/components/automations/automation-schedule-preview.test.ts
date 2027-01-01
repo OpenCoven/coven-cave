@@ -1,20 +1,20 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ComponentProps } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { AutomationHealthView, AutomationLifecycleView } from "../../lib/automations/lifecycle.ts";
+import { textContent as text } from "../../../tests/fixtures/react-rendered-text.ts";
 await import("../../../scripts/test-alias-register.mjs");
 const { AutomationSchedulePreview } = await import("./automation-schedule-preview.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const text = (node) => node == null ? "" : typeof node === "string" ? node : Array.isArray(node) ? node.map(text).join("") : text(node.children ?? []);
 // A fixed instant: the preview is computed from `nowMs`, never the wall clock.
 const nowMs = Date.parse("2026-10-18T05:00:00.000Z");
-const paused = { state: "paused", revision: 3, timezone: "America/Chicago", freshness: "live", readAt: "2026-10-18T05:00:00.000Z" };
-const health = { nextDueAt: "2026-10-18T14:00:00.000Z", lastPlannedAt: null, lastStartedAt: null, lastSuccessAt: null, consecutiveFailures: 0, quarantined: false };
+const paused: AutomationLifecycleView = { state: "paused", revision: 3, timezone: "America/Chicago", freshness: "live", readAt: "2026-10-18T05:00:00.000Z" };
+const health: AutomationHealthView = { nextDueAt: "2026-10-18T14:00:00.000Z", lastPlannedAt: null, lastStartedAt: null, lastSuccessAt: null, consecutiveFailures: 0, quarantined: false };
 
-async function render(props) {
-  let renderer;
+async function render(props: Partial<ComponentProps<typeof AutomationSchedulePreview>>) {
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(AutomationSchedulePreview, {
       rrule: "RRULE:FREQ=DAILY;BYHOUR=9;BYMINUTE=0", savedRrule: "RRULE:FREQ=DAILY;BYHOUR=9", lifecycle: paused, health, nowMs, ...props,

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { fileURLToPath } from "node:url";
@@ -28,7 +27,7 @@ delete process.env.HERMES_API_KEY;
 await mkdir(bin, { recursive: true });
 await mkdir(path.join(workspace, "memory"), { recursive: true });
 await writeFile(capture, "");
-async function shim(name, source) {
+async function shim(name: string, source: string) {
   const script = path.join(bin, `${name}.js`);
   await writeFile(script, source);
   await writeFile(path.join(bin, process.platform === "win32" ? `${name}.cmd` : name),
@@ -75,26 +74,26 @@ after(async () => {
   refreshCovenSpawnEnv();
   await rm(scratch, { recursive: true, force: true });
 });
-async function calls() { return (await readFile(capture, "utf8")).trim().split("\n").filter(Boolean).map(JSON.parse); }
-async function request(origin, overrides = {}) {
+async function calls() { return (await readFile(capture, "utf8")).trim().split("\n").filter(Boolean).map((line) => JSON.parse(line) as string[]); }
+async function request(origin: string, overrides: Record<string, unknown> = {}) {
   const req = new Request("http://localhost/api/chat/send", {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ familiarId: "sage", prompt: "synthetic task", projectRoot: workspace, ...overrides }),
   });
   return origin === "chat" ? POST(req) : generatePOST(req, { params: Promise.resolve({ origin }) });
 }
-async function run(origin, overrides, meta, permission = "full") {
+async function run(origin: string, overrides: Record<string, unknown>, meta: boolean, permission = "full") {
   const before = (await calls()).length;
   const response = await request(origin, overrides);
   assert.equal(response.status, 200, await response.clone().text());
   const stream = await response.text();
   const captured = await calls();
   assert.equal(captured.length, before + 1, stream);
-  const args = captured.at(-1);
+  const args = captured.at(-1)!;
   assert.equal(args.includes("--permission") ? args[args.indexOf("--permission") + 1] : null, meta || permission === "read" ? "read-only" : null);
   assert.equal(args.join(" ").includes(sentinel), !meta, "daily memory follows authoritative origin");
 }
-async function saved(origin, familiarId = "sage") {
+async function saved(origin: string, familiarId = "sage") {
   const sessionId = randomUUID();
   await mkdir(path.join(caveHome, "conversations"), { recursive: true });
   await writeFile(path.join(caveHome, "conversations", `${sessionId}.json`), JSON.stringify({
@@ -112,7 +111,7 @@ if (process.env.META_RUN_NO_PERMISSION) {
   });
 } else {
   test("missing Coven capability fails closed in a fresh probe process", async () => {
-    const result = await new Promise((resolve, reject) => {
+    const result = await new Promise<{ code: number | null; output: string }>((resolve, reject) => {
       const child = spawn(process.execPath, [...process.execArgv, fileURLToPath(import.meta.url)], {
         env: { ...process.env, META_RUN_NO_PERMISSION: "1" }, stdio: ["ignore", "pipe", "pipe"],
       });

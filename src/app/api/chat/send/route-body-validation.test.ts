@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression coverage (cave-zs85n): `req.json()` happily returns a top-level
 // JSON string/number/boolean/null/array — none of which are the object
 // `SendBody` assumes. The route used to mutate that value immediately

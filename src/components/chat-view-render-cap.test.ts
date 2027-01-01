@@ -1,9 +1,7 @@
-// @ts-nocheck
 // Browsing and find keep a hard group mounting budget. Pure range behavior
 // lives in chat-transcript-window.test.ts; these pins cover React/DOM wiring.
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
 
 const src = readChatViewSource();
 

@@ -1,7 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createElement } from "react";
+import { createElement, type ComponentProps } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import ts from "typescript";
 
@@ -9,34 +8,34 @@ import { PopoverItem } from "./popover.tsx";
 
 const src = readFileSync(new URL("./popover.tsx", import.meta.url), "utf8");
 
-function renderItem(props) {
+function renderItem(props: Partial<ComponentProps<typeof PopoverItem>>) {
   return renderToStaticMarkup(
-    createElement(PopoverItem, { onSelect: () => undefined, ...props }, "Example"),
+    createElement(PopoverItem, { onSelect: () => undefined, children: "Example", ...props }),
   );
 }
 
-function jsxElements(fileName, source, tagName) {
+function jsxElements(fileName: string, source: string, tagName: string) {
   const sourceFile = ts.createSourceFile(fileName, source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX);
-  const elements = [];
-  const readAttributes = (attributes) => {
-    const values = new Map();
+  const elements: { block: string; attributes: Map<string, string | true> }[] = [];
+  const readAttributes = (attributes: ts.JsxAttributes) => {
+    const values = new Map<string, string | true>();
     for (const attr of attributes.properties) {
       if (!ts.isJsxAttribute(attr)) continue;
       if (!attr.initializer) {
-        values.set(attr.name.text, true);
+        values.set(attr.name.getText(sourceFile), true);
         continue;
       }
       if (ts.isStringLiteral(attr.initializer)) {
-        values.set(attr.name.text, attr.initializer.text);
+        values.set(attr.name.getText(sourceFile), attr.initializer.text);
         continue;
       }
       if (ts.isJsxExpression(attr.initializer) && attr.initializer.expression) {
-        values.set(attr.name.text, attr.initializer.expression.getText(sourceFile));
+        values.set(attr.name.getText(sourceFile), attr.initializer.expression.getText(sourceFile));
       }
     }
     return values;
   };
-  const visit = (node) => {
+  const visit = (node: ts.Node) => {
     if (ts.isJsxElement(node) && node.openingElement.tagName.getText(sourceFile) === tagName) {
       elements.push({
         block: node.getText(sourceFile),

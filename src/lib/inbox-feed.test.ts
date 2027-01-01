@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildInboxGroups,
@@ -13,18 +12,19 @@ import {
   isInboxItemUnread,
   unreadInboxCount,
 } from "./inbox-feed.ts";
+import type { InboxItem } from "./cave-inbox.ts";
 
-const item = (over = {}) => ({
-  id: over.id ?? Math.random().toString(36).slice(2),
-  kind: over.kind ?? "reminder",
-  title: over.title ?? "t",
-  status: over.status ?? "pending",
-  createdAt: over.createdAt ?? "2026-06-01T00:00:00Z",
-  updatedAt: over.updatedAt ?? "2026-06-01T00:00:00Z",
-  recurrence: over.recurrence ?? { type: "none" },
-  source: over.source ?? "user",
+const item = (over: Partial<InboxItem> = {}) => ({
+  id: Math.random().toString(36).slice(2),
+  kind: "reminder",
+  title: "t",
+  status: "pending",
+  createdAt: "2026-06-01T00:00:00Z",
+  updatedAt: "2026-06-01T00:00:00Z",
+  recurrence: { type: "none" },
+  source: "user",
   ...over,
-});
+}) as InboxItem;
 
 // ── Each item lands in exactly one tier, by status then kind ────────────────
 {
@@ -194,7 +194,7 @@ const item = (over = {}) => ({
     item({ id: "b", kind: "reminder", status: "done" }),
     item({ id: "c", kind: "response-needed", status: "pending", familiarId: "f2" }),
   ];
-  for (const mode of ["attention", "kind", "familiar"]) {
+  for (const mode of ["attention", "kind", "familiar"] as const) {
     const groups = buildInboxGroups(items, mode);
     const ids = groups.flatMap((g) => g.items.map((i) => i.id)).sort();
     assert.deepEqual(ids, ["a", "b", "c"], `${mode} mode keeps every item exactly once`);
@@ -209,7 +209,7 @@ const item = (over = {}) => ({
 
 // ── inboxSeriesKey: recurring items share a key, one-shots have none ────────
 {
-  const rec = { type: "daily", hour: 9, minute: 0 };
+  const rec: InboxItem["recurrence"] = { type: "daily", hour: 9, minute: 0 };
   const a = item({ id: "a", title: "Stand-up", recurrence: rec, familiarId: "f1" });
   const b = item({ id: "b", title: "  stand-up ", recurrence: rec, familiarId: "f1" });
   assert.equal(inboxSeriesKey(a), inboxSeriesKey(b), "same schedule → same key (title normalized)");
@@ -229,7 +229,7 @@ const item = (over = {}) => ({
 
 // ── collapseInboxSeries: occurrences of one schedule become one group ───────
 {
-  const rec = { type: "daily", hour: 9, minute: 0 };
+  const rec: InboxItem["recurrence"] = { type: "daily", hour: 9, minute: 0 };
   const groups = collapseInboxSeries([
     item({ id: "new", title: "Stand-up", recurrence: rec, status: "fired", firedAt: "2026-06-03T09:00:00Z" }),
     item({ id: "solo", title: "One-shot", status: "fired", firedAt: "2026-06-02T12:00:00Z" }),
@@ -244,7 +244,7 @@ const item = (over = {}) => ({
 
 // ── collapseInboxSeries: latest wins by activity time, not input order ──────
 {
-  const rec = { type: "interval", everyMs: 60_000 };
+  const rec: InboxItem["recurrence"] = { type: "interval", everyMs: 60_000 };
   const groups = collapseInboxSeries([
     item({ id: "older", title: "Ping", recurrence: rec, status: "fired", firedAt: "2026-06-01T00:00:00Z" }),
     item({ id: "newer", title: "Ping", recurrence: rec, status: "fired", firedAt: "2026-06-05T00:00:00Z" }),
@@ -257,7 +257,7 @@ const item = (over = {}) => ({
 // ── isInboxItemPastDue: due moment passed + still waiting on the user ───────
 {
   const now = Date.parse("2026-06-10T12:00:00Z");
-  const pastDue = (over) => isInboxItemPastDue(item(over), now);
+  const pastDue = (over: Partial<InboxItem>) => isInboxItemPastDue(item(over), now);
   assert.equal(pastDue({ status: "fired", fireAt: "2026-06-10T09:00:00Z", firedAt: "2026-06-10T09:00:00Z" }), true, "fired reminder past its time is past due");
   assert.equal(pastDue({ status: "pending", fireAt: "2026-06-10T09:00:00Z" }), true, "a pending reminder whose fireAt slipped by is past due (missed while quit)");
   assert.equal(pastDue({ status: "pending", fireAt: "2026-06-11T09:00:00Z" }), false, "an upcoming reminder is not past due");

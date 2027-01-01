@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -143,7 +142,7 @@ const stripMatch = source.match(/trimmedTitle = .*\.replace\((\/.*?\/[a-z]*),/);
 assert.ok(stripMatch, "create-task title strips a leading /task prefix via replace()");
 {
   const re = new Function(`return ${stripMatch[1]}`)();
-  const strip = (s) => s.trim().replace(re, "").trim();
+  const strip = (s: string) => s.trim().replace(re, "").trim();
   assert.equal(strip("/task fix login"), "fix login", "strips '/task ' prefix");
   assert.equal(strip("/TASK fix login"), "fix login", "strip is case-insensitive");
   assert.equal(strip("/task"), "", "bare '/task' yields empty title (no create row)");

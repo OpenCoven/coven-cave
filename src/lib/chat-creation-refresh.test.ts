@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { onSendStart, onCreationSessionIdentified, onDoneCreationRefresh, onCreationRunTerminated, shouldReplacementRefreshOnDone } from "./chat-creation-refresh.ts";
+import { onSendStart, onCreationSessionIdentified, onDoneCreationRefresh, onCreationRunTerminated, shouldReplacementRefreshOnDone, type CreationRefreshState } from "./chat-creation-refresh.ts";
 
-const FRESH = { pendingRuns: {} };
+const FRESH: CreationRefreshState = { pendingRuns: {} };
 
 // onSendStart ----------------------------------------------------------------
 

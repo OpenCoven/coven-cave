@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Transcript follow-pin (CHAT-D10-01/-D10-04): the chat never scrolls without
 // clear user intent. While `following`, the scroller stays glued to the bottom
 // through EVERY height change — turns mutations AND late async layout

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { classifyDiffLine, parseDiff, diffStats, diffLineClass } from "./gh-diff.ts";

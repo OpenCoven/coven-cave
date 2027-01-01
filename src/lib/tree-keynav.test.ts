@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { nextVisibleIndex, parentIndexByDepth } from "./tree-keynav.ts";
 

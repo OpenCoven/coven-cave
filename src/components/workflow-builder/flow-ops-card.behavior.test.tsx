@@ -1,5 +1,4 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { newBuilderStore } from "@/lib/flow/flow-builder-store";
 import { FlowBuilderBridgeContext } from "./flow-builder-bridge";
@@ -10,10 +9,9 @@ vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce }) }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-let renderer;
+let renderer!: ReactTestRenderer;
 afterEach(() => {
   act(() => renderer?.unmount());
-  renderer = null;
   announce.mockReset();
 });
 
@@ -30,11 +28,11 @@ function payloadFor(flowId: string, id = "b1") {
   });
 }
 
-function innerText(instance) {
+function innerText(instance: ReactTestInstance): string {
   return instance.children.map((child) => (typeof child === "string" ? child : innerText(child))).join("");
 }
 
-function text(node) {
+function text(node: ReactTestRenderer) {
   return JSON.stringify(node.toJSON());
 }
 
@@ -81,7 +79,7 @@ test("Undo these changes reverts the batch and marks the card undone", () => {
   const undo = renderer.root.findAll((node) => node.type === "button")
     .find((node) => innerText(node).includes("Undo these changes"));
   expect(undo).toBeTruthy();
-  act(() => undo.props.onClick());
+  act(() => undo!.props.onClick());
   expect(store.getState().doc.nodes).toEqual(before.nodes);
   expect(text(renderer)).toContain("Changes undone");
 });

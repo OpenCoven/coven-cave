@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 
@@ -211,7 +210,7 @@ test("rejects credential responses that are not exactly the two allowlisted keys
 });
 
 test("replaces either editable provider key with one exact encrypted Vault POST", async () => {
-  for (const key of ["ELEVENLABS_API_KEY", "OPENAI_API_KEY"]) {
+  for (const key of ["ELEVENLABS_API_KEY", "OPENAI_API_KEY"] as const) {
     const calls: Array<[RequestInfo | URL, RequestInit | undefined]> = [];
     const result = await replaceVoiceProviderKey(async (url, init) => {
       calls.push([url, init]);
@@ -240,6 +239,7 @@ test("rejects Gemini, unknown, and blank credential writes before fetch", async 
     { ok: false, error: "Unsupported voice credential." },
   );
   assert.deepEqual(
+    // @ts-expect-error only the two voice keys may be replaced
     await replaceVoiceProviderKey(fetchImpl, "UNKNOWN_API_KEY", "unknown-secret"),
     { ok: false, error: "Unsupported voice credential." },
   );
@@ -339,7 +339,7 @@ test("loads a strictly valid ElevenLabs catalog without changing opaque metadata
   assert.ok(Object.isFrozen(result.models));
   assert.ok(result.voices.every(Object.isFrozen));
   assert.ok(result.models.every(Object.isFrozen));
-  assert.throws(() => result.voices.push({ id: "Frozen123", name: "Nope" }), TypeError);
+  assert.throws(() => result.voices.push({ id: "Frozen123", name: "Nope", category: "cloned" }), TypeError);
   assert.throws(() => { result.voices[0].name = "Changed"; }, TypeError);
 });
 

@@ -1,5 +1,5 @@
-// @ts-nocheck
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
@@ -28,8 +28,8 @@ class TestCustomEvent<T> extends Event {
   }
 }
 
-let previousWindow: unknown;
-let previousCustomEvent: unknown;
+let previousWindow: typeof globalThis.window;
+let previousCustomEvent: typeof globalThis.CustomEvent;
 let eventTarget: EventTarget;
 let removedListeners: string[];
 
@@ -40,8 +40,8 @@ beforeEach(() => {
   removedListeners = [];
   previousWindow = globalThis.window;
   previousCustomEvent = globalThis.CustomEvent;
-  globalThis.CustomEvent = TestCustomEvent;
-  globalThis.window = {
+  Object.assign(globalThis, { CustomEvent: TestCustomEvent });
+  globalThis.window = testWindow({
     addEventListener: eventTarget.addEventListener.bind(eventTarget),
     removeEventListener(type: string, listener: EventListener) {
       removedListeners.push(type);
@@ -50,14 +50,14 @@ beforeEach(() => {
     dispatchEvent: eventTarget.dispatchEvent.bind(eventTarget),
     setTimeout,
     clearTimeout,
-  };
+  });
 });
 
 afterEach(() => {
   vi.useRealTimers();
-  if (previousWindow === undefined) delete globalThis.window;
+  if (previousWindow === undefined) Reflect.deleteProperty(globalThis, "window");
   else globalThis.window = previousWindow;
-  if (previousCustomEvent === undefined) delete globalThis.CustomEvent;
+  if (previousCustomEvent === undefined) Reflect.deleteProperty(globalThis, "CustomEvent");
   else globalThis.CustomEvent = previousCustomEvent;
 });
 
@@ -80,7 +80,7 @@ test("save feedback dispatches the requested payload and waits for persistence",
 });
 
 test("toast defaults blank copy, replaces its timer, and dismisses automatically", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<SettingsSaveToast />);
   });
@@ -110,7 +110,7 @@ test("toast defaults blank copy, replaces its timer, and dismisses automatically
 });
 
 test("toast supports immediate manual dismissal", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<SettingsSaveToast />);
   });

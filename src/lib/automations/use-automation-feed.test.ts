@@ -1,23 +1,28 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { AutomationFeedEvent, AutomationFeedRead, AutomationFeedStream } from "./feed.ts";
+import type { AutomationFeedChange } from "./use-automation-feed.ts";
 await import("../../../scripts/test-alias-register.mjs");
 const { useAutomationFeed } = await import("./use-automation-feed.ts");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const id = (n) => `evt${String(n).padStart(32, "0")}`;
-const event = (n, topic, label) => ({ id: id(n), sequence: n, recordedAt: `2026-10-18T08:00:0${n}.000Z`, topic, label, detail: "dispatching → failed" });
-const available = (events, checkpoint) => ({
+const id = (n: number) => `evt${String(n).padStart(32, "0")}`;
+const event = (n: number, topic: AutomationFeedEvent["topic"], label: string): AutomationFeedEvent => ({ id: id(n), sequence: n, recordedAt: `2026-10-18T08:00:0${n}.000Z`, topic, label, detail: "dispatching → failed" });
+const available = (events: AutomationFeedEvent[], checkpoint: string): AutomationFeedRead => ({
   kind: "available", readAt: "2026-10-18T08:00:00.000Z", checkpoint, caughtUp: true, events, omitted: 0,
   throughSequence: events.at(-1)?.sequence ?? null,
 });
 
-function harness(streams) {
-  const handle = { changes: [] };
-  function Probe({ extra }) {
-    Object.assign(handle, useAutomationFeed("nightly", extra, (change) => handle.changes.push(change)));
+const reply = (read: unknown) => Object.assign(new Response(), { json: async () => read });
+
+function harness(streams: AutomationFeedStream[]) {
+  const changes: AutomationFeedChange[] = [];
+  let feed!: ReturnType<typeof useAutomationFeed>;
+  const handle = { changes, get state() { return feed.state; }, refresh: () => feed.refresh() };
+  function Probe({ extra }: { extra: AutomationFeedStream[] }) {
+    feed = useAutomationFeed("nightly", extra, (change) => changes.push(change));
     return null;
   }
   return { handle, render: (extra = streams) => createElement(Probe, { extra }) };
@@ -25,15 +30,15 @@ function harness(streams) {
 
 test("follows the automation stream plus named streams, announcing only new events", async () => {
   const original = globalThis.fetch;
-  const requests = [];
-  const answers = [];
+  const requests: string[] = [];
+  const answers: AutomationFeedRead[] = [];
   globalThis.fetch = async (url) => {
     requests.push(String(url));
     const next = answers.shift() ?? available([], "cp-same");
-    return { json: async () => next };
+    return reply(next);
   };
   const { handle, render } = harness([{ kind: "run", id: "run-1" }]);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   try {
     answers.push(available([event(0, "definition", "Definition created")], "cp-a0"), available([event(0, "run", "Run changed")], "cp-r0"));
     await act(async () => { renderer = create(render()); });
@@ -49,7 +54,7 @@ test("follows the automation stream plus named streams, announcing only new even
     assert.equal(requests[2], "/api/coven-automations/nightly/feed?stream=automation&checkpoint=cp-a0");
     assert.equal(requests[3], "/api/coven-automations/nightly/feed?stream=run&streamId=run-1&checkpoint=cp-r0");
     assert.deepEqual(handle.changes, [{ topics: ["run"], reset: false }]);
-    assert.equal(handle.state.lastEvent.label, "Attempt changed");
+    assert.equal(handle.state.lastEvent?.label, "Attempt changed");
 
     // The same event again is dropped, and announces nothing.
     answers.push(available([], "cp-a0"), available([event(1, "run", "Attempt changed")], "cp-r1"));
@@ -60,20 +65,20 @@ test("follows the automation stream plus named streams, announcing only new even
 
 test("an expired checkpoint resets the stream, asks for a full re-read and starts again from the beginning", async () => {
   const original = globalThis.fetch;
-  const requests = [];
-  const answers = [available([event(0, "definition", "Definition created")], "cp-a0"), { kind: "expired" }];
+  const requests: string[] = [];
+  const answers: AutomationFeedRead[] = [available([event(0, "definition", "Definition created")], "cp-a0"), { kind: "expired" }];
   globalThis.fetch = async (url) => {
     requests.push(String(url));
     const next = answers.shift() ?? available([event(0, "definition", "Definition created")], "cp-fresh");
-    return { json: async () => next };
+    return reply(next);
   };
   const { handle, render } = harness([]);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   try {
     await act(async () => { renderer = create(render()); });
     await act(async () => { await handle.refresh(); });
     assert.deepEqual(handle.changes, [{ topics: ["definition", "occurrence", "run"], reset: true }]);
-    assert.equal(handle.state.lastReset.reason, "expired");
+    assert.equal(handle.state.lastReset?.reason, "expired");
     await act(async () => { await handle.refresh(); });
     assert.equal(requests[2], "/api/coven-automations/nightly/feed?stream=automation", "no checkpoint after the reset");
   } finally { await act(async () => renderer?.unmount()); globalThis.fetch = original; }
@@ -81,15 +86,15 @@ test("an expired checkpoint resets the stream, asks for a full re-read and start
 
 test("a failed pass marks the feed disconnected and keeps the last checkpoint", async () => {
   const original = globalThis.fetch;
-  const requests = [];
+  const requests: string[] = [];
   let fail = false;
   globalThis.fetch = async (url) => {
     requests.push(String(url));
     if (fail) throw new TypeError("network");
-    return { json: async () => available([], "cp-a") };
+    return reply(available([], "cp-a"));
   };
   const { handle, render } = harness([]);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   try {
     await act(async () => { renderer = create(render()); });
     fail = true;
@@ -104,31 +109,30 @@ test("a failed pass marks the feed disconnected and keeps the last checkpoint", 
 
 test("unmounting aborts the read in flight", async () => {
   const original = globalThis.fetch;
-  const signals = [];
-  globalThis.fetch = (_url, options) => { signals.push(options.signal); return new Promise(() => {}); };
+  const signals: (AbortSignal | null | undefined)[] = [];
+  globalThis.fetch = (_url, options) => { signals.push(options?.signal); return new Promise(() => {}); };
   const { render } = harness([]);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   try {
     await act(async () => { renderer = create(render()); });
     await act(async () => renderer.unmount());
-    renderer = null;
-    assert.equal(signals[0].aborted, true);
+    assert.equal(signals[0]?.aborted, true);
   } finally { globalThis.fetch = original; }
 });
 
 test("a partial pass preserves failures across successful reads and checkpoint resets", async () => {
   const { feedFreshness, feedStreamKey } = await import("./feed.ts");
   const original = globalThis.fetch;
-  const answers = [];
-  globalThis.fetch = async () => ({ json: async () => answers.shift() });
-  const run = { kind: "run", id: "run-1" };
+  const answers: AutomationFeedRead[] = [];
+  globalThis.fetch = async () => reply(answers.shift());
+  const run: AutomationFeedStream = { kind: "run", id: "run-1" };
   const { handle, render } = harness([run]);
-  let renderer;
+  let renderer!: ReactTestRenderer;
   try {
     answers.push(available([], "cp-a0"), available([], "cp-r0"));
     await act(async () => { renderer = create(render()); });
     const lastReadAt = handle.state.lastReadAt;
-    const refresh = async (first, second) => {
+    const refresh = async (first: AutomationFeedRead, second: AutomationFeedRead) => {
       answers.push(first, second);
       await act(async () => { await handle.refresh(); });
       assert.equal(answers.length, 0);
@@ -140,9 +144,9 @@ test("a partial pass preserves failures across successful reads and checkpoint r
     assert.equal(await refresh({ kind: "unavailable" }, { kind: "expired" }), "disconnected");
     const since = handle.state.failingSince;
     assert.notEqual(since, null);
-    assert.equal(handle.state.lastReset.reason, "expired");
+    assert.equal(handle.state.lastReset?.reason, "expired");
     assert.equal(handle.state.cursors[feedStreamKey(run)], undefined);
-    assert.equal(handle.changes.at(-1).reset, true);
+    assert.equal(handle.changes.at(-1)?.reset, true);
     assert.equal(await refresh({ kind: "expired" }, { kind: "invalid" }), "disconnected");
     assert.equal(handle.state.failingSince, since);
     assert.equal(handle.state.lastReadAt, lastReadAt);

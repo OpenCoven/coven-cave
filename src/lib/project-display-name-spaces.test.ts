@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression coverage for cave-8e7q: a project display name containing spaces
 // must survive registration, picker selection, and chat root resolution.
 //
@@ -13,24 +12,33 @@
 // below preserves the already-supported spaced-root name derivation.
 import assert from "node:assert/strict";
 
-import { addChatProject, projectNameForRoot } from "./chat-add-project.ts";
+import { addChatProject, projectNameForRoot, type CreateProjectOptions } from "./chat-add-project.ts";
 import { chatProjectById, projectIdForRoot, resolveChatProjectSelection } from "./chat-projects.ts";
+import type { CaveProject } from "./cave-projects-types.ts";
 import { resetProjectRegistryListenersForTests } from "./project-registry-events.ts";
 
 const SPACED_NAME = "My Project Two";
 const ROOT = "/w/app";
 
+const project = (id: string, name: string, root: string): CaveProject => ({
+  id,
+  name,
+  root,
+  createdAt: "2026-07-01T00:00:00.000Z",
+  updatedAt: "2026-07-01T00:00:00.000Z",
+});
+
 // Registration: the name reaches createProject exactly as typed.
 {
   resetProjectRegistryListenersForTests();
-  const calls = [];
-  const createProject = async (name, root, options) => {
+  const calls: [kind: string, target: unknown, detail: unknown, options?: CreateProjectOptions][] = [];
+  const createProject = async (name: string, root: string, options?: CreateProjectOptions) => {
     calls.push(["create", name, root, options]);
-    return { id: "p-spaced", name, root };
+    return project("p-spaced", name, root);
   };
-  const fetchImpl = async (url, init) => {
-    calls.push(["fetch", url, JSON.parse(init.body)]);
-    return { ok: true, json: async () => ({ ok: true }) };
+  const fetchImpl = async (url: RequestInfo | URL, init?: RequestInit) => {
+    calls.push(["fetch", url, JSON.parse(String(init?.body))]);
+    return Response.json({ ok: true });
   };
 
   const result = await addChatProject({
@@ -45,7 +53,7 @@ const ROOT = "/w/app";
   assert.equal(calls[0][0], "create");
   assert.equal(calls[0][1], SPACED_NAME, "the spaced display name is registered verbatim");
   assert.equal(calls[0][2], ROOT, "the root is passed unchanged");
-  assert.equal(calls[0][3].emitMutation, false, "the bundled grant owns the registry notification");
+  assert.equal(calls[0][3]?.emitMutation, false, "the bundled grant owns the registry notification");
   // The grant travels by id. A display name appearing in this payload would
   // make it a de-facto connection identifier, which is the bug this bead is about.
   assert.deepEqual(calls[1][2], { targetFamiliarId: "sage", projectId: "p-spaced" });
@@ -63,8 +71,8 @@ assert.equal(projectNameForRoot("/w/My App With Spaces"), "My App With Spaces");
 // unchanged root for a project whose name has spaces.
 {
   const projects = [
-    { id: "p-spaced", name: SPACED_NAME, root: ROOT },
-    { id: "p-other", name: "Other", root: "/w/other" },
+    project("p-spaced", SPACED_NAME, ROOT),
+    project("p-other", "Other", "/w/other"),
   ];
 
   assert.equal(chatProjectById("p-spaced", projects)?.root, ROOT);
@@ -93,7 +101,7 @@ assert.equal(projectNameForRoot("/w/My App With Spaces"), "My App With Spaces");
   };
   const fetchImpl = async () => {
     granted = true;
-    return { ok: true, json: async () => ({ ok: true }) };
+    return Response.json({ ok: true });
   };
 
   const result = await addChatProject({

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { modelLabel, modelIcon } from "./model-label.ts";
 

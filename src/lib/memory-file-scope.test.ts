@@ -1,11 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   scopeMemoryFilesToFamiliar,
   visibleMemoryFilesForFamiliar,
 } from "./memory-file-scope.ts";
 
-const entry = (id, familiarId) => ({ id, familiarId });
+const entry = (id: string, familiarId: string | null | undefined) => ({ id, familiarId });
 
 // ── The core guarantee: a familiar's view shows ONLY that familiar's memory.
 {

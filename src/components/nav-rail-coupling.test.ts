@@ -1,4 +1,3 @@
-// @ts-nocheck
 // PR 3 / Task 1: the left nav is coupled to the code rail. When the code rail
 // becomes visible, the shell soft-collapses the nav to its icon rail so the
 // chat stays centered; it restores the nav when the rail closes UNLESS the user

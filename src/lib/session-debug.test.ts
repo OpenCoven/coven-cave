@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   appendEvents,
@@ -8,9 +7,12 @@ import {
   formatEventPayload,
   buildDebugBundle,
   debugFileName,
+  type DebugStreamHealth,
+  type DebugTurn,
 } from "./session-debug.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
-const ev = (seq, kind = "tool_use") => ({
+const ev = (seq: number, kind = "tool_use") => ({
   seq,
   id: `e${seq}`,
   session_id: "s1",
@@ -42,8 +44,8 @@ assert.equal(nextAfterSeq([ev(1), ev(7)]), 7);
 // isDebugSessionLive: any witness saying "live" wins — sessions-list status,
 // client transport phase, or the server run buffer (done: false)
 {
-  const idle = { status: null, clientPhase: "idle", serverStatus: null };
-  const buffer = (done) => ({
+  const idle: Parameters<typeof isDebugSessionLive>[0] = { status: null, clientPhase: "idle", serverStatus: null };
+  const buffer = (done: boolean) => ({
     done,
     oldestRetainedSeq: 1,
     latestSeq: 5,
@@ -54,14 +56,14 @@ assert.equal(nextAfterSeq([ev(1), ev(7)]), 7);
   });
   assert.equal(isDebugSessionLive(idle), false, "no witness => not live");
   assert.equal(isDebugSessionLive({ ...idle, status: "running" }), true, "sessions-list row wins");
-  for (const clientPhase of ["connecting", "streaming", "resuming"]) {
+  for (const clientPhase of ["connecting", "streaming", "resuming"] as const) {
     assert.equal(
       isDebugSessionLive({ ...idle, clientPhase }),
       true,
       `client ${clientPhase} phase wins without a sessions-list row (poll lag / missing row)`,
     );
   }
-  for (const clientPhase of ["settled", "degraded", "stopped"]) {
+  for (const clientPhase of ["settled", "degraded", "stopped"] as const) {
     assert.equal(
       isDebugSessionLive({ ...idle, clientPhase }),
       false,
@@ -128,7 +130,7 @@ assert.ok(
 
 // buildDebugBundle: shape + familiar narrowed to {id, harness, model}
 const env = { appVersion: "0.1.2-test", exportedAt: "2026-07-17T12:00:00Z" };
-const streamHealth = {
+const streamHealth: DebugStreamHealth = {
   client: {
     phase: "streaming",
     runId: "run-1",
@@ -151,15 +153,16 @@ const streamHealth = {
   },
   serverStatusError: null,
 };
+const familiar = { id: "f1", display_name: "Nova", role: "dev", harness: "claude", model: "opus" };
 const bundle = buildDebugBundle({
-  session: { id: "s1", status: "completed" },
-  familiar: { id: "f1", display_name: "Nova", role: "dev", harness: "claude", model: "opus" },
+  session: sessionRow({ id: "s1" }),
+  familiar,
   turns: [{ id: "t1", role: "user", text: "hi", createdAt: "2026-06-10T00:00:00Z" }],
   events: [ev(1)],
   streamHealth,
   environment: env,
 });
-assert.equal(bundle.session.id, "s1");
+assert.equal(bundle.session?.id, "s1");
 assert.deepEqual(bundle.familiar, { id: "f1", harness: "claude", model: "opus" });
 assert.equal(bundle.turns.length, 1);
 assert.equal(bundle.events.length, 1);
@@ -170,7 +173,7 @@ assert.equal(
     .familiar,
   null,
 );
-const turnsRef = [{ id: "t1", role: "user", text: "hi", createdAt: "2026-06-10T00:00:00Z" }];
+const turnsRef: DebugTurn[] = [{ id: "t1", role: "user", text: "hi", createdAt: "2026-06-10T00:00:00Z" }];
 assert.equal(
   buildDebugBundle({
     session: null,
@@ -187,7 +190,7 @@ assert.equal(
 // exportDebugTurn: preview-only attachment fields are stripped from exports
 import { exportDebugTurn } from "./session-debug.ts";
 
-const plainTurn = { id: "t1", role: "user", text: "hi", createdAt: "2026-06-10T00:00:00Z" };
+const plainTurn: DebugTurn = { id: "t1", role: "user", text: "hi", createdAt: "2026-06-10T00:00:00Z" };
 assert.equal(exportDebugTurn(plainTurn), plainTurn, "no attachments → same reference (no clone)");
 
 const attachedTurn = {
@@ -215,8 +218,10 @@ const strippedBundle = buildDebugBundle({
   streamHealth,
   environment: env,
 });
+const strippedAttachment = strippedBundle.turns[0].attachments?.[0];
+assert.ok(strippedAttachment);
 assert.equal(
-  strippedBundle.turns[0].attachments[0].dataUrl,
+  strippedAttachment.dataUrl,
   undefined,
   "bundle turns go through exportDebugTurn — no base64 previews in Copy all / Download",
 );
@@ -244,7 +249,7 @@ import {
   writeDebugEventsCache("s1", capped);
   assert.equal(readDebugEventsCache("s1"), capped, "rewrite replaces the snapshot for the key");
   assert.equal(
-    readDebugEventsCache("s1").tailCapped,
+    readDebugEventsCache("s1")?.tailCapped,
     true,
     "tailCapped survives the round-trip so the Load-more notice reappears on reopen",
   );
@@ -267,7 +272,7 @@ import {
 // ── turnActualModel / turnMetaSummary: native identity + usage meta ───────
 import { turnActualModel, turnMetaSummary } from "./session-debug.ts";
 
-const baseTurn = { id: "t1", role: "assistant", text: "hi", createdAt: "2026-07-17T00:00:00Z" };
+const baseTurn: DebugTurn = { id: "t1", role: "assistant", text: "hi", createdAt: "2026-07-17T00:00:00Z" };
 const reported = { schemaVersion: 1, harness: "copilot", version: "1.0.82", model: "claude-sonnet-5" };
 const reportedMetadata = { harness: "copilot", model: "saved-intent", confirmedModel: "legacy-inferred", runtimeIdentity: reported };
 
@@ -319,13 +324,27 @@ console.log("session-debug core assertions passed");
 // ═══════════════════════════════════════════════════════════════════════════
 
 import { readFileSync } from "node:fs";
-import { groupConsecutiveTools, segmentTurn } from "./turn-segments.ts";
+import { groupConsecutiveTools, segmentTurn, type TurnSegment } from "./turn-segments.ts";
+
+type TestTool = { id: string; textOffset?: number };
+
+function segmented(text: string, tools: TestTool[]): TurnSegment<TestTool>[] {
+  const segs = segmentTurn(text, tools);
+  assert.ok(segs, "the turn is segmented");
+  return segs;
+}
+
+function textAt(segs: TurnSegment<TestTool>[], index: number): string {
+  const seg = segs[index];
+  assert.ok(seg?.kind === "text", `segment ${index} is prose`);
+  return seg.text;
+}
 
 // ── Legacy passthrough: turns without offsets render exactly as today ──────
 assert.equal(segmentTurn("some text", undefined), null, "no tools → null (legacy)");
 assert.equal(segmentTurn("some text", []), null, "empty tools → null (legacy)");
 assert.equal(
-  segmentTurn("some text", [{ id: "a" }]),
+  segmentTurn<TestTool>("some text", [{ id: "a" }]),
   null,
   "tools without textOffset (stored transcripts) → null (legacy trailing rollup)",
 );
@@ -340,14 +359,14 @@ assert.equal(
   const text = "Intro para.\n\nSecond para.\n\nThird para.";
   // Tool arrived mid-first-paragraph (offset 4): snaps FORWARD to the start
   // of the next paragraph, never splitting a paragraph in half.
-  const segs = segmentTurn(text, [{ id: "t1", textOffset: 4 }]);
+  const segs = segmented(text, [{ id: "t1", textOffset: 4 }]);
   assert.deepEqual(
     segs.map((s) => s.kind),
     ["text", "tools", "text"],
     "tool renders between prose spans",
   );
-  assert.equal(segs[0].text, "Intro para.\n\n", "first span is a verbatim slice");
-  assert.equal(segs[2].text, "Second para.\n\nThird para.");
+  assert.equal(textAt(segs, 0), "Intro para.\n\n", "first span is a verbatim slice");
+  assert.equal(textAt(segs, 2), "Second para.\n\nThird para.");
   assert.equal(
     segs.filter((s) => s.kind === "text").map((s) => s.text).join(""),
     text,
@@ -357,13 +376,13 @@ assert.equal(
 
 // ── Offset 0: tool that ran before any prose renders FIRST ─────────────────
 {
-  const segs = segmentTurn("Answer prose.", [{ id: "t1", textOffset: 0 }]);
+  const segs = segmented("Answer prose.", [{ id: "t1", textOffset: 0 }]);
   assert.deepEqual(segs.map((s) => s.kind), ["tools", "text"], "pre-prose tool leads the turn");
 }
 
 // ── Past-end offsets clamp to a trailing group (graceful degradation) ──────
 {
-  const segs = segmentTurn("Short.", [{ id: "t1", textOffset: 9999 }]);
+  const segs = segmented("Short.", [{ id: "t1", textOffset: 9999 }]);
   assert.deepEqual(segs.map((s) => s.kind), ["text", "tools"]);
 }
 
@@ -373,24 +392,26 @@ assert.equal(
   // Offset lands inside the fence (after "const a = 1;") — must snap past
   // the fence to the paragraph after it, never splitting the fence open.
   const inFence = text.indexOf("const b") - 1;
-  const segs = segmentTurn(text, [{ id: "t1", textOffset: inFence }]);
+  const segs = segmented(text, [{ id: "t1", textOffset: inFence }]);
   assert.deepEqual(segs.map((s) => s.kind), ["text", "tools", "text"]);
-  assert.ok(segs[0].text.includes("```\n"), "the whole fence stays in the span before the tool");
-  assert.equal(segs[2].text, "After.");
-  const fenceCount = (segs[0].text.match(/```/g) ?? []).length;
+  assert.ok(textAt(segs, 0).includes("```\n"), "the whole fence stays in the span before the tool");
+  assert.equal(textAt(segs, 2), "After.");
+  const fenceCount = (textAt(segs, 0).match(/```/g) ?? []).length;
   assert.equal(fenceCount % 2, 0, "no span ends inside an unterminated fence");
 }
 
 // ── Same-offset tools group consecutively, preserving arrival order ────────
 {
   const text = "Para one.\n\nPara two.";
-  const segs = segmentTurn(text, [
+  const segs = segmented(text, [
     { id: "first", textOffset: 3 },
     { id: "second", textOffset: 3 },
   ]);
   assert.deepEqual(segs.map((s) => s.kind), ["text", "tools", "text"]);
+  const group = segs[1];
+  assert.ok(group.kind === "tools");
   assert.deepEqual(
-    segs[1].tools.map((t) => t.id),
+    group.tools.map((t) => t.id),
     ["first", "second"],
     "same-offset tools render as one consecutive group in arrival order",
   );
@@ -400,19 +421,19 @@ assert.equal(
 {
   // Tool arrived when the text was exactly "First para." (offset = length).
   const tools = [{ id: "t1", textOffset: "First para.".length }];
-  const before = segmentTurn("First para.", tools);
+  const before = segmented("First para.", tools);
   assert.deepEqual(before.map((s) => s.kind), ["text", "tools"], "mid-stream: tool trails current text");
   // More text streams in: it belongs to the NEXT span; the prose before the
   // tool is unchanged — settled spans never move retroactively.
-  const after = segmentTurn("First para.\n\nSecond para.", tools);
+  const after = segmented("First para.\n\nSecond para.", tools);
   assert.deepEqual(after.map((s) => s.kind), ["text", "tools", "text"]);
-  assert.equal(after[0].text.trim(), before[0].text.trim(), "span before the tool is stable across appends");
-  assert.equal(after[2].text, "Second para.", "appended text falls into the following span");
+  assert.equal(textAt(after, 0).trim(), textAt(before, 0).trim(), "span before the tool is stable across appends");
+  assert.equal(textAt(after, 2), "Second para.", "appended text falls into the following span");
 }
 
 // ── Tool-only turn (no prose yet): pure tool segments ──────────────────────
 {
-  const segs = segmentTurn("", [{ id: "t1", textOffset: 0 }]);
+  const segs = segmented("", [{ id: "t1", textOffset: 0 }]);
   assert.deepEqual(segs.map((s) => s.kind), ["tools"]);
 }
 

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Locks the mobile/touch terminal key-bar ergonomics (formerly
 // comux-touch-wiring.test.ts; the ComuxView-CSS assert left with the
 // component, cave-c3yt).

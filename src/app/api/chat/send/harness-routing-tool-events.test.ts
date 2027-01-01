@@ -1,12 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import {
-  buildPromptWithAttachments,
-  IMAGE_ATTACHMENTS_UNSUPPORTED_NOTE,
-  MAX_ATTACHMENT_IMAGE_BYTES,
-  normalizeChatAttachments,
-} from "../../../../lib/chat-attachments.ts";
 import {
   flattenToolResultContent,
   formatToolInputValue,
@@ -27,18 +20,6 @@ const chatRoute = [
 ].join("\n");
 const streamEvents = await readFile(
   new URL("../../../../lib/stream-events.ts", import.meta.url),
-  "utf8",
-);
-const openclawBridge = await readFile(
-  new URL("../../../../lib/openclaw-bridge.ts", import.meta.url),
-  "utf8",
-);
-const boardRoute = await readFile(
-  new URL("../../board/enrich-steps/route.ts", import.meta.url),
-  "utf8",
-);
-const chatView = await readFile(
-  new URL("../../../../components/chat-view.tsx", import.meta.url),
   "utf8",
 );
 

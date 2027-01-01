@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Route inventory (issue #3283, cave-m4ih.5): every page route must carry a
 // declared IA classification, mirroring how api-contracts.test.ts governs API
 // routes. Adding a page.tsx without classifying it here fails the suite, so
@@ -9,6 +8,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import path from "node:path";
+import { escapeRegExp } from "../lib/string-literals.ts";
 import { isWorkspaceMode } from "../lib/workspace-mode.ts";
 
 const appDir = fileURLToPath(new URL(".", import.meta.url));
@@ -22,7 +22,13 @@ const appDir = fileURLToPath(new URL(".", import.meta.url));
 //   window-host — not navigation: a route loaded by a dedicated native window
 //   access-gate — pre-approval pairing, without authenticated workspace chrome
 //   dev-only    — design/review reference pages; never linked from nav hosts
-const ROUTE_INVENTORY = {
+type RouteEntry = { file: string; pattern: RegExp };
+type RouteSpec =
+  | { kind: "workspace" | "window-host" | "dev-only" }
+  | { kind: "destination"; entry: RouteEntry }
+  | { kind: "access-gate"; component: string; entry: RouteEntry }
+  | { kind: "redirect"; target: string; leaf?: string };
+const ROUTE_INVENTORY: Record<string, RouteSpec> = {
   "/": { kind: "workspace" },
   "/connect": {
     kind: "access-gate",
@@ -122,8 +128,8 @@ const ROUTE_INVENTORY = {
 };
 
 // ── Discover every page.tsx under src/app ────────────────────────────────────
-function discoverRoutes(dir, prefix = "") {
-  const routes = [];
+function discoverRoutes(dir: string, prefix = ""): string[] {
+  const routes: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     if (entry.isDirectory()) {
       // Route groups "(group)" and parallel routes "@slot" don't add segments,
@@ -154,10 +160,6 @@ for (const route of declared) {
 }
 
 // ── Redirect stubs actually redirect, into their declared canonical target ───
-function escapeRegExp(value) {
-  return value.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-}
-
 for (const [route, spec] of Object.entries(ROUTE_INVENTORY)) {
   if (spec.kind !== "redirect") continue;
   const file = path.join(appDir, route.replace(/^\//, ""), "page.tsx");
@@ -212,8 +214,8 @@ for (const [route, spec] of Object.entries(ROUTE_INVENTORY)) {
 // A typo such as `/?mode=familiars` silently falls back to the startup surface
 // because readModeParam rejects it. Scan production source strings so invalid
 // links fail here instead of becoming dead-end UI.
-function discoverSourceFiles(dir) {
-  const files = [];
+function discoverSourceFiles(dir: string): string[] {
+  const files: string[] = [];
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const fullPath = path.join(dir, entry.name);
     if (entry.isDirectory()) files.push(...discoverSourceFiles(fullPath));

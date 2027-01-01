@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   LOCAL_HOST_ID,
@@ -51,7 +50,7 @@ assert.equal(parseConversationRuntime("garbage"), null);
 assert.equal(parseConversationRuntime(null), null);
 
 // ── Requested-runtime resolution (fail closed) ──────────────────────────────
-const resolve = (requestedHost, conversationRuntime = null, currentRuntime = { kind: "local" }) =>
+const resolve = (requestedHost: string | null, conversationRuntime: string | null = null, currentRuntime: Parameters<typeof resolveRequestedRuntime>[0]["currentRuntime"] = { kind: "local" }) =>
   resolveRequestedRuntime({ requestedHost, conversationRuntime, registry, currentRuntime });
 
 assert.deepEqual(resolve("local"), { ok: true, runtime: { kind: "local" } }, "'local' keeps a local-bound familiar on the local machine");

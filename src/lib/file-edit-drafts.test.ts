@@ -1,9 +1,15 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
+
+/** A draft, save or stored copy the next checks need. */
+function present<T>(value: T | null | undefined): T {
+  assert.ok(value, "it is there");
+  return value;
+}
 
 /** A stored entry without its time, which must be a number (#5781). */
-function entryOf(raw) {
-  const { savedAt, ...entry } = JSON.parse(raw);
+function entryOf(raw: string | null) {
+  const { savedAt, ...entry } = JSON.parse(present(raw));
   assert.equal(typeof savedAt, "number", "each stored draft records when it changed");
   return entry;
 }
@@ -23,12 +29,12 @@ const B = "/repo/src/b.ts";
   assert.equal(isDraftDirty(draft), false);
   assert.equal(store.hasDirty(), false);
   store.update(A, "one two");
-  assert.equal(store.get(A).content, "one two");
+  assert.equal(present(store.get(A)).content, "one two");
   assert.equal(store.hasDirty(), true);
   assert.deepEqual([...store.dirtyPaths()], [A]);
   assert.ok(calls >= 2, "subscribers hear every change");
   // Beginning again resumes the existing draft instead of resetting it.
-  assert.equal(store.begin(A, "one", "v1").content, "one two");
+  assert.equal(present(store.begin(A, "one", "v1")).content, "one two");
   store.discard(A);
   assert.equal(store.get(A), null);
   assert.equal(store.hasDirty(), false);
@@ -58,16 +64,16 @@ const B = "/repo/src/b.ts";
   store.begin(A, "a0", "va0");
   store.update(A, "a1");
   store.begin(B, "b0", "vb0");
-  const sent = store.startSave(A);
+  const sent = present(store.startSave(A));
   assert.equal(sent.content, "a1");
   assert.equal(sent.baseVersion, "va0");
   assert.equal(typeof sent.id, "number");
   assert.equal(store.startSave(A), null, "no second save while one is in flight");
-  assert.equal(store.get(A).saving, true);
+  assert.equal(present(store.get(A)).saving, true);
   const stillOpen = store.settle(A, sent.id, "a1", "va1");
   assert.equal(stillOpen, false);
   assert.equal(store.get(A), null, "a clean save closes the draft");
-  assert.equal(store.get(B).content, "b0", "the other file's draft is untouched");
+  assert.equal(present(store.get(B)).content, "b0", "the other file's draft is untouched");
 }
 
 // Keys typed while the save was in flight are kept: the draft stays open,
@@ -76,10 +82,10 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(A, "a0", "va0");
   store.update(A, "a1");
-  const save = store.startSave(A);
+  const save = present(store.startSave(A));
   store.update(A, "a1 + more");
   assert.equal(store.settle(A, save.id, "a1", "va1"), true);
-  const draft = store.get(A);
+  const draft = present(store.get(A));
   assert.equal(draft.content, "a1 + more");
   assert.equal(draft.baseContent, "a1");
   assert.equal(draft.baseVersion, "va1");
@@ -92,18 +98,18 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(A, "a0", "va0");
   store.update(A, "mine");
-  const save = store.startSave(A);
+  const save = present(store.startSave(A));
   store.fail(A, save.id, FILE_CHANGED_ON_DISK, true);
-  const draft = store.get(A);
+  const draft = present(store.get(A));
   assert.equal(draft.content, "mine");
   assert.equal(draft.saving, false);
   assert.equal(draft.conflict, true);
   assert.equal(draft.error, FILE_CHANGED_ON_DISK);
   // Overwrite drops the precondition and the warning, keeping the edit.
   store.acceptDisk(A);
-  assert.equal(store.get(A).baseVersion, null);
-  assert.equal(store.get(A).conflict, false);
-  const again = store.startSave(A);
+  assert.equal(present(store.get(A)).baseVersion, null);
+  assert.equal(present(store.get(A)).conflict, false);
+  const again = present(store.startSave(A));
   assert.equal(again.content, "mine");
   assert.equal(again.baseVersion, null);
 }
@@ -115,17 +121,17 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(A, "a0", "va0");
   store.update(A, "old edit");
-  const oldSave = store.startSave(A);
+  const oldSave = present(store.startSave(A));
   store.discard(A);
   store.begin(A, "a0", "va0");
   store.update(A, "new edit");
   assert.equal(store.settle(A, oldSave.id, "old edit", "va1"), false);
-  assert.equal(store.get(A).content, "new edit");
-  assert.equal(store.get(A).baseContent, "a0");
-  assert.equal(store.get(A).baseVersion, "va0");
+  assert.equal(present(store.get(A)).content, "new edit");
+  assert.equal(present(store.get(A)).baseContent, "a0");
+  assert.equal(present(store.get(A)).baseVersion, "va0");
   store.fail(A, oldSave.id, "boom", true);
-  assert.equal(store.get(A).conflict, false, "a stale failure is ignored too");
-  assert.equal(store.get(A).error, null);
+  assert.equal(present(store.get(A)).conflict, false, "a stale failure is ignored too");
+  assert.equal(present(store.get(A)).error, null);
 }
 
 // Reading a newer version of the file warns before any save is tried.
@@ -133,19 +139,19 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(A, "a0", "va0");
   store.noteDiskVersion(A, "va0");
-  assert.equal(store.get(A).conflict, false, "the same version is no conflict");
+  assert.equal(present(store.get(A)).conflict, false, "the same version is no conflict");
   store.noteDiskVersion(A, "va1");
-  assert.equal(store.get(A).conflict, true);
-  assert.equal(store.get(A).error, FILE_CHANGED_ON_DISK);
+  assert.equal(present(store.get(A)).conflict, true);
+  assert.equal(present(store.get(A)).error, FILE_CHANGED_ON_DISK);
   // The file goes back to the bytes the edit started from: the conflict is
   // over and Save is allowed again (#5746 review).
   store.noteDiskVersion(A, "va0");
-  assert.equal(store.get(A).conflict, false);
-  assert.equal(store.get(A).error, null);
+  assert.equal(present(store.get(A)).conflict, false);
+  assert.equal(present(store.get(A)).error, null);
   // A draft with no known base version cannot be judged, so it is left alone.
   store.begin(B, "b0", null);
   store.noteDiskVersion(B, "vb9");
-  assert.equal(store.get(B).conflict, false);
+  assert.equal(present(store.get(B)).conflict, false);
 }
 
 // Clean drafts are evicted past the limit, oldest first; dirty ones never are.
@@ -172,12 +178,12 @@ const B = "/repo/src/b.ts";
   assert.equal(fileLineBreak("single line"), "\n");
   const store = createFileEditDraftStore();
   store.begin(A, "one\r\ntwo\r\n", "v1");
-  const draft = store.get(A);
+  const draft = present(store.get(A));
   assert.equal(draft.content, "one\ntwo\n", "the editor sees plain newlines");
   assert.equal(draft.eol, "\r\n");
   assert.equal(isDraftDirty(draft), false, "normalizing is not an edit");
   store.update(A, "one\nTWO\n");
-  const save = store.startSave(A);
+  const save = present(store.startSave(A));
   assert.equal(save.body, "one\r\nTWO\r\n", "saved back with the file's CRLF");
   assert.equal(save.content, "one\nTWO\n");
   assert.equal(store.settle(A, save.id, save.content, "v2"), false);
@@ -190,23 +196,23 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(A, "one", "v1");
   store.update(A, "one mine");
-  const save = store.startSave(A);
+  const save = present(store.startSave(A));
   store.fail(A, save.id, FILE_CHANGED_ON_DISK, true, "v2");
-  assert.equal(store.get(A).diskVersion, "v2", "the server's version is kept with the conflict");
+  assert.equal(present(store.get(A)).diskVersion, "v2", "the server's version is kept with the conflict");
   store.acceptDisk(A);
-  assert.equal(store.get(A).baseVersion, "v2", "Overwrite is pinned to the version the person was warned about");
-  assert.equal(store.get(A).conflict, false);
+  assert.equal(present(store.get(A)).baseVersion, "v2", "Overwrite is pinned to the version the person was warned about");
+  assert.equal(present(store.get(A)).conflict, false);
   // A later change is a new conflict, and a re-read moves the pin with it.
   store.noteDiskVersion(A, "v3");
-  assert.equal(store.get(A).conflict, true);
+  assert.equal(present(store.get(A)).conflict, true);
   store.noteDiskVersion(A, "v4");
-  assert.equal(store.get(A).diskVersion, "v4", "the newest disk version is the one Overwrite pins");
+  assert.equal(present(store.get(A)).diskVersion, "v4", "the newest disk version is the one Overwrite pins");
   store.acceptDisk(A);
-  assert.equal(store.get(A).baseVersion, "v4");
+  assert.equal(present(store.get(A)).baseVersion, "v4");
   // A failure that isn't a conflict doesn't touch the pin.
-  const again = store.startSave(A);
+  const again = present(store.startSave(A));
   store.fail(A, again.id, "network down");
-  assert.equal(store.get(A).baseVersion, "v4");
+  assert.equal(present(store.get(A)).baseVersion, "v4");
 }
 
 // ── Drafts kept in storage (#5756) ─────────────────────────────────────────
@@ -216,19 +222,16 @@ const B = "/repo/src/b.ts";
 {
   const { persistFileEditDrafts, FILE_EDIT_DRAFT_STORAGE_PREFIX: PREFIX, FILE_EDIT_DRAFT_STORAGE_MAX_CHARS } =
     await import("./file-edit-drafts.ts");
-  function fakeStorage(seed = {}) {
+  function fakeStorage(seed: Record<string, string> = {}) {
     const map = new Map(Object.entries(seed));
-    return {
+    const plain = memoryStorage(map);
+    return Object.assign(plain, {
       map,
       failWrites: false,
-      get length() { return map.size; },
-      key(index) { return [...map.keys()][index] ?? null; },
-      getItem(key) { return map.has(key) ? map.get(key) : null; },
-      setItem(key, value) { if (this.failWrites) throw new Error("QuotaExceededError"); map.set(key, String(value)); },
-      removeItem(key) { map.delete(key); },
-    };
+      setItem(this: { failWrites: boolean }, key: string, value: string) { if (this.failWrites) throw new Error("QuotaExceededError"); map.set(key, value); },
+    });
   }
-  const now = (write) => write();
+  const now = (write: () => void) => write();
 
   // Only unsaved drafts are written; a save or a discard removes them.
   {
@@ -241,7 +244,7 @@ const B = "/repo/src/b.ts";
     assert.deepEqual(entryOf(storage.getItem(PREFIX + A)), {
       content: "one\nTWO\n", baseContent: "one\ntwo\n", baseVersion: "v1", eol: "\r\n",
     });
-    const save = store.startSave(A);
+    const save = present(store.startSave(A));
     store.settle(A, save.id, save.content, "v2");
     assert.equal(storage.getItem(PREFIX + A), null, "a saved draft is removed");
     store.begin(B, "b", "v1");
@@ -263,7 +266,7 @@ const B = "/repo/src/b.ts";
     });
     const store = createFileEditDraftStore();
     persistFileEditDrafts(store, storage, now);
-    const restored = store.get(A);
+    const restored = present(store.get(A));
     assert.equal(restored.content, "mine");
     assert.equal(restored.baseVersion, "v7");
     assert.equal(restored.saving, false);
@@ -271,7 +274,7 @@ const B = "/repo/src/b.ts";
     assert.deepEqual([...store.dirtyPaths()], [A], "malformed, clean and mistyped entries are ignored");
     // The restored draft's version is still checked against the disk.
     store.noteDiskVersion(A, "v8");
-    assert.equal(store.get(A).conflict, true);
+    assert.equal(present(store.get(A)).conflict, true);
     assert.equal(storage.getItem("unrelated:key"), "1", "other keys are left alone");
   }
 
@@ -281,7 +284,7 @@ const B = "/repo/src/b.ts";
     store.begin(A, "live", "v1");
     store.update(A, "live edit");
     store.restore([{ path: A, content: "stale", baseContent: "live", baseVersion: "v1", eol: "\n" }]);
-    assert.equal(store.get(A).content, "live edit");
+    assert.equal(present(store.get(A)).content, "live edit");
   }
 
   // Too large, or storage refuses: the draft stays in memory, nothing throws.
@@ -300,7 +303,7 @@ const B = "/repo/src/b.ts";
     storage.failWrites = true;
     store.begin(B, "b", "v1");
     assert.doesNotThrow(() => store.update(B, "b2"));
-    assert.equal(store.get(B).content, "b2");
+    assert.equal(present(store.get(B)).content, "b2");
     assert.deepEqual([...store.unbackedPaths()].sort(), [A, B].sort(), "a refused write is not backed up either");
     // A draft kept once, whose next write is refused, keeps that copy.
     const C = "/repo/src/c.ts";
@@ -332,22 +335,22 @@ const B = "/repo/src/b.ts";
     persistFileEditDrafts(store, storage, now);
     store.begin(A, "one", "v1");
     store.update(A, "one two");
-    const save = store.startSave(A);
+    const save = present(store.startSave(A));
     store.update(A, "one two three");
-    assert.equal(JSON.parse(storage.getItem(PREFIX + A)).baseVersion, "v1");
+    assert.equal(JSON.parse(present(storage.getItem(PREFIX + A))).baseVersion, "v1");
     assert.equal(store.settle(A, save.id, save.content, "v2"), true);
     assert.deepEqual(entryOf(storage.getItem(PREFIX + A)), {
       content: "one two three", baseContent: "one two", baseVersion: "v2", eol: "\n",
     });
     store.acceptDisk(A);
-    assert.equal(JSON.parse(storage.getItem(PREFIX + A)).baseVersion, null, "Overwrite's dropped precondition is kept too");
+    assert.equal(JSON.parse(present(storage.getItem(PREFIX + A))).baseVersion, null, "Overwrite's dropped precondition is kept too");
   }
 
   // Writes are batched until the scheduled flush.
   {
     const storage = fakeStorage();
     const store = createFileEditDraftStore();
-    const queued = [];
+    const queued: (() => void)[] = [];
     const persisted = persistFileEditDrafts(store, storage, (write) => queued.push(write));
     store.begin(A, "a", "v1");
     store.update(A, "a2");
@@ -355,7 +358,7 @@ const B = "/repo/src/b.ts";
     assert.equal(queued.length, 1, "one write is queued for a burst of changes");
     assert.equal(storage.map.size, 0);
     persisted.flush();
-    assert.equal(JSON.parse(storage.getItem(PREFIX + A)).content, "a3");
+    assert.equal(JSON.parse(present(storage.getItem(PREFIX + A))).content, "a3");
   }
 }
 
@@ -367,19 +370,9 @@ const B = "/repo/src/b.ts";
     FILE_EDIT_DRAFT_STORAGE_BUDGET_CHARS: BUDGET,
     FILE_EDIT_DRAFT_MAX_AGE_MS: MAX_AGE,
   } = await import("./file-edit-drafts.ts");
-  const shared = (seed = {}) => {
-    const map = new Map(Object.entries(seed));
-    return {
-      map,
-      get length() { return map.size; },
-      key(index) { return [...map.keys()][index] ?? null; },
-      getItem(key) { return map.has(key) ? map.get(key) : null; },
-      setItem(key, value) { map.set(key, String(value)); },
-      removeItem(key) { map.delete(key); },
-    };
-  };
-  const sync = (write) => write();
-  const content = (storage, path) => {
+  const shared = (seed: Record<string, string> = {}) => memoryStorage(new Map(Object.entries(seed)));
+  const sync = (write: () => void) => write();
+  const content = (storage: Storage, path: string): string | null => {
     const raw = storage.getItem(PREFIX + path);
     return raw === null ? null : JSON.parse(raw).content;
   };
@@ -394,7 +387,7 @@ const B = "/repo/src/b.ts";
     a.update(A, "e1");
     const b = createFileEditDraftStore();
     persistFileEditDrafts(b, storage, sync); // B opens, and restores A's e1
-    assert.equal(b.get(A).content, "e1");
+    assert.equal(present(b.get(A)).content, "e1");
     a.update(A, "e2");
     b.discard(A); // B presses Cancel on its restored copy
     assert.equal(content(storage, A), "e2", "B removes only its own copy, never A's newer edit");
@@ -425,13 +418,13 @@ const B = "/repo/src/b.ts";
   // A draft left untouched for 14 days is dropped on the next start.
   {
     let clock = 1_000_000_000_000;
-    const entry = (savedAt) => JSON.stringify({ content: "edited", baseContent: "base", baseVersion: "v1", eol: "\n", savedAt });
+    const entry = (savedAt: number) => JSON.stringify({ content: "edited", baseContent: "base", baseVersion: "v1", eol: "\n", savedAt });
     const storage = shared({ [PREFIX + A]: entry(clock - MAX_AGE - 1), [PREFIX + B]: entry(clock - MAX_AGE + 60_000) });
     const store = createFileEditDraftStore();
     persistFileEditDrafts(store, storage, sync, () => clock);
     assert.equal(store.get(A), null, "the old one isn't restored");
     assert.equal(storage.getItem(PREFIX + A), null, "and its key is gone");
-    assert.equal(store.get(B).content, "edited", "a recent one is");
+    assert.equal(present(store.get(B)).content, "edited", "a recent one is");
   }
 
   // Past the total budget nothing new is written, newest edits first, and a
@@ -440,11 +433,11 @@ const B = "/repo/src/b.ts";
     let clock = 1_000;
     const storage = shared();
     const store = createFileEditDraftStore();
-    let pending = null;
-    const later = (write) => { pending = write; };
+    let pending: (() => void) | null = null;
+    const later = (write: () => void) => { pending = write; };
     const persist = persistFileEditDrafts(store, storage, later, () => clock);
     const flush = () => { const write = pending; pending = null; write?.(); };
-    const third = (letter) => letter.repeat(Math.floor(BUDGET / 3));
+    const third = (letter: string) => letter.repeat(Math.floor(BUDGET / 3));
     const paths = ["/repo/1.ts", "/repo/2.ts", "/repo/3.ts", "/repo/4.ts"];
     for (const [index, path] of paths.entries()) {
       clock += 1_000;
@@ -457,16 +450,16 @@ const B = "/repo/src/b.ts";
     // Three drafts grow past the budget in one flush: the two newest are
     // written, and the third keeps its last good copy, not backed up.
     clock += 1_000;
-    const grown = (letter) => letter.repeat(Math.floor(BUDGET * 0.45));
+    const grown = (letter: string) => letter.repeat(Math.floor(BUDGET * 0.45));
     store.update(paths[1], grown("a"));
     store.update(paths[2], grown("b"));
     store.update(paths[3], grown("c"));
     flush();
     const written = [paths[1], paths[2], paths[3]].filter((path) => content(storage, path)?.length === Math.floor(BUDGET * 0.45));
     assert.equal(written.length, 2, "only what fits is written");
-    const left = [paths[1], paths[2], paths[3]].find((path) => !written.includes(path));
+    const left = present([paths[1], paths[2], paths[3]].find((path) => !written.includes(path)));
     assert.ok(store.unbackedPaths().has(left), "the one left out reads as not backed up");
-    assert.equal(content(storage, left).length, Math.floor(BUDGET / 3), "with its last good copy kept");
+    assert.equal(content(storage, left)?.length, Math.floor(BUDGET / 3), "with its last good copy kept");
     persist.flush();
   }
 
@@ -483,7 +476,7 @@ const B = "/repo/src/b.ts";
     persistA.flush();
     const b = createFileEditDraftStore();
     const persistB = persistFileEditDrafts(b, storage, manual);
-    assert.equal(b.get(A).content, "base\nA1\n", "B restores A's copy");
+    assert.equal(present(b.get(A)).content, "base\nA1\n", "B restores A's copy");
     a.update(A, "base\nA1\nA2\n");
     persistA.flush();
     b.update(A, "base\nA1\nB1\n");
@@ -510,13 +503,13 @@ const B = "/repo/src/b.ts";
     const store = createFileEditDraftStore();
     store.begin(A, "one\n", "v1");
     store.update(A, "one\ntwo\n");
-    const save = store.startSave(A);
+    const save = present(store.startSave(A));
     assert.equal(save.unconfirmed, false);
     store.fail(A, save.id, "Couldn't save: no answer in 60 seconds.", false, null, save.content);
-    assert.equal(store.get(A).unconfirmed, "one\ntwo\n", "the sent text is kept");
+    assert.equal(present(store.get(A)).unconfirmed, "one\ntwo\n", "the sent text is kept");
     store.update(A, "one\ntwo\nthree\n");
     assert.equal(store.noteDiskRead(A, "one\ntwo\n", "v2"), "rebased");
-    const draft = store.get(A);
+    const draft = present(store.get(A));
     assert.equal(draft.conflict, false, "the user's own write is not a conflict");
     assert.equal(draft.baseContent, "one\ntwo\n");
     assert.equal(draft.baseVersion, "v2", "the next save names the disk's version");
@@ -525,7 +518,7 @@ const B = "/repo/src/b.ts";
     assert.equal(isDraftDirty(draft), true);
     // A later read of someone else's change is still a conflict.
     assert.equal(store.noteDiskRead(A, "theirs\n", "v3"), null);
-    assert.equal(store.get(A).conflict, true);
+    assert.equal(present(store.get(A)).conflict, true);
   }
 
   // The disk holding the whole edit is a save that landed: the draft is done.
@@ -542,11 +535,11 @@ const B = "/repo/src/b.ts";
     const store = createFileEditDraftStore();
     store.begin(A, "a\r\nb\r\n", "v1");
     store.update(A, "a\nb\nc\n");
-    const save = store.startSave(A);
+    const save = present(store.startSave(A));
     store.fail(A, save.id, "no answer", false, null, save.content);
     store.update(A, "a\nb\nc\nd\n");
     assert.equal(store.noteDiskRead(A, "a\r\nb\r\nc\r\n", "v2"), "rebased");
-    assert.equal(store.get(A).baseContent, "a\nb\nc\n");
+    assert.equal(present(store.get(A)).baseContent, "a\nb\nc\n");
   }
 
   // Saving again names the old version, and the server's 409 is about the
@@ -555,19 +548,19 @@ const B = "/repo/src/b.ts";
     const store = createFileEditDraftStore();
     store.begin(A, "one\n", "v1");
     store.update(A, "one\ntwo\n");
-    const first = store.startSave(A);
+    const first = present(store.startSave(A));
     store.fail(A, first.id, "no answer", false, null, first.content);
     store.update(A, "one\ntwo\nthree\n");
-    const second = store.startSave(A);
+    const second = present(store.startSave(A));
     assert.equal(second.unconfirmed, true, "the save knows an earlier one is unconfirmed");
     assert.equal(second.baseVersion, "v1");
     assert.equal(store.rebaseOnEarlierSave(A, second.id, "someone else's\n", "v9"), false, "another change stays a conflict");
     assert.equal(store.rebaseOnEarlierSave(A, second.id, "one\ntwo\n", "v2"), true);
-    const draft = store.get(A);
+    const draft = present(store.get(A));
     assert.equal(draft.saving, false, "free to save again");
     assert.equal(draft.baseVersion, "v2");
     assert.equal(draft.content, "one\ntwo\nthree\n");
-    const third = store.startSave(A);
+    const third = present(store.startSave(A));
     assert.equal(third.baseVersion, "v2");
     assert.equal(third.unconfirmed, false);
     assert.equal(store.settle(A, third.id, third.content, "v3"), false, "and the save completes the edit");
@@ -578,9 +571,9 @@ const B = "/repo/src/b.ts";
     const store = createFileEditDraftStore();
     store.begin(A, "x", "v1");
     store.update(A, "y");
-    const save = store.startSave(A);
+    const save = present(store.startSave(A));
     store.fail(A, save.id, FILE_CHANGED_ON_DISK, true, "v2", save.content);
-    assert.equal(store.get(A).unconfirmed ?? null, null);
+    assert.equal(present(store.get(A)).unconfirmed ?? null, null);
   }
 }
 
@@ -591,10 +584,10 @@ const B = "/repo/src/b.ts";
   const store = createFileEditDraftStore();
   store.begin(nfd, "x", "v1");
   store.update(nfc, "x2");
-  assert.equal(store.get(nfc).content, "x2", "the precomposed name finds the decomposed draft");
-  assert.equal(store.begin(nfc, "other", "v9").content, "x2", "and resumes it instead of starting a second");
+  assert.equal(present(store.get(nfc)).content, "x2", "the precomposed name finds the decomposed draft");
+  assert.equal(present(store.begin(nfc, "other", "v9")).content, "x2", "and resumes it instead of starting a second");
   assert.deepEqual([...store.dirtyPaths()], [nfd], "one dirty file, by the name it was opened with");
-  const save = store.startSave(nfc);
+  const save = present(store.startSave(nfc));
   assert.equal(store.settle(nfd, save.id, save.content, "v2"), false);
   assert.equal(store.hasDirty(), false);
 }
@@ -608,11 +601,11 @@ const B = "/repo/src/b.ts";
   assert.equal(store.savesEnded(A), 0);
   store.begin(A, "x", "v1");
   store.update(A, "y");
-  const first = store.startSave(A);
+  const first = present(store.startSave(A));
   assert.equal(store.savesEnded(A), 0, "a save in flight hasn't ended");
   store.fail(A, first.id, "Couldn't save: the server couldn't be reached.", false, null, first.content);
   assert.equal(store.savesEnded(A), 1, "a failed save ended");
-  const second = store.startSave(A);
+  const second = present(store.startSave(A));
   assert.equal(store.settle(A, second.id, second.content, "v2"), false);
   assert.equal(store.get(A), null, "the draft is done");
   assert.equal(store.savesEnded(A), 2, "and the count outlives it");
@@ -622,7 +615,7 @@ const B = "/repo/src/b.ts";
   const nfd = "/repo/src/cafe\u0301.ts";
   store.begin(nfd, "x", "v1");
   store.update(nfd, "y");
-  const save = store.startSave(nfd);
+  const save = present(store.startSave(nfd));
   store.settle(nfd, save.id, save.content, "v2");
   assert.equal(store.savesEnded("/repo/src/caf\u00e9.ts"), 1, "either Unicode spelling");
 }

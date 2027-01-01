@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildPromptWithCovenIdentityCanon } from "./coven-identity-canon.ts";
 import {
@@ -21,7 +20,7 @@ import {
 
 // The line formatter behind the longer opening line, and behind the names saved
 // before #7104. Short names never cut a line, so its caps are tested here.
-const lineTitle = ({ userText }) => legacyChatSummaryTitle(userText);
+const lineTitle = ({ userText }: { userText: string }) => legacyChatSummaryTitle(userText);
 
 const sessions = [
   { id: "s1", title: "daemon title", updated_at: "2026-06-01T00:00:00.000Z" },
@@ -51,7 +50,7 @@ assert.deepEqual(
 // disambiguateSessionTitles — collisions get a relative-time suffix; uniques don't.
 {
   const now = new Date();
-  const iso = (minsAgo) => new Date(now.getTime() - minsAgo * 60000).toISOString();
+  const iso = (minsAgo: number) => new Date(now.getTime() - minsAgo * 60000).toISOString();
   const rows = [
     { id: "a", title: "New chat", updated_at: iso(5) },
     { id: "b", title: "New chat", updated_at: iso(120) },
@@ -59,9 +58,9 @@ assert.deepEqual(
   ];
   const map = disambiguateSessionTitles(rows);
   assert.notEqual(map.get("a"), "New chat", "colliding title gets a suffix");
-  assert.notEqual(map.get("b"), "New chat", "the other colliding title gets a suffix");
+  assert.match(map.get("b") ?? "", /^New chat · /, "the other colliding title gets a suffix");
   assert.notEqual(map.get("a"), map.get("b"), "the two collisions are now distinct");
-  assert.match(map.get("a"), /^New chat · /, "suffix is appended after the title");
+  assert.match(map.get("a") ?? "", /^New chat · /, "suffix is appended after the title");
   assert.equal(map.get("c"), "Fix the parser bug", "a unique title is unchanged");
 }
 // missing updated_at on a collision → no crash, falls back to the bare title.
@@ -98,7 +97,7 @@ assert.deepEqual(
     userText: "what's the best way to configure retry backoff for high-throughput queue consumers under sustained load",
     assistantText: "They interact in a few ways.",
   });
-  assert.ok(noHeading.length <= MAX_SUMMARY_TITLE_LENGTH, "clamped to summary length");
+  assert.ok(noHeading !== null && noHeading.length <= MAX_SUMMARY_TITLE_LENGTH, "clamped to summary length");
   assert.equal(noHeading, "Configure retry backoff", "lead-in stripped, capitalized, ends on its own noun");
   // Nothing meaningful → null (caller keeps the current title).
   assert.equal(chatSummaryTitle({ userText: "   ", assistantText: "" }), null);
@@ -1258,7 +1257,7 @@ assert.equal(
 // Generated sources are sanitized before any length cap, including the
 // deliberately longer self-named-brief path. These fixtures are synthetic.
 {
-  const generators = [
+  const generators: [string, (source: string) => string | null][] = [
     ["summary", (source) => chatSummaryTitle({ userText: source })],
     ["prompt", chatTitleFromPrompt],
     ["assistant", (source) => titleFromAssistantReply(`# ${source}`)],
@@ -1320,7 +1319,7 @@ assert.equal(
     assert.equal(generate("Fix *.ts globs"), "Fix *.ts globs", `${name}: globs`);
     assert.equal(generate("Fix 👩🏽‍💻 parser"), "Fix 👩🏽‍💻 parser", `${name}: intact inner emoji`);
   }
-  for (const generate of [chatTitleFromPrompt, (source) => chatSummaryTitle({ userText: source })]) {
+  for (const generate of [chatTitleFromPrompt, (source: string) => chatSummaryTitle({ userText: source })]) {
     assert.equal(generate(buildPromptWithCovenIdentityCanon("Fix parser", "fixture")), "Fix parser", "real canon builder remains aligned");
     assert.equal(generate("Fix\n-----BEGIN PRIVATE KEY-----\nsynthetic key bytes\n-----END PRIVATE KEY-----\nparser"), "Fix parser");
     assert.equal(generate("Fix parser\n-----BEGIN OPENSSH PRIVATE KEY-----\nunfinished synthetic bytes"), "Fix parser");
@@ -1375,7 +1374,7 @@ assert.equal(
     "Current user message:\nCoven identity canon (binding):\n- hidden identity",
     "Current user message:\n# Signal review · parser regressions\n\nResolve the task",
   ].join("\n\n");
-  for (const generate of [chatTitleFromPrompt, (source) => chatSummaryTitle({ userText: source })]) {
+  for (const generate of [chatTitleFromPrompt, (source: string) => chatSummaryTitle({ userText: source })]) {
     assert.equal(generate(wrapped), "Signal review · parser regressions", "nested runtime/canon preambles removed");
     assert.equal(generate("Runtime filesystem boundary:\n- hidden path"), null, "no user boundary means no title");
     assert.equal(generate("Coven identity canon:\n- hidden identity"), null, "no canon body leakage");
@@ -1385,7 +1384,7 @@ assert.equal(
 {
   const longSubject = "Signal resolution review · 5 independent parser regression signals";
   assert.ok(longSubject.length > MAX_SUMMARY_TITLE_LENGTH && longSubject.length <= 72);
-  for (const generate of [promptSubjectLine, chatTitleFromPrompt, (source) => chatSummaryTitle({ userText: source })]) {
+  for (const generate of [promptSubjectLine, chatTitleFromPrompt, (source: string) => chatSummaryTitle({ userText: source })]) {
     assert.equal(generate(`${longSubject}\n\nResolve these signals`), longSubject, "named brief keeps explicit long subject");
     assert.equal(
       generate("# Café\u202E parser · token=synthetic-value review\n\nResolve the task"),
@@ -1425,15 +1424,16 @@ assert.equal(
   const summary = legacyChatSummaryTitle(prompt);
   const opening = chatOpeningTitle(prompt);
   assert.equal(summary, "Close issue #99 if #153 fully covers…");
-  assert.ok(opening !== null && opening.startsWith("Close issue #99 if #153 fully covers it"), opening);
+  assert.ok(opening !== null && opening.startsWith("Close issue #99 if #153 fully covers it"), opening ?? "no opening title");
   assert.ok(opening.length <= MAX_OPENING_TITLE_LENGTH, "opening keeps its own cap");
   assert.equal(expandedChatTitle(summary, opening), opening, "a cut-off auto title expands");
 
   assert.equal(chatOpeningTitle("please fix the parser"), "Fix the parser", "short openings are cleaned the same way");
   assert.equal(chatOpeningTitle(""), null);
   assert.equal(chatOpeningTitle(null), null);
-  assert.ok(
-    !chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today")?.includes("abcdefghij"),
+  assert.equal(
+    chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today"),
+    "Use key for the deploy script today",
     "secrets stay redacted",
   );
   const long = chatOpeningTitle(`Review ${"the very long opening message ".repeat(20)}`);

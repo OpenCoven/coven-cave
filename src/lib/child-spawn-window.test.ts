@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Guard: every child process Cave launches must carry `windowsHide: true`.
 //
 // Why this is a build gate rather than a style preference. The Tauri shell
@@ -270,10 +269,9 @@ function childProcessCalls(raw: string, fileName = "fixture.ts"): ChildProcessCa
     if (ts.isConditionalExpression(unwrapped)) {
       return aliasesLauncher(unwrapped.whenTrue) || aliasesLauncher(unwrapped.whenFalse);
     }
-    if (ts.isCallExpression(unwrapped)
-      && ts.isIdentifier(unwrapped.expression)
-      && promisifiers.has(symbolAt(unwrapped.expression))) {
-      return aliasesLauncher(unwrapped.arguments[0]);
+    if (ts.isCallExpression(unwrapped) && ts.isIdentifier(unwrapped.expression)) {
+      const symbol = symbolAt(unwrapped.expression);
+      if (symbol && promisifiers.has(symbol)) return aliasesLauncher(unwrapped.arguments[0]);
     }
     if (ts.isArrowFunction(unwrapped)) {
       return ts.isBlock(unwrapped.body)
@@ -349,7 +347,7 @@ function childProcessCalls(raw: string, fileName = "fixture.ts"): ChildProcessCa
         if (
           symbol
           && !launchers.has(symbol)
-          && (aliasesLauncher(initializer) || typeReferencesLauncher(node.type))
+          && (aliasesLauncher(initializer) || typeReferencesLauncher("type" in node ? node.type : undefined))
         ) {
           launchers.add(symbol);
           changed = true;
@@ -440,7 +438,9 @@ function childProcessCalls(raw: string, fileName = "fixture.ts"): ChildProcessCa
   return calls;
 }
 
-const packagedServerSource = (await buildServer({ write: false })).outputFiles[0].text;
+const [packagedServer] = (await buildServer({ write: false })).outputFiles ?? [];
+assert.ok(packagedServer, "the server build produced a file");
+const packagedServerSource = packagedServer.text;
 
 const productionFiles = [
   ...sourceFiles(SRC_ROOT).map((file) => ({

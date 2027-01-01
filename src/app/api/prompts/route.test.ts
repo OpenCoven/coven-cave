@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -10,6 +9,7 @@ import {
   serializePromptTemplate,
 } from "../../../lib/server/prompt-file.ts";
 import { scanPromptsDir } from "../../../lib/server/prompt-scan.ts";
+import type { PromptOption } from "../../../lib/slash-prompt.ts";
 
 // ── promptSlug: derivation + confinement ─────────────────────────────────────
 assert.equal(promptSlug("Release notes"), "release-notes", "spaces become dashes, lowercased");
@@ -39,7 +39,7 @@ try {
   });
   await writeFileAtomic(path.join(dir, "release-notes-launch.md"), md);
 
-  const scanned = [];
+  const scanned: PromptOption[] = [];
   await scanPromptsDir(dir, "user", scanned);
   assert.equal(scanned.length, 1, "the serialized file scans back");
   const p = scanned[0];
@@ -56,9 +56,10 @@ try {
     path.join(dir, "bare.md"),
     serializePromptTemplate({ name: "Bare", body: "Just the body." }),
   );
-  const again = [];
+  const again: PromptOption[] = [];
   await scanPromptsDir(dir, "user", again);
   const bare = again.find((t) => t.id === "bare");
+  assert.ok(bare);
   assert.equal(bare.name, "Bare");
   assert.equal(bare.description, undefined, "no description key when omitted");
   assert.equal(bare.tags, undefined, "no tags key when omitted");

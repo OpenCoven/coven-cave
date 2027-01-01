@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Sidebar open-state memory belongs only to remembered navigation routes.
 // Chat uses a separate contextual sidebar group that opens on entry without
 // reading or overwriting the global cave:shell:nav-open preference.
@@ -53,7 +52,7 @@ assert.deepEqual(
 // collapse the sidebar the user is looking at. Chat never maintains
 // cave:shell:nav-open, and first-run minimization seeds it false, so the
 // remembered path would otherwise read a `false` nobody chose.
-const chatToHome = {
+const chatToHome: Parameters<typeof resolveShellNavPolicyHandoff>[0] = {
   fromPolicy: "chat-contextual",
   toPolicy: "remembered",
   visibleNavOpen: true,

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -110,9 +109,9 @@ const runs = async () => {
 //    applied by the runtime, and Speed no longer competes for the same setting.
 const state = await modelState("sage");
 assert.equal(state.ok, true, JSON.stringify(state));
-assert.deepEqual(state.controls.map((control) => [control.family, control.delivery]), [["reasoning", "runtime-cli"]]);
-assert.deepEqual(state.controls[0].values.map((option) => option.value), ["low", "medium", "high", "xhigh", "max"]);
-assert.deepEqual(state.controls[0].values.map((option) => option.label), ["Low", "Medium", "High", "Extra high", "Max"]);
+assert.deepEqual(state.controls.map((control: { family: string; delivery: string }) => [control.family, control.delivery]), [["reasoning", "runtime-cli"]]);
+assert.deepEqual(state.controls[0].values.map((option: { value: string }) => option.value), ["low", "medium", "high", "xhigh", "max"]);
+assert.deepEqual(state.controls[0].values.map((option: { label: string }) => option.label), ["Low", "Medium", "High", "Extra high", "Max"]);
 assert.equal(state.controls[0].parameter, "CLAUDE_CODE_EFFORT_LEVEL");
 assert.ok(!("promptFallback" in state.controls[0]), "the prompt fallback stays on the server");
 
@@ -121,9 +120,9 @@ assert.ok(!("promptFallback" in state.controls[0]), "the prompt fallback stays o
 //    folds away (Sonnet 4.6 beside Sonnet 5.5) gets the three levels coven run
 //    can carry, called thinking and not speed (#7104), never a guessed list.
 const sonnet = await modelState("sage", "anthropic/claude-sonnet-5-5");
-assert.deepEqual(sonnet.controls[0].values.map((option) => option.value), ["low", "medium", "high", "xhigh", "max"]);
+assert.deepEqual(sonnet.controls[0].values.map((option: { value: string }) => option.value), ["low", "medium", "high", "xhigh", "max"]);
 const sonnet46 = await modelState("sage", "anthropic/claude-sonnet-4-6");
-assert.deepEqual(sonnet46.controls.map((control) => [control.family, control.delivery, control.parameter]), [["reasoning", "runtime-cli", "speed"]]);
+assert.deepEqual(sonnet46.controls.map((control: { family: string; delivery: string; parameter: string }) => [control.family, control.delivery, control.parameter]), [["reasoning", "runtime-cli", "speed"]]);
 assert.deepEqual(sonnet46.controls[0].values, [{ value: "low", label: "Low" }, { value: "medium", label: "Medium" }, { value: "high", label: "High" }]);
 assert.equal(sonnet46.speed, null, "Claude has no speed to offer here");
 const haiku = await modelState("sage", "anthropic/claude-haiku-4-5-20251001");

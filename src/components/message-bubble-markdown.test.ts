@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Chat responses must render as formatted markdown — including GFM tables
 // with inline markdown inside cells — not as the plain-text fallback.
 import assert from "node:assert/strict";

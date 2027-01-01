@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
@@ -10,9 +9,11 @@ import {
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
+type StubResponse = { ok: boolean; json: () => Promise<unknown> };
+
 type DeferredResponse = {
   url: string;
-  resolve: (value: { ok: boolean; json: () => Promise<unknown> }) => void;
+  resolve: (value: StubResponse) => void;
 };
 
 function Probe({ runtime = "claude", familiarId, snapshots }: {
@@ -66,7 +67,7 @@ test("runtime inventory masks scope transitions and preserves same-scope refresh
       : input instanceof URL
         ? input.toString()
         : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<StubResponse>((resolve) => pending.push({ url, resolve }));
   }) as typeof fetch;
   globalThis.setInterval = ((callback: () => void) => {
     poll = callback;
@@ -143,7 +144,7 @@ test("Hermes transport failures never reconstruct static OpenAI seeds", async ()
   const originalSetInterval = globalThis.setInterval;
   const originalClearInterval = globalThis.clearInterval;
   globalThis.fetch = (async () => new Response("unavailable", { status: 503 })) as typeof fetch;
-  globalThis.setInterval = (() => 1) as typeof setInterval;
+  Object.assign(globalThis, { setInterval: () => 1 });
   globalThis.clearInterval = (() => {}) as typeof clearInterval;
 
   const snapshots: RuntimeModelInventoryResult[] = [];
@@ -163,7 +164,7 @@ test("Hermes transport failures never reconstruct static OpenAI seeds", async ()
     assert.equal(settled?.provenance, "runtime-managed");
     assert.deepEqual(settled?.models, []);
     assert.equal(
-      settled?.models.some((model) => model.id.startsWith("openai/")),
+      snapshots.at(-1)?.models.some((model) => model.id.startsWith("openai/")),
       false,
     );
   } finally {
@@ -185,7 +186,7 @@ test("an empty live response falls back instead of claiming model entitlement", 
     status: 200,
     headers: { "content-type": "application/json" },
   })) as typeof fetch;
-  globalThis.setInterval = (() => 1) as typeof setInterval;
+  Object.assign(globalThis, { setInterval: () => 1 });
   globalThis.clearInterval = (() => {}) as typeof clearInterval;
 
   const snapshots: RuntimeModelInventoryResult[] = [];
@@ -240,7 +241,7 @@ test("a completed config write retries a Hermes request that raced the save", as
       : input instanceof URL
         ? input.toString()
         : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<StubResponse>((resolve) => pending.push({ url, resolve }));
   }) as typeof fetch;
   globalThis.setInterval = ((callback: () => void) => {
     poll = callback;
@@ -347,7 +348,7 @@ test("a completed config write retries a Hermes request that raced the save", as
     globalThis.setInterval = originalSetInterval;
     globalThis.clearInterval = originalClearInterval;
     if (originalWindow === undefined) {
-      delete globalThis.window;
+      Reflect.deleteProperty(globalThis, "window");
     } else {
       Object.defineProperty(globalThis, "window", {
         configurable: true,
@@ -355,7 +356,7 @@ test("a completed config write retries a Hermes request that raced the save", as
       });
     }
     if (originalDocument === undefined) {
-      delete globalThis.document;
+      Reflect.deleteProperty(globalThis, "document");
     } else {
       Object.defineProperty(globalThis, "document", {
         configurable: true,

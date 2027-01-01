@@ -1,11 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
 
 // Minimal window shim so the module loads under Node.
-globalThis.window = {
+globalThis.window = testWindow({
   addEventListener: () => {},
   removeEventListener: () => {},
-};
+});
 
 const mod = await import("./daemon-sync-status.ts");
 

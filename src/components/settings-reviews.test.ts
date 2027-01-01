@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5930: Settings › General › Reviews owns "Include my pull requests in
 // Reviews" (default on). Source pins: the switch writes the server-backed
 // github preference, announces the change, and is findable from search.

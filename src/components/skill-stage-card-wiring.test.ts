@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Wiring pins: skill stage visibility (cave-fpqx.11) — markers render as
 // in-thread cards on BOTH streaming and settled paths, and /skill invocations
 // get a deterministic card under the user turn.

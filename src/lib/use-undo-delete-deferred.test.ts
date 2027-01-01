@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { scheduleDeferredDelete } from "./schedule-deferred-delete.ts";
 

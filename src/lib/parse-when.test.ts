@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { parseWhen, splitWhenAndText } from "./parse-when.ts";
 
@@ -7,9 +6,9 @@ import { parseWhen, splitWhenAndText } from "./parse-when.ts";
 const NOW = new Date(2026, 6, 14, 10, 0, 0, 0);
 assert.equal(NOW.getDay(), 2, "fixture sanity: Jul 14 2026 is a Tuesday");
 
-const iso = (y, mo, d, h, mi) => new Date(y, mo, d, h, mi, 0, 0).toISOString();
+const iso = (y: number, mo: number, d?: number, h?: number, mi?: number) => new Date(y, mo, d, h, mi, 0, 0).toISOString();
 
-function fireAt(input) {
+function fireAt(input: string) {
   const p = parseWhen(input, NOW);
   assert.ok(p, `should parse: "${input}"`);
   return p;

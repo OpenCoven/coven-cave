@@ -1,4 +1,3 @@
-// @ts-nocheck
 // A state, tone or familiar colour is mixed into a neutral in oklab, not oklch.
 //
 // oklch turns the hue on its way between two colours. When the neutral carries
@@ -17,7 +16,7 @@ const NEUTRAL = /^(?:bg-[a-z]+|background|card|popover|muted|secondary|foregroun
 const ACCENT = /^(?:accent-[a-z-]+|color-info|research-accent|document-reader-accent|[a-z-]*surface[a-z-]*)$/;
 
 /** The arguments of the function whose opening bracket sits just before `from`. */
-function splitArguments(text, from) {
+function splitArguments(text: string, from: number) {
   const parts = [""];
   for (let i = from, depth = 0; i < text.length; i += 1) {
     const char = text[i];

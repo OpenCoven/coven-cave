@@ -1,23 +1,24 @@
-// @ts-nocheck — this is a rendered primitive interaction test. The app's
+// A rendered primitive interaction test. The app's
 // focused component suite uses react-test-renderer under Vitest's Node
 // environment, so the portal is represented in the renderer tree while the
 // DOM APIs reached by Popover are supplied by this small harness.
-import { act, create } from "react-test-renderer";
+import { isValidElement, type ComponentProps, type ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("react-dom", async (importOriginal) => {
-  const actual = await importOriginal();
+  const actual = await importOriginal<typeof import("react-dom")>();
   return {
     ...actual,
     // React test renderer cannot mount a real DOM portal. Keeping the portal
     // children in the rendered tree still exercises both primitives and the
     // same event-handler ordering as the browser.
-    createPortal: (children) => children,
+    createPortal: (children: ReactNode) => children,
   };
 });
 
 vi.mock("@/lib/icon", () => ({
-  Icon: ({ name, ...props }) => <span {...props} data-icon={name} />,
+  Icon: ({ name, ...props }: ComponentProps<"span"> & { name: string }) => <span {...props} data-icon={name} />,
 }));
 
 import { OverflowMenu } from "./overflow-menu";
@@ -25,27 +26,45 @@ import { PopoverItem, PopoverSubmenu } from "./popover";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-let renderer;
-let activeElement;
-let body;
-let frames;
-let windowListeners;
-let documentListeners;
-let nodeRecords;
-const interactiveNodes = new WeakMap();
+let renderer: ReactTestRenderer | null = null;
+type FakeNode = {
+  nodeType: number;
+  disabled: boolean;
+  getAttribute(name: string): string | null;
+  closest(): FakeNode;
+  focus(): void;
+};
+type FakeElement = FakeNode & {
+  getBoundingClientRect(): { top: number; left: number; right: number; bottom: number; width: number; height: number };
+  offsetWidth: number;
+  scrollHeight: number;
+  contains(target: unknown): boolean;
+  tagName?: string;
+  querySelector?: () => FakeNode | null;
+  querySelectorAll?: () => FakeNode[];
+};
+type FakeBody = { nodeType: number; contains: () => boolean; focus(): void; getAttribute?(name: string): string | null };
+type Listener = (event: object) => void;
+type ListenerStore = Map<string, Set<Listener>>;
+let activeElement: FakeNode | FakeBody;
+let body: FakeBody;
+let frames: (FrameRequestCallback | null)[];
+let windowListeners: ListenerStore;
+let documentListeners: ListenerStore;
+const interactiveNodes = new WeakMap<ReactTestInstance, FakeNode>();
 
-function textOf(value) {
+function textOf(value: ReactNode): string {
   if (value === null || value === undefined || typeof value === "boolean") return "";
   if (typeof value === "string" || typeof value === "number") return String(value);
   if (Array.isArray(value)) return value.map(textOf).join("");
-  return textOf(value.props?.children);
+  return isValidElement<{ children?: ReactNode }>(value) ? textOf(value.props.children) : "";
 }
 
-function makeNode(props) {
-  const node = {
+function makeNode(props: Record<string, unknown>) {
+  const node: FakeElement = {
     nodeType: 1,
     disabled: Boolean(props.disabled),
-    getAttribute(name) {
+    getAttribute(name: string) {
       const value = props[name];
       return value === undefined || value === null ? null : String(value);
     },
@@ -64,12 +83,11 @@ function makeNode(props) {
       return target === node;
     },
   };
-  nodeRecords.push({ node, props });
   return node;
 }
 
 function enabledMenuNodes() {
-  return renderer.root
+  return renderer!.root
     .findAll(
       (node) =>
         typeof node.type === "string" &&
@@ -80,14 +98,14 @@ function enabledMenuNodes() {
     .map(eventNodeFor);
 }
 
-function eventNodeFor(testNode) {
+function eventNodeFor(testNode: ReactTestInstance): FakeNode {
   const previous = interactiveNodes.get(testNode);
   if (previous) return previous;
   const props = testNode.props;
-  const node = {
+  const node: FakeNode = {
     nodeType: 1,
     disabled: Boolean(props.disabled),
-    getAttribute(name) {
+    getAttribute(name: string) {
       const value = props[name];
       return value === undefined || value === null ? null : String(value);
     },
@@ -109,7 +127,6 @@ function installDom() {
   frames = [];
   windowListeners = new Map();
   documentListeners = new Map();
-  nodeRecords = [];
   body = {
     nodeType: 1,
     contains: () => false,
@@ -119,12 +136,12 @@ function installDom() {
   };
   activeElement = body;
 
-  const addListener = (store, type, listener) => {
+  const addListener = (store: ListenerStore, type: string, listener: Listener) => {
     const listeners = store.get(type) ?? new Set();
     listeners.add(listener);
     store.set(type, listeners);
   };
-  const removeListener = (store, type, listener) => {
+  const removeListener = (store: ListenerStore, type: string, listener: Listener) => {
     store.get(type)?.delete(listener);
   };
   const documentStub = {
@@ -132,10 +149,10 @@ function installDom() {
     get activeElement() {
       return activeElement;
     },
-    addEventListener(type, listener) {
+    addEventListener(type: string, listener: Listener) {
       addListener(documentListeners, type, listener);
     },
-    removeEventListener(type, listener) {
+    removeEventListener(type: string, listener: Listener) {
       removeListener(documentListeners, type, listener);
     },
   };
@@ -143,20 +160,20 @@ function installDom() {
     innerWidth: 1280,
     innerHeight: 800,
     visualViewport: undefined,
-    addEventListener(type, listener) {
+    addEventListener(type: string, listener: Listener) {
       addListener(windowListeners, type, listener);
     },
-    removeEventListener(type, listener) {
+    removeEventListener(type: string, listener: Listener) {
       removeListener(windowListeners, type, listener);
     },
     setTimeout,
     clearTimeout,
   };
-  const requestAnimationFrame = (callback) => {
+  const requestAnimationFrame = (callback: FrameRequestCallback) => {
     frames.push(callback);
     return frames.length;
   };
-  const cancelAnimationFrame = (id) => {
+  const cancelAnimationFrame = (id: number) => {
     frames[id - 1] = null;
   };
 
@@ -167,13 +184,13 @@ function installDom() {
 }
 
 function flushFrames() {
-  let pending;
+  let pending: typeof frames;
   while ((pending = frames.splice(0)).length > 0) {
     for (const callback of pending) callback?.(0);
   }
 }
 
-function createNodeMock(element) {
+function createNodeMock(element: { type: string; props?: { [name: string]: unknown; className?: string } }) {
   const node = makeNode(element.props ?? {});
   node.tagName = element.type.toUpperCase();
   Object.setPrototypeOf(node, MockHTMLElement.prototype);
@@ -215,12 +232,12 @@ function mountMenu(onFirstSelect = vi.fn()) {
 }
 
 function hostButtons() {
-  return renderer.root.findAll(
+  return renderer!.root.findAll(
     (node) => typeof node.type === "string" && node.type === "button",
   );
 }
 
-function findButton(label) {
+function findButton(label: string) {
   return hostButtons().find((node) => textOf(node.props.children) === label);
 }
 
@@ -229,7 +246,7 @@ function findOverflowTrigger() {
 }
 
 function menuClickBoundary() {
-  return renderer.root.find(
+  return renderer!.root.find(
     (node) =>
       typeof node.type === "string" &&
       node.type === "div" &&
@@ -244,7 +261,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (renderer) {
-    act(() => renderer.unmount());
+    act(() => renderer!.unmount());
     renderer = null;
   }
   vi.unstubAllGlobals();
@@ -255,11 +272,11 @@ describe("OverflowMenu + PopoverSubmenu", () => {
     const selected = vi.fn();
     mountMenu(selected);
 
-    const overflow = findOverflowTrigger();
+    const overflow = findOverflowTrigger()!;
     expect(overflow).toBeTruthy();
     act(() => overflow.props.onClick());
 
-    const submenu = renderer.root.find(
+    const submenu = renderer!.root.find(
       (node) =>
         typeof node.type === "string" &&
         node.type === "button" &&
@@ -275,8 +292,8 @@ describe("OverflowMenu + PopoverSubmenu", () => {
       flushFrames();
     });
 
-    expect(findOverflowTrigger().props["aria-expanded"]).toBe(true);
-    const first = findButton("First submenu item");
+    expect(findOverflowTrigger()!.props["aria-expanded"]).toBe(true);
+    const first = findButton("First submenu item")!;
     expect(first).toBeTruthy();
     expect(first.props.role).toBe("menuitemradio");
 
@@ -288,13 +305,13 @@ describe("OverflowMenu + PopoverSubmenu", () => {
     });
 
     expect(selected).toHaveBeenCalledTimes(1);
-    expect(findOverflowTrigger().props["aria-expanded"]).toBe(false);
-    expect(activeElement.getAttribute("aria-label")).toBe("More actions");
+    expect(findOverflowTrigger()!.props["aria-expanded"]).toBe(false);
+    expect(activeElement.getAttribute?.("aria-label")).toBe("More actions");
   });
 
   test("keyboard opening and Escape keep the submenu focus contract intact", () => {
     mountMenu();
-    const overflow = findOverflowTrigger();
+    const overflow = findOverflowTrigger()!;
 
     act(() => {
       overflow.props.onKeyDown({
@@ -309,7 +326,7 @@ describe("OverflowMenu + PopoverSubmenu", () => {
     expect(activeElement).not.toBe(body);
     expect(findButton("Ordinary action")).toBeTruthy();
 
-    const submenu = renderer.root.find(
+    const submenu = renderer!.root.find(
       (node) =>
         typeof node.type === "string" &&
         node.type === "button" &&
@@ -327,7 +344,7 @@ describe("OverflowMenu + PopoverSubmenu", () => {
     act(() => flushFrames());
     expect(findButton("First submenu item")).toBeTruthy();
 
-    const rootEscape = [...windowListeners.get("keydown")][0];
+    const rootEscape = [...windowListeners.get("keydown")!][0];
     act(() =>
       rootEscape({
         key: "Escape",
@@ -348,17 +365,17 @@ describe("OverflowMenu + PopoverSubmenu", () => {
         stopImmediatePropagation() {},
       }),
     );
-    expect(findOverflowTrigger().props["aria-expanded"]).toBe(false);
-    expect(activeElement.getAttribute("aria-label")).toBe("More actions");
+    expect(findOverflowTrigger()!.props["aria-expanded"]).toBe(false);
+    expect(activeElement.getAttribute?.("aria-label")).toBe("More actions");
   });
 
   test("ordinary menuitem clicks still close the parent menu", () => {
     mountMenu();
-    const overflow = findOverflowTrigger();
+    const overflow = findOverflowTrigger()!;
     act(() => overflow.props.onClick());
     expect(findButton("Ordinary action")).toBeTruthy();
 
-    const ordinary = findButton("Ordinary action");
+    const ordinary = findButton("Ordinary action")!;
     const ordinaryNode = eventNodeFor(ordinary);
     act(() => {
       ordinary.props.onClick();
@@ -366,7 +383,7 @@ describe("OverflowMenu + PopoverSubmenu", () => {
       flushFrames();
     });
 
-    expect(findOverflowTrigger().props["aria-expanded"]).toBe(false);
-    expect(activeElement.getAttribute("aria-label")).toBe("More actions");
+    expect(findOverflowTrigger()!.props["aria-expanded"]).toBe(false);
+    expect(activeElement.getAttribute?.("aria-label")).toBe("More actions");
   });
 });

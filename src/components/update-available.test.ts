@@ -1,7 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { prepareNativeUpdate } from "../lib/native-update-preparation.ts";
+import {
+  prepareNativeUpdate,
+  type NativeUpdateHandle,
+  type PreparationProgress,
+} from "../lib/native-update-preparation.ts";
 import {
   NativeUpdateCheckSequence,
   adoptNativeUpdateResult,
@@ -259,10 +262,10 @@ assert.doesNotMatch(src, /download manually/i, "failed updater copy should not i
 assert.match(src, />\s*Retry\s*</, "failed state offers a retry");
 
 {
-  const progress = [];
+  const progress: PreparationProgress[] = [];
   let closeCalls = 0;
   let installCalls = 0;
-  const update = {
+  const update: NativeUpdateHandle = {
     version: "9.9.9",
     async download(onEvent) {
       onEvent?.({ event: "Started", data: { contentLength: 100 } });
@@ -297,7 +300,7 @@ assert.match(src, />\s*Retry\s*</, "failed state offers a retry");
 {
   const cancellation = { cancelled: false };
   let closeCalls = 0;
-  const update = {
+  const update: NativeUpdateHandle = {
     version: "9.9.9",
     async download(onEvent) {
       onEvent?.({ event: "Started", data: { contentLength: 10 } });
@@ -444,6 +447,8 @@ function mockUpdate(version = "9.9.9") {
 
   assert.equal(settingsHandle, bannerHandle, "both surfaces share one retained native update");
   assert.equal(duplicate.closeCalls(), 1, "the redundant native check resource is closed immediately");
+  assert.ok(bannerHandle);
+  assert.ok(settingsHandle);
   assert.equal(coordinator.beginAction(banner, bannerHandle), true);
   assert.equal(
     coordinator.beginAction(settings, settingsHandle),
@@ -464,13 +469,13 @@ function mockUpdate(version = "9.9.9") {
   const banner = Symbol("racing-banner");
   const settings = Symbol("racing-settings");
   const primary = mockUpdate();
-  let finishDuplicateClose;
+  let finishDuplicateClose!: () => void;
   const duplicate = {
     version: "9.9.9",
     async download() {},
     async install() {},
     async close() {
-      await new Promise((resolve) => {
+      await new Promise<void>((resolve) => {
         finishDuplicateClose = resolve;
       });
     },
@@ -497,7 +502,7 @@ function mockUpdate(version = "9.9.9") {
   const v1 = mockUpdate("1.0.0");
   const duplicateV1 = mockUpdate("1.0.0");
   const v2 = mockUpdate("2.0.0");
-  const snapshots = [];
+  const snapshots: (string | null)[] = [];
   coordinator.subscribe((snapshot) => snapshots.push(snapshot.update?.version ?? null));
   await coordinator.adopt(banner, v1.handle);
   await coordinator.adopt(settings, duplicateV1.handle);
@@ -537,7 +542,7 @@ function mockUpdate(version = "9.9.9") {
   const settings = Symbol("current-settings");
   const v1 = mockUpdate("1.0.0");
   const duplicateV1 = mockUpdate("1.0.0");
-  const snapshots = [];
+  const snapshots: (string | null)[] = [];
   coordinator.subscribe((snapshot) => snapshots.push(snapshot.update?.version ?? null));
   await coordinator.adopt(banner, v1.handle);
   await coordinator.adopt(settings, duplicateV1.handle);
@@ -558,10 +563,11 @@ function mockUpdate(version = "9.9.9") {
   const v1 = mockUpdate("1.0.0");
   const duplicateV1 = mockUpdate("1.0.0");
   const v2 = mockUpdate("2.0.0");
-  const snapshots = [];
+  const snapshots: (string | null)[] = [];
   coordinator.subscribe((snapshot) => snapshots.push(snapshot.update?.version ?? null));
   const retainedV1 = await coordinator.adopt(banner, v1.handle);
   await coordinator.adopt(settings, duplicateV1.handle);
+  assert.ok(retainedV1);
   assert.equal(coordinator.beginAction(banner, retainedV1), true);
 
   assert.equal(
@@ -666,6 +672,7 @@ function mockUpdate(version = "9.9.9") {
   const v1 = mockUpdate("1.0.0");
   const v2 = mockUpdate("2.0.0");
   const retainedV1 = await coordinator.adopt(activeSurface, v1.handle);
+  assert.ok(retainedV1);
   assert.equal(coordinator.beginAction(activeSurface, retainedV1), true);
   const staleCurrentEpoch = coordinator.beginCheck();
   const newerEpoch = coordinator.beginCheck();
@@ -694,6 +701,7 @@ function mockUpdate(version = "9.9.9") {
   const v1 = mockUpdate("1.0.0");
   const staleV2 = mockUpdate("2.0.0");
   const retainedV1 = await coordinator.adopt(activeSurface, v1.handle);
+  assert.ok(retainedV1);
   assert.equal(coordinator.beginAction(activeSurface, retainedV1), true);
   const staleAvailableEpoch = coordinator.beginCheck();
   const newerCurrentEpoch = coordinator.beginCheck();

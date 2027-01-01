@@ -1,12 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { mockProjects, rowContainerFor, sidebarPrefs } from "./chat-sidebar-render-fixture";
 import { readFileSync } from "node:fs";
 import { createElement, type ComponentProps } from "react";
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { relativeTime } from "@/lib/relative-time";
+import type { SessionRow } from "@/lib/types";
 
 const sidebar = readFileSync(new URL("./workspace-sidebar.tsx", import.meta.url), "utf8");
 const css = readFileSync(new URL("../styles/globals/shell-navigation.css", import.meta.url), "utf8");
@@ -24,7 +24,7 @@ vi.mock("@/lib/icon", async (importOriginal) => {
   const actual = await importOriginal<typeof import("@/lib/icon")>();
   return {
     ...actual,
-    Icon: ({ name, className }) => createElement("span", { "aria-hidden": "true", "data-icon-name": name, className }),
+    Icon: ({ name, className }: { name: string; className?: string }) => createElement("span", { "aria-hidden": "true", "data-icon-name": name, className }),
   };
 });
 // Renamed in cave-fh9so: the component is the embedded chat list now, mounted
@@ -33,8 +33,8 @@ import { SidebarChatsSection } from "./workspace-sidebar";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function makeSession(overrides = {}) {
-  const attention = {
+function makeSession(overrides: Partial<SessionRow> = {}): SessionRow {
+  const attention: SessionRow["attention"] = {
     state: "awaiting-human",
     since: "2026-08-05T19:00:00.000Z",
     reason: "approval",
@@ -65,14 +65,8 @@ async function renderAttentionSidebar(
   await act(async () => {
     renderer = create(createElement(SidebarChatsSection, {
       sessions,
-      familiars: [],
-      responseNeeded: new Set(),
-      onSelectFamiliar: () => undefined,
       onOpenSession: () => undefined,
-      onNavigate: () => undefined,
-      onNewChat: () => undefined,
       onDeleteSession: async () => undefined,
-      onOpenSettings: () => undefined,
       ...overrides,
     }));
     await Promise.resolve();
@@ -84,6 +78,12 @@ function mainThreadButton(renderer: ReactTestRenderer) {
   return renderer.root.find(
     (node) => node.type === "button" && node.props.className === "cnav__thread-main focus-ring" && typeof node.props["aria-describedby"] === "string",
   );
+}
+
+/** The thread's row as the renderer's own node, which can be searched and has every prop. */
+function threadRow(scope: ReactTestInstance, title: string) {
+  const row = rowContainerFor(scope, title);
+  return scope.find((node) => node === row);
 }
 
 function sectionByLabel(renderer: ReactTestRenderer, label: string) {
@@ -160,6 +160,7 @@ afterEach(() => {
 
 test("legacy sessions without attention render as neutral rows", async () => {
   const session = makeSession({ title: "Legacy chat" });
+  // @ts-expect-error a row saved before attention existed has none
   delete session.attention;
 
   const renderer = await renderAttentionSidebar([session]);
@@ -176,14 +177,10 @@ test("legacy sessions without attention render as neutral rows", async () => {
 
 test("attention rows keep the visible state in the button name and move the detailed description outside the button subtree", async () => {
   const session = makeSession();
-  const onSelectFamiliar = vi.fn();
   const onOpenSession = vi.fn();
-  const onNavigate = vi.fn();
-  const onNewChat = vi.fn();
   const onDeleteSession = vi.fn(async () => undefined);
-  const onOpenSettings = vi.fn();
 
-  const renderer = await renderAttentionSidebar([session], { onSelectFamiliar, onOpenSession, onNavigate, onNewChat, onDeleteSession, onOpenSettings });
+  const renderer = await renderAttentionSidebar([session], { onOpenSession, onDeleteSession });
 
   const button = mainThreadButton(renderer);
   const descriptionId = button.props["aria-describedby"];
@@ -228,7 +225,7 @@ test("pinned and full attention rows keep the same accessible description while 
 
     ["Awaiting you", sectionByLabel(renderer, "Awaiting you")],
   ] as const) {
-    const row = rowContainerFor(scope, railTitle);
+    const row = threadRow(scope, railTitle);
     const button = row.find(
       (node) => node.type === "button" && node.props.className === "cnav__thread-main focus-ring",
     );
@@ -270,7 +267,7 @@ test("recent view shows the visible Awaiting you count and keeps promoted rows o
     attention: {
       state: "awaiting-human",
       since: "2026-08-05T19:00:00.000Z",
-      reason: "reply",
+      reason: "input",
     },
   });
   const leftHanging = makeSession({
@@ -280,7 +277,7 @@ test("recent view shows the visible Awaiting you count and keeps promoted rows o
     attention: {
       state: "left-hanging",
       since: "2026-08-04T19:00:00.000Z",
-      reason: "follow_up",
+      reason: null,
     },
   });
   const ordinary = makeSession({
@@ -352,7 +349,7 @@ test("attention show-more keeps the flat modifier, focus ring, and click handler
       attention: {
         state: "awaiting-human",
         since: "2026-08-05T19:00:00.000Z",
-        reason: "reply",
+        reason: "input",
       },
     }),
   );
@@ -399,7 +396,7 @@ test("search drops the Awaiting you section but rows keep their visible label an
   const labels = sectionsByLabel(renderer).map((node) => node.props["aria-label"]);
   expect(labels).toContain("Awaiting you");
 
-  const row = rowContainerFor(renderer.root, "Overdue search target");
+  const row = threadRow(renderer.root, "Overdue search target");
   expect(row.props["data-attention"]).toBe("overdue-human");
   // Overdue AND gated on approval: the elapsed time does not change the word,
   // the gate does. data-attention still reports the underlying evidence.
@@ -435,7 +432,7 @@ test("a pinned attention session appears once in Awaiting you, keeping active st
   const awaitingSection = sectionByLabel(renderer, "Awaiting you");
   expect(sectionThreadTitles(awaitingSection)).toEqual([railTitle]);
 
-  const awaitingRow = rowContainerFor(awaitingSection, railTitle);
+  const awaitingRow = threadRow(awaitingSection, railTitle);
   expect(awaitingRow.props.className.split(" ")).toEqual(expect.arrayContaining(["cnav__thread", "cnav__thread--flat", "is-active"]));
   expect(awaitingRow.props["data-attention"]).toBe("left-hanging");
   expect(attentionCueLabels(awaitingRow)).toEqual(["Awaiting you"]);
@@ -474,7 +471,7 @@ test("a failed run with a PR badge keeps its danger runtime tick alongside a sep
   const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   const awaitingRow = sectionByLabel(renderer, "Awaiting you");
-  const row = rowContainerFor(awaitingRow, "Resolve PR #42 - PR #42 open");
+  const row = threadRow(awaitingRow, "Resolve PR #42 - PR #42 open");
   expect(row.props.className.split(" ")).toEqual(expect.arrayContaining(["cnav__thread", "cnav__thread--flat", "is-active"]));
   expect(row.props["data-attention"]).toBe("left-hanging");
 
@@ -515,7 +512,7 @@ test("a paused run with a branch glyph keeps its runtime tick alongside a separa
   const renderer = await renderAttentionSidebar([session], { activeSessionId: session.id });
 
   const awaitingRow = sectionByLabel(renderer, "Awaiting you");
-  const row = rowContainerFor(awaitingRow, "Rebase feature branch");
+  const row = threadRow(awaitingRow, "Rebase feature branch");
   expect(row.props.className.split(" ")).toEqual(expect.arrayContaining(["cnav__thread", "cnav__thread--flat", "is-active"]));
   expect(row.props["data-attention"]).toBe("overdue-human");
 
@@ -627,7 +624,7 @@ test("pinned settled chats appear once and open directly", async () => {
   const rows = renderer.root.findAll((n) => n.type === "button" && n.props.className === "cnav__thread-main focus-ring");
   expect(rows).toHaveLength(2);
   expect(renderer.root.findAllByProps({ role: "checkbox" })).toHaveLength(0);
-  await act(async () => rows.find(n => textContent(n.children).includes("Pinned settled")).props.onClick({}));
+  await act(async () => rows.find(n => textContent(n.children).includes("Pinned settled"))!.props.onClick({}));
   expect(open).toHaveBeenCalledWith(expect.objectContaining({ id: session.id }));
   await act(async () => renderer.unmount());
 });

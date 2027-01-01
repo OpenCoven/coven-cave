@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral coverage for the desktop-opt-in mobile trust chain:
 //   - requireTrustedHumanGrantMutation (grant/proposal mutation gate)
 //   - requireTrustedHumanCanvasMutation (canvas write gate → iOS view mode)
@@ -10,6 +9,7 @@ import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { NextRequest } from "next/server";
 
 const tmp = await mkdtemp(path.join(tmpdir(), "trusted-grant-mutation-test-"));
 process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = path.join(tmp, "permissions.json");
@@ -98,7 +98,7 @@ try {
 
   // --- the toggles route ------------------------------------------------
 
-  const initial = await (await getMobilePermissions(mobile())).json();
+  const initial = await (await getMobilePermissions()).json();
   assert.deepEqual(
     initial,
     { ok: true, grantMutations: false, fileWrites: false, canvasWrites: false },
@@ -194,10 +194,10 @@ try {
   // --- human mobile file writes -----------------------------------------
 
   const filePath = path.join(projectRoot, "notes.md");
-  const writeArgs = (req) => ({
+  const writeArgs = (req: Request) => ({
     familiarId: null,
     path: filePath,
-    surface: "file-write",
+    surface: "file-write" as const,
     request: req,
   });
 
@@ -235,11 +235,11 @@ try {
   const { POST: postProjectFile } = await import("../../app/api/project-file/route.ts");
   await mkdir(projectRoot, { recursive: true });
   await writeFile(filePath, "original\n", "utf8");
-  const saveBody = (content) =>
+  const saveBody = (content: string) =>
     ({ method: "POST", body: JSON.stringify({ path: filePath, content }) });
 
   const phoneSave = await postProjectFile(
-    mobile({ "content-type": "application/json" }, saveBody("saved from phone\n")),
+    new NextRequest(mobile({ "content-type": "application/json" }, saveBody("saved from phone\n"))),
   );
   assert.equal(phoneSave.status, 200, "the route forwards the request to the trust chain");
   assert.equal((await phoneSave.json()).ok, true);
@@ -247,7 +247,7 @@ try {
   assert.equal(await readFile(filePath, "utf8"), "saved from phone\n");
 
   const desktopSave = await postProjectFile(
-    loopback({ "content-type": "application/json" }, saveBody("nope\n")),
+    new NextRequest(loopback({ "content-type": "application/json" }, saveBody("nope\n"))),
   );
   assert.equal(
     desktopSave.status,
@@ -257,7 +257,7 @@ try {
 
   await updateMobileWriteAccess({ allowMobileFileWrites: false });
   const relockedSave = await postProjectFile(
-    mobile({ "content-type": "application/json" }, saveBody("stale\n")),
+    new NextRequest(mobile({ "content-type": "application/json" }, saveBody("stale\n"))),
   );
   assert.equal(relockedSave.status, 403, "relocking the opt-in blocks the route again");
   assert.match((await relockedSave.json()).error, /missing familiarId/);

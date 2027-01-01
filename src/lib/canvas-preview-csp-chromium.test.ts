@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioural pin for the preview CSP: a policy is only worth having if the
 // browser both HONORS it (no egress) and doesn't over-apply it (our own offline
 // runtime still loads). String assertions in canvas-preview-csp.test.ts can't
@@ -17,12 +16,15 @@ import { buildPreviewSrcDoc, extractArtifactBlocks } from "./canvas-artifacts.ts
 import { buildReactSrcDoc, SANDBOX_RUNTIME_SRC, SANDBOX_TAILWIND_SRC } from "./canvas-react-harness.ts";
 import { buildCovenMarkersDirective } from "./coven-marker-directive.ts";
 
+// What the host page below keeps on its window.
+declare const window: Window & typeof globalThis & { events: { type: string; value?: unknown }[] };
+
 const executablePath = chromium.executablePath();
 if (!existsSync(executablePath)) {
   console.log(`canvas-preview-csp-chromium.test.ts skipped: browser not installed at ${executablePath}`);
 } else {
   /** Everything the sandbox document tries to pull from us, in order. */
-  const hits = [];
+  const hits: string[] = [];
 
   // A stand-in for the real sandbox runtime: proves script-src admits our
   // origin, then attempts the two cheapest exfil channels a sketch has.
@@ -67,8 +69,10 @@ if (!existsSync(executablePath)) {
     res.writeHead(200, { "content-type": "text/html" });
     res.end("<!doctype html><html><body><h1>host</h1></body></html>");
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const origin = `http://127.0.0.1:${server.address().port}`;
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  const origin = `http://127.0.0.1:${address.port}`;
 
   const browser = await chromium.launch({ headless: true });
   try {
@@ -81,7 +85,7 @@ if (!existsSync(executablePath)) {
 
     /** Mount `srcdoc` in the same opaque-origin sandbox the app uses and
      *  collect what the document managed to do. */
-    const run = async (srcdoc, label) => {
+    const run = async (srcdoc: string, label: string) => {
       await page.evaluate(({ doc, id }) => {
         const frame = document.createElement("iframe");
         frame.id = id;
@@ -175,7 +179,7 @@ if (!existsSync(executablePath)) {
     const example = buildCovenMarkersDirective().match(/```html\n[\s\S]*?\n```/)?.[0];
     assert.ok(example, "the directive must teach a self-contained comparison artifact");
     const transcript = JSON.stringify({ role: "assistant", text: example });
-    await new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
+    await new Promise<void>((resolve, reject) => server.close((error) => error ? reject(error) : resolve()));
     assert.equal(server.listening, false);
     await assert.rejects(fetch(origin, { signal: AbortSignal.timeout(2_000) }));
 
@@ -183,12 +187,12 @@ if (!existsSync(executablePath)) {
       const context = await browser.newContext({ offline: true });
       try {
         const offlinePage = await context.newPage();
-        const requests = [];
+        const requests: string[] = [];
         offlinePage.on("request", (request) => requests.push(request.url()));
         const [artifact] = extractArtifactBlocks(JSON.parse(transcript).text);
         assert.equal(artifact.kind, "html");
         await offlinePage.setContent('<iframe title="Comparison" sandbox="allow-scripts"></iframe>');
-        await offlinePage.locator("iframe").evaluate((frame, doc) => {
+        await offlinePage.locator("iframe").evaluate((frame: HTMLIFrameElement, doc) => {
           frame.srcdoc = doc;
         }, buildPreviewSrcDoc(artifact.code, "", origin));
         const preview = offlinePage.frameLocator("iframe");

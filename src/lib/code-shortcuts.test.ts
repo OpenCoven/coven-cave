@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const {
@@ -21,7 +20,8 @@ const {
   isCodeNavigationCombo,
 } = await import("./code-shortcuts.ts");
 
-const ev = (over) => ({ key: "a", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
+type KeyPress = Parameters<typeof codeComboFromEvent>[0];
+const ev = (over: Partial<KeyPress>): KeyPress => ({ key: "a", metaKey: false, ctrlKey: false, altKey: false, shiftKey: false, ...over });
 
 // ── Defaults ─────────────────────────────────────────────────────────────────
 
@@ -88,7 +88,7 @@ assert.equal(codeComboFromEvent(ev({ key: "P", shiftKey: true, metaKey: true }))
 
 // ── Who owns a keystroke ─────────────────────────────────────────────────────
 
-const el = (tag, over = {}) => ({
+const el = (tag: string, over: { isContentEditable?: boolean; closest?: (selector: string) => unknown } = {}) => Object.assign(new EventTarget(), {
   tagName: tag,
   isContentEditable: false,
   closest: () => null,
@@ -100,7 +100,7 @@ assert.equal(isCodeShortcutTarget(el("DIV")), true);
 assert.equal(isCodeShortcutTarget(el("BUTTON")), true);
 // A missing/odd target must not disable every shortcut.
 assert.equal(isCodeShortcutTarget(null), true);
-assert.equal(isCodeShortcutTarget({}), true);
+assert.equal(isCodeShortcutTarget(new EventTarget()), true);
 
 // Prose fields are not — a global "?" that ate a question mark mid-sentence
 // would be indefensible.
@@ -113,15 +113,15 @@ assert.equal(isCodeShortcutTarget(el("DIV", { isContentEditable: true })), false
 // terminal-shortcut predicate deliberately calls that "not a typing target" so
 // the terminal's ⇧⌘ split bindings resolve. Without this exclusion the room
 // would steal Ctrl+P and Ctrl+C from a running shell.
-assert.equal(isCodeShortcutTarget(el("TEXTAREA", { closest: (s) => (s === ".xterm" ? {} : null) })), false);
-assert.equal(isCodeShortcutTarget(el("DIV", { closest: (s) => (s === ".xterm" ? {} : null) })), false);
+assert.equal(isCodeShortcutTarget(el("TEXTAREA", { closest: (s: string) => (s === ".xterm" ? {} : null) })), false);
+assert.equal(isCodeShortcutTarget(el("DIV", { closest: (s: string) => (s === ".xterm" ? {} : null) })), false);
 
 // ...except the drawer's own toggle (#5729). Without it a focused terminal is a
 // keyboard trap: xterm consumes Tab, and the bar's "close" hint went to the shell.
 {
-  const inXterm = el("TEXTAREA", { closest: (s) => (s === ".xterm" ? {} : null) });
+  const inXterm = el("TEXTAREA", { closest: (s: string) => (s === ".xterm" ? {} : null) });
   assert.equal(isCodeShortcutAllowed(inXterm, "terminal"), true, "the toggle leaves a focused terminal");
-  for (const action of ["picker", "prompt", "changes", "pr", "files", "outline", "next-file", "previous-file", "help"]) {
+  for (const action of ["picker", "prompt", "changes", "pr", "files", "outline", "next-file", "previous-file", "help"] as const) {
     assert.equal(isCodeShortcutAllowed(inXterm, action), false, `${action} still belongs to the shell`);
   }
   // Outside a terminal the old rule holds unchanged.
@@ -143,7 +143,7 @@ assert.equal(isCodeShortcutTarget(el("DIV", { closest: (s) => (s === ".xterm" ? 
   for (const combo of ["Mod+C", "Mod+V", "Mod+X", "Mod+A", "Mod+Z", "Mod+Shift+Z", "Mod+ArrowLeft", "Mod+Backspace", "Mod+Enter"]) {
     assert.equal(isCodeShortcutAllowed(field, "picker", combo), false, `${combo} stays the field's, even rebound`);
   }
-  const inXterm = el("TEXTAREA", { closest: (s) => (s === ".xterm" ? {} : null) });
+  const inXterm = el("TEXTAREA", { closest: (s: string) => (s === ".xterm" ? {} : null) });
   assert.equal(isCodeShortcutAllowed(inXterm, "picker", "Mod+P"), false, "a terminal's chords stay the shell's");
   assert.equal(isCodeShortcutAllowed(inXterm, "terminal", "Mod+`"), true);
 }
@@ -171,7 +171,8 @@ assert.equal(isCodeShortcutTarget(el("DIV", { closest: (s) => (s === ".xterm" ? 
 {
   const before = defaultCodeKeymap();
   const snapshot = { ...before };
-  bindCodeShortcut(before, "help", "Mod+K");
+  const bound = bindCodeShortcut(before, "help", "Mod+Shift+H");
+  assert.equal(bound.help, "Mod+Shift+H", "the key is free, so the rebind goes through");
   assert.deepEqual(before, snapshot);
 }
 // Unbinding takes the key from nobody else.
@@ -268,10 +269,15 @@ console.log("code-shortcuts: ok");
     assert.equal(isCodeNavigationCombo(combo), false, `${combo || "(unbound)"} is not a bare navigation key`);
   }
   // The events capture sees map to those combos.
-  assert.equal(isCodeNavigationCombo(codeComboFromEvent(ev({ key: "Tab" }))), true);
-  assert.equal(isCodeNavigationCombo(codeComboFromEvent(ev({ key: "Tab", shiftKey: true }))), true);
-  assert.equal(isCodeNavigationCombo(codeComboFromEvent(ev({ key: " " }))), true);
-  assert.equal(isCodeNavigationCombo(codeComboFromEvent(ev({ key: "ArrowDown", altKey: true }))), false);
+  const isNavigationPress = (over: Partial<KeyPress>) => {
+    const combo = codeComboFromEvent(ev(over));
+    assert.ok(combo);
+    return isCodeNavigationCombo(combo);
+  };
+  assert.equal(isNavigationPress({ key: "Tab" }), true);
+  assert.equal(isNavigationPress({ key: "Tab", shiftKey: true }), true);
+  assert.equal(isNavigationPress({ key: " " }), true);
+  assert.equal(isNavigationPress({ key: "ArrowDown", altKey: true }), false);
   // Binding one is refused, and nothing is displaced.
   const keymap = defaultCodeKeymap();
   assert.deepEqual(bindCodeShortcut(keymap, "picker", "Tab"), keymap);

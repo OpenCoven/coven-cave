@@ -1,20 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import {
   attachmentCards,
   attachmentsLib,
-  attachStagingHook,
   chatRuntimeSource,
-  emptyStateSource,
-  globalsSrc,
-  menusHookSource,
   mentionAttachmentSource,
   source,
-  splitReasoning,
-  styles,
-  turnRow,
 } from "./chat-view-polish-fixtures.ts";
 import { readChatSendRouteSource } from "../app/api/chat/send/chat-send-source.ts";
 

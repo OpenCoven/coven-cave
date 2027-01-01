@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { splitHighlightedLines, escapeHtml } = await import("./code-lines.ts");

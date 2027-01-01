@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { PrCheckRun, PrGateInput, PrLandingGate } from "./github-pr-reader.ts";
 
 const {
   PR_READER_TABS,
@@ -14,7 +14,7 @@ const {
   prReviewEvidence,
 } = await import("./github-pr-reader.ts");
 
-const run = (over = {}) => ({ id: "1", name: "x", status: "completed", conclusion: "success", ...over });
+const run = (over: Partial<PrCheckRun> = {}): PrCheckRun => ({ id: "1", name: "x", status: "completed", conclusion: "success", ...over });
 
 // ── Tabs ─────────────────────────────────────────────────────────────────────
 
@@ -65,7 +65,7 @@ assert.equal(
 
 // ── Landing gates ────────────────────────────────────────────────────────────
 
-const gatesFor = (over = {}) =>
+const gatesFor = (over: Partial<PrGateInput> = {}) =>
   prLandingGates({
     counts: summarizePrChecks([run()]),
     reviews: { approved: 1, changesRequested: 0 },
@@ -73,6 +73,12 @@ const gatesFor = (over = {}) =>
     mergeableState: "clean",
     ...over,
   });
+
+const gateOf = (gates: PrLandingGate[], id: string) => {
+  const gate = gates.find((g) => g.id === id);
+  assert.ok(gate, `no ${id} gate`);
+  return gate;
+};
 
 // The all-clear case.
 {
@@ -90,7 +96,7 @@ const gatesFor = (over = {}) =>
 // tell" is not permission.
 {
   const gates = gatesFor({ mergeable: null });
-  const conflicts = gates.find((g) => g.id === "conflicts");
+  const conflicts = gateOf(gates, "conflicts");
   assert.equal(conflicts.state, "unknown");
   assert.match(conflicts.detail, /still computing/);
   assert.equal(prMergeVerdict(gates).canMerge, false);
@@ -98,27 +104,27 @@ const gatesFor = (over = {}) =>
 }
 {
   const gates = gatesFor({ reviews: null });
-  assert.equal(gates.find((g) => g.id === "review").state, "unknown");
+  assert.equal(gateOf(gates, "review").state, "unknown");
   assert.equal(prMergeVerdict(gates).canMerge, false);
 }
 // No checks at all is unknown, not a pass: a PR that reported nothing has not
 // demonstrated anything.
 {
   const gates = gatesFor({ counts: summarizePrChecks([]) });
-  assert.equal(gates.find((g) => g.id === "checks").state, "unknown");
+  assert.equal(gateOf(gates, "checks").state, "unknown");
   assert.equal(prMergeVerdict(gates).canMerge, false);
 }
 
 // Blocked states, and blocked outranking merely-unresolved in the reason.
 {
   const gates = gatesFor({ counts: summarizePrChecks([run({ conclusion: "failure" })]) });
-  assert.equal(gates.find((g) => g.id === "checks").state, "blocked");
-  assert.match(gates.find((g) => g.id === "checks").detail, /1 failing/);
+  assert.equal(gateOf(gates, "checks").state, "blocked");
+  assert.match(gateOf(gates, "checks").detail, /1 failing/);
   assert.match(prMergeVerdict(gates).reason, /^Blocked by checks/);
 }
 {
   const gates = gatesFor({ reviews: { approved: 2, changesRequested: 1 } });
-  assert.equal(gates.find((g) => g.id === "review").state, "blocked");
+  assert.equal(gateOf(gates, "review").state, "blocked");
 }
 // Changes-requested outranks an approval: one reviewer holding the line is not
 // cancelled out by two who did not.
@@ -131,12 +137,12 @@ const gatesFor = (over = {}) =>
 // A pending check is pending, not blocked — but still not mergeable.
 {
   const gates = gatesFor({ counts: summarizePrChecks([run({ status: "in_progress", conclusion: null })]) });
-  assert.equal(gates.find((g) => g.id === "checks").state, "pending");
+  assert.equal(gateOf(gates, "checks").state, "pending");
   assert.match(prMergeVerdict(gates).reason, /^Waiting on checks/);
 }
 // No review yet is pending, not a pass.
 assert.equal(
-  gatesFor({ reviews: { approved: 0, changesRequested: 0 } }).find((g) => g.id === "review").state,
+  gateOf(gatesFor({ reviews: { approved: 0, changesRequested: 0 } }), "review").state,
   "pending",
 );
 
@@ -144,7 +150,7 @@ assert.equal(
 // The PR tab and this view listed check runs only: a failing Vercel status
 // beside passing runs read "3/3 passed" and "Every gate is clear".
 {
-  const status = (state, context = "vercel") => ({ context, state, description: null, targetUrl: `https://ci/${context}` });
+  const status = (state: string, context = "vercel") => ({ context, state, description: null, targetUrl: `https://ci/${context}` });
   assert.deepEqual(prStatusAsCheckRun(status("failure")), {
     id: "status:vercel", name: "vercel", status: "completed", conclusion: "failure",
     startedAt: null, completedAt: null, detailsUrl: "https://ci/vercel",
@@ -159,8 +165,8 @@ assert.equal(
   const counts = summarizePrChecks(rows);
   assert.deepEqual(counts, { failing: 1, passing: 3, pending: 0, neutral: 0, total: 4 });
   const gates = gatesFor({ counts, rollup: "failing" });
-  assert.equal(gates.find((g) => g.id === "checks").state, "blocked");
-  assert.match(gates.find((g) => g.id === "checks").detail, /1 failing/);
+  assert.equal(gateOf(gates, "checks").state, "blocked");
+  assert.match(gateOf(gates, "checks").detail, /1 failing/);
   assert.notEqual(prMergeVerdict(gates).reason, "Every gate is clear.");
 
   // A statuses-only repository shows its statuses, not "No checks reported".
@@ -174,20 +180,20 @@ assert.equal(
 {
   const passing = summarizePrChecks([run()]);
   const failingRollup = gatesFor({ counts: passing, rollup: "failing" });
-  assert.equal(failingRollup.find((g) => g.id === "checks").state, "blocked");
-  assert.equal(failingRollup.find((g) => g.id === "checks").detail, "a check is failing");
+  assert.equal(gateOf(failingRollup, "checks").state, "blocked");
+  assert.equal(gateOf(failingRollup, "checks").detail, "a check is failing");
   assert.equal(prMergeVerdict(failingRollup).canMerge, false);
 
   const pendingRollup = gatesFor({ counts: passing, rollup: "pending" });
-  assert.equal(pendingRollup.find((g) => g.id === "checks").state, "pending");
-  assert.equal(pendingRollup.find((g) => g.id === "checks").detail, "not every check has reported");
+  assert.equal(gateOf(pendingRollup, "checks").state, "pending");
+  assert.equal(gateOf(pendingRollup, "checks").detail, "not every check has reported");
 
   // A rollup that passes never clears a run the list shows failing.
   const listed = gatesFor({ counts: summarizePrChecks([run({ conclusion: "cancelled" })]), rollup: "passing" });
-  assert.equal(listed.find((g) => g.id === "checks").state, "blocked");
+  assert.equal(gateOf(listed, "checks").state, "blocked");
 
-  assert.equal(gatesFor({ counts: passing, rollup: "passing" }).find((g) => g.id === "checks").state, "pass");
-  assert.equal(gatesFor({ counts: summarizePrChecks([]), rollup: null }).find((g) => g.id === "checks").state, "unknown");
+  assert.equal(gateOf(gatesFor({ counts: passing, rollup: "passing" }), "checks").state, "pass");
+  assert.equal(gateOf(gatesFor({ counts: summarizePrChecks([]), rollup: null }), "checks").state, "unknown");
 }
 
 // ── Review evidence (#5795) ──────────────────────────────────────────────────

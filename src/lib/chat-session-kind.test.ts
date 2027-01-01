@@ -1,6 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import {
   CHAT_SESSION_KIND,
   CHAT_SESSION_KIND_ORDER,
@@ -8,19 +8,10 @@ import {
   countChatSessionKinds,
   filterChatRowsByKind,
 } from "./chat-session-kind.ts";
+import type { SessionRow } from "./types.ts";
 
-const row = (id, over = {}) => ({
-  id,
-  status: "completed",
-  title: id,
-  project_root: "/repo",
-  harness: "codex",
-  exit_code: null,
-  archived_at: null,
-  created_at: "2026-08-20T10:00:00.000Z",
-  updated_at: "2026-08-20T10:05:00.000Z",
-  ...over,
-});
+const row = (id: string, over: Partial<SessionRow> = {}) =>
+  sessionRow({ id, title: id, project_root: "/repo", harness: "codex", ...over });
 
 const taskRow = row("task", { origin: "board" });
 const githubRow = row("github", {

@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the Expand reader, Reader.dc.html frame 3a ("the reader as
 // it ships"):
 //

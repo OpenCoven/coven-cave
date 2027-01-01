@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Source pins for the new-session launcher's Queue group (cave-3lonn).
 //
 // The group is the launcher's third source of work, and it is the first one

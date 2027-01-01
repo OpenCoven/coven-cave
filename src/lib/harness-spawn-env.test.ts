@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, join } from "node:path";
+import type { CovenSpawnEnvOptions } from "./coven-bin.ts";
 import {
   canonicalProbeSpawnEnv,
   restoreAllowedGitHubTokenEnv,
@@ -12,7 +12,7 @@ import {
   vaultFreeDiscoveryEnv,
   warmHarnessSpawnPath,
 } from "./harness-spawn-env.ts";
-import { isVaultKeyGrantedTo, loadVaultMap, normalizeVaultScope, saveVaultMap } from "./vault.ts";
+import { isVaultKeyGrantedTo, loadVaultMap, normalizeVaultScope, saveVaultMap, type VaultMap } from "./vault.ts";
 import { setLocalEncryptedSecret } from "./local-encrypted-vault.ts";
 
 // ── scope normalization ───────────────────────────────────────────────────────
@@ -43,13 +43,15 @@ assert.equal(isVaultKeyGrantedTo(undefined, "nova"), true, "keys absent from the
 
 // ── spawn-env subtraction ─────────────────────────────────────────────────────
 
-const map = {
+const spawnEnv = (vars: Record<string, string> = {}): NodeJS.ProcessEnv => ({ NODE_ENV: "test", ...vars });
+
+const map: VaultMap = {
   SHARED_TOKEN: { ref: "op://a/b/c" },
   NOVA_ONLY: { storage: "encrypted", scope: ["nova"] },
   SAGE_ONLY: { storage: "encrypted", scope: ["sage"] },
   NOBODY: { ref: "op://a/b/d", scope: [] },
 };
-const baseEnv = () => ({
+const baseEnv = () => spawnEnv({
   PATH: "/usr/bin",
   HOME: "/Users/example",
   SHARED_TOKEN: "s",
@@ -68,6 +70,7 @@ const baseEnv = () => ({
     {
       PATH: "/usr/bin",
       HOME: "/Users/example",
+      NODE_ENV: "test",
       UNRELATED: "keep",
     },
     "discovery removes every shared and familiar-scoped vault key while preserving ordinary env",
@@ -77,13 +80,13 @@ const baseEnv = () => ({
 }
 
 {
-  const windowsSource = {
+  const windowsSource = spawnEnv({
     Path: "C:\\Windows\\System32",
     OpenAI_Api_Key: "vault-secret",
     cOvEn_CaVe_AuTh_ToKeN: "sidecar-secret",
     gItHuB_tOkEn: "github-secret",
     Ordinary_Value: "keep",
-  };
+  });
   const windowsSnapshot = { ...windowsSource };
   assert.deepEqual(
     vaultFreeDiscoveryEnv(
@@ -93,6 +96,7 @@ const baseEnv = () => ({
     ),
     {
       Path: "C:\\Windows\\System32",
+      NODE_ENV: "test",
       Ordinary_Value: "keep",
     },
     "Windows discovery compares Vault, sidecar, and forbidden aliases case-insensitively",
@@ -104,14 +108,14 @@ const baseEnv = () => ({
   );
 }
 
-for (const platform of ["linux", "darwin"]) {
-  const posixSource = {
+for (const platform of ["linux", "darwin"] as const) {
+  const posixSource = spawnEnv({
     PATH: "/usr/bin",
     OpenAI_Api_Key: "differently-cased-vault-name",
     Coven_Cave_Auth_Token: "differently-cased-sidecar-name",
     Github_Token: "differently-cased-github-name",
     Ordinary_Value: "keep",
-  };
+  });
   assert.deepEqual(
     vaultFreeDiscoveryEnv(
       posixSource,
@@ -126,13 +130,13 @@ for (const platform of ["linux", "darwin"]) {
 {
   let mapLoads = 0;
   let discoveryCalls = 0;
-  const probeSource = {
+  const probeSource = spawnEnv({
     PATH: "/launch-path",
     SHARED_TOKEN: "shared-secret",
     NOVA_ONLY: "scoped-secret",
     COVEN_CAVE_AUTH_TOKEN: "sidecar-secret",
     UNRELATED: "keep",
-  };
+  });
   const probeEnv = canonicalProbeSpawnEnv(
     { discoveryDeadline: 2_500, now: () => 1_000 },
     {
@@ -143,6 +147,7 @@ for (const platform of ["linux", "darwin"]) {
       },
       spawnEnv: (options) => {
         discoveryCalls += 1;
+        assert.ok(options);
         assert.equal(options.discoveryDeadline, 2_500);
         assert.equal(options.discoveryEnv?.SHARED_TOKEN, undefined);
         assert.equal(options.discoveryEnv?.NOVA_ONLY, undefined);
@@ -161,6 +166,7 @@ for (const platform of ["linux", "darwin"]) {
     probeEnv,
     {
       PATH: "/canonical-path",
+      NODE_ENV: "test",
       UNRELATED: "keep",
     },
     "the probe preserves canonical PATH and unrelated values while stripping every mapped/sidecar key",
@@ -181,7 +187,7 @@ assert.equal("NOVA_ONLY" in forNoFamiliar, false, "probes/runners/daemon get sha
 assert.equal("SAGE_ONLY" in forNoFamiliar, false);
 
 // A scoped key that was never resolved into the env stays absent — no throw.
-const sparse = subtractScopedVaultKeys({ PATH: "/usr/bin" }, map, "sage");
+const sparse = subtractScopedVaultKeys(spawnEnv({ PATH: "/usr/bin" }), map, "sage");
 assert.equal("NOVA_ONLY" in sparse, false);
 assert.equal(sparse.PATH, "/usr/bin");
 
@@ -212,7 +218,7 @@ try {
 
 // ── wiring: harness spawn sites subtract, none regress to covenSpawnEnv ──────
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const chatSendSource = [
   read("../app/api/chat/send/route.ts"),
@@ -352,7 +358,7 @@ process.env.COVEN_CAVE_AUTH_TOKEN = "side";
 process.env.__NEXT_PRIVATE_TEST_TOKEN = "next";
 try {
   assert.equal(
-    restoreAllowedGitHubTokenEnv({}, new Set(["GITHUB_PAT"]), new Set()).GITHUB_PAT,
+    restoreAllowedGitHubTokenEnv(spawnEnv(), new Set(["GITHUB_PAT"]), new Set()).GITHUB_PAT,
     "launcher-pat",
     "an explicitly opted-in launcher GITHUB_PAT reaches every supported harness",
   );
@@ -364,17 +370,17 @@ try {
   setLocalEncryptedSecret("GH_TOKEN", "vault-token");
   setLocalEncryptedSecret("GITHUB_PAT", "vault-pat");
   assert.equal(
-    restoreGrantedVaultGitHubTokenEnv({}, loadVaultMap(true), "nova").GH_TOKEN,
+    restoreGrantedVaultGitHubTokenEnv(spawnEnv(), loadVaultMap(true), "nova").GH_TOKEN,
     "vault-token",
     "a granted harness gets its Vault value rather than a same-named launcher token",
   );
   assert.equal(
-    restoreGrantedVaultGitHubTokenEnv({}, loadVaultMap(true), "nova").GITHUB_PAT,
+    restoreGrantedVaultGitHubTokenEnv(spawnEnv(), loadVaultMap(true), "nova").GITHUB_PAT,
     "vault-pat",
     "a granted harness receives a Cave-managed GitHub PAT without exposing it to other familiars",
   );
   assert.equal(
-    restoreAllowedGitHubTokenEnv({}, new Set(["GITHUB_PAT"]), new Set(Object.keys(loadVaultMap(true)))).GITHUB_PAT,
+    restoreAllowedGitHubTokenEnv(spawnEnv(), new Set(["GITHUB_PAT"]), new Set(Object.keys(loadVaultMap(true)))).GITHUB_PAT,
     undefined,
     "an opt-in cannot replace a Vault-managed GitHub PAT with the launcher's same-named value",
   );
@@ -382,12 +388,12 @@ try {
     GH_TOKEN: { storage: "environment", scope: ["nova"] },
   });
   assert.equal(
-    restoreGrantedVaultGitHubTokenEnv({}, loadVaultMap(true), "nova").GH_TOKEN,
+    restoreGrantedVaultGitHubTokenEnv(spawnEnv(), loadVaultMap(true), "nova").GH_TOKEN,
     "launcher-token",
     "a granted environment mapping keeps launcher custody while applying familiar scope",
   );
   assert.equal(
-    restoreGrantedVaultGitHubTokenEnv({}, loadVaultMap(true), "sage").GH_TOKEN,
+    restoreGrantedVaultGitHubTokenEnv(spawnEnv(), loadVaultMap(true), "sage").GH_TOKEN,
     undefined,
     "an environment-owned GitHub token remains hidden from an ungranted familiar",
   );
@@ -405,26 +411,27 @@ try {
   setLocalEncryptedSecret("COVEN_GENERIC_SECRET", "safe");
   const previousNodeEnv = process.env.NODE_ENV;
   const previousInitCwd = process.env.INIT_CWD;
-  process.env.NODE_ENV = "development";
+  Object.assign(process.env, { NODE_ENV: "development" });
   process.env.INIT_CWD = "/somewhere/else";
   try {
     assert.deepEqual(
-      restoreGrantedVaultEnv({}, loadVaultMap(true), "nova"),
+      restoreGrantedVaultEnv(spawnEnv(), loadVaultMap(true), "nova"),
       {
+        NODE_ENV: "test",
         COVEN_GENERIC_ENV: "launcher-generic",
         COVEN_GENERIC_SECRET: "safe",
       },
       "generic granted environment and encrypted keys materialize without runtime-control or process-mode keys",
     );
   } finally {
-    if (previousNodeEnv === undefined) delete process.env.NODE_ENV;
-    else process.env.NODE_ENV = previousNodeEnv;
+    if (previousNodeEnv === undefined) Reflect.deleteProperty(process.env, "NODE_ENV");
+    else Object.assign(process.env, { NODE_ENV: previousNodeEnv });
     if (previousInitCwd === undefined) delete process.env.INIT_CWD;
     else process.env.INIT_CWD = previousInitCwd;
   }
   assert.deepEqual(
-    restoreGrantedVaultEnv({}, loadVaultMap(true), "sage"),
-    {},
+    restoreGrantedVaultEnv(spawnEnv(), loadVaultMap(true), "sage"),
+    { NODE_ENV: "test" },
     "generic Vault keys remain hidden from an ungranted familiar",
   );
 
@@ -446,12 +453,12 @@ try {
   const providerStartedAt = Date.now();
   assert.deepEqual(
     restoreGrantedVaultEnv(
-      {},
+      spawnEnv(),
       providerMap,
       "nova",
       { deadlineMs: providerStartedAt + 150 },
     ),
-    {},
+    { NODE_ENV: "test" },
     "provider timeouts fail closed without injecting partial credentials",
   );
   assert.ok(
@@ -469,32 +476,33 @@ try {
 
 // ── #5448: the spawn-PATH warm-up runs off the event loop, credential-free ────
 {
-  const seen = [];
+  const seen: (CovenSpawnEnvOptions | undefined)[] = [];
   await warmHarnessSpawnPath({
-    sourceEnv: { PATH: "/launch-path", SHARED_TOKEN: "shared-secret", NOVA_ONLY: "scoped", UNRELATED: "keep" },
+    sourceEnv: spawnEnv({ PATH: "/launch-path", SHARED_TOKEN: "shared-secret", NOVA_ONLY: "scoped", UNRELATED: "keep" }),
     loadMap: () => map,
     spawnEnvAsync: async (options) => {
       seen.push(options);
-      return {};
+      return spawnEnv();
     },
   });
   assert.equal(seen.length, 1, "one async discovery");
-  assert.equal(seen[0].discoveryEnv.PATH, "/launch-path");
-  assert.equal(seen[0].discoveryEnv.SHARED_TOKEN, undefined, "vault keys never reach the login shell");
-  assert.equal(seen[0].discoveryEnv.NOVA_ONLY, undefined);
-  assert.equal(seen[0].discoveryEnv.UNRELATED, "keep");
+  const discoveryEnv = seen[0]?.discoveryEnv;
+  assert.ok(discoveryEnv);
+  assert.equal(discoveryEnv.PATH, "/launch-path");
+  assert.equal(discoveryEnv.SHARED_TOKEN, undefined, "vault keys never reach the login shell");
+  assert.equal(discoveryEnv.NOVA_ONLY, undefined);
+  assert.equal(discoveryEnv.UNRELATED, "keep");
 
   // Concurrent callers join one warm-up rather than each starting a shell.
   let discoveries = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const joined = [1, 2, 3].map(() =>
     warmHarnessSpawnPath({
       loadMap: () => map,
       spawnEnvAsync: async () => {
         discoveries += 1;
         await gate;
-        return {};
+        return spawnEnv();
       },
     }),
   );
@@ -502,12 +510,12 @@ try {
   await Promise.all(joined);
   assert.equal(discoveries, 1, "three concurrent warm-ups share one discovery");
   // Once settled, a later warm-up runs again (the PATH cache, not this, makes it cheap).
-  await warmHarnessSpawnPath({ loadMap: () => map, spawnEnvAsync: async () => { discoveries += 1; return {}; } });
+  await warmHarnessSpawnPath({ loadMap: () => map, spawnEnvAsync: async () => { discoveries += 1; return spawnEnv(); } });
   assert.equal(discoveries, 2);
 
   // Best effort: a failing discovery or vault read never throws to the request.
   await warmHarnessSpawnPath({ loadMap: () => map, spawnEnvAsync: async () => { throw new Error("shell failed"); } });
-  await warmHarnessSpawnPath({ loadMap: () => { throw new Error("vault unreadable"); }, spawnEnvAsync: async () => ({}) });
+  await warmHarnessSpawnPath({ loadMap: () => { throw new Error("vault unreadable"); }, spawnEnvAsync: async () => spawnEnv() });
 }
 
 console.log("harness-spawn-env.test.ts: ok");

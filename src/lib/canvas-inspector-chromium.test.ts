@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
@@ -13,6 +12,9 @@ const {
   CANVAS_INSPECTOR_READY_MESSAGE_TYPE,
   injectCanvasInspector,
 } = inspector;
+
+// What the pages below keep on their window.
+declare const window: Window & typeof globalThis & { events: string[]; inspectorPort: MessagePort };
 
 assert.equal(typeof CANVAS_INSPECTOR_READY_MESSAGE_TYPE, "string", "ready bootstrap type is exported");
 assert.equal(typeof CANVAS_INSPECTOR_LOADED_MESSAGE_TYPE, "string", "loaded handshake type is exported");
@@ -112,8 +114,16 @@ if (!existsSync(executablePath)) {
     "immediate pre-load navigation prevents the inspector loaded signal",
   );
   assert.equal(
-    await page.evaluate(() => document.querySelector("#navigated").contentWindow.location.href).catch(() => "opaque"),
-    "opaque",
+    await page.evaluate(() => {
+      const destination = document.querySelector<HTMLIFrameElement>("#navigated")?.contentWindow;
+      if (!destination) return "no frame";
+      try {
+        return destination.location.href;
+      } catch (error) {
+        return error instanceof DOMException ? error.name : String(error);
+      }
+    }),
+    "SecurityError",
     "the opaque destination exposes no parent-readable state or transferred port",
   );
 

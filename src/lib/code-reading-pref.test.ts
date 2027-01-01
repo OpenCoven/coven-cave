@@ -1,16 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
 // A minimal localStorage stand-in installed before the module loads, so the
 // SSR guard (`typeof window === "undefined"`) does not short-circuit the reads.
-const store = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => { store.set(k, String(v)); },
-    removeItem: (k) => { store.delete(k); },
-  },
-};
+const store = new Map<string, string>();
+globalThis.window = testWindow({ localStorage: memoryStorage(store) });
 
 const {
   readCodeReadingPin,
@@ -75,11 +69,13 @@ const {
 // instead of taking the surface down.
 {
   const saved = globalThis.window.localStorage;
-  globalThis.window.localStorage = {
-    getItem() { throw new Error("denied"); },
-    setItem() { throw new Error("quota"); },
-  };
+  Object.assign(globalThis.window, {
+    localStorage: {
+      getItem() { throw new Error("denied"); },
+      setItem() { throw new Error("quota"); },
+    },
+  });
   assert.equal(readCodeReadingPin("cody"), DEFAULT_CODE_READING_PIN);
   assert.doesNotThrow(() => writeCodeReadingPin("split", "cody"));
-  globalThis.window.localStorage = saved;
+  Object.assign(globalThis.window, { localStorage: saved });
 }

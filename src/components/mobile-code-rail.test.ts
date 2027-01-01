@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -43,10 +42,10 @@ assert.match(sheet, /aria-label="Close code rail"[\s\S]*onClick=\{controller\.cl
 assert.match(rail, /hidePin\??:\s*boolean/);
 assert.match(rail, /\{\s*!hidePin\s*(?:&&|\?)[\s\S]*?Pin code rail open/);
 assert.match(css, /@keyframes\s+mobile-code-rail-sheet-in\b/);
-assert.match(css, /\.mobile-code-rail-sheet__panel\s*\{[^}]*animation:\s*mobile-code-rail-sheet-in/s);
+assert.match(css, /\.mobile-code-rail-sheet__panel\s*\{[^}]*animation:\s*mobile-code-rail-sheet-in/);
 assert.match(
   css,
-  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.mobile-code-rail-sheet__panel[^}]*\{[^}]*animation:\s*none/s,
+  /@media\s*\(prefers-reduced-motion:\s*reduce\)\s*\{[^@]*\.mobile-code-rail-sheet__panel[^}]*\{[^}]*animation:\s*none/,
 );
 assert.match(combined, /WorkspaceRailSheet/);
 

@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { setWipLimit, wipState } from "./board-wip.ts";
 
 // ── setWipLimit: set, update, clear, and purity ──
 {
-  let limits = {};
+  let limits: Record<string, number> = {};
   limits = setWipLimit(limits, "running", 5);
   assert.deepEqual(limits, { running: 5 }, "sets a limit");
   limits = setWipLimit(limits, "review", 3);

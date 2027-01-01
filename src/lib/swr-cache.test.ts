@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/swr-cache.ts (cave-5m1c): the stale-while-revalidate
  * cache behind /api/sessions/list.
@@ -27,11 +26,11 @@ import { createSwrCache } from "./swr-cache.ts";
 
 function makeClock(start = 0) {
   let t = start;
-  return { now: () => t, advance: (ms) => { t += ms; } };
+  return { now: () => t, advance: (ms: number) => { t += ms; } };
 }
 
 /** Deferred compute helper: counts calls, resolves what you tell it to. */
-function makeCompute(values) {
+function makeCompute<T>(values: Array<T | Error>) {
   let calls = 0;
   const fn = async () => {
     const value = values[Math.min(calls, values.length - 1)];
@@ -88,8 +87,7 @@ const STALE = 30_000;
   const clock = makeClock();
   const cache = createSwrCache({ ttlMs: TTL, staleServeMs: STALE, now: clock.now });
   let calls = 0;
-  let release;
-  const gate = new Promise((r) => { release = r; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const compute = async () => { calls += 1; await gate; return "shared"; };
   const a = cache.get("k", compute);
   const b = cache.get("k", compute);
@@ -101,7 +99,7 @@ const STALE = 30_000;
 // ── 6. non-servable entries are never served stale ──────────────────────────
 {
   const clock = makeClock();
-  const cache = createSwrCache({
+  const cache = createSwrCache<{ ok: boolean; v: number }>({
     ttlMs: TTL,
     staleServeMs: STALE,
     canServeStale: (v) => v.ok,
@@ -177,10 +175,8 @@ const STALE = 30_000;
   const cache = createSwrCache({ ttlMs: TTL, staleServeMs: STALE, now: clock.now });
   await cache.get("k", async () => "v1");
   let calls = 0;
-  let releaseFirst;
-  let releaseSecond;
-  const firstGate = new Promise((r) => { releaseFirst = r; });
-  const secondGate = new Promise((r) => { releaseSecond = r; });
+  const { promise: firstGate, resolve: releaseFirst } = Promise.withResolvers<void>();
+  const { promise: secondGate, resolve: releaseSecond } = Promise.withResolvers<void>();
   const compute = async () => {
     calls += 1;
     if (calls === 1) {
@@ -204,10 +200,8 @@ const STALE = 30_000;
 {
   const clock = makeClock();
   const cache = createSwrCache({ ttlMs: TTL, staleServeMs: STALE, now: clock.now });
-  let releaseStale;
-  let releaseFresh;
-  const staleGate = new Promise((r) => { releaseStale = r; });
-  const freshGate = new Promise((r) => { releaseFresh = r; });
+  const { promise: staleGate, resolve: releaseStale } = Promise.withResolvers<void>();
+  const { promise: freshGate, resolve: releaseFresh } = Promise.withResolvers<void>();
   let calls = 0;
   const compute = async () => {
     calls += 1;

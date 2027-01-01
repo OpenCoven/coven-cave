@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // File-read smoke for the board task-chat route. Locks in the
 // unsupported-harness branch added alongside this test: when the

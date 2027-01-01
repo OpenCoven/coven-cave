@@ -1,15 +1,14 @@
-// @ts-nocheck -- react-test-renderer has no bundled types.
-import { useRef, useState } from "react";
-import { act, create } from "react-test-renderer";
+import { useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
 vi.mock("react-dom", async (importOriginal) => {
-  const actual = await importOriginal();
-  return { ...actual, createPortal: (children) => children };
+  const actual = await importOriginal<typeof import("react-dom")>();
+  return { ...actual, createPortal: (children: ReactNode) => children };
 });
 
 vi.mock("@/lib/icon", () => ({
-  Icon: ({ name, ...props }) => <span {...props} data-icon={name} />,
+  Icon: ({ name, ...props }: ComponentProps<"span"> & { name: string }) => <span {...props} data-icon={name} />,
 }));
 
 import { AvatarLightbox } from "./avatar-lightbox";
@@ -18,22 +17,27 @@ import { Popover, PopoverLayersContext, PopoverSubmenu } from "./popover";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-let renderer;
-let activeElement;
-let body;
-let windowListeners;
-let documentListeners;
-let nodesByClass;
-let modalFocusable;
+let renderer: ReactTestRenderer | null = null;
+let activeElement: unknown;
+let body: { nodeType: number; contains: () => boolean; focus(): void };
+type Listener = (event: object) => void;
+type ListenerOptions = boolean | AddEventListenerOptions;
+type ListenerStore = Map<string, { listener: Listener; capture: boolean }[]>;
+let windowListeners: ListenerStore;
+let documentListeners: ListenerStore;
+let nodesByClass: Map<string, ReturnType<typeof makeNode>>;
+let modalFocusable: object;
 
-function addListener(store, type, listener, options) {
+const isCapture = (options?: ListenerOptions) => options === true || (typeof options === "object" && options.capture === true);
+
+function addListener(store: ListenerStore, type: string, listener: Listener, options?: ListenerOptions) {
   const listeners = store.get(type) ?? [];
-  listeners.push({ listener, capture: options === true || options?.capture === true });
+  listeners.push({ listener, capture: isCapture(options) });
   store.set(type, listeners);
 }
 
-function removeListener(store, type, listener, options) {
-  const capture = options === true || options?.capture === true;
+function removeListener(store: ListenerStore, type: string, listener: Listener, options?: ListenerOptions) {
+  const capture = isCapture(options);
   store.set(
     type,
     (store.get(type) ?? []).filter(
@@ -71,10 +75,10 @@ function installDom() {
     get activeElement() {
       return activeElement;
     },
-    addEventListener(type, listener, options) {
+    addEventListener(type: string, listener: Listener, options?: ListenerOptions) {
       addListener(documentListeners, type, listener, options);
     },
-    removeEventListener(type, listener, options) {
+    removeEventListener(type: string, listener: Listener, options?: ListenerOptions) {
       removeListener(documentListeners, type, listener, options);
     },
   });
@@ -83,21 +87,21 @@ function installDom() {
     innerWidth: 1280,
     innerHeight: 800,
     visualViewport: undefined,
-    addEventListener(type, listener, options) {
+    addEventListener(type: string, listener: Listener, options?: ListenerOptions) {
       addListener(windowListeners, type, listener, options);
     },
-    removeEventListener(type, listener, options) {
+    removeEventListener(type: string, listener: Listener, options?: ListenerOptions) {
       removeListener(windowListeners, type, listener, options);
     },
   });
-  vi.stubGlobal("requestAnimationFrame", (callback) => {
+  vi.stubGlobal("requestAnimationFrame", (callback: FrameRequestCallback) => {
     callback(0);
     return 1;
   });
   vi.stubGlobal("cancelAnimationFrame", () => {});
 }
 
-function makeNode(props) {
+function makeNode(props: { className?: string }) {
   const classes = typeof props.className === "string" ? props.className.split(/\s+/) : [];
   const isModal = classes.includes("ui-modal");
   const node = {
@@ -116,7 +120,7 @@ function makeNode(props) {
     querySelectorAll: () => (isModal ? [modalFocusable] : []),
     getClientRects: () => [{ width: 1, height: 1 }],
     hasAttribute: () => false,
-    contains(target) {
+    contains(target: unknown): boolean {
       return target === node;
     },
     focus() {
@@ -127,24 +131,23 @@ function makeNode(props) {
   return node;
 }
 
-function createNodeMock(element) {
-  const node = makeNode(element.props ?? {});
-  node.tagName = element.type.toUpperCase();
+function createNodeMock(element: { type: string; props?: { className?: string } }) {
+  const node = Object.assign(makeNode(element.props ?? {}), { tagName: element.type.toUpperCase() });
   return Object.setPrototypeOf(node, MockHTMLElement.prototype);
 }
 
 function renderedDialogs() {
-  return renderer.root.findAll((node) => typeof node.type === "string" && node.props.role === "dialog");
+  return renderer!.root.findAll((node) => typeof node.type === "string" && node.props.role === "dialog");
 }
 
-function hostButton(label) {
-  return renderer.root.find(
+function hostButton(label: string) {
+  return renderer!.root.find(
     (node) => node.type === "button" && node.props["aria-label"] === label,
   );
 }
 
 function backdrop() {
-  return renderer.root.find(
+  return renderer!.root.find(
     (node) =>
       node.type === "div" &&
       typeof node.props.className === "string" &&
@@ -152,7 +155,7 @@ function backdrop() {
   );
 }
 
-function dispatchDocument(type, target) {
+function dispatchDocument(type: string, target: unknown) {
   for (const { listener } of documentListeners.get(type) ?? []) listener({ target });
 }
 
@@ -198,7 +201,7 @@ beforeEach(() => {
 
 afterEach(() => {
   if (renderer) {
-    act(() => renderer.unmount());
+    act(() => renderer!.unmount());
     renderer = null;
   }
   vi.unstubAllGlobals();
@@ -210,8 +213,8 @@ describe("AvatarLightbox nested in Popover", () => {
     const secondClose = vi.fn();
 
     function Scene() {
-      const firstAnchorRef = useRef(null);
-      const secondAnchorRef = useRef(null);
+      const firstAnchorRef = useRef<HTMLButtonElement>(null);
+      const secondAnchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={firstAnchorRef}>first anchor</button>
@@ -250,7 +253,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const independentClose = vi.fn();
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       const [independentOpen, setIndependentOpen] = useState(false);
       return (
         <>
@@ -302,8 +305,8 @@ describe("AvatarLightbox nested in Popover", () => {
     const secondClose = vi.fn();
 
     function ModalContents() {
-      const firstAnchorRef = useRef(null);
-      const secondAnchorRef = useRef(null);
+      const firstAnchorRef = useRef<HTMLButtonElement>(null);
+      const secondAnchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={firstAnchorRef}>first anchor</button>
@@ -349,7 +352,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const cover = vi.fn(() => uncover);
     const layers = { register, contains: () => false, cover };
 
-    function Scene({ revision }) {
+    function Scene({ revision }: { revision: number }) {
       return (
         <PopoverLayersContext.Provider value={layers}>
           <span>{revision}</span>
@@ -369,7 +372,7 @@ describe("AvatarLightbox nested in Popover", () => {
     expect(cleanup).not.toHaveBeenCalled();
     expect(uncover).not.toHaveBeenCalled();
 
-    act(() => renderer.update(<Scene revision={2} />));
+    act(() => renderer!.update(<Scene revision={2} />));
     expect(register).toHaveBeenCalledTimes(1);
     expect(cover).toHaveBeenCalledTimes(1);
     expect(cleanup).not.toHaveBeenCalled();
@@ -384,7 +387,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const popoverClose = vi.fn();
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={anchorRef}>anchor</button>
@@ -405,7 +408,7 @@ describe("AvatarLightbox nested in Popover", () => {
     activeElement = makeNode(trigger.props);
     act(() => trigger.props.onClick());
     expect(
-      renderer.root.find(
+      renderer!.root.find(
         (node) =>
           node.type === "div" &&
           typeof node.props.className === "string" &&
@@ -421,7 +424,7 @@ describe("AvatarLightbox nested in Popover", () => {
     expect(popoverClose).not.toHaveBeenCalled();
     expect(renderedDialogs()).toHaveLength(1);
     expect(
-      renderer.root.find(
+      renderer!.root.find(
         (node) =>
           node.type === "div" &&
           typeof node.props.className === "string" &&
@@ -443,7 +446,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const ownerClose = vi.fn();
 
     function NestedActions() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       const [open, setOpen] = useState(false);
       return (
         <>
@@ -463,7 +466,7 @@ describe("AvatarLightbox nested in Popover", () => {
     }
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={anchorRef}>anchor</button>
@@ -509,7 +512,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const ownerClose = vi.fn();
 
     function InitiallyOpenActions() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       const [open, setOpen] = useState(true);
       return (
         <>
@@ -527,7 +530,7 @@ describe("AvatarLightbox nested in Popover", () => {
     }
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={anchorRef}>anchor</button>
@@ -559,7 +562,7 @@ describe("AvatarLightbox nested in Popover", () => {
     const ownerClose = vi.fn();
 
     function NestedActions() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       const [open, setOpen] = useState(false);
       return (
         <>
@@ -581,7 +584,7 @@ describe("AvatarLightbox nested in Popover", () => {
     }
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={anchorRef}>anchor</button>
@@ -605,7 +608,7 @@ describe("AvatarLightbox nested in Popover", () => {
     act(() => hostButton("Open nested actions").props.onClick());
     act(() => hostButton("Enlarge Finch avatar").props.onClick());
 
-    const popovers = renderer.root.findAll(
+    const popovers = renderer!.root.findAll(
       (node) =>
         node.type === "div" &&
         typeof node.props.className === "string" &&
@@ -622,7 +625,7 @@ describe("AvatarLightbox nested in Popover", () => {
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
     expect(renderedDialogs()).toHaveLength(3);
-    const remainingPopovers = renderer.root.findAll(
+    const remainingPopovers = renderer!.root.findAll(
       (node) =>
         node.type === "div" &&
         typeof node.props.className === "string" &&
@@ -645,7 +648,7 @@ describe("AvatarLightbox nested in Popover", () => {
     }
 
     function Scene() {
-      const anchorRef = useRef(null);
+      const anchorRef = useRef<HTMLButtonElement>(null);
       return (
         <>
           <button ref={anchorRef}>anchor</button>
@@ -666,13 +669,13 @@ describe("AvatarLightbox nested in Popover", () => {
       renderer = create(<Scene />, { createNodeMock });
     });
     act(() => hostButton("Enlarge Wren avatar").props.onClick());
-    const submenuTrigger = renderer.root.find(
+    const submenuTrigger = renderer!.root.find(
       (node) => node.type === "button" && node.props["aria-haspopup"] === "menu",
     );
     act(() => submenuTrigger.props.onClick());
     act(() => hostButton("Enlarge Finch avatar").props.onClick());
 
-    const panels = renderer.root.findAll(
+    const panels = renderer!.root.findAll(
       (node) =>
         node.type === "div" &&
         typeof node.props.className === "string" &&
@@ -689,7 +692,7 @@ describe("AvatarLightbox nested in Popover", () => {
     act(() => dispatchEscape());
     expect(ownerClose).not.toHaveBeenCalled();
     expect(renderedDialogs()).toHaveLength(2);
-    const visibleSubmenu = renderer.root.find(
+    const visibleSubmenu = renderer!.root.find(
       (node) =>
         node.type === "div" &&
         typeof node.props.className === "string" &&

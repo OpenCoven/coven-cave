@@ -1,6 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the convention
-// in right-chat-panel-behavior.test.tsx and chat-title-sparkle-behavior.test.tsx.
-//
 // Behavioral proof of the cave-rl980 Task 4 final fix at the ChatRouter
 // layer: archiveChat/deleteChat/setChatArchived/discardVoiceSessionIfEmpty
 // are all async, so ChatView's onBack/onVoiceSessionDiscarded can arrive
@@ -27,18 +24,22 @@
 // promise is still pending, and only THEN resolves it — deterministically
 // proving the switch truly preceded the completion, with no reliance on
 // real timers.
-import type { ComponentProps } from "react";
+import type { ComponentProps, ComponentPropsWithoutRef } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { ChatView as RealChatView } from "@/components/chat-view";
+import type { SessionRow } from "@/lib/types";
+
+type ChatViewProps = ComponentPropsWithoutRef<typeof RealChatView>;
 
 const chatView = vi.hoisted(() => ({
-  latestProps: null as Record<string, unknown> | null,
+  latestProps: null as ChatViewProps | null,
   mounts: 0,
 }));
 
 vi.mock("@/components/chat-view", async () => {
   const { forwardRef, useEffect, useImperativeHandle } = await import("react");
-  const ChatView = forwardRef(function MockChatView(props: Record<string, unknown>, ref: unknown) {
+  const ChatView = forwardRef<unknown, ChatViewProps>(function MockChatView(props, ref) {
     chatView.latestProps = props;
     useEffect(() => { chatView.mounts += 1; }, []);
     useImperativeHandle(ref, () => ({
@@ -78,7 +79,7 @@ function familiar(id: string, display_name = id) {
   return { id, display_name, role: "familiar" };
 }
 
-function sessionRow(id: string, familiarId: string, iso: string) {
+function sessionRow(id: string, familiarId: string, iso: string): SessionRow {
   return {
     id,
     project_root: "/work/chat-router-removal-race",
@@ -107,7 +108,7 @@ async function mountCompactRouter(props: CompactRouterFixture) {
     renderer = create(
       <ChatRouter
         {...props}
-        ref={ref as never}
+        ref={ref}
         onSessionsDeleted={vi.fn()}
         compact
         syncUrlHash={false}
@@ -163,7 +164,7 @@ test("workspace browse changes and delayed familiar hydration preserve the open 
   await act(async () => { renderer = create(<ChatRouter {...props} />); });
   await act(async () => { ref.current!.openSession(current.id); });
   const mounts = chatView.mounts;
-  const composeInstance = chatView.latestProps!.composeInstance;
+  const composeInstance = chatView.latestProps!.composeInstance!;
   // The newly restored project crew and its filtered poll arrive after the
   // user already opened Beta. Neither is a manual familiar-switch intent.
   await act(async () => {
@@ -223,7 +224,7 @@ test("global projects update a mounted blank compose, but never rebind an open o
   await act(async () => { renderer = create(<ChatRouter {...props} />); });
   expect(chatView.latestProps!.projectRoot).toBe("/alpha");
   const mounts = chatView.mounts;
-  const composeInstance = chatView.latestProps!.composeInstance;
+  const composeInstance = chatView.latestProps!.composeInstance!;
   await act(async () => {
     renderer.update(<ChatRouter {...props} browseScope={{ selection: "beta", ready: true }} composeProjectRoot="/beta" />);
   });
@@ -233,8 +234,8 @@ test("global projects update a mounted blank compose, but never rebind an open o
   await act(async () => { ref.current!.newChat("/beta/.worktrees/task", undefined, cody.id); });
   expect(chatView.latestProps!.projectRoot).toBe("/beta/.worktrees/task");
   const taskMounts = chatView.mounts;
-  const stalePromotion = chatView.latestProps!.onSessionStarted;
-  const taskComposeInstance = chatView.latestProps!.composeInstance;
+  const stalePromotion = chatView.latestProps!.onSessionStarted!;
+  const taskComposeInstance = chatView.latestProps!.composeInstance!;
   await act(async () => {
     renderer.update(<ChatRouter {...props} />);
   });
@@ -245,7 +246,7 @@ test("global projects update a mounted blank compose, but never rebind an open o
   });
   expect(ref.current!.currentSessionId()).toBeNull();
   await act(async () => {
-    chatView.latestProps!.onSessionStarted({ newSessionId: "new-alpha", expectedSessionId: null, composeInstance: taskComposeInstance });
+    chatView.latestProps!.onSessionStarted!({ newSessionId: "new-alpha", expectedSessionId: null, composeInstance: taskComposeInstance });
   });
   expect(ref.current!.currentSessionId()).toBe("new-alpha");
   await act(async () => {
@@ -265,15 +266,15 @@ test("the first send freezes compose identity before a server session id arrives
   };
   await act(async () => { renderer = create(<ChatRouter {...props} />); });
   const mounts = chatView.mounts;
-  const composeInstance = chatView.latestProps!.composeInstance;
-  await act(async () => { chatView.latestProps!.onComposeStarted(); });
+  const composeInstance = chatView.latestProps!.composeInstance!;
+  await act(async () => { chatView.latestProps!.onComposeStarted!(); });
   await act(async () => {
     renderer.update(<ChatRouter {...props} browseScope={{ selection: "beta", ready: true }} composeProjectRoot="/beta" />);
   });
   expect(chatView.latestProps!.projectRoot).toBe("/alpha");
   expect(chatView.mounts).toBe(mounts);
   await act(async () => {
-    chatView.latestProps!.onSessionStarted({ newSessionId: "alpha-send", expectedSessionId: null, composeInstance });
+    chatView.latestProps!.onSessionStarted!({ newSessionId: "alpha-send", expectedSessionId: null, composeInstance });
   });
   expect(ref.current!.currentSessionId()).toBe("alpha-send");
   expect(chatView.latestProps!.projectRoot).toBe("/alpha");
@@ -294,7 +295,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     // Capture the exact onBack instance ChatView's in-flight archiveChat(S)
     // would retain right now — a controllable promise stands in for the
     // PATCH request archiveChat awaits before ever calling this.
-    const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
+    const staleOnBack = chatView.latestProps!.onBack!;
     const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a different thread (T) under the SAME familiar
@@ -331,7 +332,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     });
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
-    const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
+    const staleOnBack = chatView.latestProps!.onBack!;
     const archivePatch = Promise.withResolvers<void>();
 
     // The user switches to a different familiar's thread (nova/T) while the
@@ -363,7 +364,7 @@ describe("ChatRouter onBack is conditional on the removed session still being di
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
     await act(async () => {
-      (chatView.latestProps!.onBack as (sessionId: string | null) => void)("cody-s");
+      chatView.latestProps!.onBack!("cody-s");
     });
 
     // Still showing cody-s when its own onBack fires: this DOES clear —
@@ -387,7 +388,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     // Captures the onVoiceSessionDiscarded instance the discard's in-flight
     // DELETE ?ifEmpty=1 request would retain right now.
     const staleOnVoiceSessionDiscarded =
-      chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void;
+      chatView.latestProps!.onVoiceSessionDiscarded!;
     const discardDelete = Promise.withResolvers<void>();
 
     // User switches threads while the discard is still in flight.
@@ -421,7 +422,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
     const staleOnVoiceSessionDiscarded =
-      chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void;
+      chatView.latestProps!.onVoiceSessionDiscarded!;
     const discardDelete = Promise.withResolvers<void>();
 
     await act(async () => {
@@ -450,7 +451,7 @@ describe("ChatRouter onVoiceSessionDiscarded is conditional the same way (cave-r
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
     await act(async () => {
-      (chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void)("cody-s");
+      chatView.latestProps!.onVoiceSessionDiscarded!("cody-s");
     });
 
     expect(ref.current!.currentSessionId()).toBe(null);
@@ -480,7 +481,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     });
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
-    const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
+    const staleOnBack = chatView.latestProps!.onBack!;
 
     // Both calls happen inside the SAME act — no intervening render.
     await act(async () => {
@@ -504,7 +505,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     });
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
-    const staleOnBack = chatView.latestProps!.onBack as (sessionId: string | null) => void;
+    const staleOnBack = chatView.latestProps!.onBack!;
 
     await act(async () => {
       ref.current!.openSession("nova-t");
@@ -527,7 +528,7 @@ describe("stale-removal guards stay atomic even when a switch and the stale comp
     expect(ref.current!.currentSessionId()).toBe("cody-s");
 
     const staleOnVoiceSessionDiscarded =
-      chatView.latestProps!.onVoiceSessionDiscarded as (sessionId: string) => void;
+      chatView.latestProps!.onVoiceSessionDiscarded!;
 
     await act(async () => {
       ref.current!.openSession("cody-t");
@@ -608,9 +609,9 @@ describe("ChatRouter reports every distinct compose attempt even when sessionId 
     // off the mocked ChatView's own latest props (the real prop ChatRouter
     // passes it) so this stays correct regardless of how many composes
     // preceded it.
-    const currentComposeInstance = (chatView.latestProps as { composeInstance?: number }).composeInstance;
+    const currentComposeInstance = chatView.latestProps!.composeInstance!;
     await act(async () => {
-      (chatView.latestProps!.onSessionStarted as (request: unknown) => void)({
+      chatView.latestProps!.onSessionStarted!({
         newSessionId: "cody-promoted",
         expectedSessionId: null,
         composeInstance: currentComposeInstance,
@@ -638,7 +639,7 @@ test("changing the global familiar filter preserves the recipient of an open dra
   await act(async () => { renderer = create(<ChatRouter {...props} />); });
   expect(chatView.latestProps!.familiar).toBe(cody);
   const mounts = chatView.mounts;
-  const composeInstance = chatView.latestProps!.composeInstance;
+  const composeInstance = chatView.latestProps!.composeInstance!;
   // Browsing another familiar keeps the current draft attached to Cody.
   await act(async () => {
     renderer.update(<ChatRouter {...props} familiar={sage} browseScope={{ selection: "all", familiarIds: ["sage"], ready: true }} />);
@@ -646,7 +647,7 @@ test("changing the global familiar filter preserves the recipient of an open dra
   expect(chatView.latestProps!.familiar).toBe(cody);
   expect(chatView.latestProps!.projectRoot).toBeUndefined();
   expect(chatView.latestProps!.composeInstance).toBe(composeInstance);
-  expect(chatView.mounts).toBe(mounts, "the draft is not remounted");
+  expect(chatView.mounts, "the draft is not remounted").toBe(mounts);
   // Once the compose has started (first send), a later switch leaves it alone.
   await act(async () => { chatView.latestProps!.onComposeStarted?.(); });
   await act(async () => {
@@ -708,8 +709,8 @@ for (const promotion of ["chat", "voice"] as const) {
       initialProjectsRetryRoute={{ sessionId: null, familiarId: "nova", projectRoot: "/work/original", composerDraftKey: "side-chat-draft", composeId: "original-compose" }} />); });
     const mounts = chatView.mounts;
     await act(async () => {
-      if (promotion === "voice") chatView.latestProps!.onVoiceSessionCreated("created-chat");
-      else chatView.latestProps!.onSessionStarted({ newSessionId: "created-chat", expectedSessionId: null, composeInstance: chatView.latestProps!.composeInstance });
+      if (promotion === "voice") chatView.latestProps!.onVoiceSessionCreated!("created-chat");
+      else chatView.latestProps!.onSessionStarted!({ newSessionId: "created-chat", expectedSessionId: null, composeInstance: chatView.latestProps!.composeInstance! });
     });
     expect(chatView.latestProps).toMatchObject({ sessionId: "created-chat", composerDraftKey: "side-chat-draft" });
     expect(chatView.mounts).toBe(mounts);

@@ -1,20 +1,22 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { SessionRow } from "./types.ts";
 
 const { codeSessionMatchesQuery, codeSessionPickerResult } = await import("./code-session-picker.ts");
+type Queue = Parameters<typeof codeSessionPickerResult>[0];
 
-function row(over = {}) {
-  return {
+function row(over: Partial<SessionRow> = {}) {
+  return sessionRow({
     id: "s1",
     title: "Loopback port after daemon restart",
     project_root: "/Users/x/code/coven-cave",
     updated_at: "2026-08-08T10:00:00.000Z",
     status: "idle",
     ...over,
-  };
+  });
 }
 
-function queue(groups) {
+function queue(groups: Queue["groups"]): Queue {
   return {
     groups,
     sessions: groups.flatMap((group) => group.sessions),
@@ -33,7 +35,7 @@ assert.equal(codeSessionMatchesQuery(row(), "LOOPBACK"), true);
 assert.equal(codeSessionMatchesQuery(row(), "coven-cave"), true);
 assert.equal(
   codeSessionMatchesQuery(
-    row({ git: { repositoryUrl: "https://github.com/acme/coven-cave" } }),
+    row({ git: { repositoryUrl: "https://github.com/acme/coven-cave" } as SessionRow["git"] }),
     "acme/coven-cave",
   ),
   true,

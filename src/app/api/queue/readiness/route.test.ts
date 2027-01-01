@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { CaveProject } from "@/lib/cave-projects-types";
 
 const previousToken = process.env.COVEN_CAVE_AUTH_TOKEN;
 delete process.env.COVEN_CAVE_AUTH_TOKEN;
@@ -14,8 +14,8 @@ function request(body: unknown, host = "127.0.0.1") {
 
 try {
   const { createQueueReadinessPostHandler } = await import("./route.ts");
-  const projectA = { id: "project-a", name: "Project A", root: "/work/project-a" };
-  let selected: typeof projectA | null = null;
+  const projectA: CaveProject = { id: "project-a", name: "Project A", root: "/work/project-a", createdAt: "2026-01-01T00:00:00.000Z", updatedAt: "2026-01-01T00:00:00.000Z" };
+  let selected: CaveProject | null = null;
   let readinessCalls = 0;
 
   const POST = createQueueReadinessPostHandler({

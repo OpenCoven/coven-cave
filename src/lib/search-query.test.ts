@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   broadenToGlobal,
   parseSearchQuery,
+  type ParseSearchQueryOptions,
   searchQueryFromUrlParams,
   searchQueryToUrlParams,
   searchQueryToUrlString,
@@ -17,11 +17,17 @@ import {
   isIsoCalendarDate,
   SEARCH_FILTER_DEFINITIONS,
   SEARCH_QUERY_VERSION,
+  type SearchQueryState,
 } from "./search-filters.ts";
 
 /** Filters as `key=value` pairs, so table rows stay readable. */
-const pairs = (state) => state.filters.map((filter) => `${filter.key}=${String(filter.value)}`).sort();
-const parse = (input, options) => parseSearchQuery(input, options);
+const pairs = (state: SearchQueryState) => state.filters.map((filter) => `${filter.key}=${String(filter.value)}`).sort();
+const parse = (input: string, options?: ParseSearchQueryOptions) => parseSearchQuery(input, options);
+const definitionOf = (key: string) => {
+  const definition = filterDefinition(key);
+  assert.ok(definition, `no filter is called ${key}`);
+  return definition;
+};
 
 /* ---------------------------------------------------------------------- */
 /* Lexical parsing                                                         */
@@ -108,6 +114,7 @@ for (const input of [
   const { state, suggestions } = parse("status:", { naturalLanguage: false });
   assert.equal(state.text, "status:");
   const values = suggestions.find((entry) => entry.kind === "filter-value");
+  assert.ok(values);
   assert.equal(values.key, "status");
   assert.ok(values.options.includes("blocked"));
 }
@@ -116,6 +123,7 @@ for (const input of [
 {
   const { suggestions } = parse("status:blo", { naturalLanguage: false });
   const values = suggestions.find((entry) => entry.kind === "filter-value");
+  assert.ok(values);
   assert.deepEqual(values.options, ["blocked"]);
 }
 
@@ -269,7 +277,7 @@ for (const input of ["blocked", "sessions", "for", "in", "cody"]) {
 
 // Round trip restores chips, phrases, text, and presentation.
 {
-  const original = {
+  const original: SearchQueryState = {
     ...parse('type:task status:blocked tag:ux "exact phrase" composer', { now }).state,
     presentation: "grouped",
   };
@@ -289,7 +297,7 @@ for (const input of ["blocked", "sessions", "for", "in", "cody"]) {
 // Explicit scopes travel; implicit ones do not, because they belong to the
 // sharer's workspace and would silently narrow a recipient's results.
 {
-  const state = {
+  const state: SearchQueryState = {
     ...emptySearchQueryState(),
     scopes: [
       { dimension: "project", id: "coven-cave", label: "Coven Cave", implicit: false },
@@ -339,7 +347,7 @@ for (const input of ["blocked", "sessions", "for", "in", "cody"]) {
 
 // Command/Control+Enter drops context scopes and keeps explicit filters.
 {
-  const state = {
+  const state: SearchQueryState = {
     ...parse("type:task", { now }).state,
     scopes: [
       { dimension: "project", id: "coven-cave", label: "Coven Cave", implicit: true },
@@ -373,15 +381,15 @@ for (const key of [
 // Applicability is declared, which is what makes a truthful filtered-empty
 // state possible instead of silently widening.
 {
-  assert.equal(filterAppliesToEntity(filterDefinition("status"), "task"), true);
-  assert.equal(filterAppliesToEntity(filterDefinition("status"), "project"), false);
-  assert.equal(filterAppliesToEntity(filterDefinition("tag"), "project"), true);
+  assert.equal(filterAppliesToEntity(definitionOf("status"), "task"), true);
+  assert.equal(filterAppliesToEntity(definitionOf("status"), "project"), false);
+  assert.equal(filterAppliesToEntity(definitionOf("tag"), "project"), true);
 }
 
 // Completions and chip labels come from the table.
 {
   assert.ok(completeFilterKeys("st").some((definition) => definition.key === "status"));
-  assert.deepEqual(completeFilterValues(filterDefinition("type"), "ta"), ["task"]);
+  assert.deepEqual(completeFilterValues(definitionOf("type"), "ta"), ["task"]);
   assert.equal(chipLabelFor({ key: "status", operator: "is", value: "in_progress", origin: "syntax" }), "In progress");
   assert.equal(chipLabelFor({ key: "tag", operator: "is", value: "ux", origin: "syntax" }), "#ux");
 }

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 const p = readFileSync(new URL("./session-changes-panel.tsx", import.meta.url), "utf8");

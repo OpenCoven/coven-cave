@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { formatRuntime, identityGapLabel, identityGapSentence, responseMetadataModel, runtimeIdentityGaps } from "../lib/chat-response-metadata.ts";
@@ -6,9 +5,10 @@ import { formatRuntime, identityGapLabel, identityGapSentence, responseMetadataM
 const legacyMetadata = { familiarId: "fixture", harness: "claude", model: "selected-old-model", confirmedModel: "legacy-inferred-model", runtime: "local:/fixture" };
 assert.equal(responseMetadataModel(legacyMetadata), null, "legacy model intent never confirms the model that answered");
 assert.equal(responseMetadataModel(undefined), null);
-const nativeMetadata = { ...legacyMetadata, runtimeIdentity: { schemaVersion: 1, harness: "claude", version: "2.1.288", model: "claude-opus-5-5" } };
+const nativeMetadata = { ...legacyMetadata, runtimeIdentity: { schemaVersion: 1 as const, harness: "claude", version: "2.1.288", model: "claude-opus-5-5" } };
 assert.equal(responseMetadataModel(nativeMetadata), "claude-opus-5-5");
 assert.equal(responseMetadataModel({ ...nativeMetadata, runtimeIdentity: { ...nativeMetadata.runtimeIdentity, model: null } }), null);
+// @ts-expect-error a reply saved by a newer Cave can carry a later version
 assert.equal(responseMetadataModel({ ...nativeMetadata, runtimeIdentity: { ...nativeMetadata.runtimeIdentity, schemaVersion: 99 } }), null);
 assert.equal(responseMetadataModel({ ...nativeMetadata, runtimeIdentity: { ...nativeMetadata.runtimeIdentity, harness: "copilot" } }), null);
 

@@ -1,8 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import path from "node:path";
 import { tmpdir } from "node:os";
+import type { ChatTurn, ConversationFile } from "./cave-conversations.ts";
+import type { ChatResponseMetadata } from "./chat-response-metadata.ts";
+import type { ConversationHistoryTurn, ToolEvent } from "./chat-turn-state.ts";
 
 const previousHome = process.env.HOME;
 const previousCovenHome = process.env.COVEN_HOME;
@@ -165,6 +167,13 @@ assert.deepEqual(
   "persisted compatibility diagnostics round-trip into the client transcript after reload",
 );
 
+const failedOnClaude: ChatResponseMetadata = {
+  familiarId: "sage",
+  harness: "claude",
+  model: "anthropic/claude-opus-4-6",
+  runtime: "local:/repo",
+  retryModel: "anthropic/claude-opus-4-6",
+};
 const reloadedRuntimeDefaultTurns = mapConversationHistoryTurns([
   {
     id: "runtime-default-user",
@@ -198,6 +207,7 @@ assert.deepEqual(
     reloadedRuntimeDefaultTurns[0],
     {
       ...reloadedRuntimeDefaultTurns[1],
+      // @ts-expect-error saved transcripts are read unchecked, so a turn can lack its runtime
       responseMetadata: { retryModel: "anthropic/claude-opus-4-6" },
     },
   ),
@@ -213,7 +223,7 @@ assert.deepEqual(
     reloadedRuntimeDefaultTurns[0],
     {
       ...reloadedRuntimeDefaultTurns[1],
-      responseMetadata: { harness: "claude", retryModel: "anthropic/claude-opus-4-6" },
+      responseMetadata: failedOnClaude,
     },
     "claude",
   ),
@@ -226,7 +236,7 @@ assert.deepEqual(
 assert.deepEqual(
   retryTurnModelRequest(
     { modelOverrideScope: undefined },
-    { responseMetadata: { harness: "claude", retryModel: "anthropic/claude-opus-4-6" } },
+    { responseMetadata: failedOnClaude },
     "codex",
   ),
   {},
@@ -235,6 +245,7 @@ assert.deepEqual(
 assert.deepEqual(
   retryTurnModelRequest(
     { modelOverrideScope: undefined },
+    // @ts-expect-error saved transcripts are read unchecked, so a turn can lack its runtime
     { responseMetadata: { retryModel: "anthropic/claude-opus-4-6" } },
     "codex",
   ),
@@ -258,7 +269,8 @@ assert.deepEqual(
     "Retry keeps the message and branch but resolves the model and its controls afresh",
   );
   assert.ok(!("modelOverride" in (forgotten.options ?? {})), "null would still outrank a newer composer pick");
-  assert.deepEqual(forgetFailedSendModel({ text: "No options" }), { text: "No options" });
+  const plain: Pick<typeof failed, "text"> & Partial<typeof failed> = { text: "No options" };
+  assert.deepEqual(forgetFailedSendModel(plain), { text: "No options" });
 }
 
 const firstRuntimeDefaultRetry = retryTurnModelRequest(
@@ -756,7 +768,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   const { CONV_DIR, clearConversationListMetadataCache } = await import("./cave-conversations.ts");
   const { mkdir, writeFile } = await import("node:fs/promises");
   await mkdir(CONV_DIR, { recursive: true });
-  const write = (sessionId, turns, extra = {}) =>
+  const write = (sessionId: string, turns: ChatTurn[], extra: Partial<ConversationFile> = {}) =>
     writeFile(
       path.join(CONV_DIR, `${sessionId}.json`),
       JSON.stringify({
@@ -785,16 +797,19 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   ]);
   clearConversationListMetadataCache();
   const rows = await listConversations();
-  const row = (id) => rows.find((entry) => entry.sessionId === id);
+  const row = (id: string) => rows.find((entry) => entry.sessionId === id);
   assert.equal(
     row("opening-long-7091")?.opening,
     "Close issue #99 if #153 fully covers it, and leave a note on #153 saying which parts moved",
     "the first message on the selected path, cleaned like a title",
   );
   assert.equal(row("opening-long-7091")?.openingTitle, "Close issue #99", "with the short name it gives the chat (#7104)");
-  assert.equal("openingTitle" in row("opening-short-7091"), false);
-  assert.equal("opening" in row("opening-short-7091"), false, "a message that fits a summary title adds nothing");
-  assert.equal("opening" in row("opening-none-7091"), false, "no user message, no opening");
+  const shortRow = row("opening-short-7091");
+  const noneRow = row("opening-none-7091");
+  assert.ok(shortRow && noneRow);
+  assert.equal("openingTitle" in shortRow, false);
+  assert.equal("opening" in shortRow, false, "a message that fits a summary title adds nothing");
+  assert.equal("opening" in noneRow, false, "no user message, no opening");
   for (const id of ["opening-long-7091", "opening-short-7091", "opening-none-7091"]) {
     assert.equal(await deleteConversation(id), true);
   }
@@ -840,6 +855,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
 
   // A later save keeps the same stored id: each image moves once.
   const reloaded = await loadConversation("inline-images-5587");
+  assert.ok(reloaded);
   await saveConversation(reloaded);
   const again = JSON.parse(await readRaw(path.join(CONV_DIR, "inline-images-5587.json"), "utf8"));
   assert.equal(again.turns[1].attachments[0].storedId, moved.storedId);
@@ -855,13 +871,14 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   const { readFileSync } = await import("node:fs");
   const corpus = JSON.parse(readFileSync(new URL("../../apps/ios/CovenCave/CovenCaveTests/Fixtures/runtime-activity-v1.json", import.meta.url), "utf8"));
   const { argument, result, payloadSignature } = corpus.reasoningPrivacySentinels.tool;
+  const storedTool = {
+    id: "golden13-read", name: "Read", status: "ok" as const, input: JSON.stringify({ note: argument }), output: result,
+    outputChars: 64, durationMs: 12, textOffset: 0,
+    signature: payloadSignature, encrypted_content: payloadSignature, providerMetadata: { state: payloadSignature },
+  };
   const [mapped] = mapConversationHistoryTurns([{
     id: "golden13-answer", role: "assistant", text: "Done", createdAt: "2026-10-18T12:00:00.000Z",
-    tools: [{
-      id: "golden13-read", name: "Read", status: "ok", input: JSON.stringify({ note: argument }), output: result,
-      outputChars: 64, durationMs: 12, textOffset: 0,
-      signature: payloadSignature, encrypted_content: payloadSignature, providerMetadata: { state: payloadSignature },
-    }],
+    tools: [storedTool],
   }], "golden13-session");
   assert.equal(JSON.stringify(mapped).includes(payloadSignature), false, "opaque tool siblings are not carried into the turn");
   assert.deepEqual(mapped.tools, [{
@@ -878,7 +895,7 @@ assert.equal(await deleteConversation("legacy-linear-conversation"), true);
   const { writeFile, mkdir } = await import("node:fs/promises");
   await mkdir(CONV_DIR, { recursive: true });
 
-  const fixture = (sessionId, updatedAt, texts) =>
+  const fixture = (sessionId: string, updatedAt: string, texts: string[]) =>
     JSON.stringify({
       sessionId,
       familiarId: "charm",
@@ -1038,7 +1055,7 @@ console.log("cave-conversations.test.ts: ok");
   const { writeFile, utimes, mkdir } = await import("node:fs/promises");
   await mkdir(CONV_DIR, { recursive: true });
   const file = path.join(CONV_DIR, "cache-test.json");
-  const mk = (text) =>
+  const mk = (text: string) =>
     JSON.stringify({
       sessionId: "cache-test",
       title: "Cache test",
@@ -1172,6 +1189,7 @@ console.log("cave-conversations.test.ts: ok");
   // End-of-stream: strip the stub turn and re-append the authoritative pair
   // under the same user-turn id (mirrors the send route's save).
   const conv = await loadConversation("stub-first-turn");
+  assert.ok(conv);
   const hadStub = stripConversationStubTurn(conv, "pending-user-turn");
   assert.equal(hadStub, true, "strip reports the conversation was stub-only");
   assert.equal(conv.turns.length, 0, "stub turn is removed");
@@ -1209,6 +1227,7 @@ console.log("cave-conversations.test.ts: ok");
 
   // Resumed-chat path: stripping a turn id that never was a stub is a no-op.
   const notStub = await loadConversation("stub-first-turn");
+  assert.ok(notStub);
   const turnCountBefore = notStub.turns.length;
   assert.equal(stripConversationStubTurn(notStub, "never-existed"), false);
   assert.equal(notStub.turns.length, turnCountBefore, "no-op strip leaves turns alone");
@@ -1216,7 +1235,7 @@ console.log("cave-conversations.test.ts: ok");
 
   // Defensive re-parenting: children of the stripped stub turn re-point at the
   // stub's parent, so no dangling parentId survives.
-  const branched = {
+  const branched: ConversationFile = {
     sessionId: "stub-branched",
     familiarId: "charm",
     harness: "claude",
@@ -1279,6 +1298,7 @@ console.log("cave-conversations cache test OK");
 
   // Normal settle: the same process strips its own stub turn — marker gone.
   const settled = await loadConversation("stub-pending-marker");
+  assert.ok(settled);
   assert.equal(stripConversationStubTurn(settled, "pending-turn"), true);
   assert.equal(settled.pendingUserTurnId, undefined, "strip clears the pending marker");
   settled.turns.push(
@@ -1814,7 +1834,7 @@ console.log("cave-conversations pending-marker test OK");
   // the branch activeLeafId actually selects should ever be validated; the
   // other root sibling and its evidence must simply be ignored, never treated
   // as a "disconnected root" that invalidates the whole file.
-  const rootSiblingTurns = [
+  const rootSiblingTurns: ChatTurn[] = [
     {
       id: "root-sibling-a-user",
       role: "user",
@@ -1883,7 +1903,7 @@ console.log("cave-conversations pending-marker test OK");
     createdAt: "2026-08-04T12:10:00.000Z",
     updatedAt: "2026-08-04T12:13:00.000Z",
     turns: rootSiblingTurns.map((turn) =>
-      turn.responseMetadata
+      turn.responseMetadata?.attentionRequest
         ? {
             ...turn,
             responseMetadata: {
@@ -3111,16 +3131,11 @@ console.log("cave-conversations attention summary test OK");
     "./cave-conversations.ts"
   );
   const sessionId = "stub-model-lock";
-  let releaseHold;
-  let markEntered;
-  const entered = new Promise((resolve) => {
-    markEntered = resolve;
-  });
+  const { promise: released, resolve: releaseHold } = Promise.withResolvers<void>();
+  const { promise: entered, resolve: markEntered } = Promise.withResolvers<void>();
   const hold = withConversationLock(sessionId, async () => {
     markEntered();
-    await new Promise((resolve) => {
-      releaseHold = resolve;
-    });
+    await released;
   });
   await entered;
 
@@ -3172,8 +3187,8 @@ console.log("cave-conversations model-lock test OK");
 // O(chain length) walk — which is visible directly in the resolver's source,
 // so no runtime step-counter or wall-clock timing is needed here to prove it.
 {
-  function buildLinearChain(prefix, length, baseMs) {
-    const turns = [];
+  function buildLinearChain(prefix: string, length: number, baseMs: number) {
+    const turns: ChatTurn[] = [];
     for (let i = 0; i < length; i += 1) {
       const role = i % 2 === 0 ? "user" : "assistant";
       turns.push({
@@ -3319,11 +3334,11 @@ console.log("cave-conversations structural-root perf/regression test OK");
   const { mkdir, writeFile } = await import("node:fs/promises");
   await mkdir(CONV_DIR, { recursive: true });
 
-  const rowFor = async (sessionId) =>
+  const rowFor = async (sessionId: string) =>
     (await listConversations()).find((row) => row.sessionId === sessionId);
-  const writeRaw = (sessionId, body) =>
+  const writeRaw = (sessionId: string, body: string) =>
     writeFile(path.join(CONV_DIR, `${sessionId}.json`), body, "utf8");
-  const goodTranscript = (sessionId) => JSON.stringify({
+  const goodTranscript = (sessionId: string) => JSON.stringify({
     sessionId,
     familiarId: "charm",
     harness: "codex",
@@ -3349,6 +3364,7 @@ console.log("cave-conversations structural-root perf/regression test OK");
     turns: [],
   });
   const reloadedKeyless = await loadConversation("keyless-roundtrip");
+  assert.ok(reloadedKeyless);
   assert.equal(reloadedKeyless.createdAt, undefined, "saveConversation must not stamp createdAt");
   assert.equal((await rowFor("keyless-roundtrip"))?.createdAt, undefined);
   assert.equal(await deleteConversation("keyless-roundtrip"), true);
@@ -3520,8 +3536,10 @@ console.log("cave-conversations research-runid round-trip test OK");
 
 // A lazy-output target comes from the authenticated history request, never a
 // stored lookalike or whichever session the view happens to show later.
-const sourceBoundTools = [{ id: "same-call", name: "Read", status: "ok", outputChars: 2000, outputSessionId: "forged" }];
-const sourceBoundTurn = { id: "source-turn", role: "assistant", text: "done", tools: sourceBoundTools };
-assert.equal(mapConversationHistoryTurns([sourceBoundTurn], "original-session")[0].tools[0].outputSessionId, "original-session");
-assert.equal(mapConversationHistoryTurns([sourceBoundTurn])[0].tools[0].outputSessionId, undefined, "missing source cannot be guessed from stored tool fields");
+const sourceBoundTools: ToolEvent[] = [{ id: "same-call", name: "Read", status: "ok", outputChars: 2000, outputSessionId: "forged" }];
+const sourceBoundTurn: ConversationHistoryTurn = { id: "source-turn", role: "assistant", text: "done", tools: sourceBoundTools };
+assert.equal(mapConversationHistoryTurns([sourceBoundTurn], "original-session")[0].tools?.[0].outputSessionId, "original-session");
+const unsourcedTools = mapConversationHistoryTurns([sourceBoundTurn])[0].tools;
+assert.ok(unsourcedTools);
+assert.equal(unsourcedTools[0].outputSessionId, undefined, "missing source cannot be guessed from stored tool fields");
 assert.equal(sourceBoundTools[0].outputSessionId, "forged", "source mapping does not mutate storage");

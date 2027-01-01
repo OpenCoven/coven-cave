@@ -1,11 +1,9 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
 // useBranchPr reads the branch's PR again after a desk action changes it and
 // on a slow poll (#5795). It was read once per (root, branch), so after
 // Create PR the composer kept saying there was none, and after a merge, "open".
-import React from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { useBranchPr } from "./composer-git-chip";
+import { useBranchPr, type BranchPr } from "./composer-git-chip";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/lib/use-changes-summary", () => ({ useChangesSummary: () => ({}) }));
@@ -21,11 +19,12 @@ vi.mock("@/components/ui/popover", () => ({
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const fixture = { answer: { ok: true, pr: null }, status: 200, urls: [] };
-const seen = [];
-let renderer;
+const fixture: { answer: { ok: boolean; pr?: BranchPr | null; error?: string }; status: number; urls: string[] } =
+  { answer: { ok: true, pr: null }, status: 200, urls: [] };
+const seen: (BranchPr | null)[] = [];
+let renderer: ReactTestRenderer | undefined;
 
-function Probe({ root, branch }) {
+function Probe({ root, branch }: { root: string | undefined; branch: string | null }) {
   seen.push(useBranchPr(root, branch));
   return null;
 }
@@ -34,7 +33,7 @@ const last = () => seen[seen.length - 1];
 const flush = () => act(async () => {
   for (let i = 0; i < 5; i += 1) await Promise.resolve();
 });
-const pr = (number, state = "OPEN") => ({ number, url: `https://github.com/acme/alpha/pull/${number}`, state, isDraft: false });
+const pr = (number: number, state = "OPEN") => ({ number, url: `https://github.com/acme/alpha/pull/${number}`, state, isDraft: false });
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ["setInterval", "clearInterval", "setTimeout", "clearTimeout"] });
@@ -58,7 +57,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (renderer) await act(async () => renderer.unmount());
+  if (renderer) await act(async () => renderer?.unmount());
   renderer = undefined;
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -83,7 +82,7 @@ test("a desk action that changes the branch's PR is read at once, and a slow pol
 
   // A re-render from the 5s status poll reads nothing.
   await act(async () => {
-    renderer.update(<Probe root="/repo/alpha" branch="cave/desk-1" />);
+    renderer!.update(<Probe root="/repo/alpha" branch="cave/desk-1" />);
   });
   await flush();
   expect(fixture.urls).toHaveLength(2);
@@ -124,7 +123,7 @@ test("a branch switch never shows the previous branch's PR while the new one is 
   fixture.answer = { ok: true, pr: null };
   const before = seen.length;
   await act(async () => {
-    renderer.update(<Probe root="/repo/alpha" branch="main" />);
+    renderer!.update(<Probe root="/repo/alpha" branch="main" />);
   });
   await flush();
   // Not before the new answer lands, nor after it.
@@ -138,7 +137,7 @@ test("no root, no branch or a detached HEAD reads nothing and listens for nothin
     renderer = create(<Probe root={undefined} branch="main" />);
   });
   await act(async () => {
-    renderer.update(<Probe root="/repo/alpha" branch="HEAD" />);
+    renderer!.update(<Probe root="/repo/alpha" branch="HEAD" />);
   });
   await act(async () => {
     window.dispatchEvent(new CustomEvent("cave:branch-pr-changed"));

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -37,14 +36,14 @@ if (process.platform === "win32") delete process.env.Path;
 const SESSION = "0be3db91-0d63-424c-898c-c1887b732052";
 const NOTICE = "Not logged in · Please run /login";
 const init = { type: "system", subtype: "init", cwd: familiarWorkspace, session_id: SESSION, tools: [], model: "claude-opus-5-6" };
-const says = (model, text, extra = {}) => ({
+const says = (model: string, text: string, extra: Record<string, unknown> = {}) => ({
   type: "assistant",
   message: { model, id: `msg_${model.length}_${text.length}`, type: "message", role: "assistant", content: [{ type: "text", text }], stop_reason: "stop_sequence", stop_sequence: "" },
   parent_tool_use_id: null,
   session_id: SESSION,
   ...extra,
 });
-const result = (is_error, text) => ({ type: "result", subtype: "success", duration_ms: 40, is_error, num_turns: 1, result: text, session_id: SESSION });
+const result = (is_error: boolean, text: string) => ({ type: "result", subtype: "success", duration_ms: 40, is_error, num_turns: 1, result: text, session_id: SESSION });
 const notice = says("<synthetic>", NOTICE, { error: "authentication_failed" });
 const FRAMES = {
   "signed-out": [init, notice, result(true, NOTICE)],
@@ -139,7 +138,7 @@ try {
   assert.equal(resolution.stale, false);
 
   const { loadConversation } = await import("@/lib/cave-conversations");
-  const run = async (mode, familiarId = "sage") => {
+  const run = async (mode: string | undefined, familiarId = "sage") => {
     process.env.CLAUDE_SIGNED_OUT_TEST_MODE = mode;
     const { body, events } = await readSse(await POST(new Request("http://localhost/api/chat/send", {
       method: "POST",

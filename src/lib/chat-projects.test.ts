@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   chatProjectName,
@@ -10,6 +9,7 @@ import {
   threadReflectionSessions,
 } from "./chat-projects.ts";
 import type { SessionRow } from "./types.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 function session(
   id: string,
@@ -18,19 +18,18 @@ function session(
   familiarId: string | null,
   status = "completed",
 ): SessionRow {
-  return {
+  return sessionRow({
     id,
     project_root,
     harness: "codex",
     title: id,
     status,
     exit_code: null,
-    archived_at: null,
     created_at: updated_at,
     updated_at,
     familiarId,
     origin: "chat",
-  };
+  });
 }
 
 const sessions = [
@@ -111,7 +110,7 @@ assert.deepEqual(
 // generator origins (canvas refines, cron/heartbeat automations). They remain
 // reachable from their origination surfaces; the chat rail is for chats.
 {
-  const noisy = [
+  const noisy: SessionRow[] = [
     ...sessions,
     { ...session("journal-run", "", "2026-06-06T00:00:00.000Z", "nova"), generated: true },
     { ...session("canvas-refine", "", "2026-06-07T00:00:00.000Z", "nova"), origin: "canvas" },
@@ -781,7 +780,7 @@ console.log("chat-projects.test.ts: ok");
 
 // ── Journal-narrative noise stays out of the chat lists (cave-buih) ─────────
 {
-  const base = { id: "j", project_root: "", status: "completed", updated_at: "2026-07-08T00:00:00Z", familiarId: "nova" };
+  const base = sessionRow({ id: "j", project_root: "", status: "completed", updated_at: "2026-07-08T00:00:00Z", familiarId: "nova" });
   assert.equal(
     isGeneratedChatSession({ ...base, title: "anything", origin: "journal" }),
     true,
@@ -807,7 +806,7 @@ console.log("chat-projects.test.ts: ok");
 // Reflection runs get their own rail section: hidden from the live chat list,
 // collected per familiar, archived runs dropped, newest first.
 {
-  const reflection = (id: string, familiarId: string, updated_at: string, extra = {}) => ({
+  const reflection = (id: string, familiarId: string, updated_at: string, extra: Partial<SessionRow> = {}): SessionRow => ({
     ...session(id, "/Users/me/.coven/workspaces/familiars/" + familiarId, updated_at, familiarId),
     title: "Thread you just completed (session…",
     origin: "enhance",

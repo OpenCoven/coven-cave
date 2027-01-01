@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createBranchPrCache, createPrUrlCache, parseBranchPr } from "./branch-pr-context.ts";
@@ -164,8 +163,7 @@ test("expired entries keep serving stale while revalidating", async () => {
 
 test("concurrent refreshes are capped", async () => {
   let started = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const cache = createBranchPrCache({
     maxConcurrent: 2,
     runner: async () => {
@@ -185,8 +183,7 @@ test("concurrent refreshes are capped", async () => {
 // #5619: the composer chip must have an answer, so resolve() awaits a miss.
 test("resolve awaits one shared lookup on a miss, then answers from memory", async () => {
   let calls = 0;
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const cache = createBranchPrCache({
     runner: async () => {
       calls += 1;
@@ -236,8 +233,7 @@ test("resolve negative-caches a failed lookup as null", async () => {
 });
 
 test("resolve is not refused by the background cap", async () => {
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const cache = createBranchPrCache({
     maxConcurrent: 1,
     runner: async (_root, branch) => {
@@ -255,12 +251,13 @@ test("resolve is not refused by the background cap", async () => {
 
 test("parseBranchPr without a branch omits the field", () => {
   const pr = parseBranchPr(ghJson());
+  assert.ok(pr);
   assert.equal(pr.branch, undefined);
   assert.equal(pr.repo, "OpenCoven/coven-cave");
 });
 
 test("prUrlCache: first read misses, background fetch keyed on the URL", async () => {
-  const urls = [];
+  const urls: string[] = [];
   const cache = createPrUrlCache({
     runner: async (url) => {
       urls.push(url);
@@ -316,8 +313,7 @@ test("invalidate drops (root, branch), and entries keyed by a folder inside root
 });
 
 test("a lookup in flight when invalidated never lands", async () => {
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   let calls = 0;
   const cache = createBranchPrCache({
     runner: async () => {
@@ -352,9 +348,9 @@ test("invalidatePullRequest drops every entry that answered with that PR", async
 test("a merged PR is settled only while its branch hasn't moved past the merge", async () => {
   let now = 0;
   let calls = 0;
-  const merged = (headSha) =>
+  const merged = (headSha: string) =>
     JSON.stringify([{ number: 3, html_url: "https://github.com/o/r/pull/3", state: "closed", merged_at: "2026-10-01T12:00:00Z", head: { sha: headSha } }]);
-  const tips = {
+  const tips: Record<string, { oid: string; committedAt: number }> = {
     // Reused: a commit after the merge.
     reused: { oid: "b".repeat(40), committedAt: Date.parse("2026-10-02T09:00:00Z") },
     // Untouched since the PR's head.

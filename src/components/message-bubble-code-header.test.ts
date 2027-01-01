@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
@@ -161,7 +160,7 @@ assert.match(css, /--code-chrome-ink-muted:\s*oklch\(/, "Fixed dark-chrome muted
 assert.match(css, /--code-chrome-ink-faint:\s*oklch\(/, "Fixed dark-chrome faint ink must exist");
 assert.match(css, /--code-chrome-accent:/, "Fixed dark-chrome accent must exist");
 
-function ruleBlock(selector) {
+function ruleBlock(selector: string) {
   const start = css.indexOf(`${selector} {`);
   assert.notEqual(start, -1, `Expected a rule for "${selector}"`);
   return css.slice(start, css.indexOf("}", start) + 1);

@@ -1,7 +1,7 @@
-// @ts-nocheck
 // The bell's arrangement (#6483): Needs you first, daily reports folded into
 // one row, everything else by day.
 import assert from "node:assert/strict";
+import type { InboxItem } from "./cave-inbox.ts";
 import { collapseInboxSeries } from "./inbox-feed.ts";
 import {
   buildNotificationSections,
@@ -13,9 +13,9 @@ import {
 } from "./notification-feed.ts";
 
 const NOW = new Date(2026, 10, 12, 15, 0, 0).getTime(); // Nov 12, 3pm local
-const at = (dayOffset, hour = 10) => new Date(2026, 10, 12 + dayOffset, hour, 0, 0).toISOString();
+const at = (dayOffset: number, hour = 10) => new Date(2026, 10, 12 + dayOffset, hour, 0, 0).toISOString();
 
-const item = (over = {}) => ({
+const item = (over: Partial<InboxItem> = {}): InboxItem => ({
   id: over.id ?? Math.random().toString(36).slice(2),
   kind: over.kind ?? "agent",
   title: over.title ?? "t",
@@ -29,7 +29,7 @@ const item = (over = {}) => ({
   ...over,
 });
 
-const report = (dayOffset) =>
+const report = (dayOffset: number) =>
   item({
     id: `report-${dayOffset}`,
     kind: "daily-summary",
@@ -69,7 +69,7 @@ const report = (dayOffset) =>
   const sections = buildNotificationSections(groups, NOW);
   assert.deepEqual(sections.needsYou.map((r) => r.id), ["eph:response-needed:sage", "due"]);
   assert.equal(sections.total, 4);
-  const todayIds = sections.updates.find((d) => d.day === "today").rows.map((r) => r.id);
+  const todayIds = sections.updates.find((d) => d.day === "today")?.rows.map((r) => r.id);
   assert.deepEqual(todayIds, ["daily-reports", "update"], "today's updates, newest first");
   assert.ok(!sections.needsYou.some((r) => r.kind === "reports"), "a report is read, not answered");
   assert.equal(notificationRowNeedsYou({ kind: "reports", id: "x", latest: report(0), items: [report(0)] }, NOW), false);
@@ -91,7 +91,7 @@ const report = (dayOffset) =>
 
 // ── A repeating schedule stays one row, under its newest occurrence's day ──
 {
-  const recurrence = { type: "daily", time: "09:00" };
+  const recurrence: InboxItem["recurrence"] = { type: "daily", hour: 9, minute: 0 };
   const groups = collapseInboxSeries([
     item({ id: "s2", kind: "agent", title: "Stand-up", recurrence, firedAt: at(0, 9) }),
     item({ id: "s1", kind: "agent", title: "Stand-up", recurrence, firedAt: at(-1, 9) }),

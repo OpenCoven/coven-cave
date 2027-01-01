@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -70,7 +69,7 @@ assert.equal(resolveSessionRootSubpath(sib, [real]), null);
     res.writeHead(200, { "content-type": "application/json", etag });
     res.end(JSON.stringify(sessions));
   });
-  await new Promise((resolve) => daemon.listen(process.env.COVEN_SOCKET, resolve));
+  await new Promise<void>((resolve) => daemon.listen(process.env.COVEN_SOCKET, resolve));
   try {
     const polls = await Promise.all(Array.from({ length: 3 }, () => daemonSessionRoots({ maxAgeMs: SESSION_ROOTS_KEPT_MS })));
     for (const roots of polls) assert.deepEqual(roots, [one]);

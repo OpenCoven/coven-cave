@@ -1,12 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildJournalMemoryContext,
   buildJournalMemoryStats,
   journalMemoryEntriesForFamiliar,
 } from "./journal-memory-stats.ts";
+import type { MemoryEntry } from "./server/memory-file-inventory.ts";
 
-const entries = [
+const entries: Pick<MemoryEntry, "sourceKind" | "familiarId" | "runtimeId" | "relPath">[] = [
   { sourceKind: "coven-origin", familiarId: "sage", relPath: "sage.md" },
   { sourceKind: "external-harness", familiarId: "sage", relPath: "MEMORY.md" },
   { sourceKind: "runtime", familiarId: "sage", runtimeId: "codex", relPath: "memory_summary.md" },
@@ -42,9 +42,12 @@ assert.match(
 // Files whose mtime lands on the entry's LOCAL day, scoped like the stats,
 // newest-first, capped. Local-noon based ISO strings keep the test TZ-proof.
 {
-  const iso = (day, hour) => new Date(2026, 5, day, hour).toISOString(); // June = 5
+  const iso = (day: number, hour: number) => new Date(2026, 5, day, hour).toISOString(); // June = 5
   const { journalDaySources } = await import("./journal-memory-stats.ts");
-  const dayEntries = [
+  const dayEntries: Pick<
+    MemoryEntry,
+    "sourceKind" | "familiarId" | "runtimeId" | "relPath" | "fullPath" | "rootLabel" | "modified"
+  >[] = [
     { sourceKind: "coven-origin", familiarId: "sage", relPath: "notes/a.md", fullPath: "/m/notes/a.md", rootLabel: "Coven", modified: iso(20, 9) },
     { sourceKind: "coven-origin", familiarId: "sage", relPath: "notes/b.md", fullPath: "/m/notes/b.md", rootLabel: "Coven", modified: iso(20, 15) },
     { sourceKind: "runtime", familiarId: "sage", runtimeId: "codex", relPath: "mem.md", fullPath: "/r/mem.md", rootLabel: "Codex", modified: iso(20, 11) },

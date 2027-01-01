@@ -1,30 +1,29 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { createOpenCovenInstallJobObserver } from "./opencoven-install-job-observer.ts";
 
 const flush = () => new Promise((resolve) => setTimeout(resolve, 0));
 
 function harness() {
-  let lane = { npmBusy: false, npmBusyTarget: null, npmBusyLabel: null };
+  let lane: { npmBusy: boolean; npmBusyTarget: string | null; npmBusyLabel: string | null } = { npmBusy: false, npmBusyTarget: null, npmBusyLabel: null };
   const jobs = new Map();
-  const seen = [];
-  const terminals = [];
+  const seen: unknown[][] = [];
+  const terminals: unknown[][] = [];
   let laneClears = 0;
-  let scheduled;
+  let scheduled: () => void = () => {};
   let unscheduled = 0;
   const observer = createOpenCovenInstallJobObserver({
     fetchLane: async () => lane,
     fetchJob: async (target) => jobs.get(target) ?? { status: "idle" },
     onLane: (next) => seen.push(["lane", next?.target ?? null]),
     onJob: (target, job) => seen.push(["job", target, job?.status ?? "idle"]),
-    onTerminal: async (target, job) => terminals.push([target, job.ok]),
+    onTerminal: async (target, job) => { terminals.push([target, job.ok]); },
     onLaneCleared: async () => { laneClears += 1; },
     schedule: (callback) => { scheduled = callback; return 17; },
     unschedule: (id) => { assert.equal(id, 17); unscheduled += 1; },
   });
   return {
     observer, jobs, seen, terminals,
-    setLane: (next) => { lane = next; },
+    setLane: (next: typeof lane) => { lane = next; },
     tick: async () => { scheduled(); await flush(); },
     laneClears: () => laneClears,
     unscheduled: () => unscheduled,

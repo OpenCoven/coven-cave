@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -32,11 +31,13 @@ try {
   assert.deepEqual(relinked.map((card) => card.id), [first.id, second.id], "board order is preserved");
 
   const context = await linkedContextForSession("s-1");
+  assert.ok(context);
   assert.deepEqual(context.tasks.map((task) => task.title), ["Ship the index", "Follow-up"]);
   assert.equal(await linkedContextForSession("nobody"), null);
 
   // taskCardForSession hands out a copy of the first linked card.
   const task = await taskCardForSession("s-1");
+  assert.ok(task);
   assert.equal(task.id, first.id);
   task.title = "mutated by a caller";
   assert.equal((await boardCardsForSession("s-1"))[0].title, "Ship the index", "callers can't poison the index");

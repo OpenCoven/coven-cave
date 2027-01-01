@@ -1,21 +1,21 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { filterVisibleChatSessions } from "./chat-projects.ts";
 import {
   localConversationSessionRows,
   mergeSessionRows,
+  type DaemonSessionRow,
+  type LocalConversationSummary,
 } from "./session-list-merge.ts";
 import { NO_CHAT_ATTENTION } from "./chat-attention.ts";
+import { caveState } from "../../tests/fixtures/cave-state.ts";
 
-const state = {
+const state = caveState({
   sessionFamiliar: { "local-1": "charm", "daemon-1": "cody" },
   sessionTitles: { "local-1": "Recovered local chat" },
   sessionTitleRevision: { "local-1": 7 },
-  sessionArchived: {},
-  sessionSacrificed: {},
-};
+});
 
-const localConversation = {
+const localConversation: LocalConversationSummary = {
   sessionId: "local-1",
   familiarId: "nova",
   harness: "codex",
@@ -105,13 +105,8 @@ assert.equal(
   const realNow = Date.now;
   Date.now = () => Date.parse("2026-08-04T20:00:00.000Z");
   try {
-    const bareState = {
-      sessionFamiliar: {},
-      sessionTitles: {},
-      sessionArchived: {},
-      sessionSacrificed: {},
-    };
-    const localAttention = {
+    const bareState = caveState();
+    const localAttention: LocalConversationSummary = {
       sessionId: "attention-local",
       familiarId: "nova",
       harness: "claude",
@@ -1168,7 +1163,7 @@ const chat9Local = {
 const orderedByMessage = mergeSessionRows({
   daemonSessions: [viewedDaemon, recentDaemon],
   localConversations: [chat7Local, chat9Local],
-  state: { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+  state: caveState(),
   includeArchived: false,
 });
 
@@ -1195,7 +1190,7 @@ for (const activeStatus of ["running", "waiting"] as const) {
     created_at: "2026-06-25T04:23:34.393Z",
     updated_at: "2026-06-25T04:26:13.470Z",
   };
-  const newerCompletedLocal = {
+  const newerCompletedLocal: LocalConversationSummary = {
     sessionId: `chat-active-${activeStatus}`,
     familiarId: "charm",
     harness: "codex",
@@ -1218,7 +1213,7 @@ for (const activeStatus of ["running", "waiting"] as const) {
   const merged = mergeSessionRows({
     daemonSessions: [activeDaemon],
     localConversations: [newerCompletedLocal],
-    state: { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+    state: caveState(),
     includeArchived: false,
   });
 
@@ -1271,7 +1266,7 @@ const newerCompletedLocal = {
 const recoveredStatus = mergeSessionRows({
   daemonSessions: [staleFailedDaemon],
   localConversations: [newerCompletedLocal],
-  state: { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+  state: caveState(),
   includeArchived: false,
 });
 
@@ -1312,7 +1307,7 @@ const harnessMatchedReplay = mergeSessionRows({
       },
     },
   ],
-  state: { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+  state: caveState(),
   includeArchived: false,
 });
 
@@ -1368,13 +1363,11 @@ assert.equal(
       title: "Cave conversation",
       updatedAt: "2026-06-25T04:23:00.000Z",
     }],
-    state: {
+    state: caveState({
       sessionFamiliar: { [caveId]: "charm" },
       sessionTitles: { [caveId]: "Canonical Cave title" },
       sessionTitleRevision: { [caveId]: 7 },
-      sessionArchived: {},
-      sessionSacrificed: {},
-    },
+    }),
     includeArchived: false,
   });
 
@@ -1407,7 +1400,7 @@ assert.equal(
     created_at: "2026-06-25T04:20:00.000Z",
     updated_at: "2026-06-25T04:22:00.000Z",
   }];
-  const localConversations = [{
+  const localConversations: LocalConversationSummary[] = [{
     sessionId: caveId,
     harnessSessionId: harnessId,
     familiarId: "charm",
@@ -1429,12 +1422,7 @@ assert.equal(
     },
   }];
   const archivedAt = "2026-06-25T04:24:00.000Z";
-  const mappedState = {
-    sessionFamiliar: {},
-    sessionTitles: {},
-    sessionArchived: { [caveId]: archivedAt },
-    sessionSacrificed: {},
-  };
+  const mappedState = caveState({ sessionArchived: { [caveId]: archivedAt } });
   const merge = (includeArchived: boolean) => mergeSessionRows({
     daemonSessions,
     localConversations,
@@ -1463,7 +1451,7 @@ assert.equal(
 // Analytics-spawned discussions carry regular chat provenance through to the session row.
 const analyticsRows = localConversationSessionRows(
   [{ ...localConversation, sessionId: "analytics-9", origin: "chat" }],
-  { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} },
+  caveState(),
   false,
 );
 assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps to regular chat");
@@ -1473,8 +1461,8 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 // automation, CLI) — flagged so chat lists can hide it. A conversation-backed
 // row keeps the conversation's recorded origin and is never flagged.
 {
-  const bareState = { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} };
-  const daemonRun = (id, title) => ({
+  const bareState = caveState();
+  const daemonRun = (id: string, title: string) => ({
     id,
     project_root: "/repo",
     harness: "codex",
@@ -1517,7 +1505,7 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 // only per-session PR-attribution signal. Daemon rows without a conversation
 // carry none.
 {
-  const bareState = { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} };
+  const bareState = caveState();
   const rows = mergeSessionRows({
     daemonSessions: [
       {
@@ -1572,9 +1560,9 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 // familiar workspace / unregistered dir (and ssh runtimes) stay "" so they
 // keep landing in the "No project" bucket.
 {
-  const bareState = { sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {} };
-  const projectRootForCwd = (cwd) => (cwd === "/Users/example/repo" ? "/Users/example/repo" : null);
-  const conv = (sessionId, runtime) => ({
+  const bareState = caveState();
+  const projectRootForCwd = (cwd: string) => (cwd === "/Users/example/repo" ? "/Users/example/repo" : null);
+  const conv = (sessionId: string, runtime?: string) => ({
     sessionId,
     familiarId: "nova",
     harness: "codex",
@@ -1704,12 +1692,7 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 // (b) never override a live daemon row's "running" status/exit_code even
 // when the local summary is newer.
 {
-  const bareState = {
-    sessionFamiliar: {},
-    sessionTitles: {},
-    sessionArchived: {},
-    sessionSacrificed: {},
-  };
+  const bareState = caveState();
   const stubConv = {
     sessionId: "stub-new-chat",
     familiarId: "nova",
@@ -1779,7 +1762,7 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 // rows. Running ones, flow-tracked ones, ones with their own transcript, and
 // ones whose parent this list does not know stay.
 {
-  const row = (id, extra = {}) => ({
+  const row = (id: string, extra: Partial<DaemonSessionRow> = {}): DaemonSessionRow => ({
     id,
     project_root: "/repo",
     harness: "claude",
@@ -1829,8 +1812,8 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
   // its daemon row were dropped, but only as a local-only row. The daemon's
   // row must still merge in: project_root only comes from the daemon.
   const byId = new Map(trimmed.map((s) => [s.id, s]));
-  assert.equal(byId.get("turn-own").project_root, "/repo", "its own transcript keeps the daemon row merged");
-  assert.equal(byId.get("chat-2").project_root, "/repo", "a harness-matched transcript keeps the daemon row merged");
+  assert.equal(byId.get("turn-own")?.project_root, "/repo", "its own transcript keeps the daemon row merged");
+  assert.equal(byId.get("chat-2")?.project_root, "/repo", "a harness-matched transcript keeps the daemon row merged");
 }
 
 // #7091: a title cut short from the opening message gets the longer opening
@@ -1839,13 +1822,10 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
 {
   const opening = "Close issue #99 if #153 fully covers it, and leave a note on #153";
   const cut = "Close issue #99 if #153 fully covers…";
-  const longState = {
-    sessionFamiliar: {},
+  const longState = caveState({
     sessionTitles: { "renamed": "My own name…", "daemon-cut": cut },
-    sessionArchived: {},
-    sessionSacrificed: {},
-  };
-  const conversation = (sessionId, extra = {}) => ({
+  });
+  const conversation = (sessionId: string, extra: Partial<LocalConversationSummary> = {}): LocalConversationSummary => ({
     sessionId,
     familiarId: "nova",
     harness: "codex",
@@ -1878,12 +1858,17 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
     state: longState,
     includeArchived: false,
   });
-  const byId = new Map(rows.map((row) => [row.id, row]));
-  assert.equal(byId.get("local-cut").longTitle, opening, "local row gains the longer line");
-  assert.equal(byId.get("local-cut").title, cut, "the saved title itself is unchanged");
-  assert.equal(byId.get("daemon-cut").longTitle, opening, "merged daemon row gains it too");
-  assert.equal("longTitle" in byId.get("renamed"), false, "a chosen title is kept");
-  assert.equal("longTitle" in byId.get("no-opening"), false, "no opening, nothing added");
+  const listed = (list: typeof rows, id: string) => {
+    const row = list.find((entry) => entry.id === id);
+    assert.ok(row, `${id} is listed`);
+    return row;
+  };
+  const rowOf = (id: string) => listed(rows, id);
+  assert.equal(rowOf("local-cut").longTitle, opening, "local row gains the longer line");
+  assert.equal(rowOf("local-cut").title, cut, "the saved title itself is unchanged");
+  assert.equal(rowOf("daemon-cut").longTitle, opening, "merged daemon row gains it too");
+  assert.equal("longTitle" in rowOf("renamed"), false, "a chosen title is kept");
+  assert.equal("longTitle" in rowOf("no-opening"), false, "no opening, nothing added");
 
   // #7104: a short name ends in no "…", so provenance says whether Cave made it.
   const shortRows = mergeSessionRows({
@@ -1898,7 +1883,7 @@ assert.equal(analyticsRows[0].origin, "chat", "analytics discussion origin maps 
     },
     includeArchived: false,
   });
-  const short = (id) => shortRows.find((row) => row.id === id);
+  const short = (id: string) => listed(shortRows, id);
   assert.equal(short("auto").longTitle, opening, "an automatic short name gains the longer line");
   assert.equal(short("auto").longTitleFrom, "Close issue #99", "and says which name it stands in for");
   assert.equal("longTitle" in short("typed"), false, "the same words typed by a person are kept");

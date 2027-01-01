@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * cave-2x1em: when the server starts serving one root form, the client's
  * root-keyed data must come with it.
@@ -19,22 +18,21 @@
  */
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { AvatarRecord, AvatarStorageDriver } from "./avatar-idb.ts";
+import type { CaveProject } from "./cave-projects-types.ts";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
-const store = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-  },
+const store = new Map<string, string>();
+Object.assign(globalThis, { window: testWindow({
+  localStorage: memoryStorage(store),
   addEventListener: () => {},
   removeEventListener: () => {},
   dispatchEvent: () => {},
-};
+}) });
 
-const idb = { projectAvatars: new Map(), familiarImages: new Map() };
+const idb = { projectAvatars: new Map<string, AvatarRecord>(), familiarImages: new Map<string, AvatarRecord>() };
 let denyWrites = false;
-const fakeDriver = {
+const fakeDriver: AvatarStorageDriver = {
   async getAll(s) {
     return Object.fromEntries(idb[s]);
   },
@@ -77,9 +75,11 @@ async function seed() {
 }
 
 // The projects the server now serves: one that moved, one that never had a ~.
-const PROJECTS = [
-  { id: "p1", root: EXPANDED, legacyRoot: LEGACY },
-  { id: "p2", root: "/already/absolute" },
+const ADDED = { createdAt: "2026-07-01T00:00:00.000Z", updatedAt: "2026-07-01T00:00:00.000Z" };
+const UNMOVED: CaveProject = { id: "p2", name: "absolute", root: "/already/absolute", ...ADDED };
+const PROJECTS: CaveProject[] = [
+  { id: "p1", name: "app", root: EXPANDED, legacyRoot: LEGACY, ...ADDED },
+  UNMOVED,
 ];
 
 {
@@ -121,7 +121,7 @@ const PROJECTS = [
   // No legacyRoot means the server never moved anything — touching a store
   // here would be a re-key with no cause.
   await seed();
-  const moved = await migrateProjectRootKeys([{ id: "p2", root: "/already/absolute" }]);
+  const moved = await migrateProjectRootKeys([UNMOVED]);
   assert.equal(moved, 0, "nothing to do without legacyRoot");
   assert.equal(idb.projectAvatars.has(LEGACY), true, "an untouched profile is left as it was");
 }

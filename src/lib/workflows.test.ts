@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { WorkflowStepSummary } from "./workflows.ts";
 
 const {
   workflowDetailPath,
@@ -12,21 +12,23 @@ const {
   workflowOutputSteps,
 } = await import("./workflows.ts");
 
+type Call = { url: string; init?: RequestInit };
+
 // I/O contract gate: needs both an input and an output node to be runnable.
 {
-  const wf = (steps) => ({ id: "w", version: "1", steps });
+  const wf = (steps: WorkflowStepSummary[]) => ({ id: "w", version: "1", steps });
   assert.match(
-    workflowRunBlockReason(wf([{ id: "a", kind: "agent" }])),
+    workflowRunBlockReason(wf([{ id: "a", kind: "agent" }])) ?? "",
     /input node and an output node/,
     "no I/O nodes ⇒ blocked for both",
   );
   assert.match(
-    workflowRunBlockReason(wf([{ id: "i", kind: "input" }, { id: "a", kind: "agent" }])),
+    workflowRunBlockReason(wf([{ id: "i", kind: "input" }, { id: "a", kind: "agent" }])) ?? "",
     /output node/,
     "input only ⇒ blocked on output",
   );
   assert.match(
-    workflowRunBlockReason(wf([{ id: "a", kind: "agent" }, { id: "o", kind: "output" }])),
+    workflowRunBlockReason(wf([{ id: "a", kind: "agent" }, { id: "o", kind: "output" }])) ?? "",
     /input node/,
     "output only ⇒ blocked on input",
   );
@@ -50,8 +52,8 @@ const {
 }
 
 {
-  const calls = [];
-  const fakeFetch = async (url, init) => {
+  const calls: Call[] = [];
+  const fakeFetch = async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     return {
       json: async () => ({ ok: true, workflows: [{ id: "cody-review-pr", version: "1.0.0" }] }),
@@ -63,30 +65,30 @@ const {
 }
 
 {
-  const calls = [];
+  const calls: Call[] = [];
   const body = { path: "/tmp/cody-review-pr.workflow.yaml" };
-  const fakeFetch = async (url, init) => {
+  const fakeFetch = async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     return { json: async () => ({ ok: false, issues: [{ code: "workflow.required_limits", tier: "schema" }] }) };
   };
   const result = await validateWorkflow(body, fakeFetch);
   assert.equal(calls[0].url, "/api/workflows/validate");
-  assert.equal(calls[0].init.method, "POST");
-  assert.equal(calls[0].init.headers["content-type"], "application/json");
-  assert.equal(calls[0].init.body, JSON.stringify(body));
+  assert.equal(calls[0].init?.method, "POST");
+  assert.equal(new Headers(calls[0].init?.headers).get("content-type"), "application/json");
+  assert.equal(calls[0].init?.body, JSON.stringify(body));
   assert.equal(result.issues[0].code, "workflow.required_limits");
 }
 
 {
-  const calls = [];
+  const calls: Call[] = [];
   const body = { id: "cody-review-pr", inputs: { pr_url: "https://github.com/OpenCoven/coven/pull/1" } };
-  const fakeFetch = async (url, init) => {
+  const fakeFetch = async (url: string, init?: RequestInit) => {
     calls.push({ url, init });
     return { json: async () => ({ ok: true, workflowId: "cody-review-pr", steps: [], estimates: { maxAgents: 2 } }) };
   };
   const result = await dryRunWorkflow(body, fakeFetch);
   assert.equal(calls[0].url, "/api/workflows/dry-run");
-  assert.equal(calls[0].init.method, "POST");
+  assert.equal(calls[0].init?.method, "POST");
   assert.equal(result.workflowId, "cody-review-pr");
 }
 

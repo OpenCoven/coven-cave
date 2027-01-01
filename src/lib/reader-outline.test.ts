@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Expand reader's rail model (Reader.dc.html 3a): the contents list and
 // the reading estimate under it, both read off the answer's own markdown.
 import assert from "node:assert/strict";

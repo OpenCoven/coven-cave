@@ -1,6 +1,6 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { testWindow } from "../../../tests/fixtures/memory-storage.ts";
 import {
   createNativeSttEars,
   nativeSttAvailable,
@@ -8,30 +8,35 @@ import {
   resolvePreferredEars,
   selectNativeEarsEngine,
   STT_EVENT,
+  type NativeSttBridge,
+  type NativeSttEarsOptions,
+  type SttEventPayload,
 } from "./native-stt.ts";
+import type { SpeechEarsHandlers } from "./speech-loop.ts";
+import type { VoiceConnectError } from "./types.ts";
 
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 function fakeTimers() {
   let nextId = 0;
-  const pending = new Map();
+  const pending = new Map<unknown, { fn: () => void; ms: number }>();
   return {
-    setTimeout: (fn, ms) => {
+    setTimeout: (fn: () => void, ms: number) => {
       const handle = ++nextId;
       pending.set(handle, { fn, ms });
       return handle;
     },
-    clearTimeout: (handle) => {
+    clearTimeout: (handle: unknown) => {
       pending.delete(handle);
     },
     /** Fire the (single) pending timer scheduled with `ms`. */
-    fire(ms) {
+    fire(ms: number) {
       const entry = [...pending.entries()].find(([, t]) => t.ms === ms);
       assert.ok(entry, `no pending timer with ms=${ms}`);
       pending.delete(entry[0]);
       entry[1].fn();
     },
-    countByMs(ms) {
+    countByMs(ms: number) {
       return [...pending.values()].filter((t) => t.ms === ms).length;
     },
     get size() {
@@ -40,9 +45,25 @@ function fakeTimers() {
   };
 }
 
+type Call = [cmd: string, args?: Record<string, unknown>];
+
+/** A desktop bridge that gives `answer` to every command. The caller picks the
+ *  answer's type, as with the real one, so a stand-in can only assert it. */
+function bridgeWith(
+  answer: (...call: Call) => unknown,
+  listen: NativeSttBridge["listen"] = async () => () => {},
+): NativeSttBridge {
+  return {
+    async invoke<T>(...call: Call) {
+      return answer(...call) as T;
+    },
+    listen,
+  };
+}
+
 function fakeBridge() {
-  const calls = [];
-  let handler = null;
+  const calls: Call[] = [];
+  let handler: ((payload: unknown) => void) | null = null;
   let unlistened = 0;
   return {
     calls,
@@ -50,50 +71,51 @@ function fakeBridge() {
     get commands() {
       return calls.map(([cmd]) => cmd);
     },
-    argsFor(cmd) {
+    argsFor(cmd: string) {
       return calls.filter(([c]) => c === cmd).map(([, args]) => args);
     },
-    emit(payload) {
-      handler?.({ payload });
+    emit(payload: SttEventPayload) {
+      handler?.(payload);
     },
     get unlistened() {
       return unlistened;
     },
-    bridge: {
-      async invoke(cmd, args) {
+    bridge: bridgeWith(
+      (cmd, args) => {
         calls.push([cmd, args]);
         if (cmd === "speech_stt_available") return { supported: true };
         return undefined;
       },
-      async listen(event, h) {
+      async <T>(event: string, h: (e: { payload: T }) => void) => {
         assert.equal(event, STT_EVENT);
-        handler = h;
+        handler = (payload) => h({ payload: payload as T });
         return () => {
           unlistened += 1;
           handler = null;
         };
       },
-    },
+    ),
   };
 }
 
 function collector() {
-  const partials = [];
-  const finals = [];
-  const errors = [];
+  const partials: string[] = [];
+  const finals: string[] = [];
+  const errors: Array<{ code: string; hint?: string }> = [];
+  const handlers: SpeechEarsHandlers = {
+    onPartial: (t) => partials.push(t),
+    onFinal: (t) => finals.push(t),
+    onError: (code, hint) => errors.push({ code, hint }),
+  };
   return {
     partials,
     finals,
     errors,
-    handlers: {
-      onPartial: (t) => partials.push(t),
-      onFinal: (t) => finals.push(t),
-      onError: (code, hint) => errors.push({ code, hint }),
-    },
+    handlers,
   };
 }
 
-function makeEars({ lang, requireOnDevice } = {}) {
+function makeEars({ lang, requireOnDevice }: Pick<NativeSttEarsOptions, "lang" | "requireOnDevice"> = {}) {
   const fx = fakeBridge();
   const timers = fakeTimers();
   const got = collector();
@@ -243,17 +265,11 @@ test("close tears down the session and the event channel", async () => {
 
 test("nativeSttAvailable reflects the probe and never throws", async () => {
   assert.equal(
-    await nativeSttAvailable({
-      invoke: async () => ({ supported: true }),
-      listen: async () => () => {},
-    }),
+    await nativeSttAvailable(bridgeWith(() => ({ supported: true }))),
     true,
   );
   assert.equal(
-    await nativeSttAvailable({
-      invoke: async () => ({ supported: false, reason: "not macOS" }),
-      listen: async () => () => {},
-    }),
+    await nativeSttAvailable(bridgeWith(() => ({ supported: false, reason: "not macOS" }))),
     false,
   );
   assert.equal(
@@ -285,15 +301,12 @@ test("strict ears carry requireOnDevice on every native session", async () => {
 });
 
 test("nativeSttAvailability passes the language and survives probe failures", async () => {
-  const calls = [];
+  const calls: Call[] = [];
   const availability = await nativeSttAvailability(
-    {
-      invoke: async (cmd, args) => {
-        calls.push([cmd, args]);
-        return { supported: true, onDevice: true, locale: "en-US" };
-      },
-      listen: async () => () => {},
-    },
+    bridgeWith((cmd, args) => {
+      calls.push([cmd, args]);
+      return { supported: true, onDevice: true, locale: "en-US" };
+    }),
     "en-US",
   );
   assert.deepEqual(calls, [["speech_stt_available", { lang: "en-US" }]]);
@@ -328,18 +341,18 @@ test("engine selection: on-device wins, strict refuses dictation, fallback is la
   // actionable path to the dictation model download.
   assert.throws(
     () => selectNativeEarsEngine({ onDevice: false, locale: "fr-FR" }, true),
-    (err) =>
+    (err: VoiceConnectError) =>
       err.name === "VoiceConnectError" &&
       err.message === "stt_on_device_unsupported" &&
-      /fr-FR/.test(err.hint) &&
-      /Dictation/.test(err.hint),
+      /fr-FR/.test(String(err.hint)) &&
+      /Dictation/.test(String(err.hint)),
   );
 });
 
 test("a ready sidecar Whisper model outranks the native bridge", async () => {
   const priorWindow = globalThis.window;
   const priorFetch = globalThis.fetch;
-  globalThis.window = { location: { hostname: "localhost" } };
+  globalThis.window = testWindow({ location: { hostname: "localhost" } });
   globalThis.fetch = async () => new Response(JSON.stringify({
     ok: true,
     runtimes: { whisper: { available: true } },
@@ -358,7 +371,7 @@ test("English-only sidecar Whisper does not satisfy Local voice for a non-Englis
   const priorWindow = globalThis.window;
   const priorFetch = globalThis.fetch;
   const priorNavigator = Object.getOwnPropertyDescriptor(globalThis, "navigator");
-  globalThis.window = { location: { hostname: "localhost" } };
+  globalThis.window = testWindow({ location: { hostname: "localhost" } });
   Object.defineProperty(globalThis, "navigator", { configurable: true, value: { language: "fr-FR" } });
   globalThis.fetch = async () => new Response(JSON.stringify({
     ok: true,
@@ -368,25 +381,25 @@ test("English-only sidecar Whisper does not satisfy Local voice for a non-Englis
   try {
     await assert.rejects(
       () => resolvePreferredEars({ requireOnDevice: true }),
-      (error) => error?.name === "VoiceConnectError" && error.message === "stt_on_device_unavailable",
+      (error: Error) => error?.name === "VoiceConnectError" && error.message === "stt_on_device_unavailable",
     );
   } finally {
     globalThis.window = priorWindow;
     globalThis.fetch = priorFetch;
     if (priorNavigator) Object.defineProperty(globalThis, "navigator", priorNavigator);
-    else delete globalThis.navigator;
+    else Reflect.deleteProperty(globalThis, "navigator");
   }
 });
 
 test("strict Local voice rejects when neither sidecar nor native STT is available", async () => {
   const priorWindow = globalThis.window;
   const priorFetch = globalThis.fetch;
-  globalThis.window = { __TAURI_INTERNALS__: {}, location: { hostname: "localhost" } };
+  globalThis.window = testWindow({ __TAURI_INTERNALS__: {}, location: { hostname: "localhost" } });
   globalThis.fetch = async () => new Response("unavailable", { status: 503 });
   try {
     await assert.rejects(
       () => resolvePreferredEars({ requireOnDevice: true }),
-      (error) => error?.name === "VoiceConnectError" && error.message === "stt_on_device_unavailable",
+      (error: Error) => error?.name === "VoiceConnectError" && error.message === "stt_on_device_unavailable",
     );
   } finally {
     globalThis.window = priorWindow;

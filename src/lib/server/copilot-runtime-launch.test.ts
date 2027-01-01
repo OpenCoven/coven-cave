@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   chmodSync,
@@ -12,7 +11,7 @@ import {
 import { tmpdir } from "node:os";
 import path from "node:path";
 
-const runtimeLaunchModule = await import("./copilot-runtime-launch.ts").catch(() => ({}));
+const runtimeLaunchModule = await import("./copilot-runtime-launch.ts");
 assert.equal(
   typeof runtimeLaunchModule.resolveCopilotRuntimeLaunch,
   "function",
@@ -27,7 +26,7 @@ try {
     env?: NodeJS.ProcessEnv;
     timeoutMs?: number;
   } | undefined;
-  const exactEnv = { PATH: "" };
+  const exactEnv: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "" };
   let readyClock = 1_000;
   const ready = await resolveCopilotRuntimeLaunch(process.execPath, {
     platform: "linux",
@@ -65,7 +64,7 @@ try {
   const exhaustedDuringAvailability = await resolveCopilotRuntimeLaunch(process.execPath, {
     platform: "linux",
     now: () => timeAfterAvailability,
-    spawnEnv: () => ({ PATH: "" }),
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
     resolveLaunchCommand: async () => ({
       command: process.execPath,
       fixedArgs: ["copilot-entry.js"],
@@ -106,10 +105,10 @@ try {
   const exhaustedBeforeResolution = await resolveCopilotRuntimeLaunch("copilot", {
     platform: "linux",
     now: () => deadlineSamples.shift() ?? 3_501,
-    spawnEnv: () => ({ PATH: "" }),
-    resolveLaunchCommand: async (executable: string, options: { timeoutMs?: number }) => {
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
+    resolveLaunchCommand: async (executable, options) => {
       exhaustedResolutionCalls += 1;
-      nonPositiveTimeout = options.timeoutMs;
+      nonPositiveTimeout = options?.timeoutMs;
       return { command: executable, fixedArgs: [] };
     },
   });
@@ -125,7 +124,7 @@ try {
   const missing = await resolveCopilotRuntimeLaunch("definitely-not-a-cave-runtime", {
     platform: "linux",
     now: () => 1_000,
-    spawnEnv: () => ({ PATH: "" }),
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
     resolveLaunchCommand: async (executable: string) => ({ command: executable, fixedArgs: [] }),
   });
   assert.equal(missing.availability.state, "missing", "a missing launch plan is returned passively");
@@ -138,7 +137,7 @@ try {
   const unlaunchable = await resolveCopilotRuntimeLaunch(nonExecutable, {
     platform: "linux",
     now: () => 1_000,
-    spawnEnv: () => ({ PATH: "" }),
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
     resolveLaunchCommand: async (executable: string) => ({ command: executable, fixedArgs: [] }),
     evaluateAvailability: () => ({
       state: "unlaunchable",
@@ -172,7 +171,7 @@ try {
   const windowsPlan = await resolveCopilotRuntimeLaunch(shim, {
     platform: "win32",
     now: () => 1_000,
-    spawnEnv: () => ({ PATH: "" }),
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
     evaluateAvailability: (probe: { command: string }) => {
       evaluatedWindowsCommand = probe.command;
       return {
@@ -216,7 +215,7 @@ try {
   const timedOut = await resolveCopilotRuntimeLaunch("copilot", {
     platform: "linux",
     now: () => 1_000,
-    spawnEnv: () => ({ PATH: "" }),
+    spawnEnv: () => ({ NODE_ENV: "test", PATH: "" }),
     resolveLaunchCommand: async (executable: string) => ({
       command: executable,
       fixedArgs: [],

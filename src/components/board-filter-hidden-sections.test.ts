@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Guard (#6561): a section unchecked in the Tasks Filter menu is not drawn.
 // src/lib/board-sections.test.ts covers the shared rules, and
@@ -8,14 +7,14 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
-const read = (name) => readFile(new URL(name, import.meta.url), "utf8");
+const read = (name: string) => readFile(new URL(name, import.meta.url), "utf8");
 const [board, kanban, stack, menu] = await Promise.all([
   read("./board-view.tsx"),
   read("./board-kanban.tsx"),
   read("./board-card-stack.tsx"),
   read("./board-filter-menu.tsx"),
 ]);
-const flat = (s) => s.replace(/\s+/g, " ");
+const flat = (s: string) => s.replace(/\s+/g, " ");
 
 // Both status views receive the Filter exclusions.
 assert.equal((flat(board).match(/hiddenStatuses=\{excludedStatus\}/g) ?? []).length, 2, "Kanban and the card stack both receive the excluded statuses");

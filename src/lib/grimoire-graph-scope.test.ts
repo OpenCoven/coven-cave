@@ -1,16 +1,16 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildMemoryOwnerIndex,
   memoryGraphNodeId,
   scopeDocGraph,
 } from "./grimoire-graph-scope.ts";
+import type { DocGraph, DocGraphEdge, DocGraphNode } from "./grimoire-graph.ts";
 
-const node = (id, kind, degree = 0) => ({ id, ref: null, kind, title: id, degree });
-const edge = (source, target, type = "link") => ({ id: `${type}:${source}=>${target}`, source, target, type });
+const node = (id: string, kind: DocGraphNode["kind"], degree = 0): DocGraphNode => ({ id, ref: null, kind, title: id, degree, scanned: kind !== "tag" });
+const edge = (source: string, target: string, type: DocGraphEdge["type"] = "link"): DocGraphEdge => ({ id: `${type}:${source}=>${target}`, source, target, type });
 
 // A small corpus: one stitch, echo's + sage's memory, a journal day, two tags.
-const graph = () => ({
+const graph = (): DocGraph => ({
   nodes: [
     node("knowledge:stitch-a", "knowledge", 3),
     node(memoryGraphNodeId("/echo/one.md"), "memory", 2),
@@ -90,9 +90,9 @@ const owners = buildMemoryOwnerIndex([
 {
   const scoped = scopeDocGraph(graph(), new Set(["echo"]), owners);
   const byId = new Map(scoped.nodes.map((n) => [n.id, n]));
-  assert.equal(byId.get("knowledge:stitch-a").degree, 2, "stitch lost its sage edge");
-  assert.equal(byId.get(memoryGraphNodeId("/echo/one.md")).degree, 2);
-  assert.equal(byId.get("tag:shared").degree, 1, "tag lost the shared-pool edge");
+  assert.equal(byId.get("knowledge:stitch-a")?.degree, 2, "stitch lost its sage edge");
+  assert.equal(byId.get(memoryGraphNodeId("/echo/one.md"))?.degree, 2);
+  assert.equal(byId.get("tag:shared")?.degree, 1, "tag lost the shared-pool edge");
 }
 
 // ── Multiselect: two familiars both survive.
@@ -125,7 +125,7 @@ const owners = buildMemoryOwnerIndex([
 // ── Journal days follow their reflecting familiar; unattributed days stay.
 {
   const base = graph();
-  const withJournal = {
+  const withJournal: DocGraph = {
     nodes: [
       ...base.nodes,
       { id: "journal:echo:2026-09-01", ref: { kind: "journal", date: "2026-09-01" }, kind: "journal", title: "2026-09-01", degree: 0, scanned: true, owner: "echo" },

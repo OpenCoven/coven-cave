@@ -1,25 +1,15 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
 
 const tree = await import("./code-terminal-tree.ts");
 const { readTerminalLayout, writeTerminalLayout, terminalStarted, markTerminalStarted } = await import("./code-terminal-layouts.ts");
 const { createTerminalLayout, splitTerminalPane, isTerminalLayoutNode, PRIMARY_TERMINAL_PANE_ID, MAX_TERMINAL_PANES } = tree;
 
-const memoryStorage = () => {
-  const map = new Map();
-  return {
-    getItem: (key) => (map.has(key) ? map.get(key) : null),
-    setItem: (key, value) => map.set(key, String(value)),
-    removeItem: (key) => map.delete(key),
-    map,
-  };
-};
-
 // New pane ids carry a per-load prefix (#5745): a reload's first split can
 // never reuse the previous load's `pane-1` and adopt its orphaned shell.
 {
   const { layout, createdPaneId } = splitTerminalPane(createTerminalLayout(), PRIMARY_TERMINAL_PANE_ID, "horizontal");
-  assert.match(createdPaneId, /^pane-[a-z0-9]+-\d+$/);
+  assert.match(createdPaneId ?? "", /^pane-[a-z0-9]+-\d+$/);
   assert.notEqual(createdPaneId, "pane-1");
   assert.ok(isTerminalLayoutNode(layout));
 }
@@ -42,7 +32,7 @@ const memoryStorage = () => {
 {
   const storage = memoryStorage();
   const { layout, createdPaneId } = splitTerminalPane(createTerminalLayout(), PRIMARY_TERMINAL_PANE_ID, "horizontal");
-  writeTerminalLayout("s-1", { layout, focusedPaneId: createdPaneId }, storage);
+  writeTerminalLayout("s-1", { layout, focusedPaneId: createdPaneId! }, storage);
   const back = readTerminalLayout("s-1", storage);
   assert.deepEqual(back.layout, layout);
   assert.equal(back.focusedPaneId, createdPaneId);

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { describeRecurrence, nextOccurrences } from "./schedule-plan.ts";
 
@@ -33,7 +32,7 @@ import { describeRecurrence, nextOccurrences } from "./schedule-plan.ts";
 {
   // Tuesday 2026-07-14 10:00 local.
   const NOW = new Date(2026, 6, 14, 10, 0, 0, 0).getTime();
-  const iso = (y, mo, d, h, mi) => new Date(y, mo, d, h, mi, 0, 0).toISOString();
+  const iso = (y: number, mo: number, d?: number, h?: number, mi?: number) => new Date(y, mo, d, h, mi, 0, 0).toISOString();
 
   assert.deepEqual(nextOccurrences({ type: "none" }, NOW, 3), [], "one-shots produce no sequence");
 

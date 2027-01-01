@@ -1,11 +1,10 @@
-// @ts-nocheck
 // First-fetch loading skeletons: surfaces must not flash their empty states
 // while the initial data fetch is still in flight.
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const inbox = read("./automations-view.tsx");
 assert.match(

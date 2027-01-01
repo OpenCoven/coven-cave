@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -66,7 +65,7 @@ beforeEach(() => {
   preferenceStore.listeners.clear();
   preferenceStore.update.mockReset();
   announce.mockReset();
-  globalThis.fetch = vi.fn(async (url: string) => {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
     if (url === "/api/voice/credential-status") {
       return jsonResponse({
         ok: true,
@@ -137,7 +136,7 @@ test("real closed Settings primitives expose valid help targets and follow react
 });
 
 test("real Button primitives reference each visible credential and preview diagnostic", async () => {
-  globalThis.fetch = vi.fn(async (url: string) => {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
     if (url === "/api/voice/credential-status") return jsonResponse({ ok: false }, 500);
     if (url === "/api/voice/elevenlabs/catalog") return jsonResponse({ ok: true, voices: [], models: [] });
     if (url === "/api/voice/preview?voice=alloy") return jsonResponse({ error: "provider detail" }, 502);
@@ -176,7 +175,7 @@ test("real Button primitives reference each visible credential and preview diagn
 
 test("real Button primitives expose no credential editor while ownership is loading", async () => {
   const pending = Promise.withResolvers<Response>();
-  globalThis.fetch = vi.fn(async (url: string) => {
+  globalThis.fetch = vi.fn(async (url: RequestInfo | URL) => {
     if (url === "/api/voice/credential-status") return pending.promise;
     if (url === "/api/voice/elevenlabs/catalog") return jsonResponse({ ok: true, voices: [], models: [] });
     throw new Error(`Unexpected fetch: ${url}`);

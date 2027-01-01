@@ -1,24 +1,25 @@
-// @ts-nocheck
 // The crons list reads each row's state from Coven's canonical lifecycle and
 // withholds pause/resume whenever that state is not live (#5217).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ComponentProps } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { AutomationLifecycleView } from "../../lib/automations/lifecycle.ts";
+import type { AutomationStatus, CodexAutomation } from "../../lib/codex-automations-types.ts";
+import { textContent as text } from "../../../tests/fixtures/react-rendered-text.ts";
 await import("../../../scripts/test-alias-register.mjs");
 const { AutomationsPanel, ScheduleActionsContext } = await import("./schedule-list.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const text = (node) => node == null ? "" : typeof node === "string" ? node : Array.isArray(node) ? node.map(text).join("") : text(node.children ?? []);
-const auto = (id, status = "ACTIVE") => ({
+const auto = (id: string, status: AutomationStatus = "ACTIVE"): CodexAutomation => ({
   id, name: `Cron ${id}`, kind: "cron", status, rrule: "RRULE:FREQ=DAILY;BYHOUR=9", model: null, reasoningEffort: null,
   executionEnvironment: null, cwds: [], tags: [], familiars: [], prompt: "", skillPath: null, scheduleHuman: "daily at 9 AM",
 });
-const view = (state, freshness, revision = 4) => ({ state, revision: state === "unknown" ? null : revision, timezone: state === "unknown" ? null : "UTC", freshness, readAt: freshness === "checking" ? null : "2026-10-18T12:00:00.000Z" });
+const view = (state: AutomationLifecycleView["state"], freshness: AutomationLifecycleView["freshness"], revision = 4): AutomationLifecycleView => ({ state, revision: state === "unknown" ? null : revision, timezone: state === "unknown" ? null : "UTC", freshness, readAt: freshness === "checking" ? null : "2026-10-18T12:00:00.000Z" });
 
-async function render(lifecycles, lists) {
-  const toggled = [];
-  let renderer;
+async function render(lifecycles: Record<string, AutomationLifecycleView>, lists: Partial<ComponentProps<typeof AutomationsPanel>>) {
+  const toggled: string[] = [];
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(ScheduleActionsContext.Provider, {
       value: { runAutomation: () => {}, togglePauseAutomation: (a) => toggled.push(a.id), lifecycleOf: (id) => lifecycles[id], busyId: null },
@@ -30,7 +31,7 @@ async function render(lifecycles, lists) {
   return { renderer, toggled };
 }
 
-function toggleButton(renderer, name) {
+function toggleButton(renderer: ReactTestRenderer, name: string) {
   return renderer.root.findAll((node) => node.type === "button" && typeof node.props["aria-label"] === "string" &&
     /^(Pause|Resume) /.test(node.props["aria-label"]) && node.props["aria-label"].includes(name))[0];
 }

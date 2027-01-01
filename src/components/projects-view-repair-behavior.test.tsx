@@ -1,4 +1,4 @@
-// @ts-nocheck
+import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
@@ -45,7 +45,7 @@ vi.mock("@/components/ui/live-region", () => ({
   }),
 }));
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, ...props }: { children: unknown }) => <button {...props}>{children}</button>,
+  Button: ({ children, ...props }: { children: ReactNode }) => <button {...props}>{children}</button>,
 }));
 vi.mock("@/components/ui/empty-state", () => ({ EmptyState: () => <div /> }));
 vi.mock("@/components/ui/error-state", () => ({ ErrorState: () => <div /> }));
@@ -104,7 +104,6 @@ async function renderView() {
       <ProjectsView
         familiars={[{ id: "wren", display_name: "Wren", role: "researcher" }]}
         activeFamiliarId="wren"
-        onSessionsDeleted={() => undefined}
       />,
     );
     await settle();
@@ -118,7 +117,6 @@ async function updateView(renderer: ReactTestRenderer) {
       <ProjectsView
         familiars={[{ id: "wren", display_name: "Wren", role: "researcher" }]}
         activeFamiliarId="wren"
-        onSessionsDeleted={() => undefined}
       />,
     );
     await settle();
@@ -231,7 +229,6 @@ test("stale-permission repair requires confirmation, mutates once, then refreshe
       renderer = create(
         <ProjectsView
           familiars={[{ id: "wren", display_name: "Wren", role: "researcher" }]}
-          onSessionsDeleted={() => undefined}
         />,
       );
       await settle();

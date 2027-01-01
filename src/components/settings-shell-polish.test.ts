@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 
@@ -37,10 +36,6 @@ const aboutCss = readFileSync(
 );
 const phoneSource = readFileSync(
   new URL("./settings-phone.tsx", import.meta.url),
-  "utf8",
-);
-const phoneCss = readFileSync(
-  new URL("../styles/settings-phone.css", import.meta.url),
   "utf8",
 );
 const clientAccessUrl = new URL("./settings-client-access.tsx", import.meta.url);

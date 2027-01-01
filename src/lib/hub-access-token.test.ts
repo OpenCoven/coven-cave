@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Hub access token custody (cave-1v95, persistence P0): the signed hub token
 // must never be persisted inside cave-config.json's multiHost.hubUrl. Pasting
 // a tokened invite URL stays the pairing UX, but the credential is split into
@@ -19,7 +18,6 @@ const {
   splitHubAccessToken,
   storedHubAccessToken,
   rememberHubAccessToken,
-  reconcileHubAccessTokenForOrigin,
   HUB_ACCESS_TOKEN_KEY,
 } =
   await import("./hub-access-token.ts");
@@ -156,6 +154,7 @@ function decodedHubTokenCustody() {
   const target = daemonTargetForConfig(await loadConfig());
   assert.equal(target.mode, "hub");
   assert.equal(target.url, "https://hub.tailnet.example.ts.net");
+  assert.ok(target.mode === "hub");
   assert.equal(target.accessToken, "v1.saved", "hub requests still authenticate after the split");
 }
 
@@ -168,6 +167,7 @@ function decodedHubTokenCustody() {
       executorUrls: [],
     },
   });
+  assert.ok(target.mode === "hub");
   assert.equal(target.accessToken, "v1.pasted", "an embedded token outranks the vaulted one");
 }
 
@@ -192,6 +192,7 @@ function decodedHubTokenCustody() {
   const rewritten = await readFile(CONFIG_PATH, "utf8");
   assert.doesNotMatch(rewritten, /coven_access_token|v1\.legacy/, "the file itself is rewritten clean");
   const target = daemonTargetForConfig(migrated);
+  assert.ok(target.mode === "hub");
   assert.equal(target.accessToken, "v1.legacy", "hub auth survives the migration");
 }
 
@@ -205,6 +206,7 @@ function decodedHubTokenCustody() {
     "pre-origin custody is rebound once to the current configured hub",
   );
   const target = daemonTargetForConfig(migrated);
+  assert.ok(target.mode === "hub");
   assert.equal(target.accessToken, "v1.raw-vault", "raw-custody migration preserves hub auth");
 }
 

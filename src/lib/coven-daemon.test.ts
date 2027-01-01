@@ -1,6 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { createServer } from "node:http";
+import { createServer, type Server } from "node:http";
+import type { CaveConfig } from "./cave-config.ts";
+import type { DaemonTarget } from "./coven-daemon.ts";
 import {
   clearDaemonDiagnosticEventsForTests,
   createDaemonDiagnosticContext,
@@ -21,6 +22,35 @@ const {
   clearDaemonConditionalReads,
   normalizeHubUrl,
 } = await import("./coven-daemon.ts");
+
+const listen = async (server: Server, host = "127.0.0.1"): Promise<number> => {
+  await new Promise<void>((resolve) => server.listen(0, host, resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
+  return address.port;
+};
+
+const configWith = (multiHost: CaveConfig["multiHost"]): CaveConfig => ({
+  version: 1,
+  defaults: { harness: "codex", model: "openai/gpt-5.5" },
+  familiars: {},
+  inferenceRoutes: {},
+  roles: [],
+  addons: {},
+  marketplace: { installed: {} },
+  multiHost,
+  omnigent: {
+    enabled: false,
+    baseUrl: "",
+    defaultAgentId: "",
+    defaultHostId: "",
+    defaultWorkspace: "",
+    hostMap: {},
+    hostWorkspaceMap: {},
+    exposeHostsInComposer: true,
+  },
+  remoteHosts: [],
+});
 
 // ENOENT (socket missing) → "daemon offline"
 {
@@ -221,7 +251,7 @@ const {
     // deliberately flipped: see the "refused COVEN_SOCKET resolves to the
     // published pipe" block for why, and the block after it for the half of
     // the precedence contract that did NOT change.
-    const readPaths = [];
+    const readPaths: string[] = [];
     const socket = resolveDaemonSocketPath({
       platform: "win32",
       env: { COVEN_SOCKET: remote, COVEN_HOME: "C:/Users/Sonic/.coven" },
@@ -339,8 +369,7 @@ const {
       env: { COVEN_SOCKET: traversal, COVEN_HOME: "C:/Users/Sonic/.coven" },
       homeDir: "C:/Users/Sonic",
       statSync: () => ({ size: 128 }),
-      statSync: () => ({ size: 128 }),
-    readFileSync: () => "{}",
+      readFileSync: () => "{}",
     });
     assert.match(
       socket.replaceAll("\\", "/"),
@@ -524,7 +553,7 @@ const {
 // "daemon offline" with no cause, and a probe of the guard leaves no trace.
 {
   clearDaemonDiagnosticEventsForTests();
-  const resolve = (env) =>
+  const resolve = (env: { COVEN_SOCKET?: string; COVEN_HOME?: string; }) =>
     resolveDaemonSocketPath({
       platform: "win32",
       env,
@@ -586,7 +615,7 @@ const {
 // again rather than suppressed forever.
 {
   clearDaemonDiagnosticEventsForTests();
-  const refuse = (host) =>
+  const refuse = (host: string) =>
     resolveDaemonSocketPath({
       platform: "win32",
       env: { COVEN_SOCKET: String.raw`\\` + host + String.raw`\pipe\coven` },
@@ -624,14 +653,13 @@ const {
 // byte-identical events either way.
 {
   clearDaemonDiagnosticEventsForTests();
-  const refuse = (host) =>
+  const refuse = (host: string) =>
     resolveDaemonSocketPath({
       platform: "win32",
       env: { COVEN_SOCKET: String.raw`\\` + host + String.raw`\pipe\coven` },
       homeDir: "C:/Users/Sonic",
       statSync: () => ({ size: 128 }),
-      statSync: () => ({ size: 128 }),
-    readFileSync: () => "{}",
+      readFileSync: () => "{}",
     });
 
   const shared = `key-limit-${"a".repeat(4096)}`;
@@ -701,7 +729,7 @@ const {
     const retained = heapUsed() - before;
 
     const offered = keyCount * valueBytes;
-    const mib = (bytes) => (bytes / 1024 / 1024).toFixed(1);
+    const mib = (bytes: number) => (bytes / 1024 / 1024).toFixed(1);
     const detail = `kept ${mib(retained)} MiB of the ${mib(offered)} MiB offered`;
     assert.ok(
       retained < offered / 4,
@@ -729,15 +757,14 @@ const {
     },
     seededNativeCorrelations: new Set(),
   };
-  globalThis.__covenDaemonDiagnosticStore = poisoned;
+  Object.assign(globalThis, { __covenDaemonDiagnosticStore: poisoned });
   try {
     const socket = resolveDaemonSocketPath({
       platform: "win32",
       env: { COVEN_SOCKET: String.raw`\\throwing-recorder-host\pipe\coven` },
       homeDir: "C:/Users/Sonic",
       statSync: () => ({ size: 128 }),
-      statSync: () => ({ size: 128 }),
-    readFileSync: () => "{}",
+      readFileSync: () => "{}",
     });
     assert.match(
       socket.replaceAll("\\", "/"),
@@ -832,15 +859,7 @@ const {
 
 // Default config keeps the daemon target on the local socket.
 {
-  const target = daemonTargetForConfig({
-    version: 1,
-    defaults: { harness: "codex", model: "openai/gpt-5.5" },
-    familiars: {},
-    roles: [],
-    addons: {},
-    marketplace: { installed: {} },
-    multiHost: { mode: "local", hubUrl: "", executorUrls: [] },
-  });
+  const target = daemonTargetForConfig(configWith({ mode: "local", hubUrl: "", executorUrls: [] }));
   assert.equal(target.mode, "local");
   assert.equal(target.socketPath, socketPath(), "local mode uses the resolved daemon socket");
   assert.equal(target.label, "Local daemon");
@@ -848,19 +867,11 @@ const {
 
 // Hub mode preserves the configured private-network HTTP target.
 {
-  const target = daemonTargetForConfig({
-    version: 1,
-    defaults: { harness: "codex", model: "openai/gpt-5.5" },
-    familiars: {},
-    roles: [],
-    addons: {},
-    marketplace: { installed: {} },
-    multiHost: {
-      mode: "hub",
-      hubUrl: "server.tailnet:8787",
-      executorUrls: ["executor.tailnet:8787"],
-    },
-  });
+  const target = daemonTargetForConfig(configWith({
+    mode: "hub",
+    hubUrl: "server.tailnet:8787",
+    executorUrls: ["executor.tailnet:8787"],
+  }));
   assert.equal(target.mode, "hub");
   assert.equal(target.url, "http://server.tailnet:8787");
   assert.equal(target.label, "Server hub");
@@ -868,19 +879,11 @@ const {
 
 // Hub mode accepts an invite URL but redacts the access token from the target URL.
 {
-  const target = daemonTargetForConfig({
-    version: 1,
-    defaults: { harness: "codex", model: "openai/gpt-5.5" },
-    familiars: {},
-    roles: [],
-    addons: {},
-    marketplace: { installed: {} },
-    multiHost: {
-      mode: "hub",
-      hubUrl: "https://cave.tailnet.example.ts.net/?coven_access_token=v1.signed&covenCaveToken=sidecar",
-      executorUrls: [],
-    },
-  });
+  const target = daemonTargetForConfig(configWith({
+    mode: "hub",
+    hubUrl: "https://cave.tailnet.example.ts.net/?coven_access_token=v1.signed&covenCaveToken=sidecar",
+    executorUrls: [],
+  }));
   assert.equal(target.mode, "hub");
   assert.equal(target.url, "https://cave.tailnet.example.ts.net");
   assert.equal(target.accessToken, "v1.signed");
@@ -899,9 +902,7 @@ const {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
+  const port = await listen(server);
   clearDaemonDiagnosticEventsForTests();
   const diagnostics = createDaemonDiagnosticContext({
     correlationId: "22222222-2222-4222-8222-222222222222",
@@ -913,7 +914,7 @@ const {
       {
         mode: "hub",
         label: "Server hub",
-        url: `http://127.0.0.1:${address.port}`,
+        url: `http://127.0.0.1:${port}`,
         accessToken: "v1.signed",
       },
       {
@@ -959,16 +960,14 @@ const {
     res.writeHead(200, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: true }));
   });
-  await new Promise((resolve) => server.listen(0, "0.0.0.0", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
+  const port = await listen(server, "0.0.0.0");
 
   try {
     const res = await callDaemonTarget(
       {
         mode: "hub",
         label: "Server hub",
-        url: `http://192.0.2.1:${address.port}`,
+        url: `http://192.0.2.1:${port}`,
         accessToken: "v1.signed",
       },
       { path: "/api/v1/health", timeoutMs: 100 },
@@ -985,15 +984,7 @@ const {
 
 // Hub mode without a URL is explicit config failure, never a silent local fallback.
 {
-  const target = daemonTargetForConfig({
-    version: 1,
-    defaults: { harness: "codex", model: "openai/gpt-5.5" },
-    familiars: {},
-    roles: [],
-    addons: {},
-    marketplace: { installed: {} },
-    multiHost: { mode: "hub", hubUrl: "", executorUrls: [] },
-  });
+  const target = daemonTargetForConfig(configWith({ mode: "hub", hubUrl: "", executorUrls: [] }));
   assert.equal(target.mode, "unconfigured-hub");
   assert.equal(target.error, "server hub URL is not configured");
 }
@@ -1003,20 +994,19 @@ const {
 // A connection reset mid-body must settle the promise (previously the `res`
 // "error" event was unhandled, `end` never fired, and the call hung forever).
 {
-  const server = createServer((req, res) => {
+  const server = createServer((_req, res) => {
     res.setHeader("content-type", "application/json");
     res.write('[{"id":');
     setTimeout(() => res.destroy(), 50);
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await Promise.race([
       callDaemonTarget(
         { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
         { path: "/api/v1/familiars", timeoutMs: 500 },
       ),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("hung: reset-mid-body never settled")), 3000)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("hung: reset-mid-body never settled")), 3000)),
     ]);
     assert.equal(res.ok, false, "reset mid-body is a failure");
   } finally {
@@ -1028,7 +1018,7 @@ const {
 // timeout: the total deadline caps the request even when the socket is never
 // idle for timeoutMs.
 {
-  const intervals = new Set();
+  const intervals = new Set<NodeJS.Timeout>();
   const server = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     res.write("[");
@@ -1036,8 +1026,7 @@ const {
     intervals.add(iv);
     req.on("close", () => clearInterval(iv));
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const started = Date.now();
     const res = await Promise.race([
@@ -1045,7 +1034,7 @@ const {
         { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
         { path: "/api/v1/familiars", timeoutMs: 300 },
       ),
-      new Promise((_, reject) => setTimeout(() => reject(new Error("hung: trickle body never settled")), 5000)),
+      new Promise<never>((_, reject) => setTimeout(() => reject(new Error("hung: trickle body never settled")), 5000)),
     ]);
     assert.equal(res.ok, false, "trickle body is a failure");
     assert.equal(res.error, "daemon timeout");
@@ -1059,8 +1048,8 @@ const {
 // A caller-owned hard budget must end an active response before a later valid
 // body completes; the idle timeout alone must not keep this request alive.
 {
-  const timers = new Set();
-  const intervals = new Set();
+  const timers = new Set<NodeJS.Timeout>();
+  const intervals = new Set<NodeJS.Timeout>();
   const server = createServer((req, res) => {
     res.setHeader("content-type", "application/json");
     res.write("[");
@@ -1069,8 +1058,7 @@ const {
     intervals.add(interval); timers.add(timer);
     req.on("close", () => { clearInterval(interval); clearTimeout(timer); });
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await callDaemonTarget(
       { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
@@ -1097,14 +1085,13 @@ const {
   const server = createServer((req, res) => {
     attempts += 1;
     if (attempts === 1) {
-      res.socket.destroy(); // transport-level failure, status 0
+      req.socket.destroy(); // transport-level failure, status 0
       return;
     }
     res.setHeader("content-type", "application/json");
     res.end("[]");
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await callDaemonTarget(
       { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
@@ -1154,12 +1141,11 @@ const {
 // reports the first failure immediately instead of stretching the outage.
 {
   let attempts = 0;
-  const server = createServer((req, res) => {
+  const server = createServer((req) => {
     attempts += 1;
-    res.socket.destroy();
+    req.socket.destroy();
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await callDaemonTarget(
       { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
@@ -1176,8 +1162,7 @@ const {
 // Transport failures retain only the stable OS code and sanitized message.
 {
   const server = createServer();
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   await new Promise((resolve) => server.close(resolve));
   clearDaemonDiagnosticEventsForTests();
   const diagnostics = createDaemonDiagnosticContext({
@@ -1211,15 +1196,9 @@ const {
   const atLimitBody = JSON.stringify({ ok: true });
   const maxResponseBytes = Buffer.byteLength(atLimitBody);
   let requestCount = 0;
-  let resolveOverLimitClose;
-  let resolveLaterWriteAttempt;
-  let closureDeadline;
-  const overLimitClosed = new Promise((resolve) => {
-    resolveOverLimitClose = resolve;
-  });
-  const laterWriteAttempt = new Promise((resolve) => {
-    resolveLaterWriteAttempt = resolve;
-  });
+  let closureDeadline: NodeJS.Timeout | undefined;
+  const { promise: overLimitClosed, resolve: resolveOverLimitClose } = Promise.withResolvers<void>();
+  const { promise: laterWriteAttempt, resolve: resolveLaterWriteAttempt } = Promise.withResolvers<void>();
   const server = createServer((req, res) => {
     res.writeHead(200, { "content-type": "application/json" });
     if (req.url === "/at-limit") {
@@ -1244,10 +1223,9 @@ const {
       });
     });
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
-    const target = {
+    const target: DaemonTarget = {
       mode: "hub",
       label: "Server hub",
       url: `http://127.0.0.1:${port}`,
@@ -1272,7 +1250,7 @@ const {
     assert.equal(requestCount, 1, "an HTTP response-size failure is not a transport retry");
     await Promise.race([
       Promise.all([overLimitClosed, laterWriteAttempt]),
-      new Promise((_, reject) => {
+      new Promise<never>((_, reject) => {
         closureDeadline = setTimeout(() => {
           reject(
             new Error("server did not observe capped client response closure after a later write"),
@@ -1292,12 +1270,11 @@ const {
 // Mutating methods are never retried — a timed-out POST may have applied.
 {
   let attempts = 0;
-  const server = createServer((req, res) => {
+  const server = createServer((req) => {
     attempts += 1;
-    res.socket.destroy();
+    req.socket.destroy();
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await callDaemonTarget(
       { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
@@ -1314,13 +1291,12 @@ const {
 // failures (status 0) qualify as transient.
 {
   let attempts = 0;
-  const server = createServer((req, res) => {
+  const server = createServer((_req, res) => {
     attempts += 1;
     res.statusCode = 500;
     res.end("{}");
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  const port = await listen(server);
   try {
     const res = await callDaemonTarget(
       { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` },
@@ -1342,7 +1318,7 @@ console.log("coven-daemon.test.ts: ok");
   let body = JSON.stringify([{ id: "s1" }]);
   let tag = '"v1"';
   let withTags = true;
-  const seen = [];
+  const seen: (string | null)[] = [];
   const server = createServer((req, res) => {
     const sent = req.headers["if-none-match"] ?? null;
     seen.push(sent);
@@ -1354,10 +1330,8 @@ console.log("coven-daemon.test.ts: ok");
     res.writeHead(200, { "content-type": "application/json", ...(withTags ? { etag: tag } : {}) });
     res.end(body);
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const address = server.address();
-  assert.ok(address && typeof address === "object");
-  const target = { mode: "hub", label: "Test daemon", url: `http://127.0.0.1:${address.port}` };
+  const port = await listen(server);
+  const target: DaemonTarget = { mode: "hub", label: "Server hub", url: `http://127.0.0.1:${port}` };
   clearDaemonConditionalReads();
   try {
     const first = await callDaemonTargetConditional(target, { path: "/api/v1/sessions" });

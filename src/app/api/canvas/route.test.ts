@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdirSync, rmSync } from "node:fs";
 import path from "node:path";
@@ -114,7 +113,7 @@ test("POST resolves only exact annotation revisions under the content lock", asy
   assert.equal(saved.status, 200);
   const savedBody = await saved.json();
   assert.deepEqual(
-    savedBody.artifact.annotations.map((entry) => entry.id),
+    savedBody.artifact.annotations.map((entry: { id: string }) => entry.id),
     ["concurrent"],
     "a concurrent new annotation is returned while the unchanged applied annotation is cleared",
   );

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
@@ -24,13 +23,14 @@ import {
   sectionNamePeek,
   taskSummary,
   visibleIndexRows,
+  type ProjectIndexRow,
 } from "./projects-index.ts";
 import { emptyProjectStats } from "./project-stats.ts";
 
 const NOW = Date.parse("2026-12-09T12:00:00.000Z");
-const ago = (minutes) => new Date(NOW - minutes * 60_000).toISOString();
+const ago = (minutes: number) => new Date(NOW - minutes * 60_000).toISOString();
 
-const project = (id, name, extra = {}) => ({
+const project = (id: string, name: string, extra = {}) => ({
   id,
   name,
   root: `/Users/val/code/${id}`,
@@ -54,7 +54,7 @@ const stats = new Map([
   ["hearth", withStats({ lastActiveAt: ago(30) })],
 ]);
 
-const rows = (pins = []) => buildIndexRows({ projects, stats, pins: new Set(pins), now: NOW });
+const rows = (pins: string[] = []) => buildIndexRows({ projects, stats, pins: new Set(pins), now: NOW });
 
 test("a row carries its status, repository slug and home-relative root", () => {
   const [cave, , , notes] = rows();
@@ -87,7 +87,7 @@ test("a short root keeps the head and the last two folders", () => {
 });
 
 test("filters show only the states that separate projects, and never hide the one you are on", () => {
-  const c = (all, active, needs, quiet) => ({ all, active, needs, quiet });
+  const c = (all: number, active: number, needs: number, quiet: number) => ({ all, active, needs, quiet });
   assert.deepEqual(visibleIndexFilters(c(5, 1, 1, 4), "all"), ["all", "active", "needs", "quiet"]);
   assert.deepEqual(visibleIndexFilters(c(5, 0, 0, 5), "all"), ["all"], "every project in one state separates nothing");
   assert.deepEqual(visibleIndexFilters(c(1, 1, 1, 0), "all"), ["all"], "one project separates nothing");
@@ -117,7 +117,7 @@ test("filter counts follow the search, and quiet means neither running nor waiti
 });
 
 test("the default sort is most recently active first, with pinned projects leading", () => {
-  const order = (list) => list.map((row) => row.project.id);
+  const order = (list: ProjectIndexRow[]) => list.map((row) => row.project.id);
   assert.deepEqual(
     order(visibleIndexRows(rows(), { filter: "all", query: "", sort: DEFAULT_INDEX_SORT })),
     ["cave", "hearth", "docs", "notes"],

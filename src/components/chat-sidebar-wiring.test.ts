@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { readChatViewSource } from "./chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -278,7 +277,7 @@ assert.match(
 );
 assert.match(
   chatView,
-  /const attentionSettlement = createChatAttentionSettlementTracker\(\{\s*operationId: runId,\s*operationController: controller,\s*externalSettlements: externallySettledChatAttentionControllers,\s*settleProjection: \(sessionId, operationId, outcome\) => \{\s*emitChatAttentionSettlement\(sessionId, operationId, outcome\);\s*\},\s*reconcileCanonicalSessions: \(\) => onSessionsChangedRef\.current\?\.\(\),\s*\}\);\s*adoptedPendingAttentionSettlementOwners\.register\(controller, attentionSettlement\);/s,
+  /const attentionSettlement = createChatAttentionSettlementTracker\(\{\s*operationId: runId,\s*operationController: controller,\s*externalSettlements: externallySettledChatAttentionControllers,\s*settleProjection: \(sessionId, operationId, outcome\) => \{\s*emitChatAttentionSettlement\(sessionId, operationId, outcome\);\s*\},\s*reconcileCanonicalSessions: \(\) => onSessionsChangedRef\.current\?\.\(\),\s*\}\);\s*adoptedPendingAttentionSettlementOwners\.register\(controller, attentionSettlement\);/,
   "chat-view should settle against the latest callback, share external-settlement suppression, and register adopted-clear ownership for the live controller",
 );
 assert.match(

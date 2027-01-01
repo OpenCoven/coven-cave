@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import crypto from "node:crypto";
 import {
@@ -6,6 +5,7 @@ import {
   openClawDeviceCredentialStoreStatus,
   openClawPublicKeyRawBase64UrlFromPem,
   signOpenClawDevicePayload,
+  type OpenClawCredentialStoreDeps,
 } from "./openclaw-device-credentials.ts";
 
 const SERVICE = "coven-cave.openclaw-gateway";
@@ -16,9 +16,9 @@ const SERVICE = "coven-cave.openclaw-gateway";
  * `/usr/bin/security` binary and keychain are never touched.
  */
 function fakeKeychain() {
-  const items = new Map();
-  const invocations = [];
-  const runSecurity = (args, input) => {
+  const items = new Map<string, string>();
+  const invocations: { args: string[]; input: string | undefined }[] = [];
+  const runSecurity = (args: string[], input?: string) => {
     invocations.push({ args, input });
     if (args[0] === "find-generic-password") {
       assert.deepEqual(args, ["find-generic-password", "-s", SERVICE, "-a", args[4], "-w"]);
@@ -35,7 +35,7 @@ function fakeKeychain() {
     // Writes must arrive in `-i` stdin command mode only: a secret on argv
     // would be visible to every process on the machine.
     assert.deepEqual(args, ["-i"], "keychain writes must use the security tool's stdin command mode");
-    const match = /^add-generic-password( -U)? -T "" -s "([^"]+)" -a "([^"]+)" -w "([^"]+)"\n$/.exec(input);
+    const match = /^add-generic-password( -U)? -T "" -s "([^"]+)" -a "([^"]+)" -w "([^"]+)"\n$/.exec(input ?? "");
     assert.ok(match, `unparseable security -i command: ${JSON.stringify(input)}`);
     const [, update, service, account, secret] = match;
     assert.equal(service, SERVICE);
@@ -46,7 +46,7 @@ function fakeKeychain() {
   return { items, invocations, runSecurity };
 }
 
-function darwinStore(keychain, overrides = {}) {
+function darwinStore(keychain: ReturnType<typeof fakeKeychain>, overrides: OpenClawCredentialStoreDeps = {}) {
   return createOpenClawDeviceCredentialStore({
     platform: "darwin",
     securityBinaryExists: () => true,
@@ -123,7 +123,7 @@ for (const invocation of keychain.invocations) {
 assert.ok(
   keychain.invocations
     .filter((invocation) => invocation.args[0] === "-i")
-    .every((invocation) => invocation.input.includes(' -T "" ')),
+    .every((invocation) => invocation.input?.includes(' -T "" ')),
   "keychain items trust no application, so another security CLI process cannot read them without authorization",
 );
 

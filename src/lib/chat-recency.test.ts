@@ -1,20 +1,20 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { deriveChatRecencyBuckets } from "./chat-recency.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 // Fixed LOCAL-noon clock so calendar-day math is stable in any timezone
 // (noon keeps whole-day offsets inside the expected local date).
 const NOW_MS = new Date(2026, 6, 3, 12, 0, 0).getTime(); // Jul 3 2026, 12:00 local
-const daysAgoIso = (days, hours = 0) =>
+const daysAgoIso = (days: number, hours = 0) =>
   new Date(NOW_MS - days * 86_400_000 - hours * 3_600_000).toISOString();
 
-function session(id, updated_at, created_at = updated_at) {
-  return {
+function session(id: string, updated_at: string, created_at = updated_at) {
+  return sessionRow({
     id, title: id, status: "completed", origin: "chat", project_root: "/r",
     harness: "codex", exit_code: null, archived_at: null,
     created_at, updated_at, familiarId: "nova",
-  };
+  });
 }
 
 test("buckets by local calendar day: today / yesterday / week / month / older", () => {

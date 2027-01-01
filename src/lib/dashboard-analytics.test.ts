@@ -1,10 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { sessionsPerDay, spaceUsageRows, formatBytes } from "./dashboard-analytics.ts";
+import type { SpaceUsageArea } from "./server/space-usage.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 const NOW = Date.parse("2026-06-29T12:00:00Z");
-const day = (offset) => new Date(NOW - offset * 86400_000).toISOString();
-const sess = (id, familiarId, createdOffset, archived = false) => ({
+const day = (offset: number) => new Date(NOW - offset * 86400_000).toISOString();
+const sess = (id: string, familiarId: string, createdOffset: number, archived = false) => sessionRow({
   id, familiarId, created_at: day(createdOffset), updated_at: day(createdOffset),
   archived_at: archived ? day(0) : null, title: id,
 });
@@ -25,7 +26,7 @@ assert.equal(f1Days[0], 0, "nothing 6 days ago");
 assert.equal(sessionsPerDay(sessions, null, NOW, 7)[6], 3, "null familiarId counts all (a,b,d)");
 
 // ── Space usage rows: share, cleanup destinations, formatting ─
-const area = (id, label, bytes, files, over = {}) => ({
+const area = (id: string, label: string, bytes: number, files: number, over: Partial<SpaceUsageArea> = {}): SpaceUsageArea => ({
   id, label, relPath: `~/.coven/${id}`, exists: true, bytes, files, lastModifiedMs: NOW - bytes, truncated: false, ...over,
 });
 const spaceAreas = [
@@ -37,10 +38,12 @@ const spaceAreas = [
 ];
 const spaceRows = spaceUsageRows(spaceAreas);
 assert.deepEqual(spaceRows.map((r) => r.id).sort(), ["conversations", "memory", "trash"], "empty and missing areas are dropped");
-assert.equal(spaceRows.find((r) => r.id === "conversations").sharePct, 60, "share is pct of total scanned bytes");
-assert.equal(spaceRows.find((r) => r.id === "memory").href, "/?mode=agents", "memory row carries a cleanup destination");
-assert.equal(spaceRows.find((r) => r.id === "trash").href, null, "areas without an owning surface stay plain rows");
-assert.equal(spaceRows.find((r) => r.id === "trash").truncated, true, "truncation flag survives to the row");
+assert.equal(spaceRows.find((r) => r.id === "conversations")?.sharePct, 60, "share is pct of total scanned bytes");
+assert.equal(spaceRows.find((r) => r.id === "memory")?.href, "/?mode=agents", "memory row carries a cleanup destination");
+const trash = spaceRows.find((r) => r.id === "trash");
+assert.ok(trash);
+assert.equal(trash.href, null, "areas without an owning surface stay plain rows");
+assert.equal(trash.truncated, true, "truncation flag survives to the row");
 
 assert.equal(formatBytes(0), "0 B");
 assert.equal(formatBytes(512), "512 B");

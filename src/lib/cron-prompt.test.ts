@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { parseCronPrompt, describeCronPromptUpdate } from "./cron-prompt.ts";
 
@@ -8,6 +7,7 @@ import { parseCronPrompt, describeCronPromptUpdate } from "./cron-prompt.ts";
   assert.ok(u);
   assert.deepEqual(u.schedule, { mode: "weekly", time: "09:00", days: ["MO", "TU", "WE", "TH", "FR"] });
   assert.equal(u.goalsOp, "append");
+  assert.ok(u.goals);
   assert.match(u.goals, /check open PRs/i, "leftover prose becomes the goal");
   assert.ok(!/9am|weekday/i.test(u.goals), "schedule words are consumed out of the goal text");
   assert.deepEqual(u.applied, ["schedule", "goals"]);
@@ -40,7 +40,7 @@ import { parseCronPrompt, describeCronPromptUpdate } from "./cron-prompt.ts";
   const u = parseCronPrompt("at 7:15am");
   assert.ok(u);
   assert.deepEqual(u.schedule, { time: "07:15" });
-  assert.equal(u.schedule.mode, undefined, "time-only must not flip the schedule mode");
+  assert.equal("mode" in (u.schedule ?? {}), false, "time-only must not flip the schedule mode");
 }
 
 // ── "weekly" alone keeps current day picks ───────────────────────────────────
@@ -101,7 +101,7 @@ import { parseCronPrompt, describeCronPromptUpdate } from "./cron-prompt.ts";
   const u = parseCronPrompt("also archive stale branches older than 30 days");
   assert.ok(u);
   assert.equal(u.goalsOp, "append");
-  assert.match(u.goals, /archive stale branches/);
+  assert.match(u.goals ?? "", /archive stale branches/);
   assert.deepEqual(u.applied, ["goals"]);
 }
 
@@ -115,6 +115,7 @@ import { parseCronPrompt, describeCronPromptUpdate } from "./cron-prompt.ts";
 // ── Feedback line ────────────────────────────────────────────────────────────
 {
   const u = parseCronPrompt("every weekday at 9am check the inbox");
+  assert.ok(u);
   assert.equal(describeCronPromptUpdate(u), "schedule, goals");
 }
 

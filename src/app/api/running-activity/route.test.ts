@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -20,7 +19,7 @@ test("the route aggregates all five sources through the shared lib", () => {
     ["automations", /listAutomationRuns\(\)/],
     ["flows", /listFlowRuns\(\)/],
     ["workflows", /listWorkflowRuns\(\)/],
-  ]) {
+  ] as [string, RegExp][]) {
     assert.match(route, load, `the route loads ${name}`);
   }
   assert.match(route, /buildRunningActivityPayload\(/);

@@ -1,17 +1,22 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ChangeEvent } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { StandardSelectOption } from "@/components/ui/select";
+import type { LinkRef } from "@/lib/cave-inbox";
+import type { SessionRow } from "@/lib/types";
 
 vi.mock("@/components/ui/select", () => ({
-  StandardSelect: ({ label, value, onChange, options }) => createElement("select", {
-    "aria-label": label, value, onChange: (event) => onChange(event.target.value),
+  StandardSelect: ({ label, value, onChange, options }: {
+    label: string; value: string; onChange: (value: string) => void; options: StandardSelectOption<string>[];
+  }) => createElement("select", {
+    "aria-label": label, value, onChange: (event: ChangeEvent<HTMLSelectElement>) => onChange(event.target.value),
   }, options.map((option) => createElement("option", { key: option.value, value: option.value }, option.label))),
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-const renderers = [];
-let ReminderLinkField;
+const renderers: ReactTestRenderer[] = [];
+let ReminderLinkField: typeof import("./reminder-link-field").ReminderLinkField;
 beforeEach(async () => {
   vi.resetModules();
   ({ ReminderLinkField } = await import("./reminder-link-field"));
@@ -22,22 +27,22 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(value = null) {
+async function mount(value: LinkRef | null = null) {
   const onChange = vi.fn();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(createElement(ReminderLinkField, { value, onChange })); });
   renderers.push(renderer);
   return { renderer, onChange };
 }
-async function chooseKind(renderer, value) {
+async function chooseKind(renderer: ReactTestRenderer, value: string) {
   await act(async () => renderer.root.findByProps({ "aria-label": "Link kind" }).props.onChange({ target: { value } }));
 }
-function sessionOptions(renderer) {
+function sessionOptions(renderer: ReactTestRenderer) {
   return renderer.root.findByProps({ "aria-label": "Chat session" }).findAllByType("option")
     .map((option) => ({ id: option.props.value, title: option.children.join("") }));
 }
-function sessionsResponse(sessions) {
-  fetch.mockResolvedValue({ ok: true, json: async () => ({ sessions }) });
+function sessionsResponse(sessions: Partial<SessionRow>[]) {
+  vi.mocked(fetch).mockResolvedValue(Response.json({ sessions: sessions.map((session) => sessionRow(session)) }));
 }
 
 test("only ordinary Chat rows enter reminder options or the cross-mount cache", async () => {
@@ -75,7 +80,7 @@ test("filtering does not replace or clear a saved execution link", async () => {
     { id: "saved-flow", title: "Existing execution", origin: "flow" },
     { id: "human", title: "Human discussion", origin: "chat" },
   ]);
-  const value = { kind: "session", ref: "saved-flow" };
+  const value: LinkRef = { kind: "session", ref: "saved-flow" };
   const { renderer, onChange } = await mount(value);
   expect(onChange).not.toHaveBeenCalled();
   await chooseKind(renderer, "session");
@@ -85,7 +90,7 @@ test("filtering does not replace or clear a saved execution link", async () => {
 });
 
 test("a failed session load keeps the error visible and permits another attempt", async () => {
-  fetch.mockRejectedValueOnce(new Error("offline"));
+  vi.mocked(fetch).mockRejectedValueOnce(new Error("offline"));
   const { renderer, onChange } = await mount({ kind: "session", ref: "saved-chat" });
   await chooseKind(renderer, "session");
   expect(JSON.stringify(renderer.toJSON())).toContain("Couldn't load chat sessions.");

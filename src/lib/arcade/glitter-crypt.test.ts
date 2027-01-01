@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 import { ARCADE_TAGLINE, ARCADE_TITLE, buildArcadeSrcDoc } from "./glitter-crypt.ts";

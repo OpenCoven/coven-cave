@@ -1,26 +1,27 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { AvatarRecord } from "./avatar-idb.ts";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
-globalThis.window = {
-  localStorage: { getItem: () => null, setItem: () => {}, removeItem: () => {} },
+globalThis.window = testWindow({
+  localStorage: memoryStorage(),
   addEventListener: () => {},
   removeEventListener: () => {},
-};
+});
 
 // Project image hydration only needs the project IndexedDB store.
-const idb = { projectAvatars: new Map() };
+const idb: Record<string, Map<string, AvatarRecord>> = { projectAvatars: new Map() };
 let denyWrites = false;
 let denyDeletes = false;
 const fakeDriver = {
-  async getAll(store) {
+  async getAll(store: string) {
     assert.equal(store, "projectAvatars");
     return Object.fromEntries(idb[store]);
   },
-  async put(store, key, value) {
+  async put(store: string, key: string, value: AvatarRecord) {
     if (denyWrites) throw new DOMException("The quota has been exceeded.", "QuotaExceededError");
     idb[store].set(key, value);
   },
-  async delete(store, key) {
+  async delete(store: string, key: string) {
     if (denyDeletes) throw new DOMException("The database is unavailable.", "UnknownError");
     idb[store].delete(key);
   },
@@ -34,7 +35,7 @@ setAvatarStorageForTests(fakeDriver);
 const mod = await import("./cave-project-images.ts");
 await mod.whenProjectImagesHydrated();
 
-const png = (fill) => "data:image/png;base64," + fill.repeat(1000);
+const png = (fill: string) => "data:image/png;base64," + fill.repeat(1000);
 
 // Set + read, and roots are normalized: a trailing slash buckets to the same
 // key, so every surface (picker, sidebar, comux) reads the same record.

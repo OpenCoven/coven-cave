@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Quote-reply prompt builder (Reply to Chat). The reply must ride inside the
 // outgoing prompt as a markdown blockquote so the model sees it and it
 // survives reload (the transcript is persisted server-side from the prompt).

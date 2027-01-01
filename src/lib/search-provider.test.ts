@@ -1,10 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   createProviderRegistry,
   permitsByProject,
   providerHonorsQuery,
   selectProviders,
+  type SearchProvider,
+  type SearchProviderQuery,
+  type SearchRequesterContext,
 } from "./search-provider.ts";
 import {
   buildFileSearchArgs,
@@ -12,7 +14,7 @@ import {
   FILE_PROVIDER_ID,
 } from "./search-file-provider.ts";
 
-const provider = (overrides = {}) => ({
+const provider = (overrides: Partial<SearchProvider> = {}): SearchProvider => ({
   id: "tasks",
   kind: "indexed",
   entityTypes: ["task"],
@@ -22,7 +24,12 @@ const provider = (overrides = {}) => ({
   ...overrides,
 });
 
-const unrestricted = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
+const unrestricted: SearchRequesterContext = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
+
+const ask = (live: SearchProvider, query: SearchProviderQuery, context: SearchRequesterContext) => {
+  assert.ok(live.query, `${live.id} is a live provider`);
+  return live.query(query, context);
+};
 
 /* ---------------------------------------------------------------------- */
 /* Provider selection — the filtered-empty contract                        */
@@ -39,7 +46,7 @@ const unrestricted = { allowedProjectIds: null, allowedProjectRoots: null, famil
     supportedFilters: ["type", "project", "tag"],
   });
 
-  const statusQuery = {
+  const statusQuery: Pick<SearchProviderQuery, "entityTypes" | "filters"> = {
     entityTypes: [],
     filters: [{ key: "status", operator: "is", value: "blocked", origin: "syntax" }],
   };
@@ -99,7 +106,7 @@ assert.throws(
     provider(),
     provider({ id: "files", kind: "live", entityTypes: ["file"], supportedFilters: ["type"] }),
   ]);
-  assert.equal(registry.byId("files").kind, "live");
+  assert.equal(registry.byId("files")?.kind, "live");
   assert.equal(registry.byId("missing"), null);
   assert.deepEqual(registry.indexed().map((e) => e.id), ["tasks"]);
   assert.deepEqual(registry.live().map((e) => e.id), ["files"]);
@@ -178,7 +185,8 @@ assert.throws(
     sessionRoots: () => [],
     runSearch: async () => { ran = true; return { stdout: "", code: 0 }; },
   });
-  const { documents, diagnostics } = await p.query(
+  const { documents, diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );
@@ -200,7 +208,8 @@ assert.throws(
     activeProjectId: () => null,
     runSearch: async () => ({ stdout: "", code: 0 }),
   });
-  const result = await p.query(
+  const result = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );
@@ -217,7 +226,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => { ran = true; return { stdout: "", code: 0 }; },
   });
-  const result = await p.query(
+  const result = await ask(
+    p,
     { text: "  ", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );
@@ -248,7 +258,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => ({ stdout: events, code: 0 }),
   });
-  const { documents } = await p.query(
+  const { documents } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );
@@ -277,7 +288,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => { ran = true; return { stdout: "", code: 0 }; },
   });
-  const { documents, diagnostics } = await p.query(
+  const { documents, diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     { ...unrestricted, allowedProjectIds: ["someone-else"] },
   );
@@ -296,12 +308,11 @@ assert.throws(
       // The real shape: Node puts ENOENT on the error object, and the message
       // can carry a path. Detection reads code; the assertion below proves the
       // message never reaches the diagnostic.
-      const error = new Error("spawn rg ENOENT /secret/path");
-      error.code = "ENOENT";
-      throw error;
+      throw Object.assign(new Error("spawn rg ENOENT /secret/path"), { code: "ENOENT" });
     },
   });
-  const { documents, diagnostics } = await p.query(
+  const { documents, diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );
@@ -344,7 +355,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => { ran = true; return { stdout: "", code: 0 }; },
   });
-  const { documents, diagnostics } = await p.query(
+  const { documents, diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     { allowedProjectIds: ["proj"], allowedProjectRoots: null, familiarId: null },
   );
@@ -363,7 +375,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => { ran = true; return { stdout: "", code: 0 }; },
   });
-  const { documents, diagnostics } = await p.query(
+  const { documents, diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     { allowedProjectIds: null, allowedProjectRoots: ["/somewhere/else"], familiarId: null },
   );
@@ -381,7 +394,8 @@ assert.throws(
     sessionRoots: () => ["/tmp"],
     runSearch: async () => ({ stdout: "", code: 1 }),
   });
-  const { diagnostics } = await p.query(
+  const { diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     { allowedProjectIds: ["proj"], allowedProjectRoots: ["/tmp"], familiarId: null },
   );
@@ -396,12 +410,11 @@ assert.throws(
     activeProjectId: () => "proj",
     sessionRoots: () => ["/tmp"],
     runSearch: async () => {
-      const error = new Error("some message with no marker");
-      error.code = "ENOENT";
-      throw error;
+      throw Object.assign(new Error("some message with no marker"), { code: "ENOENT" });
     },
   });
-  const { diagnostics } = await p.query(
+  const { diagnostics } = await ask(
+    p,
     { text: "needle", phrases: [], filters: [], projectIds: [], familiarIds: [], entityTypes: [], limit: 10 },
     unrestricted,
   );

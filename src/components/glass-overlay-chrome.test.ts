@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Glassmorphic overlay chrome (cave-6u0j): overlay surfaces pair a translucent
 // theme-derived fill with backdrop blur, from shared --glass-* tokens — with
 // opaque fallbacks wherever backdrop-filter is unavailable or the user asked

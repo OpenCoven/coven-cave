@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -105,12 +104,12 @@ assert.match(
 );
 assert.match(
   css,
-  /\.agentic-recommendation-card__evidence-pill \{[^}]*min-width: 0;[^}]*max-width: 100%;/s,
+  /\.agentic-recommendation-card__evidence-pill \{[^}]*min-width: 0;[^}]*max-width: 100%;/,
   "evidence chip wrappers can shrink inside narrow cards",
 );
 assert.match(
   css,
-  /\.agentic-recommendation-card__evidence-pill > \.ui-pill \{[^}]*min-width: 0;[^}]*max-width: 100%;/s,
+  /\.agentic-recommendation-card__evidence-pill > \.ui-pill \{[^}]*min-width: 0;[^}]*max-width: 100%;/,
   "clickable PropertyPill output is constrained too",
 );
 assert.match(

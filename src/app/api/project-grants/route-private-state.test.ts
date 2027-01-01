@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #6451: the grant routes refuse new Write access to a folder that holds
 // Cave's private state with 409 cave_private_state_write, keep Read and
 // unrelated edits working, and list such projects for the grant screens.
@@ -10,13 +9,15 @@ import path from "node:path";
 
 const tmp = await realpath(await mkdtemp(path.join(tmpdir(), "cave-private-state-routes-")));
 const caveHomeForTest = path.join(tmp, "coven", "cave");
+const permissionsFile = path.join(tmp, "permissions.json");
+const projectsFile = path.join(tmp, "projects.json");
 Object.assign(process.env, {
   HOME: tmp,
   COVEN_HOME: path.join(tmp, "coven"),
   COVEN_CAVE_HOME: caveHomeForTest,
-  CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE: path.join(tmp, "permissions.json"),
+  CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE: permissionsFile,
   CAVE_PERMISSION_CONFIG_PATH_OVERRIDE: path.join(tmp, "permission-config.json"),
-  CAVE_PROJECTS_PATH_OVERRIDE: path.join(tmp, "projects.json"),
+  CAVE_PROJECTS_PATH_OVERRIDE: projectsFile,
   CAVE_SUPREME_FAMILIAR_ID: "supreme",
 });
 delete process.env.COVEN_CAVE_AUTH_TOKEN;
@@ -37,7 +38,7 @@ try {
     { id: "home", name: "Coven home", root: path.join(tmp, "coven"), createdAt: "now", updatedAt: "now" },
     { id: "app", name: "App", root: path.join(tmp, "app"), createdAt: "now", updatedAt: "now" },
   ];
-  await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify({ version: 1, projects }));
+  await writeFile(projectsFile, JSON.stringify({ version: 1, projects }));
 
   const grants = await import("./route.ts");
   const groups = await import("../access-groups/route.ts");
@@ -45,13 +46,13 @@ try {
   const proposals = await import("../grant-proposals/route.ts");
   const proposal = await import("../grant-proposals/[id]/route.ts");
 
-  const request = (method, body) => new Request("http://localhost/api", {
+  const request = (method: string, body?: Record<string, unknown>) => new Request("http://localhost/api", {
     method,
     headers: { host: "localhost:3000", "content-type": "application/json" },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  const params = (id) => ({ params: Promise.resolve({ id }) });
-  const refused = async (responsePromise, label) => {
+  const params = (id: string) => ({ params: Promise.resolve({ id }) });
+  const refused = async (responsePromise: Promise<Response>, label: string | Error | undefined) => {
     const response = await responsePromise;
     const json = await response.json();
     assert.equal(response.status, 409, `${label}: ${JSON.stringify(json)}`);
@@ -61,7 +62,7 @@ try {
     assert.match(json.error, /Cave’s private state/, label);
     return json;
   };
-  const ok = async (responsePromise, label) => {
+  const ok = async (responsePromise: Promise<Response>, label: string) => {
     const response = await responsePromise;
     const json = await response.json();
     assert.ok(response.status < 300, `${label}: ${response.status} ${JSON.stringify(json)}`);
@@ -80,18 +81,18 @@ try {
   await ok(group.PATCH(request("PATCH", { name: "Makers", memberFamiliarIds: ["nova", "kitty"] }), params(id)), "rename and add a member");
 
   // A member gaining Write through a grant saved before the rule.
-  const file = JSON.parse(await readFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, "utf8"));
+  const file = JSON.parse(await readFile(permissionsFile, "utf8"));
   file.accessGroups[0].projectGrants[0].access = "write";
-  await writeFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, JSON.stringify(file));
+  await writeFile(permissionsFile, JSON.stringify(file));
   const memberRefusal = await refused(group.PATCH(request("PATCH", { memberFamiliarIds: ["nova", "kitty", "echo"] }), params(id)), "a new member");
   assert.match(memberRefusal.error, /^Adding echo to Makers would give it Write access to Coven home/);
   await ok(group.PATCH(request("PATCH", { projectGrants: [{ projectId: "home", access: "read" }, { projectId: "app", access: "write" }] }), params(id)), "narrowing to Read");
 
   // Supreme's proposals: a Write draft and an old Write acceptance are refused.
   await refused(proposals.POST(request("POST", { proposedBy: "supreme", targetFamiliarId: "nova", projectId: "home" })), "a Write proposal");
-  const stored = JSON.parse(await readFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, "utf8"));
+  const stored = JSON.parse(await readFile(permissionsFile, "utf8"));
   stored.grantProposals.push({ id: "old", proposedBy: "supreme", targetFamiliarId: "nova", projectId: "home", access: "write", status: "pending", createdAt: "now" });
-  await writeFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, JSON.stringify(stored));
+  await writeFile(permissionsFile, JSON.stringify(stored));
   await refused(proposal.PATCH(request("PATCH", { decision: "accepted" }), params("old")), "accepting an old Write proposal");
   await ok(proposal.PATCH(request("PATCH", { decision: "rejected" }), params("old")), "rejecting it");
   const elsewhere = await ok(proposals.POST(request("POST", { proposedBy: "supreme", targetFamiliarId: "nova", projectId: "app" })), "a Write proposal elsewhere");
@@ -100,8 +101,8 @@ try {
   // can write to the project that folder, with no grant changing. Refused
   // while anyone can write: a group, an accepted request, a direct grant.
   const project = await import("../projects/[id]/route.ts");
-  const registered = async () => JSON.parse(await readFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8")).projects.find((entry) => entry.id === "app");
-  const moveRefused = async (pattern, label) => {
+  const registered = async () => JSON.parse(await readFile(projectsFile, "utf8")).projects.find((entry: { id: string }) => entry.id === "app");
+  const moveRefused = async (pattern: RegExp, label: string | Error | undefined) => {
     const response = await project.PUT(request("PUT", { root: caveHomeForTest }), params("app"));
     const json = await response.json();
     assert.equal(response.status, 409, `${label}: ${JSON.stringify(json)}`);
@@ -116,12 +117,12 @@ try {
   await ok(proposal.PATCH(request("PATCH", { decision: "accepted" }), params(elsewhere.proposal.id)), "accepting the Write request");
   await moveRefused(/and an accepted request for nova can write to App two\./, "an accepted request inside its undo window");
   await ok(proposal.PATCH(request("PATCH", { decision: "undo" }), params(elsewhere.proposal.id)), "undoing the acceptance");
-  const direct = JSON.parse(await readFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, "utf8"));
+  const direct = JSON.parse(await readFile(permissionsFile, "utf8"));
   direct.projectGrants.push({ familiarId: "sage", projectId: "app", access: "write", source: "human", grantedAt: "now" });
-  await writeFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, JSON.stringify(direct));
+  await writeFile(permissionsFile, JSON.stringify(direct));
   await moveRefused(/and sage can write to App two\./, "a direct Write grant");
   direct.projectGrants.at(-1).access = "read";
-  await writeFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, JSON.stringify(direct));
+  await writeFile(permissionsFile, JSON.stringify(direct));
   const moved = await ok(project.PUT(request("PUT", { root: caveHomeForTest }), params("app")), "moving once nobody can write");
   assert.equal(moved.project.root, caveHomeForTest);
   // The pending request is still there. Accepting it now is refused.

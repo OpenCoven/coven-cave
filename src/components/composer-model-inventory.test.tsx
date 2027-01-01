@@ -1,23 +1,23 @@
-// @ts-nocheck
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ReactNode } from "react";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { ComposerModelPopover } from "./composer-runtime-chip";
+import type { ComposerModelInventory } from "./model-inventory-feedback";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
-vi.mock("@/components/runtime-logo", () => ({ RuntimeLogo: () => null, runtimeDisplayName: (runtime) => runtime }));
+vi.mock("@/components/runtime-logo", () => ({ RuntimeLogo: () => null, runtimeDisplayName: (runtime: string) => runtime }));
 vi.mock("@/components/ui/popover", () => ({
-  Popover: ({ open, children }) => open ? children : null,
-  PopoverBody: ({ children }) => children,
-  PopoverLabel: ({ children }) => createElement("span", null, children),
-  PopoverItem: ({ children, onSelect, disabled }) => createElement("button", { onClick: onSelect, disabled }, children),
+  Popover: ({ open, children }: { open: boolean; children: ReactNode }) => open ? children : null,
+  PopoverBody: ({ children }: { children: ReactNode }) => children,
+  PopoverLabel: ({ children }: { children: ReactNode }) => createElement("span", null, children),
+  PopoverItem: ({ children, onSelect, disabled }: { children: ReactNode; onSelect?: () => void; disabled?: boolean }) => createElement("button", { onClick: onSelect, disabled }, children),
   PopoverSeparator: () => null,
 }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
+let renderer: ReactTestRenderer;
 afterEach(async () => { if (renderer) await act(async () => renderer.unmount()); });
 const text = () => JSON.stringify(renderer.toJSON());
-async function render(runtime, inventory = {}) {
+async function render(runtime: string, inventory: Partial<ComposerModelInventory> = {}) {
   const onPickModel = vi.fn();
   const onOpenChange = vi.fn();
   const refresh = vi.fn();
@@ -35,9 +35,9 @@ test.each(["codex", "claude", "copilot", "grok", "hermes", "opencode"])(
   "%s reports discovery failure with an immediate retry that preserves selection and menu", async (runtime) => {
     const callbacks = await render(runtime);
     expect(text()).toContain(`Couldn’t load ${runtime} models`);
-    const retry = renderer.root.findAllByType("button").find(button => button.props.children === "Retry model discovery");
+    const retry = renderer.root.findAllByType("button").find((button) => button.props.children === "Retry model discovery");
     expect(retry).toBeDefined();
-    await act(async () => retry.props.onClick());
+    await act(async () => retry!.props.onClick());
     expect(callbacks.refresh).toHaveBeenCalledOnce();
     expect(callbacks.onPickModel).not.toHaveBeenCalled();
     expect(callbacks.onOpenChange).not.toHaveBeenCalled();
@@ -48,14 +48,14 @@ test("loading is distinct from failure and cannot queue another retry", async ()
   await render("codex", { loading: true });
   expect(text()).toContain("Loading codex models");
   expect(text()).not.toContain("Couldn’t load");
-  expect(renderer.root.findAllByType("button").find(button => button.props.children === "Refreshing models…").props.disabled).toBe(true);
+  expect(renderer.root.findAllByType("button").find((button) => button.props.children === "Refreshing models…")!.props.disabled).toBe(true);
 });
 test("runtime-managed inventories explain ownership without promising discovery", async () => {
   await render("openclaw", { provenance: "runtime-managed", discoveryIssue: "runtime-managed" });
   expect(text()).toContain("openclaw manages its own models");
   expect(text()).not.toContain("Retry model discovery");
 });
-const itemText = (node) => node.children.map((child) => typeof child === "string" ? child : itemText(child)).join("");
+const itemText = (node: ReactTestInstance): string => node.children.map((child) => typeof child === "string" ? child : itemText(child)).join("");
 // #6772: role="menu" may own only menu items, groups and separators. A saved
 // model that live discovery no longer lists is explained once, inside the
 // disabled current-selection item, not again in a loose paragraph.

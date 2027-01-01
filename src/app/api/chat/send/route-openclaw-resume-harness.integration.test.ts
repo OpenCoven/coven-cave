@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSseEvents as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -46,7 +45,7 @@ const daemon = createServer((req, res) => {
   res.statusCode = 404;
   res.end(JSON.stringify({ error: "not found" }));
 });
-await new Promise((resolve, reject) => {
+await new Promise<void>((resolve, reject) => {
   daemon.once("error", reject);
   daemon.listen(daemonSocket, () => {
     daemon.off("error", reject);
@@ -208,6 +207,6 @@ try {
   else process.env.OPENCLAW_TEST_CALLS = previousCallLog;
   if (previousCovenSocket === undefined) delete process.env.COVEN_SOCKET;
   else process.env.COVEN_SOCKET = previousCovenSocket;
-  await new Promise((resolve, reject) => daemon.close((error) => error ? reject(error) : resolve()));
+  await new Promise<void>((resolve, reject) => daemon.close((error) => error ? reject(error) : resolve()));
   await rm(home, { recursive: true, force: true });
 }

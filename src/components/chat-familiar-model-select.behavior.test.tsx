@@ -1,31 +1,38 @@
-// @ts-nocheck
 // Behaviour cover for the Familiar page's quick binding selects (#6772). Local
 // Codex backends (Ollama, LM Studio) have no harness default, so the Model
 // select offers only real models there, as the composer chip does; every other
 // harness keeps its default row. The Harness select is single-choice and says so.
-import { act, create } from "react-test-renderer";
+import type { ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { StandardSelectOption } from "@/components/ui/select";
+import type { Familiar } from "@/lib/types";
 import { ChatFamiliarCapabilities } from "./chat-familiar-capabilities";
 
 vi.mock("@/lib/use-viewport", () => ({ useVisualViewport: () => ({ height: 900, offsetTop: 0 }) }));
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/skeleton", () => ({ SkeletonRows: () => null }));
 vi.mock("@/components/familiar-avatar", () => ({ FamiliarAvatar: () => null }));
-vi.mock("@/components/ui/button", () => ({ Button: ({ children }) => <button>{children}</button> }));
+vi.mock("@/components/ui/button", () => ({ Button: ({ children }: { children: ReactNode }) => <button>{children}</button> }));
 vi.mock("@/components/ui/select", () => ({
-  StandardSelect: ({ label, value, options, placeholder }) => (
+  StandardSelect: ({ label, value, options, placeholder }: {
+    label: string;
+    value: string;
+    options: StandardSelectOption<string>[];
+    placeholder?: string;
+  }) => (
     <div data-select={label} data-value={value} data-placeholder={placeholder ?? ""} data-options={JSON.stringify(options)} />
   ),
 }));
 vi.mock("@/components/ui/tabs", () => ({ PageTabs: () => null }));
-vi.mock("@/lib/familiar-resolve", () => ({ useResolvedFamiliars: (familiars) => familiars }));
+vi.mock("@/lib/familiar-resolve", () => ({ useResolvedFamiliars: (familiars: Familiar[]) => familiars }));
 vi.mock("@/components/lazy-surfaces", () => ({ ProjectsView: () => null }));
 vi.mock("@/lib/familiar-studio-context", () => ({ openFamiliarStudioSettingsTab: vi.fn() }));
 vi.mock("@/lib/voice/registry", () => ({ listVoiceProviders: () => [] }));
 vi.mock("@/lib/use-runtime-model-options", () => ({
   inventoryProvenanceLabel: () => "Live",
-  useRuntimeModelInventory: (harness) => ({
+  useRuntimeModelInventory: (harness: string) => ({
     models: harness.startsWith("codex-")
       ? [{ id: "qwen3:8b", label: "Qwen3 8B" }]
       : [{ id: "gpt-5.5", label: "GPT-5.5" }],
@@ -45,7 +52,10 @@ globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 beforeEach(() => {
   const events = new EventTarget();
-  vi.stubGlobal("CustomEvent", class extends Event { constructor(type, options = {}) { super(type); this.detail = options.detail; } });
+  vi.stubGlobal("CustomEvent", class extends Event {
+    detail: unknown;
+    constructor(type: string, options: CustomEventInit = {}) { super(type); this.detail = options.detail; }
+  });
   vi.stubGlobal("ResizeObserver", undefined);
   vi.stubGlobal("window", {
     addEventListener: events.addEventListener.bind(events), removeEventListener: events.removeEventListener.bind(events),
@@ -56,8 +66,10 @@ beforeEach(() => {
 });
 afterEach(() => { vi.unstubAllGlobals(); });
 
-async function selects(familiar) {
-  let renderer;
+type ShownSelect = { value: string; placeholder: string; options: StandardSelectOption<string>[] };
+
+async function selects(familiar: Familiar): Promise<Record<string, ShownSelect>> {
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ChatFamiliarCapabilities
@@ -78,8 +90,12 @@ async function selects(familiar) {
   return byLabel;
 }
 
-const familiar = (harness, model) => ({ id: "nova", display_name: "Nova", name: "nova", harness, model });
-const modelSelect = (byLabel) => byLabel[Object.keys(byLabel).find((label) => label.startsWith("Model"))];
+const familiar = (harness: string, model: string): Familiar => ({ id: "nova", display_name: "Nova", name: "nova", role: "Orchestrator", harness, model });
+const modelSelect = (byLabel: Record<string, ShownSelect>) => {
+  const label = Object.keys(byLabel).find((key) => key.startsWith("Model"));
+  if (!label) throw new Error("no Model select is shown");
+  return byLabel[label];
+};
 
 test.each(["codex-ollama", "codex-lmstudio"])("%s offers only its models, with no harness default", async (harness) => {
   const model = modelSelect(await selects(familiar(harness, "")));

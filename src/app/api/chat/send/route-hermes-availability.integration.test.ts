@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { copyFile, link, mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -44,13 +43,13 @@ if (process.platform === "win32") delete process.env.Path;
 process.env.PATH = "bin";
 
 
-function assertNoFabricatedAssistantResponse(body, events) {
+function assertNoFabricatedAssistantResponse(body: string, events: { kind: string }[]) {
   assert.doesNotMatch(body, /installed but not authenticated/i);
   assert.doesNotMatch(body, /produced no output/i);
   assert.ok(!events.some((event) => event.kind === "assistant_chunk"));
 }
 
-async function installHermesFixture(posixScript, windowsChatScript) {
+async function installHermesFixture(posixScript: string, windowsChatScript: string) {
   await rm(hermesExecutable, { force: true });
   if (process.platform === "win32") {
     await writeFile(path.join(familiarWorkspace, "chat"), windowsChatScript);
@@ -246,7 +245,8 @@ try {
     assert.match(text, /Retry, or type `\/doctor` to check its setup\./);
     if (hasDiagnostic) assert.match(text, /It reported a problem, but Cave keeps that text private/);
     const saved = await loadConversation(done.sessionId);
-    assert.equal(saved.turns.at(-1).text, text);
+    assert.ok(saved);
+    assert.equal(saved.turns.at(-1)?.text, text);
     const replay = subscribeRunStream(runId, 0, () => {}, () => {});
     assert.ok(replay?.done);
     assert.equal(replay.replay.map((entry) => JSON.parse(entry.json))

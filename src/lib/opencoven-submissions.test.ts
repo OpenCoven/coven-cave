@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildExecutionPlan,
@@ -12,7 +11,7 @@ const runtimePackage = {
     name: "Local Coven Runtime",
     version: "1.2.0",
     description: "Runs OpenCoven workloads on the local machine.",
-    type: "runtime",
+    type: "runtime" as const,
     capabilities: ["shell.exec", "filesystem.read", "events.stream"],
     requiredServices: ["coven-daemon"],
     permissions: {
@@ -56,7 +55,7 @@ const harnessPackage = {
     name: "Repository Review Harness",
     version: "0.4.0",
     description: "Reviews repository changes and emits structured findings.",
-    type: "harness",
+    type: "harness" as const,
     capabilities: ["review.diff"],
     requiredServices: ["git"],
     permissions: {

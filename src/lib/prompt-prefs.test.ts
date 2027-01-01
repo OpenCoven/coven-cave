@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   PROMPT_FAVORITES_KEY,
@@ -11,18 +10,14 @@ import {
   recordPromptRecent,
   togglePromptFavorite,
 } from "./prompt-prefs.ts";
+import type { PromptOption } from "./slash-prompt.ts";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
 // Minimal window.localStorage shim (chat-session-prefs test pattern).
-const store = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-  },
-};
+const store = new Map<string, string>();
+Object.assign(globalThis, { window: testWindow({ localStorage: memoryStorage(store) }) });
 
-const P = (id, tags = []) => ({ id, name: id, body: id, source: "builtin", tags });
+const P = (id: string, tags: string[] = []): PromptOption => ({ id, name: id, body: id, source: "builtin", tags });
 
 // ── ordering: favorites > recents (MRU) > scan order ─────────────────────────
 const prompts = [P("a"), P("b"), P("c"), P("d")];
@@ -69,7 +64,7 @@ assert.deepEqual(readPromptRecents(), ["ok", "fine"], "non-string entries are fi
 
 // ── SSR guard ────────────────────────────────────────────────────────────────
 const savedWindow = globalThis.window;
-delete globalThis.window;
+Reflect.deleteProperty(globalThis, "window");
 assert.deepEqual(readPromptFavorites(), [], "no window → empty, no throw");
 assert.deepEqual(togglePromptFavorite([], "a"), ["a"], "toggle still returns the new array without window");
 globalThis.window = savedWindow;

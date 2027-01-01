@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The launchd job that owns the Coven daemon (#5730) — detected from the
 // LaunchAgents directory through injected seams, never the machine's own.
 import assert from "node:assert/strict";
@@ -10,6 +9,7 @@ import {
   kickstartDaemonService,
   runsCovenDaemonServe,
   serviceDaemonTarget,
+  type DaemonServiceDependencies,
 } from "./daemon-service-manager.ts";
 
 test("recognizes `coven daemon serve` directly or through an interpreter", () => {
@@ -24,10 +24,18 @@ test("recognizes `coven daemon serve` directly or through an interpreter", () =>
 });
 
 const USER_AGENTS = "/Users/me/Library/LaunchAgents";
-function agents(entries) {
-  const dirOf = (entry) => entry.dir ?? USER_AGENTS;
+type Agent = {
+  name: string;
+  raw: string;
+  json: Record<string, unknown>;
+  dir?: string;
+  loaded?: boolean;
+  state?: string;
+};
+function agents(entries: Agent[]) {
+  const dirOf = (entry: Agent) => entry.dir ?? USER_AGENTS;
   const files = new Map(entries.map((entry) => [`${dirOf(entry)}/${entry.name}`, entry]));
-  const launchctlCalls = [];
+  const launchctlCalls: string[][] = [];
   return {
     launchctlCalls,
     deps: {
@@ -49,8 +57,14 @@ function agents(entries) {
         }
         return { code: 0, stdout: "", stderr: "" };
       },
-    },
+    } satisfies DaemonServiceDependencies,
   };
+}
+
+async function foundService(deps: DaemonServiceDependencies) {
+  const service = await findDaemonServiceManager(deps);
+  assert.ok(service);
+  return service;
 }
 
 const DAEMON = {
@@ -103,13 +117,13 @@ test("plutil is only spawned for agents that mention coven and serve", async () 
     DAEMON,
   ]);
   const inner = deps.agentJson;
-  await findDaemonServiceManager({ ...deps, agentJson: async (file) => { converted += 1; return inner(file); } });
+  await findDaemonServiceManager({ ...deps, agentJson: async (file: string) => { converted += 1; return inner(file); } });
   assert.equal(converted, 1);
 });
 
 test("kickstart leaves a running instance alone; restart passes -k", async () => {
   const { deps, launchctlCalls } = agents([DAEMON]);
-  const service = await findDaemonServiceManager(deps);
+  const service = await foundService(deps);
   launchctlCalls.length = 0;
   await kickstartDaemonService(service, {}, deps);
   await kickstartDaemonService(service, { restart: true }, deps);
@@ -121,11 +135,11 @@ test("kickstart leaves a running instance alone; restart passes -k", async () =>
 
 test("the job's own state is read, not a nested endpoint's", async () => {
   const running = agents([DAEMON]);
-  assert.equal(await daemonServiceRunning(await findDaemonServiceManager(running.deps), running.deps), true);
+  assert.equal(await daemonServiceRunning(await foundService(running.deps), running.deps), true);
   // The crash loop observed in #5730: launchd keeps rescheduling a job whose
   // instance exits on the serve lock another daemon holds.
   const looping = agents([{ ...DAEMON, state: "spawn scheduled" }]);
-  assert.equal(await daemonServiceRunning(await findDaemonServiceManager(looping.deps), looping.deps), false);
+  assert.equal(await daemonServiceRunning(await foundService(looping.deps), looping.deps), false);
 });
 
 test("a conflict is a loaded daemon service that is not running", async () => {

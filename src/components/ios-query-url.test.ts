@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Regression guard for the iOS reader-view 404 ("Couldn't load this entry —
 // Server returned status 404"). CaveClient.request() used
 // `base.appendingPathComponent(path)`, which percent-encodes "?" to "%3F" — so

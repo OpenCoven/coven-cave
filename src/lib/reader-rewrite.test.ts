@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The Rewrite control's pure model (Reader.dc.html 3a): what each tone asks
 // for, and how the reply is recovered from a --stream-json transcript.
 import assert from "node:assert/strict";

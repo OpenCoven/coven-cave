@@ -1,9 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement, useCallback } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import * as roleSurfaceHooks from "./use-role-surfaces.ts";
 import { registerRoleSurface } from "./role-surfaces.ts";
 
@@ -128,7 +128,7 @@ function deferredRoleSurfaceFetch() {
   const pending: DeferredFetchResponse[] = [];
   globalThis.fetch = (async (input: RequestInfo | URL) => {
     const url = typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url;
-    return await new Promise((resolve) => pending.push({ url, resolve }));
+    return await new Promise<RoleSurfaceFetchResponse>((resolve) => pending.push({ url, resolve })) as Response;
   }) as typeof fetch;
   return {
     pending,
@@ -692,8 +692,8 @@ test("role-surface session does not leak an active thread into another familiar 
       familiar: null,
       familiars: [familiar("research-a"), familiar("research-b")],
       sessions: [
-        { id: "session-a", familiarId: "research-a" },
-        { id: "session-b", familiarId: "research-b" },
+        sessionRow({ id: "session-a", familiarId: "research-a" }),
+        sessionRow({ id: "session-b", familiarId: "research-b" }),
       ],
       activeSessionId: "session-a",
       daemonRunning: true,

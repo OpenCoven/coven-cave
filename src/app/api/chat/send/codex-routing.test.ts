@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
@@ -63,7 +62,7 @@ const unprobed = await prepareCodexChatRouting({
 });
 assert.equal(unprobed.mode, "fallback");
 assert.equal(unprobed.diagnosticCode, "probe-unavailable");
-assert.match(unprobed.compatibilityDiagnostic, /Coven transport/);
+assert.match(unprobed.compatibilityDiagnostic ?? "", /Coven transport/);
 const versionless = resolveCodexChatRouting({
   harness: "codex",
   isSshRuntime: false,
@@ -358,10 +357,10 @@ for (const [version, expected] of Object.entries(expectedSequences)) {
   expected.forEach((want, index) => {
     const got = events[index];
     for (const [key, value] of Object.entries(want)) {
-      assert.deepEqual(got[key], value, `${version} fixture event ${index} ${key}`);
+      assert.deepEqual((got as Record<string, unknown> | null)?.[key], value, `${version} fixture event ${index} ${key}`);
     }
   });
-  assert.equal(events.some((event) => event.kind === "unknown"), false, `${version} fixture has no unknown shapes`);
+  assert.equal(events.some((event) => !event || event.kind === "unknown"), false, `${version} fixture has no unknown shapes`);
 }
 
 console.log("codex-routing tests passed");

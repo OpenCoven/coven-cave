@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -55,8 +54,8 @@ test("scoped reminder mutations cannot cross familiar or item-kind boundaries", 
   assert.equal(updated?.status, "pending");
 
   const saved = JSON.parse(await readFile(path.join(caveHome, "inbox.json"), "utf8"));
-  assert.equal(saved.items.find((item) => item.id === sage.id).title, "Sage reminder");
-  assert.equal(saved.items.find((item) => item.id === agent.id).title, "Agent attention");
+  assert.equal(saved.items.find((item: { id: string }) => item.id === sage.id).title, "Sage reminder");
+  assert.equal(saved.items.find((item: { id: string }) => item.id === agent.id).title, "Agent attention");
 });
 
 test("scoped reminder actions preserve ownership", async () => {

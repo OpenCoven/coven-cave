@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { buildCovenMarkersDirective } from "./coven-marker-directive.ts";
 import { sliceGitHubBlocks } from "./github-blocks.ts";

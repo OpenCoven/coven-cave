@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Async PATH discovery for request paths (issue #5448). On a fresh profile the
 // onboarding preflight asked covenSpawnEnv() for a spawn environment, which
 // ran `$SHELL -ilc "echo $PATH"` synchronously and blocked the event loop for
@@ -205,6 +204,7 @@ if (process.platform === "win32") {
     const sync = refreshCovenSpawnEnv();
     const fromAsync = await refreshCovenSpawnEnvAsync();
     assert.equal(fromAsync.PATH, sync.PATH, "async discovery composes the identical PATH");
+    assert.ok(fromAsync.PATH);
     assert.ok(fromAsync.PATH.split(path.delimiter).includes(shellBin), "login-shell PATH is included");
     assert.ok(fromAsync.PATH.split(path.delimiter).includes(launchBin), "launch PATH is included");
     assert.equal(await invocations(), 2, "one shell per cold discovery so far (sync + async)");
@@ -261,11 +261,13 @@ if (process.platform === "win32") {
     process.env.PATH = launchB;
     process.env.STUB_SLEEP = "0.1";
     const fresh = await refreshCovenSpawnEnvAsync();
+    assert.ok(fresh.PATH);
     assert.ok(fresh.PATH.split(path.delimiter).includes(launchB), "the refresh sees launch PATH B");
     const staleEnv = await stale;
+    assert.ok(staleEnv.PATH);
     assert.ok(staleEnv.PATH.split(path.delimiter).includes(launchA), "the stale caller still gets its own result");
     assert.equal(covenSpawnEnv().PATH, fresh.PATH, "the cache keeps the refreshed PATH, not the stale one");
-    assert.ok(!covenSpawnEnv().PATH.split(path.delimiter).includes(launchA), "launch PATH A never reaches the cache");
+    assert.ok(!covenSpawnEnv().PATH!.split(path.delimiter).includes(launchA), "launch PATH A never reaches the cache");
     assert.equal(await invocations(), 7, "stale and refreshed discoveries each ran one shell");
     process.env.PATH = launchBin;
     delete process.env.STUB_SLEEP;
@@ -282,6 +284,7 @@ if (process.platform === "win32") {
       discoveryDeadline: 0,
       now: () => 1,
     });
+    assert.ok(expired.PATH);
     assert.ok(!expired.PATH.split(path.delimiter).includes(shellBin), "expired deadline skips the shell");
     assert.equal(await invocations(), 7, "expired custom discovery spawned nothing");
 

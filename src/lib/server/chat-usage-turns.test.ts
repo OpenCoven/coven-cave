@@ -1,10 +1,10 @@
-// @ts-nocheck
 // #5617: the usage meter skips conversations older than the period and
 // remembers each conversation's usage facts until it is written again.
 import assert from "node:assert/strict";
 import { mkdtempSync, mkdirSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { TurnUsageLike } from "../chat-usage-plan.ts";
 
 const home = mkdtempSync(path.join(tmpdir(), "chat-usage-turns-"));
 process.env.COVEN_CAVE_HOME = path.join(home, "cave");
@@ -14,18 +14,23 @@ const { usageTurnsForPlan, clearChatUsageFacts } = await import("./chat-usage-tu
 mkdirSync(CONV_DIR, { recursive: true });
 
 const period = { startsAt: "2026-09-01T00:00:00.000Z", endsAt: "2026-10-01T00:00:00.000Z" };
-function write(id, { familiarId = "cody", updatedAt, turns, model }) {
+function write(id: string, { familiarId = "cody", updatedAt, turns, model }: {
+  familiarId?: string;
+  updatedAt: string;
+  turns: ReturnType<typeof reply>[];
+  model?: string;
+}) {
   writeFileSync(path.join(CONV_DIR, `${id}.json`), JSON.stringify({
     sessionId: id, familiarId, harness: "claude", title: id, model,
     createdAt: "2026-08-01T00:00:00.000Z", updatedAt, turns,
   }));
 }
-const reply = (id, createdAt, input, model) => ({
+const reply = (id: string, createdAt: string, input: number, model?: string) => ({
   id, role: "assistant", text: "ok", createdAt,
   usage: { inputTokens: input, outputTokens: 1 },
   ...(model ? { responseMetadata: { familiarId: "cody", harness: "claude", model, runtime: "local:x" } } : {}),
 });
-const total = (turns) => turns.reduce((sum, turn) => sum + (turn.usage?.inputTokens ?? 0), 0);
+const total = (turns: TurnUsageLike[]) => turns.reduce((sum, turn) => sum + (turn.usage?.inputTokens ?? 0), 0);
 const ask = (model = "anthropic/claude-opus-5-5") => usageTurnsForPlan({ familiarId: "cody", model, ...period });
 
 write("current", {

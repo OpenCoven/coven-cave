@@ -1,10 +1,9 @@
-// @ts-nocheck
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-const state = vi.hoisted(() => ({ local: true, binding: { harness: "claude", runtime: { kind: "local" } }, inventory: vi.fn() }));
+const state = vi.hoisted(() => ({ local: true, binding: { harness: "claude", runtime: { kind: "local" } } as { harness: string; runtime: { kind: string; host?: string; cwd?: string; command?: string } }, inventory: vi.fn() }));
 const fixtureKey = vi.hoisted(() => "fixture-selected");
 vi.mock("@/lib/vault", () => ({
   loadVaultMap: () => ({ OPENAI_API_KEY: { scope: ["cody"] }, ANTHROPIC_API_KEY: { scope: ["cody"] } }),
-  isVaultKeyGrantedTo: (entry, familiar) => entry.scope.includes(familiar),
+  isVaultKeyGrantedTo: (entry: { scope: string[] }, familiar: string) => entry.scope.includes(familiar),
   resolveVaultManagedSecret: () => fixtureKey,
 }));
 afterEach(() => vi.unstubAllGlobals());

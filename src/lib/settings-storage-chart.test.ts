@@ -1,9 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { spaceUsageRows } from "./dashboard-analytics.ts";
 import { storageChartRows, storageSizeText, storageTotalText, summarizeStorage } from "./settings-storage-chart.ts";
 
-const area = (id, label, bytes, files, over = {}) => ({
+const area = (id: string, label: string, bytes: number, files: number, over = {}) => ({
   id, label, relPath: `~/.coven/${id}`, exists: true, bytes, files, lastModifiedMs: 1_000, truncated: false, ...over,
 });
 

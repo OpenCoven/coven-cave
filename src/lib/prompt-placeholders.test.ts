@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   acceptPlaceholderDefault,
@@ -49,8 +48,9 @@ const noDefault = acceptPlaceholderDefault(text, spans[0]);
 assert.equal(noDefault.text, text, "a token without a default is left alone");
 
 // ── handlePlaceholderTab (fake textarea) ─────────────────────────────────────
-function fakeTextarea(value, selectionStart = 0, selectionEnd = selectionStart) {
-  return {
+type TextareaParts = Pick<HTMLTextAreaElement, "value" | "selectionStart" | "selectionEnd" | "focus" | "setSelectionRange">;
+function fakeTextarea(value: string, selectionStart = 0, selectionEnd = selectionStart) {
+  const field: TextareaParts & { focused: boolean } = {
     value,
     selectionStart,
     selectionEnd,
@@ -58,11 +58,12 @@ function fakeTextarea(value, selectionStart = 0, selectionEnd = selectionStart) 
     focus() {
       this.focused = true;
     },
-    setSelectionRange(start, end) {
+    setSelectionRange(start: number, end: number) {
       this.selectionStart = start;
       this.selectionEnd = end;
     },
   };
+  return field as HTMLTextAreaElement & { focused: boolean };
 }
 function tabEvent(shiftKey = false) {
   return {
@@ -74,13 +75,13 @@ function tabEvent(shiftKey = false) {
     },
   };
 }
-const rafQueue = [];
+const rafQueue: FrameRequestCallback[] = [];
 globalThis.requestAnimationFrame = (cb) => {
   rafQueue.push(cb);
   return rafQueue.length;
 };
 const flushRaf = () => {
-  while (rafQueue.length) rafQueue.shift()();
+  for (let cb = rafQueue.shift(); cb; cb = rafQueue.shift()) cb(0);
 };
 
 // Tab falls through when the draft has no tokens (native focus-move survives).

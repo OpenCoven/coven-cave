@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioral tests for the parameterized ApprovalCard (cave-o9xu3 + cave-8k9bc).
 // The component was lifted from upstream's ice-cream fixture into a typed
 // props surface. These pins hold two contracts at once:
@@ -7,7 +6,7 @@
 //   - cave-o9xu3: default props reproduce the fixture verbatim, while the new
 //     props (title/description/verb labels/kind/resource/scopes/allow-deny/
 //     children/footer) render and fire their callbacks.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../../../tests/fixtures/react-rendered-text.ts";
 import { expect, test, vi } from "vitest";
 
@@ -15,20 +14,20 @@ import { ApprovalCard } from "./ApprovalCard";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function buttons(renderer: { root: { findAllByType: (t: string) => unknown[] } }) {
+function buttons(renderer: ReactTestRenderer) {
   return renderer.root.findAllByType("button");
 }
 
-function buttonByText(renderer: unknown, label: string) {
+function buttonByText(renderer: ReactTestRenderer, label: string) {
   return buttons(renderer).find((button) => textContent(button.children) === label);
 }
 
-function buttonByLabel(renderer: unknown, label: string) {
+function buttonByLabel(renderer: ReactTestRenderer, label: string) {
   return buttons(renderer).find((button) => button.props["aria-label"] === label);
 }
 
 test("renders the questions variant by default, unchanged from the fixture", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ApprovalCard />);
   });
@@ -52,7 +51,7 @@ test("renders the questions variant by default, unchanged from the fixture", asy
 });
 
 test("renders the questions variant when selected explicitly", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ApprovalCard variant="Questions" />);
   });
@@ -61,7 +60,7 @@ test("renders the questions variant when selected explicitly", async () => {
 });
 
 test("falls back to the questions variant for an unknown variant", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ApprovalCard variant="NotARealVariant" />);
   });
@@ -70,19 +69,19 @@ test("falls back to the questions variant for an unknown variant", async () => {
 });
 
 test("pages through the question queue via the Next chevron", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ApprovalCard variant="Questions" />);
   });
   await act(async () => {
-    buttonByLabel(renderer, "Next").props.onClick();
+    buttonByLabel(renderer, "Next")!.props.onClick();
   });
   expect(textContent(renderer.root)).toContain("Which mix-ins should we stock?");
   await act(async () => renderer.unmount());
 });
 
 test("custom question copy, title and verb labels render", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ApprovalCard
@@ -125,7 +124,7 @@ test("permission prompt renders resource, scopes and allow/deny verbs and fires 
   const onAllow = vi.fn();
   const onDeny = vi.fn();
   const onDismiss = vi.fn();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ApprovalCard
@@ -164,23 +163,23 @@ test("permission prompt renders resource, scopes and allow/deny verbs and fires 
   expect(allow).toBeTruthy();
   expect(deny).toBeTruthy();
 
-  await act(async () => allow.props.onClick());
+  await act(async () => allow!.props.onClick());
   expect(onAllow).toHaveBeenCalledTimes(1);
   expect(onDeny).not.toHaveBeenCalled();
-  await act(async () => deny.props.onClick());
+  await act(async () => deny!.props.onClick());
   expect(onDeny).toHaveBeenCalledTimes(1);
 
   // the dismiss affordance stays available in permission mode
   const dismiss = buttonByLabel(renderer, "Dismiss");
   expect(dismiss).toBeTruthy();
-  await act(async () => dismiss.props.onClick());
+  await act(async () => dismiss!.props.onClick());
   expect(onDismiss).toHaveBeenCalledTimes(1);
 
   await act(async () => renderer.unmount());
 });
 
 test("children and footer slots replace the body and footer", async () => {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ApprovalCard

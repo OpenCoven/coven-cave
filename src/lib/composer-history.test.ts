@@ -1,17 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { readComposerHistory, writeComposerHistory } from "./composer-history.ts";
 
 // A tiny in-memory localStorage stand-in (the helpers are SSR-guarded on
 // `window`, so provide a global window for the node test run).
-const store = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (store.has(k) ? store.get(k) : null),
-    setItem: (k, v) => store.set(k, String(v)),
-    removeItem: (k) => store.delete(k),
-  },
-};
+const store = new Map<string, string>();
+globalThis.window = testWindow({ localStorage: memoryStorage(store) });
 
 const KEY = "cave:test-history";
 

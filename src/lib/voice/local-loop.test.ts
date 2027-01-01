@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -26,14 +25,14 @@ test("localLlmBaseUrl defaults to the Ollama loopback and honors overrides", () 
 
 test("buildLocalBrainMessages leads with the persona and caps the turn tail", () => {
   const turns = Array.from({ length: 30 }, (_, i) => ({
-    role: i % 2 === 0 ? "user" : "assistant",
+    role: i % 2 === 0 ? "user" as const : "assistant" as const,
     content: `turn ${i}`,
   }));
   const messages = buildLocalBrainMessages("You are Milo.", turns, 24);
   assert.equal(messages[0].role, "system");
   assert.equal(messages[0].content, "You are Milo.");
   assert.equal(messages.length, 25); // system + capped tail
-  assert.equal(messages.at(-1).content, "turn 29"); // newest turns win
+  assert.equal(messages[24].content, "turn 29"); // newest turns win
   assert.equal(messages[1].content, "turn 6"); // oldest six dropped
 });
 
@@ -51,7 +50,7 @@ test("buildLocalBrainMessages clamps oversized turns and drops empty ones (revie
   assert.equal(messages.length, 3); // system + clamped turn + real turn (empties dropped)
   assert.equal(messages[1].content.length, MAX_BRAIN_CONTENT_CHARS);
   assert.ok(messages[1].content.endsWith("…"), "truncation is marked, not silent");
-  assert.equal(messages.at(-1).content, "still here?");
+  assert.equal(messages[2].content, "still here?");
   // The clamp and the proxy limit are the same constant — they cannot drift.
   assert.equal(MAX_BRAIN_CONTENT_CHARS, 8_000);
 });
@@ -106,7 +105,7 @@ test("mintSession grants a keyless local-loop session carrying the persona", asy
   assert.equal(grant.connection.voice, "Samantha");
   assert.equal(grant.connection.instructions, "You are Milo.");
   assert.deepEqual(grant.connection.conversationSeed, [{ role: "user", content: "hi" }]);
-  assert.match(lastUrl, /\/v1\/models$/);
+  assert.match(String(lastUrl), /\/v1\/models$/);
 });
 
 test("mintSession fails actionably when no loopback server answers", async () => {

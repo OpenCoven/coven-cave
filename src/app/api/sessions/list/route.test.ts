@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { createServer } from "node:http";
@@ -6,6 +5,8 @@ import { mkdtempSync, readFileSync, realpathSync } from "node:fs";
 import { mkdir, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ConversationFile } from "../../../../lib/cave-conversations.ts";
+import type { SessionRow } from "../../../../lib/types.ts";
 
 // The computation moved to @/lib/server/sessions-list (cave-9rwd.1). The route
 // keeps query parsing, the familiar-id guard, and cache ownership; each source
@@ -107,7 +108,8 @@ const previousEnv = {
 const scratchRoot = realpathSync(mkdtempSync(path.join(tmpdir(), "slrt-")));
 assert.throws(
   () => execFileSync("git", ["-C", scratchRoot, "rev-parse", "--git-dir"], { stdio: "pipe" }),
-  (error) => error.code === "ENOENT" || /not a git repository/.test(String(error.stderr)),
+  (error) => error instanceof Error &&
+    (("code" in error && error.code === "ENOENT") || ("stderr" in error && /not a git repository/.test(String(error.stderr)))),
   "the fixture root must not sit inside a Git checkout",
 );
 const covenHome = path.join(scratchRoot, "h");
@@ -338,7 +340,7 @@ try {
       activeLeafId: "route-multi-root-active-assistant",
     });
 
-    const sweptConversation = {
+    const sweptConversation: ConversationFile = {
       sessionId: "route-swept",
       familiarId: "charm",
       harness: "claude",
@@ -384,7 +386,7 @@ try {
       JSON.stringify({ ...asking, updatedAt: "2026-08-01T11:00:00.000Z" }),
     );
     // The same age, but it asked for nothing: left hanging, not waiting on anyone.
-    delete (sweptConversation.turns[1].responseMetadata as { attentionRequest?: unknown }).attentionRequest;
+    delete sweptConversation.turns[1].responseMetadata!.attentionRequest;
     await saveConversation(sweptConversation);
     await writeFile(
       path.join(covenHome, "cave", "conversations", "route-swept.json"),
@@ -412,7 +414,7 @@ try {
       );
   }
 
-  async function fetchSessions(url?: string) {
+  async function fetchSessions(url?: string): Promise<{ ok: boolean; degraded?: boolean; sessions: SessionRow[] }> {
     const response = await route.GET(request(url));
     assert.equal(response.status, 200, await response.clone().text());
     return response.json();
@@ -649,7 +651,7 @@ try {
       },
       "a row archived by the sweep drops any pre-sweep attention in the same response",
     );
-    const askingRow = sweptArchived.sessions.find((row: { id: string }) => row.id === "route-asking");
+    const askingRow = sweptArchived.sessions.find((row) => row.id === "route-asking");
     assert.equal(askingRow?.archived_at, null, "a chat waiting for approval is not swept");
     assert.equal(askingRow?.attention.reason, "approval");
 

@@ -1,7 +1,7 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
 
 // SurfaceRail — the shared collapsible/resizable list rail primitive that the
 // design-handoff surfaces (Sessions / Projects / Group / Familiar) reuse.
@@ -29,13 +29,7 @@ const css = readFileSync(new URL("../styles/surface-rail.css", import.meta.url),
 
 function fakeStorage(initial: Record<string, string> = {}) {
   const map = new Map(Object.entries(initial));
-  return {
-    map,
-    getItem: (key: string) => (map.has(key) ? map.get(key) : null),
-    setItem: (key: string, value: string) => {
-      map.set(key, String(value));
-    },
-  };
+  return { map, ...memoryStorage(map) };
 }
 
 const throwingStorage = {

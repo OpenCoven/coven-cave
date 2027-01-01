@@ -1,7 +1,11 @@
-// @ts-nocheck
+import type { ComponentProps, ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
+import type { ButtonProps } from "@/components/ui/button";
+import type { CaveProject } from "@/lib/cave-projects-types";
+import type { ProjectFolderCheck } from "@/lib/project-folder-check";
+import type { ConfirmProjectRootResult } from "@/lib/use-projects";
 import { ProjectSettingsModal } from "./project-settings-modal";
 
 // Confirm folder (#6215): a project with no folder pin can't start chats until
@@ -16,7 +20,7 @@ vi.mock("@/components/ui/live-region", () => ({
   }),
 }));
 vi.mock("@/components/ui/modal", () => ({
-  Modal: ({ children, footerPills, footerActions }: { children: unknown; footerPills: unknown; footerActions: unknown }) => (
+  Modal: ({ children, footerPills, footerActions }: { children: ReactNode; footerPills: ReactNode; footerActions: ReactNode }) => (
     <div>
       {children}
       {footerPills}
@@ -25,7 +29,7 @@ vi.mock("@/components/ui/modal", () => ({
   ),
 }));
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, loading, leadingIcon: _leadingIcon, variant: _variant, size: _size, ...props }) => (
+  Button: ({ children, loading, leadingIcon: _leadingIcon, variant: _variant, size: _size, ...props }: ButtonProps) => (
     <button data-loading={loading ? "true" : "false"} {...props}>{children}</button>
   ),
 }));
@@ -50,7 +54,9 @@ const legacy = {
 
 let renderer: ReactTestRenderer | null = null;
 
-function render(project, onConfirmRoot, props = {}) {
+type ModalProps = ComponentProps<typeof ProjectSettingsModal>;
+
+function render(project: CaveProject, onConfirmRoot: ModalProps["onConfirmRoot"], props: Partial<ModalProps> = {}) {
   act(() => {
     renderer = create(
       <ProjectSettingsModal
@@ -65,21 +71,21 @@ function render(project, onConfirmRoot, props = {}) {
   return renderer!;
 }
 
-function text(root) {
+function text(root: ReactTestRenderer) {
   return root.root.findAll(() => true)
     .flatMap((node) => node.children.filter((child) => typeof child === "string"))
     .join(" ");
 }
 
-function button(root, label) {
+function button(root: ReactTestRenderer, label: string) {
   return root.root.find((node) => node.type === "button" && node.children.join("") === label);
 }
 
-let folder;
+let folder: ProjectFolderCheck;
 beforeEach(() => {
   announcements.length = 0;
   folder = { state: "unconfirmed", realpath: null };
-  vi.stubGlobal("fetch", async (url) => ({
+  vi.stubGlobal("fetch", async (url: string) => ({
     ok: true, status: 200,
     json: async () => (String(url).endsWith("/api/projects/proj-1") ? { ok: true, folder } : { ok: false }),
   }));
@@ -92,7 +98,7 @@ afterEach(() => {
 });
 
 test("an unconfirmed project explains the block and confirms its folder", async () => {
-  const onConfirmRoot = vi.fn(async () => ({ ok: true }));
+  const onConfirmRoot = vi.fn(async (): Promise<ConfirmProjectRootResult> => ({ ok: true }));
   const root = render(legacy, onConfirmRoot);
   expect(text(root)).toContain("Folder not confirmed");
   expect(text(root)).toContain("Chats can’t start in this project until you confirm its folder with Touch ID.");
@@ -110,7 +116,7 @@ test("an unconfirmed project explains the block and confirms its folder", async 
 test("a pinned project in its place offers nothing to confirm; a moved one offers its new place", async () => {
   folder = { state: "same", realpath: "/Volumes/Work/cave" };
   const pinned = { ...legacy, rootRealpath: "/Volumes/Work/cave" };
-  const onConfirmRoot = vi.fn(async () => ({ ok: true }));
+  const onConfirmRoot = vi.fn(async (): Promise<ConfirmProjectRootResult> => ({ ok: true }));
   const root = render(pinned, onConfirmRoot);
   await act(async () => {});
   expect(text(root)).toContain("Folder confirmed");
@@ -128,7 +134,7 @@ test("a pinned project in its place offers nothing to confirm; a moved one offer
 });
 
 test("a folder that no longer exists fails with a repair, announced assertively", async () => {
-  const root = render(legacy, vi.fn(async () => ({ ok: false, error: "root does not exist" })));
+  const root = render(legacy, vi.fn(async (): Promise<ConfirmProjectRootResult> => ({ ok: false, error: "root does not exist" })));
 
   await act(async () => {
     button(root, "Confirm folder").props.onClick();
@@ -150,15 +156,15 @@ test("the row stays hidden when the surface wires no confirm handler", () => {
 // the typed repository with it.
 test("a repository that fails to save survives the rename that landed before it", async () => {
   const onSaveRepoUrl = vi.fn(async () => false);
-  let root;
+  let root!: ReactTestRenderer;
   const props = {
     onSaveRepoUrl,
-    onRename: vi.fn(async (_id, name) => {
+    onRename: vi.fn(async (_id: string, name: string) => {
       root.update(element({ ...legacy, name }));
       return true;
     }),
   };
-  const element = (project) => (
+  const element = (project: CaveProject) => (
     <ProjectSettingsModal project={project} onClose={vi.fn()} {...props} />
   );
   act(() => { root = renderer = create(element(legacy)); });

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, readFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -131,7 +130,7 @@ await saveConfig({ familiars: { cody: { harness: "codex" } } });
 const project = await createProject({ name: "Speed", root: primary });
 await grantProjectToFamiliar({ familiarId: "cody", projectId: project.id, source: "human", access: "write" });
 
-const modelState = async (model) => {
+const modelState = async (model?: string) => {
   const query = new URLSearchParams({ familiarId: "cody", ...(model !== undefined ? { model } : {}) });
   return (await GET(new Request(`http://localhost/api/chat/model-state?${query}`))).json();
 };
@@ -152,7 +151,7 @@ const logged = async () => {
 };
 const turns = async () => (await logged()).filter((entry) => entry.turn).map((entry) => entry.turn);
 const execs = async () => (await logged()).filter((entry) => entry.argv?.[0] === "exec").map((entry) => entry.argv);
-const tierOf = (argv) => argv.find((arg) => arg.startsWith("service_tier="))?.slice("service_tier=".length) ?? null;
+const tierOf = (argv: string[]) => argv.find((arg) => arg.startsWith("service_tier="))?.slice("service_tier=".length) ?? null;
 const ASTRA = { modelOverride: "openai/gpt-6.3-astra", modelOverrideScope: "session" };
 
 try {
@@ -168,7 +167,7 @@ try {
       { value: "priority", label: "Fast", description: "2x speed, increased usage", mayCostMore: true },
     ],
   });
-  assert.deepEqual(state.controls.map((control) => control.family), ["reasoning"]);
+  assert.deepEqual(state.controls.map((control: { family: string }) => control.family), ["reasoning"]);
   assert.equal((await modelState("openai/gpt-plain")).speed, null, "no speed is offered for a model that lists none");
   assert.equal((await modelState("openai/unlisted")).speed, null);
 

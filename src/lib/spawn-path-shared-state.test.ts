@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #5448: the spawn-PATH cache is process-wide. server.mjs and Next's route
 // handlers bundle separate copies of coven-bin, so a module-level cache let the
 // server's startup warm-up fill one copy while the routes still ran the login
@@ -13,7 +12,7 @@ const SLOT = Symbol.for("opencoven.cave.spawnPathState");
 const SENTINEL = process.platform === "win32" ? "C:\\shared-sentinel\\bin" : "/opt/shared-sentinel/bin";
 const first = await import(`./coven-bin.ts?copy=first-${Date.now()}`);
 const second = await import(`./coven-bin.ts?copy=second-${Date.now()}`);
-const state = globalThis[SLOT];
+const state = (globalThis as { [SLOT]?: { cachedPath: string | null } })[SLOT];
 assert.ok(state, "coven-bin publishes its PATH state on a process-wide slot");
 
 const saved = { ...state };

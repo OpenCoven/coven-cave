@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { humanRecurrence } from "./automation-entry.ts";
 

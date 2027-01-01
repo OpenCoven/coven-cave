@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
@@ -172,6 +171,7 @@ if (previousNativeCorrelation === undefined) {
 
 clearDaemonDiagnosticEventsForTests();
 seedNativeDaemonDiagnosticEvents({
+  NODE_ENV: "test",
   COVEN_CAVE_CORRELATION_ID: NATIVE_CORRELATION,
   COVEN_CAVE_DIAGNOSTIC_GENERATION: "3",
   COVEN_CAVE_DIAGNOSTIC_OPERATION: "sidecar-recovery",

@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
@@ -9,7 +8,7 @@ process.env.COVEN_CAVE_HOME = path.join(root, "cave");
 process.env.COVEN_WORKSPACES_ROOT = path.join(root, "workspaces");
 const { GET, POST } = await import("./route.ts");
 const ctx = { params: Promise.resolve({ id: "sage" }) };
-const post = (body) => POST(new Request("http://localhost/api/familiars/sage/notes/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), ctx);
+const post = (body: { date?: string; reflection?: string } | null) => POST(new Request("http://localhost/api/familiars/sage/notes/generate", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body) }), ctx);
 try {
   for (const body of [null, {}, { date: "2026-02-30", reflection: "Hello" }, { date: "2999-01-01", reflection: "Hello" }, { date: "2026-10-01", reflection: " " }]) assert.equal((await post(body)).status, 400);
   assert.equal((await GET(new Request("http://localhost/?from=2026-10-01&to=2026-10-02"), { params: Promise.resolve({ id: "../sage" }) })).status, 403);

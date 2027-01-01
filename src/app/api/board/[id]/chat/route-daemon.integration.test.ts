@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Behavioural tests for POST /api/board/[id]/chat against a daemon double on
 // a scratch socket (#6562). The source contracts in route.test.ts pin the
 // route's shape; these drive the real route, board, project registry and
@@ -6,7 +5,7 @@
 import assert from "node:assert/strict";
 import { registerHooks } from "node:module";
 import fs from "node:fs";
-import { createServer } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import { spawn } from "node:child_process";
 import { pathToFileURL } from "node:url";
 import { mkdtemp, mkdir, rm, writeFile } from "node:fs/promises";
@@ -16,6 +15,9 @@ import { test } from "node:test";
 
 // macOS caps a Unix socket path near 104 bytes; keep the fixture root short.
 const base = fs.realpathSync(await mkdtemp(path.join(tmpdir(), "cbc-")));
+const socketPath = path.join(base, "d.sock");
+const caveHome = path.join(base, "cave");
+const projectsFile = path.join(base, "projects.json");
 const previous = {
   COVEN_HOME: process.env.COVEN_HOME,
   COVEN_CAVE_HOME: process.env.COVEN_CAVE_HOME,
@@ -23,9 +25,9 @@ const previous = {
   CAVE_PROJECTS_PATH_OVERRIDE: process.env.CAVE_PROJECTS_PATH_OVERRIDE,
 };
 process.env.COVEN_HOME = path.join(base, "coven");
-process.env.COVEN_CAVE_HOME = path.join(base, "cave");
-process.env.COVEN_SOCKET = path.join(base, "d.sock");
-process.env.CAVE_PROJECTS_PATH_OVERRIDE = path.join(base, "projects.json");
+process.env.COVEN_CAVE_HOME = caveHome;
+process.env.COVEN_SOCKET = socketPath;
+process.env.CAVE_PROJECTS_PATH_OVERRIDE = projectsFile;
 fs.mkdirSync(process.env.COVEN_HOME, { recursive: true });
 fs.mkdirSync(process.env.COVEN_CAVE_HOME, { recursive: true });
 
@@ -42,33 +44,35 @@ const nativeMock = registerHooks({
 
 /** A programmable daemon: `handle` answers, `requests` records. */
 const daemon = {
-  server: null,
-  requests: [] as Array<{ method: string; url: string; body: unknown }>,
-  handle: (_req, res) => {
+  server: null as Server | null,
+  requests: [] as Array<{ method?: string; url?: string; body: unknown }>,
+  handle: (_req: IncomingMessage, res: ServerResponse) => {
     res.statusCode = 404;
     res.end(JSON.stringify({ error: { code: "not_found", message: "no route" } }));
   },
   async start() {
-    await rm(process.env.COVEN_SOCKET, { force: true });
-    this.server = createServer((req, res) => {
+    await rm(socketPath, { force: true });
+    const server = createServer((req, res) => {
       let raw = "";
       req.on("data", (chunk) => { raw += chunk; });
       req.on("end", () => {
-        let body = null;
+        let body: unknown = null;
         try { body = raw ? JSON.parse(raw) : null; } catch { body = raw; }
         this.requests.push({ method: req.method, url: req.url, body });
         res.setHeader("content-type", "application/json");
-        this.handle(req, res, body);
+        this.handle(req, res);
       });
     });
-    await new Promise((resolve) => this.server.listen(process.env.COVEN_SOCKET, resolve));
+    this.server = server;
+    await new Promise<void>((resolve) => server.listen(socketPath, resolve));
   },
   async stop() {
-    if (!this.server) return;
-    this.server.closeAllConnections?.();
-    await new Promise((resolve) => this.server.close(resolve));
+    const { server } = this;
+    if (!server) return;
+    server.closeAllConnections?.();
+    await new Promise((resolve) => server.close(resolve));
     this.server = null;
-    await rm(process.env.COVEN_SOCKET, { force: true });
+    await rm(socketPath, { force: true });
   },
   posts() {
     return this.requests.filter((entry) => entry.method === "POST" && entry.url === "/api/v1/sessions");
@@ -85,19 +89,23 @@ try {
   const { resetFirstPromptClaimsForTest } = await import("@/lib/server/task-chat-reuse");
   const { taskStartLockDirectory } = await import("@/lib/server/task-start-lock");
 
-  const request = (url, body) =>
+  const request = (url: string, body: { name?: string; root?: string }) =>
     new Request(url, {
       method: "POST",
       headers: { "content-type": "application/json", host: "localhost" },
       body: JSON.stringify(body),
     });
-  const start = async (cardId, body = {}) => {
+  const start = async (cardId: string, body = {}) => {
     const res = await startTaskChat(request(`http://localhost/api/board/${cardId}/chat`, body), {
       params: Promise.resolve({ id: cardId }),
     });
     return { status: res.status, json: await res.json() };
   };
-  const cardById = async (id) => (await board.loadBoard()).cards.find((card) => card.id === id);
+  const cardById = async (id: string) => {
+    const card = (await board.loadBoard()).cards.find((entry) => entry.id === id);
+    assert.ok(card, `${id} is on the board`);
+    return card;
+  };
 
   // One confirmed, granted project, so every launch passes the folder gate.
   const root = path.join(base, "app");
@@ -106,7 +114,7 @@ try {
   assert.equal(registered.status, 201, JSON.stringify(await registered.clone().json()));
   const project = (await registered.json()).project;
   await grantProjectToFamiliar({ familiarId: "nova", projectId: project.id, source: "human", access: "write" });
-  const newTask = (title) => board.createCard({ title, familiarId: "nova", projectId: project.id });
+  const newTask = (title: string) => board.createCard({ title, familiarId: "nova", projectId: project.id });
 
   await test("socket missing: the POST provably never landed, so a trusted runtime reserves native Chat", async () => {
     await daemon.stop();
@@ -195,7 +203,9 @@ try {
     assert.equal(json.sessionId, "d-1");
     assert.equal(json.bridge, undefined);
     assert.equal(daemon.posts().length, 1);
-    assert.match(daemon.posts()[0].body.prompt, /Daemon up/, "the daemon starts with the task prompt");
+    const { body } = daemon.posts()[0];
+    assert.ok(body && typeof body === "object" && "prompt" in body && typeof body.prompt === "string");
+    assert.match(body.prompt, /Daemon up/, "the daemon starts with the task prompt");
     assert.equal((await cardById(task.id)).lifecycle, "dispatched");
 
     const reopened = await start(task.id);
@@ -207,7 +217,7 @@ try {
     // The daemon later prunes the session. Its prompt was sent, so a reopen
     // must still not hand it back to native Chat.
     resetFirstPromptClaimsForTest();
-    daemon.handle = (req, res) => {
+    daemon.handle = (_req, res) => {
       res.statusCode = 404;
       res.end(JSON.stringify({ error: { code: "session_not_found", message: "Session was not found." } }));
     };
@@ -239,7 +249,7 @@ try {
         setTimeout(() => res.end(JSON.stringify({ id, status: "running" })), 150);
         return;
       }
-      const match = /^\/api\/v1\/sessions\/(d-race-\d+)$/.exec(req.url);
+      const match = /^\/api\/v1\/sessions\/(d-race-\d+)$/.exec(req.url ?? "");
       if (req.method === "GET" && match) {
         res.end(JSON.stringify({ id: match[1], status: "running", created_at: "2026-11-25T00:00:00Z", updated_at: "2026-11-25T00:00:00Z" }));
         return;
@@ -263,7 +273,7 @@ try {
     await daemon.stop();
     const task = await newTask("Other process");
     const lockModule = pathToFileURL(path.resolve("src/lib/server/process-intent-lock.ts")).href;
-    const boardFile = path.join(process.env.COVEN_CAVE_HOME, "board.json");
+    const boardFile = path.join(caveHome, "board.json");
     // A second Cave server: holds this task's start lock, records its own
     // session on the card (atomic write, like saveBoard), then lets go.
     const other = spawn(
@@ -306,10 +316,10 @@ try {
     const legacyRoot = path.join(base, "legacy");
     await mkdir(legacyRoot);
     // A record from before folder pinning: registered, granted, never confirmed.
-    const projects = JSON.parse(fs.readFileSync(process.env.CAVE_PROJECTS_PATH_OVERRIDE, "utf8"));
+    const projects = JSON.parse(fs.readFileSync(projectsFile, "utf8"));
     const list = Array.isArray(projects) ? projects : projects.projects;
     list.push({ ...list[0], id: "legacy-project", name: "Legacy", root: legacyRoot, rootRealpath: undefined });
-    await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify(projects));
+    await writeFile(projectsFile, JSON.stringify(projects));
     assert.ok((await loadProjects()).some((entry) => entry.id === "legacy-project"));
     await grantProjectToFamiliar({ familiarId: "nova", projectId: "legacy-project", source: "human", access: "write" });
     const task = await board.createCard({ title: "Unconfirmed", familiarId: "nova", projectId: "legacy-project" });
@@ -321,7 +331,7 @@ try {
     assert.equal(first.json.card?.id, task.id, "the refusal returns the card it recorded on");
     const second = await start(task.id);
     assert.equal(second.status, 409);
-    const blockers = (await cardById(task.id)).dependencies.filter((dependency) => dependency.ref === "project-folder:legacy-project");
+    const blockers = ((await cardById(task.id)).dependencies ?? []).filter((dependency) => dependency.ref === "project-folder:legacy-project");
     assert.equal(blockers.length, 1, "a repeat refusal doesn't add another blocker");
     assert.equal(blockers[0].state, "unresolved");
     assert.equal(blockers[0].origin, "system");

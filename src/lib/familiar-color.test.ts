@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { familiarTint, familiarAccent } from "./familiar-color.ts";
 
@@ -8,7 +7,9 @@ assert.notEqual(familiarTint("nova"), familiarTint("sage"), "distinct seeds → 
 {
   const t = familiarTint("cody");
   assert.match(t, /^oklch\(0\.72 0\.13 \d{1,3}\)$/, "well-formed oklch");
-  const hue = Number(t.match(/ (\d{1,3})\)$/)[1]);
+  const match = t.match(/ (\d{1,3})\)$/);
+  assert.ok(match);
+  const hue = Number(match[1]);
   assert.ok(hue >= 0 && hue < 360, "hue in [0,360)");
 }
 

@@ -1,16 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 
-const storage = new Map();
-globalThis.window = {
-  localStorage: {
-    getItem: (k) => (storage.has(k) ? storage.get(k) : null),
-    setItem: (k, v) => storage.set(k, v),
-    removeItem: (k) => storage.delete(k),
-  },
+const storage = new Map<string, string>();
+globalThis.window = testWindow({
+  localStorage: memoryStorage(storage),
   addEventListener: () => {},
   removeEventListener: () => {},
-};
+});
 
 const mod = await import("./cave-familiar-archive.ts");
 

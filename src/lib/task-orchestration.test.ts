@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Phase 1 of the orchestration-ready task contract: the pure validator and the
 // derived readiness/repair surface. Nothing calls these yet — Phase 2 wires them
 // into the cave-board.ts mutators — so this file is where the contract in
@@ -9,6 +8,7 @@
 // (authorship), I8 (legacy cards stay readable), and every error code.
 
 import assert from "node:assert/strict";
+import type { Card, TaskDependency, TaskNextStep } from "./cave-board-types.ts";
 
 const {
   validateOrchestration,
@@ -25,7 +25,7 @@ const {
 
 const NOW = "2026-08-04T00:00:00.000Z";
 
-function card(id, overrides = {}) {
+function card(id: string, overrides: Partial<Card> = {}): Card {
   return {
     id,
     title: id,
@@ -51,7 +51,7 @@ function card(id, overrides = {}) {
   };
 }
 
-function dep(id, overrides = {}) {
+function dep(id: string, overrides: Partial<TaskDependency> = {}): TaskDependency {
   return {
     id,
     kind: "task",
@@ -63,7 +63,7 @@ function dep(id, overrides = {}) {
   };
 }
 
-function step(overrides = {}) {
+function step(overrides: Partial<TaskNextStep> = {}): TaskNextStep {
   return {
     summary: "Rerun the failed e2e job",
     requiresApproval: false,
@@ -73,7 +73,7 @@ function step(overrides = {}) {
   };
 }
 
-function codes(errors) {
+function codes(errors: readonly { code: string }[]) {
   return errors.map((error) => error.code).sort();
 }
 
@@ -81,6 +81,7 @@ function codes(errors) {
 // with field errors instead of crashing or persisting type-invalid data.
 {
   const malformedDependency = card("malformed-dependency", {
+    // @ts-expect-error a saved or posted board can hold an empty dependency record
     dependencies: [null],
   });
   assert.deepEqual(
@@ -89,6 +90,7 @@ function codes(errors) {
   );
 
   const malformedNextStep = card("malformed-next-step", {
+    // @ts-expect-error a posted next step can arrive without its other fields
     nextStep: { summary: "Rerun tests" },
   });
   assert.deepEqual(
@@ -97,6 +99,7 @@ function codes(errors) {
   );
 
   const malformedPrimary = card("malformed-primary", {
+    // @ts-expect-error a posted blocker id can arrive as a number
     primaryBlockerId: 42,
   });
   assert.deepEqual(
@@ -105,6 +108,7 @@ function codes(errors) {
   );
 
   const malformedPin = card("malformed-pin", {
+    // @ts-expect-error a posted pin can arrive as text
     primaryBlockerPinned: "false",
   });
   assert.deepEqual(
@@ -204,7 +208,7 @@ function codes(errors) {
   });
   assert.deepEqual(validateOrchestration(queued, { cards: [queued] }), []);
 
-  const running = {
+  const running: Card = {
     ...queued,
     status: "running",
     lifecycle: "running",
@@ -242,7 +246,7 @@ function codes(errors) {
 
 {
   // Every non-task kind stays terminal, including the synthesized failure blocker.
-  for (const kind of ["github", "human", "credential", "service", "execution", "external"]) {
+  for (const kind of ["github", "human", "credential", "service", "execution", "external"] as const) {
     const only = card("a", {
       status: "blocked",
       dependencies: [dep("d1", { kind, taskId: null, label: `${kind} blocker` })],
@@ -273,7 +277,7 @@ function codes(errors) {
   for (const id of ["a", "b", "c"]) {
     assert.ok(onCycle.has(id), `${id} is on the cycle`);
     assert.equal(
-      deriveReadiness(cards.find((x) => x.id === id), cards, onCycle),
+      deriveReadiness(cards.find((x) => x.id === id)!, cards, onCycle),
       "cyclic",
       "list derivation can reuse one precomputed cycle index",
     );
@@ -338,7 +342,7 @@ function codes(errors) {
 
 {
   // The guard is a bound, not a silent pass: a long legal chain still resolves.
-  const chain = [];
+  const chain: Card[] = [];
   for (let i = 0; i < 50; i += 1) {
     chain.push(
       card(`n${i}`, {
@@ -364,7 +368,7 @@ function codes(errors) {
     assert.ok(onCycle.has(member.id), `${member.id} is included in the guard fault`);
   }
   assert.deepEqual(
-    codes(validateOrchestration(oversizedCycle.at(-1), { cards: oversizedCycle })),
+    codes(validateOrchestration(oversizedCycle.at(-1)!, { cards: oversizedCycle })),
     ["dependency_cycle"],
     "the member beyond the traversal boundary cannot pass validation",
   );

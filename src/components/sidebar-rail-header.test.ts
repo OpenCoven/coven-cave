@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Parity gate for the siderail's shared header (scope switcher + New chat).
 //
 // Home (SidebarMinimal) and Chat (WorkspaceSidebar) are separate components
@@ -20,7 +19,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 
 const railHeader = read("./sidebar-rail-header.tsx");
 const homeSidebar = read("./sidebar-minimal.tsx");
@@ -192,7 +191,7 @@ assert.notEqual(chatContainer, "", "the Chat rail container rule exists");
 
 // Parse the declared values rather than pattern-matching them — a lookahead
 // after `\s*` backtracks and quietly passes.
-function declared(rule, prop) {
+function declared(rule: string, prop: string) {
   const m = rule.match(new RegExp(`\\n\\s*${prop}:([^;]*);`));
   return m ? m[1].trim() : null;
 }

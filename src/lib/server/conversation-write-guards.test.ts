@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   MAX_CONVERSATION_TURNS,
@@ -8,8 +7,9 @@ import {
   sanitizeClientTurn,
   sanitizeClientTurns,
 } from "./conversation-write-guards.ts";
+import type { ChatTurn } from "../cave-conversations.ts";
 
-function turn(role, text = "hi", extra = {}) {
+function turn(role: ChatTurn["role"], text = "hi", extra = {}) {
   return { id: crypto.randomUUID(), role, text, createdAt: new Date().toISOString(), ...extra };
 }
 
@@ -34,7 +34,8 @@ assert.equal(
 }
 {
   for (const badText of [null, 42, {}, []]) {
-    const bad = { id: crypto.randomUUID(), role: "user", text: badText, createdAt: new Date().toISOString() };
+    const bad = { id: crypto.randomUUID(), role: "user" as const, text: badText, createdAt: new Date().toISOString() };
+    // @ts-expect-error a request can send anything as the text
     const res = checkTurnBounds([bad]);
     assert.equal(res?.status, 400, `non-string text (${JSON.stringify(badText)}) returns 400, not a throw`);
     assert.match(res.error, /must be a string/);

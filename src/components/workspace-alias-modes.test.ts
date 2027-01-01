@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Alias-mode wiring pins (issue #3283, cave-m4ih.3): the Workspace must route
 // every compatibility mode exactly where MODE_ALIASES says it lands. setMode's
 // rewrite branches and the render branches are hand-written (they carry side
@@ -17,7 +16,7 @@ const navigation = readFileSync(new URL("../lib/workspace-navigation.ts", import
 
 // ── Rewrite aliases: setMode replaces them, so `mode` never holds them ───────
 
-function branchTarget(alias) {
+function branchTarget(alias: string) {
   const m = workspace.match(
     new RegExp(`if \\(next === "${alias}"\\) \\{[\\s\\S]{0,700}?commitMode\\("([a-z-]+)"(?:,\\s*"[^"]+")?\\)`),
   );
@@ -25,7 +24,7 @@ function branchTarget(alias) {
   return m[1];
 }
 
-for (const alias of ["groupchat", "journal", "flow"]) {
+for (const alias of ["groupchat", "journal", "flow"] as const) {
   assert.equal(
     branchTarget(alias),
     MODE_ALIASES[alias],

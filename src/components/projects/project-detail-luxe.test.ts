@@ -1,10 +1,9 @@
-// @ts-nocheck
 // The project page's calm, progressive layout (#6835): pins for the choices a
 // refactor could quietly undo. Behaviour is covered in tests/projects-page.spec.ts.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
-const read = (rel) => readFileSync(new URL(rel, import.meta.url), "utf8");
+const read = (rel: string) => readFileSync(new URL(rel, import.meta.url), "utf8");
 const detail = read("./project-detail.tsx");
 const bits = read("./project-bits.tsx");
 const tabs = read("./project-tabs.tsx");

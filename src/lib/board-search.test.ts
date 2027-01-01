@@ -1,12 +1,12 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
   cardMatchesBoardSearch,
   parseBoardSearchQuery,
 } from "./board-search.ts";
+import type { Card } from "./cave-board-types.ts";
 
-const card = {
+const card: Card = {
   id: "card-1",
   title: "Board card drag between columns",
   notes: "Use dnd-kit or native drag events.",
@@ -27,7 +27,15 @@ const card = {
     state: "open",
     labels: ["ui"],
   }],
+  asana: [],
   labels: ["ux", "board", "drag"],
+  createdAt: "2026-06-01T00:00:00.000Z",
+  updatedAt: "2026-06-01T00:00:00.000Z",
+  lifecycle: "queued",
+  lifecycleAt: "2026-06-01T00:00:00.000Z",
+  retryCount: 0,
+  maxRetries: 2,
+  steps: [],
 };
 
 const familiarsById = new Map([

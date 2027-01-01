@@ -1,17 +1,18 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
+import type { CardStatus } from "./cave-board-types.ts";
 
 const {
   NO_PROJECT_KEY, boardProjectKey, boardProjectLabel, compareBoardProjectSections,
   visibleStatusSections, defaultNewTaskStatus,
-} = await import(new URL("./board-sections.ts", import.meta.url).href);
+} = await import("./board-sections.ts");
 
 const projects = [{ id: "p1", name: "Nova" }, { id: "p2", name: "  " }];
 
 test("a card's project section is its project id, never its folder name (#6561)", () => {
   assert.equal(boardProjectKey({ projectId: "p1" }), "p1");
-  assert.equal(boardProjectKey({ projectId: null, cwd: "/Users/demo/loose" }), NO_PROJECT_KEY);
+  const loose = { projectId: null, cwd: "/Users/demo/loose" };
+  assert.equal(boardProjectKey(loose), NO_PROJECT_KEY);
   assert.equal(boardProjectKey({ projectId: "" }), NO_PROJECT_KEY);
 });
 
@@ -32,7 +33,7 @@ test("project sections sort by name with No project last", () => {
 });
 
 test("hidden statuses drop out of the section list in order", () => {
-  const sections = [{ id: "backlog" }, { id: "inbox" }, { id: "review" }, { id: "done" }];
+  const sections: { id: CardStatus }[] = [{ id: "backlog" }, { id: "inbox" }, { id: "review" }, { id: "done" }];
   assert.equal(visibleStatusSections(sections, undefined), sections);
   assert.equal(visibleStatusSections(sections, new Set()), sections);
   assert.deepEqual(visibleStatusSections(sections, new Set(["review", "done"])).map((s) => s.id), ["backlog", "inbox"]);
@@ -40,7 +41,7 @@ test("hidden statuses drop out of the section list in order", () => {
 });
 
 test("a new task lands in a status the filter still shows", () => {
-  const order = ["backlog", "inbox", "running", "review", "blocked", "done"];
+  const order: CardStatus[] = ["backlog", "inbox", "running", "review", "blocked", "done"];
   assert.equal(defaultNewTaskStatus(order, new Set()), "backlog");
   assert.equal(defaultNewTaskStatus(order, new Set(["done"])), "backlog");
   assert.equal(defaultNewTaskStatus(order, new Set(["backlog"])), "inbox");

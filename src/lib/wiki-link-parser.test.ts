@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 const { extractWikiLinks, uniqueWikiLinkTargets } = await import("./wiki-link-parser.ts");
 

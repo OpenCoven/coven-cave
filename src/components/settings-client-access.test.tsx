@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 
@@ -19,11 +18,15 @@ vi.mock("@/lib/icon", () => ({
 }));
 
 import { Button } from "@/components/ui/button";
+import type { ClientV1CredentialIssueInput } from "@/lib/server/client-v1/credential-store";
 import { SECTIONS, SETTINGS_INDEX } from "./settings-sections";
 import {
   CLIENT_ACCESS_LOAD_TIMEOUT_MS,
   CLIENT_ACCESS_POLL_MS,
   SettingsClientAccess,
+  type ClientAccessCredential,
+  type ClientAccessPairingRequest,
+  type SettingsClientAccessProps,
 } from "./settings-client-access";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
@@ -33,7 +36,16 @@ const EXPIRES_AT = Date.UTC(2026, 7, 20, 22, 7, 0);
 const LAST_USED_AT = Date.UTC(2026, 7, 20, 22, 4, 30);
 const REVOKED_AT = Date.UTC(2026, 7, 20, 22, 5, 15);
 
-const pendingRequest = {
+// The fixtures carry secrets the admin API never sends, to prove none would render.
+type LeakyPairingRequest = ClientAccessPairingRequest & { secret: string; secretHash: string };
+type LeakyCredential = ClientAccessCredential & {
+  bearer: string;
+  bearerHash: string;
+  authorization: string;
+  headers: { authorization: string };
+};
+
+const pendingRequest: LeakyPairingRequest = {
   id: "request-pending",
   appName: "OpenCoven Chat",
   installationId: "chat-install-4f92",
@@ -46,7 +58,7 @@ const pendingRequest = {
   secretHash: "pairing-secret-hash-must-never-render",
 };
 
-const deniedRequest = {
+const deniedRequest: LeakyPairingRequest = {
   ...pendingRequest,
   id: "request-denied",
   appName: "Denied Client",
@@ -55,7 +67,7 @@ const deniedRequest = {
   decidedAt: CREATED_AT + 30_000,
 };
 
-const expiredRequest = {
+const expiredRequest: LeakyPairingRequest = {
   ...pendingRequest,
   id: "request-expired",
   appName: "Expired Client",
@@ -63,7 +75,7 @@ const expiredRequest = {
   status: "expired",
 };
 
-const activeCredential = {
+const activeCredential: LeakyCredential = {
   id: "credential-active",
   appName: "OpenCoven Chat",
   installationId: "chat-install-4f92",
@@ -78,7 +90,7 @@ const activeCredential = {
   headers: { authorization: "raw-header-must-never-render" },
 };
 
-const revokedCredential = {
+const revokedCredential: LeakyCredential = {
   ...activeCredential,
   id: "credential-revoked",
   appName: "Revoked Client",
@@ -202,7 +214,7 @@ function mockHangingAccessLists() {
     if (isAccessListUrl(url)) return hangingResponse(init?.signal ?? undefined);
     throw new Error(`Unexpected fetch: ${url}`);
   });
-  globalThis.fetch = fetchMock;
+  vi.stubGlobal("fetch", fetchMock);
   return fetchMock;
 }
 
@@ -212,7 +224,7 @@ async function flush(): Promise<void> {
   await Promise.resolve();
 }
 
-async function render(props = {}): Promise<ReactTestRenderer> {
+async function render(props: SettingsClientAccessProps = {}): Promise<ReactTestRenderer> {
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<SettingsClientAccess {...props} />);
@@ -227,28 +239,16 @@ class TestDocument extends EventTarget {
   activeElement = null;
 }
 
-let previousWindow: unknown;
-let previousDocument: unknown;
-let previousFetch: unknown;
-
 beforeEach(() => {
-  previousWindow = globalThis.window;
-  previousDocument = globalThis.document;
-  previousFetch = globalThis.fetch;
-  globalThis.window = new EventTarget();
-  globalThis.document = new TestDocument();
+  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("document", new TestDocument());
   announce.mockReset();
 });
 
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
-  if (previousWindow === undefined) delete globalThis.window;
-  else globalThis.window = previousWindow;
-  if (previousDocument === undefined) delete globalThis.document;
-  else globalThis.document = previousDocument;
-  if (previousFetch === undefined) delete globalThis.fetch;
-  else globalThis.fetch = previousFetch;
+  vi.unstubAllGlobals();
 });
 
 describe("SettingsClientAccess", () => {
@@ -426,7 +426,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error("Unexpected fetch: " + url);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
     const rendered = text(renderer);
     expect(rendered).toContain("Client v1 discovery unavailable");
@@ -442,12 +442,12 @@ describe("SettingsClientAccess", () => {
 
   test("shows the access ledger before optional status completes", async () => {
     const status = Promise.withResolvers<Response>();
-    globalThis.fetch = vi.fn(async (url: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [pendingRequest] });
       if (url.endsWith("/credentials")) return clientV1SuccessResponse({ credentials: [activeCredential] });
       if (url.endsWith("/status")) return status.promise;
       throw new Error(`Unexpected fetch: ${url}`);
-    });
+    }));
     const renderer = await render();
     try {
       expect(text(renderer)).not.toContain("Loading client access…");
@@ -478,7 +478,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
     try {
       await act(async () => { await vi.advanceTimersByTimeAsync(CLIENT_ACCESS_POLL_MS); });
@@ -498,7 +498,7 @@ describe("SettingsClientAccess", () => {
   test("ignores status from a previous activation", async () => {
     const oldStatus = Promise.withResolvers<Response>();
     const signals: AbortSignal[] = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [] });
       if (url.endsWith("/credentials")) return clientV1SuccessResponse({ credentials: [] });
       if (url.endsWith("/status")) {
@@ -508,7 +508,7 @@ describe("SettingsClientAccess", () => {
         } });
       }
       throw new Error(`Unexpected fetch: ${url}`);
-    });
+    }));
     const renderer = await render();
     try {
       await act(async () => renderer.update(<SettingsClientAccess active={false} />));
@@ -529,7 +529,7 @@ describe("SettingsClientAccess", () => {
 
   test.each(["approve", "deny", "revoke"])("finishes %s while operational status is hung", async (kind) => {
     let mutated = false;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url.endsWith("/status")) return hangingResponse(init!.signal as AbortSignal);
       if (url.endsWith("/decision")) {
         mutated = true;
@@ -546,7 +546,7 @@ describe("SettingsClientAccess", () => {
         mutated && kind === "revoke" ? { ...activeCredential, revokedAt: REVOKED_AT } : activeCredential,
       ] });
       throw new Error(`Unexpected fetch: ${url}`);
-    });
+    }));
     const renderer = await render();
     try {
       const verb = kind[0].toUpperCase() + kind.slice(1);
@@ -567,14 +567,14 @@ describe("SettingsClientAccess", () => {
     vi.useFakeTimers();
     vi.setSystemTime(CREATED_AT);
     let phase = "warning";
-    globalThis.fetch = vi.fn(async (url: string) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string) => {
       if (url.endsWith("/pairing-requests")) return clientV1SuccessResponse({ pairingRequests: [] });
       if (url.endsWith("/credentials")) return clientV1SuccessResponse({ credentials: [] });
       if (url.endsWith("/status")) return jsonResponse({ apiVersion: "1.0", data: { status: {
         discovery: { available: phase !== "warning" }, ownershipWaiver: { granted: phase === "warning" },
       } } }, phase === "failed" ? 503 : 200);
       throw new Error(`Unexpected fetch: ${url}`);
-    });
+    }));
     const renderer = await render();
     try {
       expect(text(renderer)).toContain("Security waiver in force");
@@ -605,7 +605,7 @@ describe("SettingsClientAccess", () => {
     vi.stubEnv("COVEN_CAVE_AUTH_TOKEN", "test-admin-token");
     try {
       const runtime = createClientV1Runtime({ credentialRoot: root, loopbackSecret: "test-loopback" });
-      const identity = { appName: "Integration client", installationId: "integration-install", scopes: ["chat:read"] };
+      const identity: ClientV1CredentialIssueInput = { appName: "Integration client", installationId: "integration-install", scopes: ["chat:read"] };
       const approved = runtime.pairingStore.create(identity);
       const denied = runtime.pairingStore.create({ ...identity, appName: "Denied integration client" });
       const issued = await runtime.credentialStore.issue(identity);
@@ -614,7 +614,7 @@ describe("SettingsClientAccess", () => {
       const credentials = createAdminCredentialsGetHandler(runtime);
       const decide = createAdminPairingDecisionPostHandler(runtime);
       const revoke = createAdminCredentialDeleteHandler(runtime);
-      globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+      vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
         if (url.endsWith("/status")) return hangingResponse(init!.signal as AbortSignal);
         // Emulate the already-authenticated same-origin admin transport. Proxy
         // authentication/CSRF and pairing exchange have their own security suite.
@@ -630,7 +630,7 @@ describe("SettingsClientAccess", () => {
         if (url.endsWith("/decision")) return decide(req, { params: Promise.resolve({ id: url.split("/").at(-2)! }) });
         if (init?.method === "DELETE") return revoke(req, { params: Promise.resolve({ id: url.split("/").at(-1)! }) });
         throw new Error(`Unexpected fetch: ${url}`);
-      });
+      }));
       renderer = await render();
       await act(async () => { await Promise.all(initialReads); await flush(); });
       expect(text(renderer!)).toContain("Issued credentials");
@@ -670,7 +670,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error("Unexpected fetch: " + url);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
     expect(text(renderer)).toContain("No pending requests.");
     expect(text(renderer)).toContain("No client credentials issued.");
@@ -842,7 +842,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     await act(async () => {
@@ -933,7 +933,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     await act(async () => {
@@ -990,7 +990,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
     let firstAction!: Promise<void>;
     await act(async () => {
@@ -1035,7 +1035,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     await act(async () => {
@@ -1083,7 +1083,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     await act(async () => {
@@ -1152,7 +1152,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     expect(fetchMock).toHaveBeenCalledTimes(3);
     expect(signals.every((signal) => signal.aborted === false)).toBe(true);
@@ -1183,7 +1183,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     expect(text(renderer)).toContain("Couldn’t load client access");
@@ -1210,7 +1210,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("OpenCoven Chat");
 
@@ -1260,7 +1260,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("OpenCoven Chat");
 
@@ -1324,7 +1324,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("No pending requests.");
     expect(text(renderer)).toContain("No client credentials issued.");
@@ -1364,7 +1364,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     expect(text(renderer)).toContain("OpenCoven Chat");
 
@@ -1448,7 +1448,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     phase = "background-hung";
 
@@ -1505,7 +1505,7 @@ describe("SettingsClientAccess", () => {
         }
         throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
       });
-      globalThis.fetch = fetchMock;
+      vi.stubGlobal("fetch", fetchMock);
       const renderer = await render();
 
       await act(async () => {
@@ -1566,7 +1566,7 @@ describe("SettingsClientAccess", () => {
         }
         throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
       });
-      globalThis.fetch = fetchMock;
+      vi.stubGlobal("fetch", fetchMock);
       const renderer = await render();
 
       await act(async () => {
@@ -1626,7 +1626,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url} ${init?.method ?? "GET"}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render();
 
     await act(async () => {
@@ -1660,7 +1660,7 @@ describe("SettingsClientAccess", () => {
       }
       throw new Error(`Unexpected fetch: ${url}`);
     });
-    globalThis.fetch = fetchMock;
+    vi.stubGlobal("fetch", fetchMock);
     const renderer = await render({ active: true });
     // Three surfaces per load: pairing requests, credentials, and the
     // best-effort operational status.

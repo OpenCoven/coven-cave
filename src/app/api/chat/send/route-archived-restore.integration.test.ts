@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
 import { homedir } from "node:os";
@@ -20,7 +19,7 @@ process.env.COVEN_HOME = home;
 process.env.COVEN_CAVE_HOME = path.join(home, "cave");
 process.env.COVEN_SOCKET = path.join(home, "none.sock");
 
-async function shim(name, source) {
+async function shim(name: string, source: string) {
   const file = path.join(bin, name);
   await writeFile(file, `#!/usr/bin/env node\n${source}`, { mode: 0o755 });
   return file;
@@ -55,14 +54,14 @@ const { createProject } = await import("@/lib/cave-projects");
 const { grantProjectToFamiliar } = await import("@/lib/project-permissions");
 const { POST, postChatForGeneration } = await import("./route.ts");
 
-const HARNESS = { sage: "claude", claw: "openclaw" };
+const HARNESS: Record<string, string> = { sage: "claude", claw: "openclaw" };
 await saveConfig({ familiars: Object.fromEntries(Object.entries(HARNESS).map(([id, harness]) => [id, { harness, model: "" }])) });
 const project = await createProject({ name: "Archived send", root: workspace });
 for (const familiarId of Object.keys(HARNESS)) {
   await grantProjectToFamiliar({ familiarId, projectId: project.id, source: "human", access: "write" });
 }
 
-async function archivedChat(familiarId, sessionId, extra = {}) {
+async function archivedChat(familiarId: string, sessionId: string, extra = {}) {
   const now = new Date().toISOString();
   await saveConversation({
     sessionId, familiarId, harness: HARNESS[familiarId], model: "", runtime: `local:${workspace}`,
@@ -74,12 +73,12 @@ async function archivedChat(familiarId, sessionId, extra = {}) {
   });
   await archiveSessionLocal(sessionId);
 }
-const request = (body) => new Request("http://localhost/api/chat/send", {
+const request = (body: { familiarId: string; sessionId: string }) => new Request("http://localhost/api/chat/send", {
   method: "POST",
   headers: { "content-type": "application/json" },
   body: JSON.stringify({ projectRoot: workspace, prompt: "One more thing", ...body }),
 });
-const isArchived = async (id) => Boolean((await loadState()).sessionArchived[id]);
+const isArchived = async (id: string) => Boolean((await loadState()).sessionArchived[id]);
 
 for (const familiarId of Object.keys(HARNESS)) {
   test(`${HARNESS[familiarId]}: a message brings an archived chat back before the reply ends`, async () => {
@@ -89,7 +88,7 @@ for (const familiarId of Object.keys(HARNESS)) {
     assert.equal(response.status, 200);
     assert.equal(await isArchived(sessionId), false);
     await readSse(response);
-    assert.equal((await loadConversation(sessionId)).turns.at(-1).text, "All done.");
+    assert.equal((await loadConversation(sessionId))?.turns.at(-1)?.text, "All done.");
     assert.equal(await isArchived(sessionId), false);
   });
 }

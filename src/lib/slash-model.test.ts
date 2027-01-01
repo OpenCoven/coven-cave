@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   modelSlashOptions,
@@ -24,13 +23,14 @@ assert.ok(
   "‘/model ’ includes Claude Fable 5.1",
 );
 
-assert.equal(modelSlashOptions("/m ", "claude").length, all.length, "the /m alias works too");
+assert.equal(modelSlashOptions("/m ", "claude")?.length, all.length, "the /m alias works too");
 
 const opus = modelSlashOptions("/model opus", "claude");
+assert.ok(opus);
 assert.ok(opus.every((m) => /opus/i.test(m.label)), "filters by partial label");
 assert.equal(opus.length, 2, "‘opus’ narrows to the two Opus models");
 
-assert.equal(modelSlashOptions("/model haiku", "codex").length, 0, "codex catalog has no haiku");
+assert.equal(modelSlashOptions("/model haiku", "codex")?.length, 0, "codex catalog has no haiku");
 
 const discovered = [
   { id: "openai/gpt-5.6", label: "OpenAI GPT 5.6" },

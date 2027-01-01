@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
@@ -83,7 +82,7 @@ test("About preserves truthful live status and safe diagnostic behavior", () => 
   assert.match(component, /useAnnouncer/);
   assert.match(component, /role="status"/);
   assert.doesNotMatch(component, /\b(?:stable|beta) channel\b/i);
-  assert.doesNotMatch(component, /tailscale.*1password-cli.*piper/s);
+  assert.doesNotMatch(component, /tailscale[\s\S]*1password-cli[\s\S]*piper/);
 });
 
 test("About ports the handoff link grid with production destinations", () => {
@@ -197,8 +196,8 @@ test("About CSS follows the token, focus, motion, and narrow-pane contracts", ()
 });
 
 test("About hero text and sigil keep computed contrast across all palettes", () => {
-  const kickerToken = /\.settings-about-hero__kicker\s*\{[^}]*color:\s*var\((--[^)]+)\)/s.exec(css)?.[1];
-  const sigilToken = /\.settings-about \.settings-about-sigil\s*\{[^}]*color:\s*var\((--[^)]+)\)/s.exec(css)?.[1];
+  const kickerToken = /\.settings-about-hero__kicker\s*\{[^}]*color:\s*var\((--[^)]+)\)/.exec(css)?.[1];
+  const sigilToken = /\.settings-about \.settings-about-sigil\s*\{[^}]*color:\s*var\((--[^)]+)\)/.exec(css)?.[1];
   assert.ok(kickerToken, "the kicker exposes one theme token for computed auditing");
   assert.ok(sigilToken, "the sigil exposes one theme token for computed auditing");
 

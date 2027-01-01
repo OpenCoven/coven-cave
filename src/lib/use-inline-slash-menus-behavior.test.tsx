@@ -1,4 +1,3 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the convention in
 // use-surface-history.test.tsx.
 //
 // cave-y7rg0: a slash command typed AFTER prose must complete on Enter, never
@@ -7,6 +6,7 @@
 // setTurns([]) and wipes the whole transcript. A source pin can prove the
 // guard's shape but not that Enter takes the harmless branch, so this drives
 // the real keydown path.
+import type { KeyboardEvent } from "react";
 import { act, create } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useInlineSlashMenus } from "./use-inline-slash-menus";
@@ -51,14 +51,13 @@ function mount(text: string, caret = text.length) {
   return { calls, latest };
 }
 
-function pressEnter(latest: { current: { handleKeyDown: (e: unknown) => boolean } | null }) {
+function pressEnter(latest: { current: ReturnType<typeof useInlineSlashMenus> | null }) {
   let consumed = false;
   act(() => {
-    consumed = latest.current.handleKeyDown({
-      key: "Enter",
-      shiftKey: false,
-      preventDefault: () => {},
-    });
+    if (!latest.current) throw new Error("the menus never mounted");
+    // The three parts of the event the hook reads.
+    const enter = { key: "Enter", shiftKey: false, preventDefault: () => {} };
+    consumed = latest.current.handleKeyDown(enter as KeyboardEvent<HTMLTextAreaElement>);
   });
   return consumed;
 }

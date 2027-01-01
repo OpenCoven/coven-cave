@@ -1,8 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { DependencyOp } from "./board-card-ops.ts";
+import type { TaskDependency } from "./cave-board-types.ts";
 
 // updateCard applies intent ops against the CURRENT card under the board lock —
 // the regression the 2026-07-02 board audit flagged: full-array PATCHes computed
@@ -35,8 +36,9 @@ await Promise.all([
   board.updateCard(card.id, { ops: { labelOps: [{ op: "add", value: "urgent" }] } }),
 ]);
 let stored = (await board.loadBoard()).cards.find((c) => c.id === card.id);
+assert.ok(stored);
 assert.equal(stored.steps.length, 3, "the concurrent add survives the toggle");
-assert.equal(stored.steps.find((s) => s.id === s1.id).done, true, "the toggle survives the add");
+assert.equal(stored.steps.find((s) => s.id === s1.id)?.done, true, "the toggle survives the add");
 assert.deepEqual(stored.labels, ["seed", "urgent"], "the label add survives both");
 
 // ── Ops flow through the SAME normalization as plain patches ─────────────────
@@ -48,6 +50,7 @@ const withAtt = await board.updateCard(card.id, {
     { name: "shot.png", type: "image/png", mimeType: "image/png", size: 68, dataUrl: pngDataUrl },
   ] }] },
 });
+assert.ok(withAtt?.attachments);
 assert.equal(withAtt.attachments.length, 2, "attachment ops add");
 assert.equal(withAtt.attachments[1].dataUrl, undefined, "op-added images stored lean (dataUrl stripped)");
 
@@ -60,6 +63,7 @@ const linkOps = await board.updateCard(card.id, {
     ],
   },
 });
+assert.ok(linkOps?.attachments);
 assert.deepEqual(
   linkOps.links,
   ["https://example.com/docs", "https://example.com/new"],
@@ -71,6 +75,7 @@ assert.equal(linkOps.attachments[1].dataUrl, undefined, "unrelated image bytes s
 const removed = await board.updateCard(card.id, {
   ops: { attachmentOps: [{ op: "remove", name: "shot.png" }] },
 });
+assert.ok(removed?.attachments);
 assert.deepEqual(removed.attachments.map((a) => a.name), ["spec.md"], "attachment ops remove by name");
 
 // ── Ops and plain fields combine in one PATCH ─────────────────────────────────
@@ -78,6 +83,7 @@ const combo = await board.updateCard(card.id, {
   title: "Renamed via combo",
   ops: { stepOps: [{ op: "remove", id: s2.id }] },
 });
+assert.ok(combo);
 assert.equal(combo.title, "Renamed via combo");
 assert.equal(combo.steps.some((s) => s.id === s2.id), false, "op applied alongside the plain field");
 
@@ -89,7 +95,7 @@ assert.equal(combo.steps.some((s) => s.id === s2.id), false, "op applied alongsi
 const upstreamA = await board.createCard({ title: "Ship the schema" });
 const upstreamB = await board.createCard({ title: "Write the migration" });
 const downstream = await board.createCard({ title: "Retire the overlay" });
-const humanEdge = {
+const humanEdge: TaskDependency = {
   id: "human-edge",
   kind: "task",
   label: "Write the migration",
@@ -100,7 +106,7 @@ const humanEdge = {
 };
 // A human adds a dependency on another device after this browser loaded the board.
 await board.updateCard(downstream.id, { dependencies: [humanEdge] });
-const importOp = {
+const importOp: DependencyOp = {
   op: "addTask",
   taskId: upstreamA.id,
   label: "Ship the schema",
@@ -112,6 +118,7 @@ await Promise.all([
   board.updateCard(downstream.id, { ops: { dependencyOps: [importOp] } }),
 ]);
 const reimported = await board.updateCard(downstream.id, { ops: { dependencyOps: [importOp] } });
+assert.ok(reimported?.dependencies);
 const edges = reimported.dependencies.filter((dep) => dep.kind === "task");
 assert.deepEqual(
   edges.map((dep) => dep.taskId).sort(),
@@ -121,12 +128,14 @@ assert.deepEqual(
 const human = reimported.dependencies.find((dep) => dep.id === "human-edge");
 assert.deepEqual(human, humanEdge, "the human-authored edge is untouched");
 const imported = reimported.dependencies.find((dep) => dep.taskId === upstreamA.id);
+assert.ok(imported);
 assert.equal(imported.origin, "system");
 assert.equal(imported.state, "unresolved");
 assert.equal(imported.evidence, "Imported from the Chart Room dependency overlay");
 const selfEdge = await board.updateCard(downstream.id, {
   ops: { dependencyOps: [{ op: "addTask", taskId: downstream.id, label: "Itself" }] },
 });
+assert.ok(selfEdge?.dependencies);
 assert.equal(selfEdge.dependencies.length, 2, "a self-edge is never imported");
 
 // ── Human dependency edits from a stale snapshot (#6286) ──────────────────────
@@ -135,7 +144,7 @@ assert.equal(selfEdge.dependencies.length, 2, "a self-edge is never imported");
 // edit applies to the CURRENT card, so each survives the other.
 const upC = await board.createCard({ title: "Review the plan" });
 const humanCard = await board.createCard({ title: "Ship the plan" });
-const cutEdge = {
+const cutEdge: TaskDependency = {
   id: "cut-edge",
   kind: "task",
   label: "Write the migration",
@@ -157,6 +166,7 @@ await board.updateCard(humanCard.id, {
 let afterCut = await board.updateCard(humanCard.id, {
   ops: { dependencyOps: [{ op: "removeTask", taskId: upstreamB.id }] },
 });
+assert.ok(afterCut?.dependencies);
 assert.deepEqual(afterCut.dependencies.map((dep) => dep.id), ["link-edge"], "the cut keeps the link it never saw");
 assert.equal(afterCut.dependencies[0].origin, "human", "a human link records human authorship");
 assert.equal(afterCut.primaryBlockerId, "link-edge", "cutting the primary re-points it to the next unresolved edge");
@@ -165,16 +175,19 @@ assert.equal(afterCut.primaryBlockerPinned, false, "a re-pointed primary is not 
 afterCut = await board.updateCard(humanCard.id, {
   ops: { dependencyOps: [{ op: "restore", dependencies: [cutEdge], primaryBlockerId: "cut-edge", primaryBlockerPinned: true }] },
 });
+assert.ok(afterCut?.dependencies);
 assert.deepEqual(afterCut.dependencies.map((dep) => dep.id).sort(), ["cut-edge", "link-edge"], "undoing the cut keeps the link");
 assert.deepEqual(afterCut.dependencies.find((dep) => dep.id === "cut-edge"), cutEdge, "the restored record is exact");
 assert.equal(afterCut.primaryBlockerId, "cut-edge");
 assert.equal(afterCut.primaryBlockerPinned, true);
 // Browser 1 undoes its link by id: only that edge goes.
 afterCut = await board.updateCard(humanCard.id, { ops: { dependencyOps: [{ op: "remove", id: "link-edge" }] } });
+assert.ok(afterCut?.dependencies);
 assert.deepEqual(afterCut.dependencies.map((dep) => dep.id), ["cut-edge"], "undoing the link removes only its own edge");
 
 // ── Back-compat: full-array patches still replace wholesale ───────────────────
 const replaced = await board.updateCard(card.id, { steps: [] });
+assert.ok(replaced);
 assert.deepEqual(replaced.steps, [], "legacy full-array patch replaces (enrich-steps relies on this)");
 
 await rm(tmpHome, { recursive: true, force: true });

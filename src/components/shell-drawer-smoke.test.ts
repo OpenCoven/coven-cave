@@ -1,4 +1,3 @@
-// @ts-nocheck
 //
 // Smoke test for the phase 2 mobile shell drawer wiring. Asserts the
 // CSS + the shell component still agree on the drawer contract:

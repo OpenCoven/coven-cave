@@ -1,9 +1,9 @@
-// @ts-nocheck — react-test-renderer ships no types; matches the repository convention.
 //
 // Behaviour of the chart base (src/components/ui/chart.tsx): what a
 // ChartConfig turns into, and what the tooltip and legend render from a
 // Recharts payload. The config can come from model or API data, so the
 // generated <style> is checked against text that tries to leave its rule.
+import type { ComponentProps, ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 
@@ -93,11 +93,11 @@ describe("ChartContainer", () => {
 });
 
 describe("ChartTooltipContent and ChartLegendContent", () => {
-  const payload = [
-    { dataKey: "commits", name: "commits", value: 72, color: "var(--color-commits)", payload: { week: "30 Nov", commits: 72 } },
-    { dataKey: "reviews", name: "reviews", value: 1234, color: "var(--color-reviews)", payload: { week: "30 Nov", reviews: 1234 } },
+  const payload: ComponentProps<typeof ChartTooltipContent>["payload"] = [
+    { graphicalItemId: "commits", dataKey: "commits", name: "commits", value: 72, color: "var(--color-commits)", payload: { week: "30 Nov", commits: 72 } },
+    { graphicalItemId: "reviews", dataKey: "reviews", name: "reviews", value: 1234, color: "var(--color-reviews)", payload: { week: "30 Nov", reviews: 1234 } },
   ];
-  const inChart = (node) =>
+  const inChart = (node: ReactNode) =>
     renderToStaticMarkup(
       <ChartContainer id="tip" config={config} height={120}>
         {node}

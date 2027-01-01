@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { mkdtemp, mkdir, readFile, realpath, rm, symlink, writeFile } from "node:fs/promises";
@@ -110,7 +109,9 @@ try {
     const done = events.findLast(event => event.kind === "done");
     assert.ok(done?.sessionId, "completed project chat has a persisted session");
     const conversation = await loadConversation(done.sessionId);
-    assert.equal(conversation.turns.findLast(turn => turn.role === "assistant").text, JSON.stringify(c.contents), `${c.name}: read result survives history`);
+    const saved = conversation?.turns.findLast(turn => turn.role === "assistant");
+    assert.ok(saved, `${c.name}: the reply is saved`);
+    assert.equal(saved.text, JSON.stringify(c.contents), `${c.name}: read result survives history`);
     console.log(`PASS ${c.name}`);
   }
   const before = (await deliveries()).length;

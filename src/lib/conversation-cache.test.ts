@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { readFile } from "node:fs/promises";
@@ -14,6 +13,7 @@ import {
   readCachedConversation,
   readConversationForPaint,
   storeConversation,
+  type CachedConversationPayload,
 } from "./conversation-cache.ts";
 
 function payload(text: string) {
@@ -27,8 +27,14 @@ function payload(text: string) {
   };
 }
 
-function stubFetch(impl) {
-  const calls = [];
+// The cache stores the conversation verbatim, as unknown JSON.
+const firstTurnText = (loaded: CachedConversationPayload | null) =>
+  (loaded?.conversation as ReturnType<typeof payload>["conversation"] | undefined)?.turns[0].text;
+
+type FetchArgs = Parameters<typeof fetch>;
+
+function stubFetch(impl: (...args: FetchArgs) => Promise<Response>) {
+  const calls: FetchArgs[] = [];
   globalThis.fetch = (...args) => {
     calls.push(args);
     return impl(...args);
@@ -36,12 +42,12 @@ function stubFetch(impl) {
   return calls;
 }
 
-const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 test("concurrent transcript spans retain their own start time", () => {
   const originalPerformance = globalThis.performance;
   let now = 10;
-  globalThis.performance = { mark() {}, now: () => now };
+  Object.assign(globalThis, { performance: { mark() {}, now: () => now } });
   try {
     const first = startSpan("chat:transcript-fetch");
     now = 20;
@@ -70,8 +76,8 @@ for (const invalidate of [
       const originalFetch = globalThis.fetch;
       const previous = payload("synthetic revoked content");
       storeConversation("revoked", previous, Date.now(), '"prior"');
-      let respond;
-      globalThis.fetch = () => new Promise((resolve) => { respond = resolve; });
+      const { promise, resolve: respond } = Promise.withResolvers<Response>();
+      globalThis.fetch = () => promise;
       try {
         const pending = loadConversation("revoked");
         invalidate.run();
@@ -89,7 +95,7 @@ for (const invalidate of [
 
 test("store + read roundtrip; only ok payloads with a conversation are stored", () => {
   storeConversation("s1", payload("hello"));
-  assert.equal(readCachedConversation("s1")?.conversation.turns[0].text, "hello");
+  assert.equal(firstTurnText(readCachedConversation("s1")), "hello");
 
   storeConversation("s2", { ok: false, conversation: payload("x").conversation });
   assert.equal(readCachedConversation("s2"), null);
@@ -110,9 +116,9 @@ test("an expired entry revalidates with If-None-Match and a 304 reuses it", asyn
   const kept = payload("kept");
   storeConversation("s1", kept, Date.now() - 60_000, '"c-v1"');
   assert.equal(readCachedConversation("s1"), null, "past the paint TTL it does not paint");
-  const calls = stubFetch(async () => ({ ok: false, status: 304, json: async () => null }));
+  const calls = stubFetch(async () => new Response(null, { status: 304 }));
   const loaded = await loadConversation("s1");
-  assert.equal(calls[0][1].headers["If-None-Match"], '"c-v1"');
+  assert.equal(new Headers(calls[0][1]?.headers).get("If-None-Match"), '"c-v1"');
   assert.equal(loaded, kept, "the same payload object, so the view sees no change");
   assert.equal(readCachedConversation("s1"), kept, "a 304 refreshes the paint window");
 });
@@ -130,23 +136,20 @@ test("a reopened thread paints the kept entry past its TTL; invalidation drops i
 
 test("a changed revision replaces the kept payload and its tag", async () => {
   storeConversation("s1", payload("old"), Date.now() - 60_000, '"c-v1"');
-  stubFetch(async () => ({
-    ok: true,
-    status: 200,
-    headers: new Headers({ ETag: '"c-v2"' }),
-    json: async () => payload("new"),
-  }));
+  stubFetch(async () => Response.json(payload("new"), { headers: { ETag: '"c-v2"' } }));
   const loaded = await loadConversation("s1");
-  assert.equal(loaded.conversation.turns[0].text, "new");
-  const calls = stubFetch(async () => ({ ok: false, status: 304, json: async () => null }));
+  assert.equal(firstTurnText(loaded), "new");
+  const calls = stubFetch(async () => new Response(null, { status: 304 }));
   assert.equal(await loadConversation("s1"), loaded);
-  assert.equal(calls[0][1].headers["If-None-Match"], '"c-v2"');
+  assert.equal(new Headers(calls[0][1]?.headers).get("If-None-Match"), '"c-v2"');
 });
 
 test("a load with nothing kept sends no If-None-Match", async () => {
-  const calls = stubFetch(async () => ({ ok: true, json: async () => payload("fresh") }));
+  const calls = stubFetch(async () => Response.json(payload("fresh")));
   await loadConversation("s1");
-  assert.equal(calls[0][1].headers, undefined);
+  const [, init] = calls[0];
+  assert.ok(init);
+  assert.equal(init.headers, undefined);
 });
 
 test("the offline copy is rewritten only for a new revision", async () => {
@@ -180,29 +183,27 @@ test("cache is bounded: oldest entry evicted beyond the cap", () => {
 });
 
 test("prefetch fetches, caches, and dedupes concurrent requests", async () => {
-  let release;
-  const gate = new Promise((r) => { release = r; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const calls = stubFetch(async (url) => {
     assert.equal(url, "/api/chat/conversation/s1?toolOutputs=recent");
     await gate;
-    return { ok: true, json: async () => payload("prefetched") };
+    return Response.json(payload("prefetched"));
   });
   const a = prefetchConversation("s1");
   const b = prefetchConversation("s1");
   release();
   const [ra, rb] = await Promise.all([a, b]);
   assert.equal(calls.length, 1);
-  assert.equal(ra?.conversation.turns[0].text, "prefetched");
+  assert.equal(firstTurnText(ra), "prefetched");
   assert.equal(rb, ra);
   assert.ok(readCachedConversation("s1"));
 });
 
 test("foreground loading joins an in-flight prefetch instead of fetching twice", async () => {
-  let release;
-  const gate = new Promise((resolve) => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   const calls = stubFetch(async () => {
     await gate;
-    return { ok: true, json: async () => payload("shared") };
+    return Response.json(payload("shared"));
   });
 
   const prefetched = prefetchConversation("s1");
@@ -212,17 +213,16 @@ test("foreground loading joins an in-flight prefetch instead of fetching twice",
   const [prefetchResult, openResult] = await Promise.all([prefetched, opened]);
   assert.equal(calls.length, 1);
   assert.equal(openResult, prefetchResult);
-  assert.equal(openResult?.conversation.turns[0].text, "shared");
+  assert.equal(firstTurnText(openResult), "shared");
 });
 
 test("invalidation prevents an older in-flight load from repopulating the cache", async () => {
-  const releases = [];
+  const releases: (() => void)[] = [];
   stubFetch(async () => {
-    let release;
-    const gate = new Promise((resolve) => { release = resolve; });
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     releases.push(release);
     await gate;
-    return { ok: true, json: async () => payload(`response-${releases.indexOf(release) + 1}`) };
+    return Response.json(payload(`response-${releases.indexOf(release) + 1}`));
   });
 
   const staleLoad = loadConversation("s1");
@@ -238,22 +238,18 @@ test("invalidation prevents an older in-flight load from repopulating the cache"
 
   releases[1]();
   await freshLoad;
-  assert.equal(readCachedConversation("s1")?.conversation.turns[0].text, "response-2");
+  assert.equal(firstTurnText(readCachedConversation("s1")), "response-2");
 });
 
 test("foreground loading preserves a context-only successful payload", async () => {
   const contextOnly = { ok: true, context: { task: { id: "task-1" } } };
-  stubFetch(async () => ({ ok: true, json: async () => contextOnly }));
+  stubFetch(async () => Response.json(contextOnly));
   assert.deepEqual(await loadConversation("s1"), contextOnly);
   assert.equal(readCachedConversation("s1"), null);
 });
 
 test("foreground loading preserves the response status for error handling", async () => {
-  stubFetch(async () => ({
-    ok: false,
-    status: 404,
-    json: async () => ({ ok: false, error: "Conversation not found" }),
-  }));
+  stubFetch(async () => Response.json({ ok: false, error: "Conversation not found" }, { status: 404 }));
   await assert.rejects(
     loadConversation("missing"),
     (error) => (
@@ -270,45 +266,41 @@ test("a transient failure is retried once, quietly; a 4xx or second failure is n
   let calls = stubFetch(async () => {
     n += 1;
     if (n === 1) throw new TypeError("Failed to fetch");
-    return { ok: true, status: 200, headers: new Headers(), json: async () => payload("after blip") };
+    return Response.json(payload("after blip"));
   });
-  assert.equal((await loadConversation("blip-network")).conversation.turns[0].text, "after blip");
+  assert.equal(firstTurnText(await loadConversation("blip-network")), "after blip");
   assert.equal(calls.length, 2, "a dropped connection retries once");
 
   n = 0;
   calls = stubFetch(async () => {
     n += 1;
     return n === 1
-      ? { ok: false, status: 503, json: async () => ({ ok: false, error: "restarting" }) }
-      : { ok: true, status: 200, headers: new Headers(), json: async () => payload("after 503") };
+      ? Response.json({ ok: false, error: "restarting" }, { status: 503 })
+      : Response.json(payload("after 503"));
   });
-  assert.equal((await loadConversation("blip-503")).conversation.turns[0].text, "after 503");
+  assert.equal(firstTurnText(await loadConversation("blip-503")), "after 503");
   assert.equal(calls.length, 2, "a 5xx retries once");
 
-  calls = stubFetch(async () => ({ ok: false, status: 404, json: async () => ({ ok: false, error: "not found" }) }));
+  calls = stubFetch(async () => Response.json({ ok: false, error: "not found" }, { status: 404 }));
   await assert.rejects(loadConversation("gone"), (error) => error instanceof ConversationLoadError && error.status === 404);
   assert.equal(calls.length, 1, "a 404 is an answer, not retried");
 
   n = 0;
   calls = stubFetch(async () => {
     n += 1;
-    if (n === 1) return { ok: false, status: 502, json: async () => ({ ok: false }) };
+    if (n === 1) return Response.json({ ok: false }, { status: 502 });
     throw new TypeError("Failed to fetch");
   });
   await assert.rejects(loadConversation("flaky"), (error) => error instanceof TypeError);
   assert.equal(calls.length, 2, "a 5xx then a network error is still one retry, never a third request");
 
-  calls = stubFetch(async () => ({ ok: false, status: 500, json: async () => ({ ok: false, error: "still down" }) }));
+  calls = stubFetch(async () => Response.json({ ok: false, error: "still down" }, { status: 500 }));
   await assert.rejects(loadConversation("down"), (error) => error instanceof ConversationLoadError && error.status === 500);
   assert.equal(calls.length, 2, "a second failure surfaces instead of retrying forever");
 });
 
 test("foreground loading rejects malformed successful responses", async () => {
-  stubFetch(async () => ({
-    ok: true,
-    status: 200,
-    json: async () => { throw new SyntaxError("invalid JSON"); },
-  }));
+  stubFetch(async () => new Response("not JSON"));
   await assert.rejects(
     loadConversation("malformed"),
     (error) => (
@@ -324,11 +316,11 @@ test("prefetch resolves from a fresh cache entry without a network request", asy
   const calls = stubFetch(async () => { throw new Error("should not fetch"); });
   const result = await prefetchConversation("s1");
   assert.equal(calls.length, 0);
-  assert.equal(result?.conversation.turns[0].text, "cached");
+  assert.equal(firstTurnText(result), "cached");
 });
 
 test("failed prefetch caches nothing and never throws", async () => {
-  stubFetch(async () => ({ ok: false, json: async () => ({ ok: false }) }));
+  stubFetch(async () => Response.json({ ok: false }, { status: 400 }));
   assert.equal(await prefetchConversation("s1"), null);
   assert.equal(readCachedConversation("s1"), null);
 
@@ -338,7 +330,7 @@ test("failed prefetch caches nothing and never throws", async () => {
 });
 
 test("hover prefetch fires after the intent delay; cancel disarms it", async () => {
-  const calls = stubFetch(async () => ({ ok: true, json: async () => payload("hovered") }));
+  const calls = stubFetch(async () => Response.json(payload("hovered")));
 
   hoverPrefetchConversation("s-cancelled");
   cancelHoverPrefetch();
@@ -352,7 +344,7 @@ test("hover prefetch fires after the intent delay; cancel disarms it", async () 
 });
 
 test("hovering another row re-arms the singleton timer onto the new session", async () => {
-  const calls = stubFetch(async (url) => ({ ok: true, json: async () => payload(String(url)) }));
+  const calls = stubFetch(async (url) => Response.json(payload(String(url))));
   hoverPrefetchConversation("s1");
   hoverPrefetchConversation("s2");
   await sleep(150);
@@ -409,9 +401,9 @@ test("the transcript fetch is bounded and a timed-out load doesn't pin Retry (#5
     }
     return Promise.resolve(new Response(JSON.stringify(payload("after retry")), { status: 200 }));
   });
-  await assert.rejects(loadConversation("timeout-1"), (error) => error?.name === "TimeoutError");
+  await assert.rejects(loadConversation("timeout-1"), (error) => error instanceof DOMException && error.name === "TimeoutError");
   const retried = await loadConversation("timeout-1");
-  assert.equal(retried.conversation.turns[0].text, "after retry", "Retry starts a fresh request");
+  assert.equal(firstTurnText(retried), "after retry", "Retry starts a fresh request");
   assert.equal(calls.length, 2);
 });
 
