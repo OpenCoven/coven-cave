@@ -7,6 +7,7 @@ import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { callDaemonTarget, type DaemonTarget } from "./coven-daemon.ts";
+import { clearDaemonDiagnosticEventsForTests, listDaemonDiagnosticEvents } from "./server/daemon-diagnostics.ts";
 import { CovenPipeError, type CovenPipeRefusalCode } from "./server/coven-pipe.ts";
 
 async function daemon(t: TestContext) {
@@ -61,4 +62,18 @@ test("a refused pipe is not asked again, and says why", async () => {
   assert.equal(response.status, 0);
   assert.equal(response.error, "another program is using Coven's connection");
   assert.equal(attempts.count, 1, "a second try would meet the same pipe");
+});
+
+test("diagnostics record which check failed, without a name or path", async () => {
+  clearDaemonDiagnosticEventsForTests();
+  const { connectLocal } = refuse("COVEN_PIPE_OPEN_TO_OTHERS");
+  await callDaemonTarget(local(PIPE), { path: "/api/v1/health", connectLocal });
+  const [event] = listDaemonDiagnosticEvents();
+  assert.deepEqual(event.error, {
+    classification: "pipe-refused",
+    code: "COVEN_PIPE_OPEN_TO_OTHERS",
+    message: "another program is using Coven's connection",
+  });
+  assert.equal(event.endpoint?.classification, "pipe-refused");
+  assert.ok(!JSON.stringify(event).includes("coven-test"), "the pipe's name stays out");
 });
