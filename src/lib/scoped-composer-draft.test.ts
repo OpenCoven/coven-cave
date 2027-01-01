@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { initialComposerDraftDecision } from "./use-composer-draft.ts";
 import { test } from "node:test";
@@ -13,8 +12,11 @@ test("an onboarding starter is an editable draft only in its new conversation an
   assert.equal(initialComposerDraftDecision({ ...input, current: input.incoming }), "keep");
 });
 import { createElement, StrictMode } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import { chatComposerDraftKey, useComposerDraft } from "./use-composer-draft.ts";
+
+type ComposerDraft = ReturnType<typeof useComposerDraft>;
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -31,30 +33,26 @@ test("draft keys distinguish threads, familiars, projects, hosts and surfaces", 
 
 test("reused composer restores only its own draft, flushes rapid switches and ignores stale writers", async () => {
   const originalWindow = globalThis.window;
-  const storage = new Map();
-  const timers = new Map();
-  globalThis.window = {
+  const storage = new Map<string, string>();
+  const timers = new Map<symbol, () => void>();
+  globalThis.window = testWindow({
       addEventListener() {},
       removeEventListener() {},
-    localStorage: {
-      getItem: (key) => storage.get(key) ?? null,
-      setItem: (key, value) => storage.set(key, value),
-      removeItem: (key) => storage.delete(key),
-    },
-    setTimeout: (callback) => {
+    localStorage: memoryStorage(storage),
+    setTimeout: (callback: () => void) => {
       const id = Symbol("timer");
       timers.set(id, callback);
       return id;
     },
-    clearTimeout: (id) => timers.delete(id),
-  };
-  let current;
-  let renderer;
-  function Probe({ draftKey }) {
+    clearTimeout: (id: symbol) => timers.delete(id),
+  });
+  let current!: ComposerDraft;
+  let renderer!: ReactTestRenderer;
+  function Probe({ draftKey }: { draftKey: string }) {
     current = useComposerDraft(draftKey, 60_000);
     return createElement("input", { value: current.value });
   }
-  const render = (draftKey) => createElement(StrictMode, null, createElement(Probe, { draftKey }));
+  const render = (draftKey: string) => createElement(StrictMode, null, createElement(Probe, { draftKey }));
   try {
     await act(async () => { renderer = create(render("A")); });
     await act(async () => { current.setValue("Only A"); });
@@ -84,7 +82,7 @@ test("reused composer restores only its own draft, flushes rapid switches and ig
     });
     assert.equal(current.value, "Only B", "own session promotion preserves a queued follow-up draft");
     assert.equal(storage.has("B"), false);
-    await act(async () => { current.setValue((value) => value + " updated"); });
+    await act(async () => { current.setValue((value: string) => value + " updated"); });
     await act(async () => { renderer.unmount(); });
     assert.equal(storage.get("new-session"), "Only B updated");
     await act(async () => { renderer = create(render("refused")); });
@@ -103,19 +101,15 @@ for (const followUp of ["", "Newest follow-up"]) {
   test(`promotion before effects preserves ${followUp ? "the newest follow-up" : "a cleared draft"}`, async () => {
     const originalWindow = globalThis.window;
     const storage = new Map([["compose", "Already sent prompt"]]);
-    globalThis.window = {
+    globalThis.window = testWindow({
       addEventListener() {},
       removeEventListener() {},
-      localStorage: {
-        getItem: (key) => storage.get(key) ?? null,
-        setItem: (key, value) => storage.set(key, value),
-        removeItem: (key) => storage.delete(key),
-      },
+      localStorage: memoryStorage(storage),
       setTimeout: () => 1,
       clearTimeout: () => {},
-    };
-    let current;
-    let renderer;
+    });
+    let current!: ComposerDraft;
+    let renderer!: ReactTestRenderer;
     function Probe() {
       current = useComposerDraft("compose");
       return null;
@@ -125,7 +119,7 @@ for (const followUp of ["", "Newest follow-up"]) {
       await act(async () => {
         current.setValue("");
         current.clearNow();
-        if (followUp) current.setValue((value) => value + followUp);
+        if (followUp) current.setValue((value: string) => value + followUp);
         // A session response can arrive before the batched render/effects.
         await Promise.resolve();
         current.transferTo("session");
@@ -141,19 +135,18 @@ for (const followUp of ["", "Newest follow-up"]) {
 for (const eventName of ["beforeunload", "pagehide"]) {
   test(`${eventName} flushes the latest draft without waiting for debounce or resurrecting a sent prompt`, async () => {
     const originalWindow = globalThis.window;
-    const storage = new Map();
+    const storage = new Map<string, string>();
     const lifecycle = new EventTarget();
-    globalThis.window = Object.assign(lifecycle, {
-      localStorage: {
-        getItem: key => storage.get(key) ?? null,
-        setItem: (key, value) => storage.set(key, value),
-        removeItem: key => storage.delete(key),
-      },
-      setTimeout: () => 1,
-      clearTimeout() {},
+    Object.assign(globalThis, {
+      window: Object.assign(lifecycle, {
+        localStorage: memoryStorage(storage),
+        setTimeout: () => 1,
+        clearTimeout() {},
+      }),
     });
-    let current, renderer;
-    function Probe({ draftKey }) { current = useComposerDraft(draftKey, 60_000); return null; }
+    let current!: ComposerDraft;
+    let renderer!: ReactTestRenderer;
+    function Probe({ draftKey }: { draftKey: string }) { current = useComposerDraft(draftKey, 60_000); return null; }
     try {
       await act(async () => { renderer = create(createElement(StrictMode, null, createElement(Probe, { draftKey: "A" }))); });
       await act(async () => current.setValue("Newest A tail"));
