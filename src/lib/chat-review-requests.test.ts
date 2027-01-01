@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The launcher's Reviews group (Chat.dc.html 2b, cave-umgkh) offers pull
 // requests waiting on YOU, and since #5930 your own open pull requests when
 // "Include my pull requests in Reviews" is on. Assigned issues and PRs someone
@@ -7,8 +6,9 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 
 import { repoLabel, reviewRequestLabel, reviewRequestSub, reviewRequests } from "./chat-review-requests.ts";
+import type { GitHubItem } from "./github-tasks.ts";
 
-const item = (over = {}) => ({
+const item = (over: Partial<GitHubItem> = {}): GitHubItem => ({
   id: "1",
   kind: "review_request",
   repo: "OpenCoven/terminal-ui",
@@ -79,7 +79,7 @@ test("the accessible name says what the PR needs", () => {
 
 // ── #5930: your own pull requests ────────────────────────────────────────────
 
-const mine = (over = {}) =>
+const mine = (over: Partial<GitHubItem> = {}) =>
   item({
     id: "own",
     kind: "pr",
@@ -100,11 +100,13 @@ test("includeOwn admits open PRs you wrote, marked as yours", () => {
   const rows = reviewRequests([item({ id: "review" }), mine()], { includeOwn: true });
   assert.deepEqual(rows.map((r) => r.id), ["review", "own"]);
   const own = rows.find((r) => r.id === "own");
+  assert.ok(own);
   assert.equal(own.own, true);
   assert.equal(own.badge, "yours");
   assert.equal(own.need, "self-review");
   assert.equal(own.title, "coven-cave #5930 — include my own PRs");
   const theirs = rows.find((r) => r.id === "review");
+  assert.ok(theirs);
   assert.equal(theirs.own, false);
 });
 
