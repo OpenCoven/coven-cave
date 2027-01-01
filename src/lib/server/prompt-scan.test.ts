@@ -1,9 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { scanPromptsDir, mergePrompts } from "./prompt-scan.ts";
+import type { PromptOption } from "../slash-prompt.ts";
 
 const root = await mkdtemp(path.join(tmpdir(), "prompt-scan-"));
 try {
@@ -30,7 +30,7 @@ Review the current change. End with a must-fix list.
   // Non-markdown files are ignored.
   await writeFile(path.join(dir, "ignore.txt"), "not a template");
 
-  const out = [];
+  const out: PromptOption[] = [];
   await scanPromptsDir(dir, "user", out);
 
   assert.equal(out.length, 2, "body-less and non-md files are skipped");
@@ -50,7 +50,7 @@ Review the current change. End with a must-fix list.
   assert.equal(bare.body, "Just a body, no frontmatter.", "whole file is the body");
 
   // Missing directory is silent (first run: ~/.coven/prompts doesn't exist).
-  const missing = [];
+  const missing: PromptOption[] = [];
   await scanPromptsDir(path.join(root, "nope"), "user", missing);
   assert.equal(missing.length, 0, "missing dir → empty, no throw");
 } finally {
@@ -58,15 +58,15 @@ Review the current change. End with a must-fix list.
 }
 
 // ── mergePrompts: user > pack > builtin, keyed by id ─────────────────────────
-const builtin = [
+const builtin: PromptOption[] = [
   { id: "a", name: "A builtin", body: "b", source: "builtin" },
   { id: "b", name: "B builtin", body: "b", source: "builtin" },
 ];
-const packs = [
+const packs: PromptOption[] = [
   { id: "b", name: "B pack", body: "b", source: "pack:essentials" },
   { id: "c", name: "C pack", body: "b", source: "pack:essentials" },
 ];
-const user = [{ id: "c", name: "C user", body: "b", source: "user" }];
+const user: PromptOption[] = [{ id: "c", name: "C user", body: "b", source: "user" }];
 
 const merged = mergePrompts(builtin, user, packs);
 assert.equal(merged.length, 3, "merged by id");
