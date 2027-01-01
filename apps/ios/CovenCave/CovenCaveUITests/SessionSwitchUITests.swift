@@ -47,6 +47,19 @@ final class SessionSwitchUITests: XCTestCase {
         attach.tap()
     }
 
+    /// The menu's rows spread out as it opens, so a tap aimed too early lands
+    /// on the row beside the one meant.
+    @MainActor
+    private func tapOnceStill(_ button: XCUIElement) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        var last = CGRect.null
+        for _ in 0..<20 where button.frame != last {
+            last = button.frame
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        button.tap()
+    }
+
     @MainActor
     func testComposerOffersChatActionsWithoutTaskOrMarketplaceManagement() {
         let app = launchInFirstThread()
@@ -65,9 +78,9 @@ final class SessionSwitchUITests: XCTestCase {
 
     @MainActor
     func testCommandReferenceDoesNotOfferRetiredTaskNavigation() {
-        let app = launchInFirstThread()
+        let app = launchInFirstThread(clearDraft: true)
         openComposerActions(app)
-        app.buttons["Commands"].tap()
+        tapOnceStill(app.buttons["Commands"])
 
         XCTAssertTrue(app.navigationBars["Commands"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["/help"].waitForExistence(timeout: 5),
