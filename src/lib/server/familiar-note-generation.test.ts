@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { ChatTurn, ConversationFile } from "../cave-conversations-types.ts";
 const root = await mkdtemp(path.join(os.tmpdir(), "cave-daily-notes-"));
 process.env.COVEN_HOME = root;
 process.env.COVEN_CAVE_HOME = path.join(root, "cave");
@@ -10,16 +10,18 @@ process.env.COVEN_WORKSPACES_ROOT = path.join(root, "workspaces");
 const { collectDailyNoteActivity, validateNoteRange, saveGeneratedDailyNote } = await import("./familiar-note-generation.ts");
 const { readDailyNote, writeDailyNote } = await import("./familiar-notes.ts");
 const now = new Date(2026, 9, 11, 12);
-const stamp = (day) => new Date(2026, 9, day, 12).toISOString();
-const turns = [2, 4].map((day) => ({ role: "assistant", text: `Worked on day ${day}`, createdAt: stamp(day) }));
-const conversations = [
-  { sessionId: "own", familiarId: "sage", title: "Real work", turns },
-  { sessionId: "foreign", familiarId: "nova", title: "Other familiar", turns },
-  { sessionId: "generated", familiarId: "sage", origin: "journal", turns: [{ role: "assistant", text: "Reflection only", createdAt: stamp(3) }] },
+const stamp = (day: number | undefined) => new Date(2026, 9, day, 12).toISOString();
+const reply = (day: number, text: string): ChatTurn => ({ id: `day-${day}`, role: "assistant", text, createdAt: stamp(day) });
+const turns = [2, 4].map((day) => reply(day, `Worked on day ${day}`));
+const chat = { harness: "claude", updatedAt: "" };
+const conversations: ConversationFile[] = [
+  { ...chat, sessionId: "own", familiarId: "sage", title: "Real work", turns },
+  { ...chat, sessionId: "foreign", familiarId: "nova", title: "Other familiar", turns },
+  { ...chat, sessionId: "generated", familiarId: "sage", origin: "journal", turns: [reply(3, "Reflection only")] },
 ];
 const dependencies = {
   list: async () => conversations,
-  load: async (id) => conversations.find((c) => c.sessionId === id),
+  load: async (id: string) => conversations.find((c) => c.sessionId === id) ?? null,
 };
 try {
   assert.throws(() => validateNoteRange("2026-02-30", "2026-10-11", now));
@@ -46,7 +48,7 @@ try {
   await writeDailyNote("sage", "2026-10-04", { notes: "My writing", reflection: "My reflection" });
   assert.equal((await saveGeneratedDailyNote({ ...args, date: "2026-10-04", reflection: "Replacement" })).status, "existing");
   assert.equal((await readDailyNote("sage", "2026-10-04")).note.reflection, "My reflection");
-  assert.equal((await collectDailyNoteActivity(args)).find((d) => d.date === "2026-10-04").exists, true);
+  assert.equal((await collectDailyNoteActivity(args)).find((d) => d.date === "2026-10-04")?.exists, true);
   await assert.rejects(() => saveGeneratedDailyNote({ ...args, date: "2026-10-05", reflection: "  " }));
   await assert.rejects(() => collectDailyNoteActivity({ ...args, id: "../sage" }));
   await assert.rejects(() => collectDailyNoteActivity({ ...args, dependencies: { ...dependencies, load: async () => null } }), /activity/);
