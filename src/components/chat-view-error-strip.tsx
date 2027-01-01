@@ -391,8 +391,6 @@ export function ChatErrorStrip({
             busy={busy}
             onPickModel={onRetryWithModel}
             onManageUsage={onManageUsage}
-            buttonClassName={btn}
-            primaryClassName={primaryBtn}
           />
         ) : null}
         {harnessFailure ? (
@@ -530,8 +528,6 @@ export function UsageLimitButtons({
   busy,
   onPickModel,
   onManageUsage,
-  buttonClassName,
-  primaryClassName,
 }: {
   model: string | null;
   harnessId: string | null;
@@ -542,8 +538,6 @@ export function UsageLimitButtons({
    *  an empty id means the runtime default. */
   onPickModel: (modelId: string) => void;
   onManageUsage?: () => void;
-  buttonClassName: string;
-  primaryClassName: string;
 }) {
   const { announce } = useAnnouncer();
   const [open, setOpen] = useState(false);
@@ -560,18 +554,18 @@ export function UsageLimitButtons({
   };
   return (
     <>
-      <button
+      <Button
         ref={anchorRef}
-        type="button"
+        size="sm"
+        variant="primary"
+        leadingIcon="ph:arrows-left-right"
         disabled={busy}
         aria-haspopup="menu"
         aria-expanded={open}
         onClick={() => setOpen((value) => !value)}
-        className={primaryClassName}
       >
-        <Icon name="ph:arrows-left-right" width={11} aria-hidden />
         Use another model…
-      </button>
+      </Button>
       <ComposerModelPopover
         open={open}
         onOpenChange={setOpen}
@@ -583,15 +577,11 @@ export function UsageLimitButtons({
         modelInventory={modelInventory}
         onPickModel={(id) => { if (id) pick(id); }}
       />
-      {!localCodexBackendInfo(harnessId ?? "") && <button type="button" disabled={busy} onClick={() => pick(null)} className={buttonClassName}>
-        <Icon name="ph:arrow-clockwise" width={11} aria-hidden />
-        Use Harness default
-      </button>}
+      {localCodexBackendInfo(harnessId ?? "") ? null : (
+        <Button size="sm" variant="ghost" leadingIcon="ph:arrow-clockwise" disabled={busy} onClick={() => pick(null)}>Use Harness default</Button>
+      )}
       {harnessId === "claude" && onManageUsage ? (
-        <button type="button" onClick={onManageUsage} className={buttonClassName}>
-          <Icon name="ph:arrow-square-out" width={11} aria-hidden />
-          Manage usage
-        </button>
+        <Button size="sm" variant="ghost" leadingIcon="ph:arrow-square-out" onClick={onManageUsage}>Manage usage</Button>
       ) : null}
     </>
   );
