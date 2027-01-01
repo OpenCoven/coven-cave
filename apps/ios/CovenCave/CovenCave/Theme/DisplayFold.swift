@@ -177,7 +177,12 @@ private struct FoldAvoiding: ViewModifier {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(FoldLayout.avoidingInsets(container: container, fold: fold, tabletop: tabletop))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { container = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                // Chats waits off-screen behind Settings. Keep the last place
+                // it was seen, or its open conversation would wrap again.
+                if let fold, !fold.window.intersects(frame) { return }
+                container = frame
+            }
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: fold)
     }
 }
