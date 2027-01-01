@@ -1,33 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
 import {
   applyPreferencesPatch,
   createDefaultPreferences,
   validatePreferencesPatch,
 } from "./preferences-schema.ts";
-
-class MemoryStorage {
-  values = new Map();
-  get length() {
-    return this.values.size;
-  }
-  clear() {
-    this.values.clear();
-  }
-  getItem(key) {
-    return this.values.get(key) ?? null;
-  }
-  key(index) {
-    return [...this.values.keys()][index] ?? null;
-  }
-  removeItem(key) {
-    this.values.delete(key);
-  }
-  setItem(key, value) {
-    this.values.set(key, String(value));
-  }
-}
 
 class TestBroadcastChannel {
   onmessage = null;
@@ -36,39 +14,39 @@ class TestBroadcastChannel {
   unref() {}
 }
 
-function installPaintBootstrap(storage) {
+function installPaintBootstrap(storage: Storage) {
   const paint = createDefaultPreferences(false);
-  globalThis.window = {
+  Object.assign(globalThis, {
+    window: {
+      localStorage: storage,
+      __COVEN_CAVE_PREFERENCES__: paint,
+      __COVEN_CAVE_PREFERENCES_AUTHORITATIVE__: false,
+      addEventListener() {},
+    },
     localStorage: storage,
-    __COVEN_CAVE_PREFERENCES__: paint,
-    __COVEN_CAVE_PREFERENCES_AUTHORITATIVE__: false,
-    addEventListener() {},
-  };
-  globalThis.localStorage = storage;
-  globalThis.document = { getElementById: () => null };
-  globalThis.BroadcastChannel = TestBroadcastChannel;
+    document: { getElementById: () => null },
+    BroadcastChannel: TestBroadcastChannel,
+  });
 }
 
-function response(preferences, ok = true, status = ok ? 200 : 503) {
-  return {
-    ok,
-    status,
-    json: async () =>
-      ok
-        ? { ok: true, preferences }
-        : { ok: false, error: "temporary failure" },
-  };
+function response(preferences: unknown, ok = true, status = ok ? 200 : 503) {
+  return Response.json(
+    ok
+      ? { ok: true, preferences }
+      : { ok: false, error: "temporary failure" },
+    { status },
+  );
 }
 
 // A delayed canonical GET leaves paint-only defaults and the origin cache
 // usable, but never PATCHes until the authoritative response arrives.
 {
-  const storage = new MemoryStorage();
+  const storage = memoryStorage();
   storage.setItem("coven-theme", "ember");
   installPaintBootstrap(storage);
   let canonical = createDefaultPreferences(true);
   canonical.appearance.theme.id = "claymorphism";
-  let finishGet;
+  const get = Promise.withResolvers<Response>();
   let getCalls = 0;
   let patchCalls = 0;
   globalThis.fetch = async (_url, init = {}) => {
@@ -79,16 +57,14 @@ function response(preferences, ok = true, status = ok ? 200 : 503) {
       );
     }
     getCalls += 1;
-    return await new Promise((resolve) => {
-      finishGet = () => resolve(response(canonical));
-    });
+    return await get.promise;
   };
   const client = await import(`./app-preferences.ts?paint-valid=${Date.now()}`);
   assert.equal(client.readAppPreferences().appearance.theme.id, "ember");
   const initializing = client.initializeAppPreferences();
   assert.equal(getCalls, 1);
   assert.equal(patchCalls, 0);
-  finishGet();
+  get.resolve(response(canonical));
   const loaded = await initializing;
   assert.equal(loaded.initialized, true);
   assert.equal(loaded.appearance.theme.id, "claymorphism");
@@ -102,7 +78,7 @@ function response(preferences, ok = true, status = ok ? 200 : 503) {
 // A genuinely missing/uninitialized canonical store is fetched first, then the
 // allowlisted legacy snapshot is initialized exactly once.
 {
-  const storage = new MemoryStorage();
+  const storage = memoryStorage();
   storage.setItem("cave:font:sans", "source-sans-3");
   installPaintBootstrap(storage);
   let server = createDefaultPreferences(false);
@@ -133,7 +109,7 @@ function response(preferences, ok = true, status = ok ? 200 : 503) {
 // Failed and malformed canonical reads fail closed. A later explicit retry can
 // recover and apply canonical state without losing or transmitting local edits.
 for (const failure of ["network", "malformed"]) {
-  const storage = new MemoryStorage();
+  const storage = memoryStorage();
   installPaintBootstrap(storage);
   let canonical = createDefaultPreferences(true);
   canonical.appearance.cornerRadius = "round";
