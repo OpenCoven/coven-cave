@@ -1,6 +1,5 @@
-// @ts-nocheck
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { useAttachmentStaging } from "./use-attachment-staging";
 import { fileToAttachment } from "./chat-attachments";
@@ -8,12 +7,12 @@ vi.mock("@/lib/chat-attachments", async (original) => ({
   ...await original(), fileToAttachment: vi.fn(),
 }));
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
-let staging;
+let renderer!: ReactTestRenderer;
+let staging!: ReturnType<typeof useAttachmentStaging>;
 function Probe() { staging = useAttachmentStaging(); return null; }
-const file = (name) => new File(["evidence"], name, { type: "text/plain" });
-const captured = (f) => ({ id: f.name, name: f.name, type: f.type, text: "evidence", size: f.size });
-const image = (name) => new File(["image"], name, { type: "image/png" });
+const file = (name: string) => new File(["evidence"], name, { type: "text/plain" });
+const captured = (f: File) => ({ id: f.name, name: f.name, type: f.type, text: "evidence", size: f.size });
+const image = (name: string) => new File(["image"], name, { type: "image/png" });
 beforeEach(async () => {
   vi.stubGlobal("window", new EventTarget());
   vi.mocked(fileToAttachment).mockReset().mockImplementation(async (f) => captured(f));
@@ -37,10 +36,9 @@ test("oversized files without a payload are not staged as successfully attached"
   expect(staging.notice).toMatch(/large.png.*too large/i);
 });
 test("overlapping reads reserve slots so the ten-file limit cannot be exceeded", async () => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   vi.mocked(fileToAttachment).mockImplementation(async f => { await gate; return captured(f); });
-  let first, second;
+  let first!: Promise<void>, second!: Promise<void>;
   await act(async () => {
     first = staging.addFiles(Array.from({ length: 9 }, (_, i) => file(`first-${i}.txt`)));
     second = staging.addFiles(Array.from({ length: 9 }, (_, i) => file(`second-${i}.txt`)));
@@ -62,10 +60,9 @@ test("fifty images can stage while non-image files remain capped at ten", async 
   expect(staging.attachments).toHaveLength(50);
 });
 test("clearing staging invalidates outstanding reads without resurrecting old attachments", async () => {
-  let release;
-  const gate = new Promise(resolve => { release = resolve; });
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   vi.mocked(fileToAttachment).mockImplementation(async f => { await gate; return captured(f); });
-  let pending;
+  let pending!: Promise<void>;
   await act(async () => { pending = staging.addFiles([file("old.txt")]); });
   await act(async () => staging.clearAttachments());
   await act(async () => { release(); await pending; });
@@ -74,7 +71,7 @@ test("clearing staging invalidates outstanding reads without resurrecting old at
 });
 test("an unsent message's files come back beside newer ones, within the limits, and lost ones are named", async () => {
   await act(async () => staging.addFiles([file("newer.txt")]));
-  let lost;
+  let lost!: string[];
   await act(async () => { lost = staging.restoreAttachments([
     { name: "facts.txt", type: "text/plain", text: "two facts" },
     { name: "empty.txt", type: "text/plain", text: "" },
