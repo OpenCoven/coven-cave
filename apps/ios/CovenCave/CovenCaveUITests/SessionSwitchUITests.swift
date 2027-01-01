@@ -94,7 +94,10 @@ final class SessionSwitchUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["/board"].exists, "task navigation is not an offered command")
         XCTAssertFalse(app.staticTexts["/help"].exists, "the search has filtered the catalog")
         XCTAssertTrue(app.navigationBars["Commands"].exists, "search cannot navigate to Tasks")
-        app.navigationBars["Commands"].buttons["Close"].tap()
+        // A phone covers the bar while searching and closes that first. An
+        // iPad keeps "Done" in reach beside the search field.
+        let closeSearch = app.navigationBars["Commands"].buttons["Close"]
+        if UIDevice.current.userInterfaceIdiom == .phone { closeSearch.tap() }
         let done = app.navigationBars["Commands"].buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()
