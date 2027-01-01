@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { deriveChatProjectGroups, filterVisibleChatSessions } from "./chat-projects.ts";
 import { sortPinnedFirst } from "./chat-session-prefs.ts";
 import {
@@ -9,9 +9,9 @@ import {
 } from "./session-list-deletes.ts";
 
 const rows = [
-  { id: "keep-1", updated_at: "2026-07-17T12:00:00.000Z" },
-  { id: "deleted", updated_at: "2026-07-17T12:01:00.000Z" },
-  { id: "keep-2", updated_at: "2026-07-17T12:02:00.000Z" },
+  sessionRow({ id: "keep-1", updated_at: "2026-07-17T12:00:00.000Z" }),
+  sessionRow({ id: "deleted", updated_at: "2026-07-17T12:01:00.000Z" }),
+  sessionRow({ id: "keep-2", updated_at: "2026-07-17T12:02:00.000Z" }),
 ];
 
 assert.equal(
@@ -33,7 +33,7 @@ assert.deepEqual(
 );
 
 const enrichedRows = [
-  {
+  sessionRow({
     id: "keep",
     title: "Keep",
     familiarId: "familiar-1",
@@ -41,9 +41,9 @@ const enrichedRows = [
     status: "active",
     created_at: "2026-07-17T12:00:00.000Z",
     updated_at: "2026-07-17T12:00:00.000Z",
-    githubTask: { number: 1 },
-  },
-  {
+    pullRequest: { repo: "acme/app", number: 1 },
+  }),
+  sessionRow({
     id: "deleted-enriched",
     title: "Deleted",
     familiarId: "familiar-1",
@@ -51,8 +51,8 @@ const enrichedRows = [
     status: "active",
     created_at: "2026-07-17T12:01:00.000Z",
     updated_at: "2026-07-17T12:01:00.000Z",
-    githubTask: { number: 2 },
-  },
+    pullRequest: { repo: "acme/app", number: 2 },
+  }),
 ];
 
 const tombstones = new Set<string>();
@@ -84,7 +84,7 @@ const projectGroups = sortPinnedFirst(
   ["deleted-enriched", "keep"],
 );
 assert.deepEqual(projectGroups.flatMap((group) => group.sessions.map((row) => row.id)), ["keep"]);
-assert.deepEqual(chatVisible[0]?.githubTask, { number: 1 }, "unrelated enriched rows remain intact");
+assert.deepEqual(chatVisible[0]?.pullRequest, { repo: "acme/app", number: 1 }, "unrelated enriched rows remain intact");
 
 assert.deepEqual(
   successfulSessionIds(["ok-1", "failed", "ok-2"], [true, false, true]),
