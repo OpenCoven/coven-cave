@@ -1705,6 +1705,7 @@ export const SUITES = {
     "src/components/chat-row-title.behavior.test.tsx",
     "src/components/composer-attachment-feedback.behavior.test.tsx",
     "src/components/chat-speed-reset-notice.behavior.test.tsx",
+    "src/components/ui/selection-toolbar.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3380,6 +3381,7 @@ const VITEST_TESTS = new Set([
   "src/components/chat-row-title.behavior.test.tsx",
   "src/components/composer-attachment-feedback.behavior.test.tsx",
   "src/components/chat-speed-reset-notice.behavior.test.tsx",
+  "src/components/ui/selection-toolbar.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
