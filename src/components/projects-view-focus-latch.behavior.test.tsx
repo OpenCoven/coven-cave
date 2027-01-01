@@ -5,7 +5,7 @@
 // condition or a broken focus helper leaves every regex matching. This drives
 // the real component through the state that actually matters: a pending root
 // set before mount, rows that arrive later, and the scroll that must follow.
-import type { ReactNode } from "react";
+import type { ReactElement, ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { resetSurfaceHistoryForTest } from "@/lib/surface-history";
@@ -66,6 +66,14 @@ vi.mock("@/components/access-groups-section", () => ({ AccessGroupsSection: () =
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 let scrolled: string[] = [];
+let mounted: ReactTestRenderer[] = [];
+
+// A view left mounted can answer the next test's focus request.
+function mount(element: ReactElement): ReactTestRenderer {
+  const renderer = create(element);
+  mounted.push(renderer);
+  return renderer;
+}
 
 beforeEach(() => {
   resetSurfaceHistoryForTest();
@@ -90,7 +98,9 @@ beforeEach(() => {
   globalThis.fetch = vi.fn(async () => ({ ok: true, status: 200, json: async () => ({ grants: [], accessGroups: [] }) } as Response));
 });
 
-afterEach(() => {
+afterEach(async () => {
+  await act(async () => { for (const renderer of mounted) renderer.unmount(); });
+  mounted = [];
   consumeProjectFocusRequest();
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
@@ -108,7 +118,7 @@ test("a focus request made before the rows load is honoured once they arrive", a
 
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView />);
+    renderer = mount(<ProjectsView />);
     await settle();
   });
 
@@ -141,7 +151,7 @@ test("a latched root this user cannot see is dropped, not left pending", async (
 
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView />);
+    renderer = mount(<ProjectsView />);
     await settle();
   });
   await act(async () => {
@@ -175,7 +185,7 @@ test("a request about one familiar's access opens the Access pane for that famil
 
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView familiars={familiars} activeFamiliarId="nova" />);
+    renderer = mount(<ProjectsView familiars={familiars} activeFamiliarId="nova" />);
     await settle();
   });
   const picker = () => renderer.root.findAll((node) => node.type === "select" && node.props.label === "Familiar");
@@ -210,7 +220,7 @@ test.each(["latch", "event"])("%s focus waits for grants before consuming the de
   if (delivery === "latch") markProjectFocusPending(PROJECT.root, "nova");
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView familiars={[NOVA]} activeFamiliarId="nova" />);
+    renderer = mount(<ProjectsView familiars={[NOVA]} activeFamiliarId="nova" />);
     await settle();
   });
   if (delivery === "event") {
@@ -245,7 +255,7 @@ test("a console locked to the page familiar shows no picker and leaves another f
 
   let renderer!: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView familiars={familiars} activeFamiliarId="nova" lockFamiliar />);
+    renderer = mount(<ProjectsView familiars={familiars} activeFamiliarId="nova" lockFamiliar />);
     await settle();
   });
   const pickers = () => renderer.root.findAll((node) => node.type === "select" && node.props.label === "Familiar");
@@ -266,7 +276,7 @@ test("a console locked to the page familiar shows no picker and leaves another f
   // The page moved to Sage and mounted her console, which finds the latch.
   await act(async () => { renderer.unmount(); });
   await act(async () => {
-    renderer = create(<ProjectsView familiars={familiars} activeFamiliarId="sage" lockFamiliar />);
+    renderer = mount(<ProjectsView familiars={familiars} activeFamiliarId="sage" lockFamiliar />);
     await settle();
   });
   expect(scrolled, "the request is honoured on the familiar it named").toEqual([`project-access-row:${PROJECT.id}`]);
