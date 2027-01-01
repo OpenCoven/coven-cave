@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Runs the arcade for real in headless Chromium. The pure test next door can
 // only prove the document is well-formed; this proves the game LOOP executes —
 // which is the whole claim being made about it. Skips cleanly when the
@@ -8,6 +7,29 @@ import { existsSync } from "node:fs";
 import { chromium } from "@playwright/test";
 
 import { buildArcadeSrcDoc } from "./glitter-crypt.ts";
+
+type Cell = { x: number; y: number };
+
+declare global {
+  interface Window {
+    /** Set by the game page (glitter-crypt.ts). */
+    __ARCADE_SNAPSHOT__: (visibleOnly?: boolean) => {
+      state: string;
+      score: number;
+      wave: number;
+      hearts: number;
+      x: number;
+      y: number;
+      angle: number;
+      alive: number;
+      nearest: number;
+      targetVisible: boolean;
+      bearing: number;
+    };
+    /** Kept by this test while it delays frames. */
+    __nativeRAF: typeof window.requestAnimationFrame;
+  }
+}
 
 const executablePath = chromium.executablePath();
 if (!existsSync(executablePath)) {
@@ -22,17 +44,17 @@ if (!existsSync(executablePath)) {
   const aimTolerance = Number(/var AIM_TOLERANCE = ([\d.]+);/.exec(arcadeSource)?.[1]);
   const rangeSlack = Number(/AIM_TOLERANCE \+ ([\d.]+) \/ Math\.max\(dist, 1\)/.exec(arcadeSource)?.[1]);
   assert.ok(aimTolerance > 0 && rangeSlack > 0, "the game's fire window is readable from its source");
-  const fireWindow = (dist) => 0.75 * (aimTolerance + rangeSlack / Math.max(dist, 1));
+  const fireWindow = (dist: number) => 0.75 * (aimTolerance + rangeSlack / Math.max(dist, 1));
 
   // The crypt's floor plan, also read from the game, for the search below.
   const mapRows = [.../var MAP = \[([\s\S]*?)\];/.exec(arcadeSource)?.[1].matchAll(/"([^"]+)"/g) ?? []].map((m) => m[1]);
   assert.ok(mapRows.length > 2 && mapRows.every((row) => row.length === mapRows[0].length), "the crypt map is readable from its source");
-  const isFloor = (x, y) => mapRows[y]?.[x] === ".";
-  const cellKey = (cell) => `${cell.x},${cell.y}`;
+  const isFloor = (x: number, y: number) => mapRows[y]?.[x] === ".";
+  const cellKey = (cell: Cell) => `${cell.x},${cell.y}`;
   const STEPS = [[1, 0], [-1, 0], [0, 1], [0, -1]];
   /** The floor cell holding a point, or the nearest floor neighbour when the
    *  point sits on a wall's edge (a wisp pinned in a corner does). */
-  function floorCellAt(point) {
+  function floorCellAt(point: Cell): Cell | null {
     const base = { x: Math.floor(point.x), y: Math.floor(point.y) };
     const candidates = [base, ...STEPS.map(([dx, dy]) => ({ x: base.x + dx, y: base.y + dy }))]
       .filter((cell) => isFloor(cell.x, cell.y));
@@ -41,15 +63,14 @@ if (!existsSync(executablePath)) {
     return candidates[0] ?? null;
   }
   /** The first cell of a shortest four-way floor path between two cells. */
-  function nextCellToward(from, to) {
-    const previous = new Map([[cellKey(from), null]]);
+  function nextCellToward(from: Cell, to: Cell): Cell | null {
+    const previous = new Map<string, Cell | null>([[cellKey(from), null]]);
     const queue = [from];
-    while (queue.length > 0) {
-      const cell = queue.shift();
+    for (let cell = queue.shift(); cell; cell = queue.shift()) {
       if (cell.x === to.x && cell.y === to.y) {
         let step = cell;
-        while (previous.get(cellKey(step)) && cellKey(previous.get(cellKey(step))) !== cellKey(from)) {
-          step = previous.get(cellKey(step));
+        for (let before = previous.get(cellKey(step)); before && cellKey(before) !== cellKey(from); before = previous.get(cellKey(step))) {
+          step = before;
         }
         return step;
       }
@@ -66,12 +87,12 @@ if (!existsSync(executablePath)) {
   // `seed` fixes wave 1's layout: the delayed-frame regression uses 3, and
   // 123 and 127 pin every wave-1 wisp out of sight from the start (#5801).
   // Unseeded runs keep random normal gameplay.
-  async function checkGame(frameDelay, seed = frameDelay ? 3 : null) {
+  async function checkGame(frameDelay: number, seed = frameDelay ? 3 : null) {
     const browser = await chromium.launch({ headless: true });
     try {
       const page = await browser.newPage({ viewport: { width: 640, height: 400 } });
 
-      const failures = [];
+      const failures: string[] = [];
       page.on("pageerror", (error) => failures.push(String(error)));
       page.on("console", (message) => {
         if (message.type() === "error") failures.push(message.text());
@@ -99,7 +120,7 @@ if (!existsSync(executablePath)) {
       );
 
       const size = await page.evaluate(() => {
-        const canvas = document.getElementById("view");
+        const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
         return { w: canvas.width, h: canvas.height };
       });
       assert.ok(size.w >= 120 && size.w <= 480, `internal width is capped for cost (got ${size.w})`);
@@ -108,8 +129,8 @@ if (!existsSync(executablePath)) {
       // The first frame must already have painted walls — if the raycaster threw,
       // the canvas would be a single flat color.
       const distinctColors = () => page.evaluate(() => {
-        const canvas = document.getElementById("view");
-        const ctx = canvas.getContext("2d");
+        const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
+        const ctx = canvas.getContext("2d")!;
         const { data } = ctx.getImageData(0, 0, canvas.width, canvas.height);
         const seen = new Set();
         for (let i = 0; i < data.length; i += 4) {
@@ -124,8 +145,8 @@ if (!existsSync(executablePath)) {
       assert.ok(await page.locator("#veil").isHidden(), "entering the crypt dismisses the veil");
 
       const framebuffer = () => page.evaluate(() => {
-        const canvas = document.getElementById("view");
-        const ctx = canvas.getContext("2d");
+        const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
+        const ctx = canvas.getContext("2d")!;
         return Array.from(ctx.getImageData(0, 0, canvas.width, 1).data).join(",");
       });
 
@@ -190,7 +211,7 @@ if (!existsSync(executablePath)) {
       let aimedShots = 0;
       let seekSteps = 0;
       let lastSighting = Date.now();
-      const turnToward = async (bearing) => {
+      const turnToward = async (bearing: number) => {
         // TURN_SPEED is 2.5 rad/s; hold just long enough to close the gap.
         const hold = Math.min(260, Math.max(16, (Math.abs(bearing) / 2.5) * 1000));
         const key = bearing > 0 ? "ArrowRight" : "ArrowLeft";
@@ -227,7 +248,7 @@ if (!existsSync(executablePath)) {
             ? { x: hidden.x + Math.cos(heading) * hidden.nearest, y: hidden.y + Math.sin(heading) * hidden.nearest }
             : null;
           const goal = wisp && floorCellAt(wisp);
-          const next = goal && nextCellToward({ x: Math.floor(hidden.x), y: Math.floor(hidden.y) }, goal);
+          const next = hidden && goal && nextCellToward({ x: Math.floor(hidden.x), y: Math.floor(hidden.y) }, goal);
           if (!next) {
             await page.waitForTimeout(70);
             continue;
@@ -273,8 +294,8 @@ if (!existsSync(executablePath)) {
       // The latch: a tap that starts and ends between two frames must still fire.
       // Proved by the muzzle flash, which only fire() sets.
       const tapFired = await page.evaluate(async () => {
-        const canvas = document.getElementById("view");
-        const ctx = canvas.getContext("2d");
+        const canvas = document.querySelector<HTMLCanvasElement>("#view")!;
+        const ctx = canvas.getContext("2d")!;
         const sample = () => {
           const x = Math.round(canvas.width / 2);
           const y = Math.round(canvas.height / 2);
