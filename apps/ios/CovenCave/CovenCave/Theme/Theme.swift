@@ -118,6 +118,26 @@ extension ChromePalette {
 }
 
 extension Color {
+    private var channels: (r: Double, g: Double, b: Double, a: Double)? {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
+        return (Double(r), Double(g), Double(b), Double(a))
+    }
+
+    /// WCAG contrast of this colour drawn on an opaque background, from 1 to
+    /// 21. A see-through colour is blended with the background first.
+    func contrast(on background: Color) -> Double? {
+        guard let ink = channels, let ground = background.channels else { return nil }
+        func luminance(_ r: Double, _ g: Double, _ b: Double) -> Double {
+            func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        }
+        func drawn(_ top: Double, _ under: Double) -> Double { top * ink.a + under * (1 - ink.a) }
+        let text = luminance(drawn(ink.r, ground.r), drawn(ink.g, ground.g), drawn(ink.b, ground.b))
+        let behind = luminance(ground.r, ground.g, ground.b)
+        return (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
+    }
+
     /// Blend a colour toward white by `lighter` (0–1). Returns self unchanged
     /// when the colour can't be resolved to RGBA (e.g. some dynamic colours),
     /// so callers degrade to the flat original rather than misrendering.
