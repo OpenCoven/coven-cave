@@ -110,3 +110,20 @@ test("macOS and Linux connect as before", () => {
     assert.equal(ownedPipeConnector("/tmp/coven.sock", { platform, pipeModule: refusing("COVEN_PIPE_WRONG_OWNER") }), undefined);
   }
 });
+
+test("the installed app refuses to connect without the check", async (t) => {
+  const { requests, makeSocket } = await daemon(t);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", packaged: true, pipeModule: null, makeSocket });
+  assert.ok(connector, "it must not fall back to an unchecked connection");
+  await assert.rejects(ask(connector), { code: "COVEN_PIPE_NO_CHECK" });
+  assert.deepEqual(requests, []);
+});
+
+test("a development copy without the check says so once, and connects", () => {
+  const warnings: string[] = [];
+  const options = { platform: "win32", packaged: false, pipeModule: null, warn: (text: string) => warnings.push(text) } as const;
+  assert.equal(ownedPipeConnector(PIPE, options), undefined);
+  assert.equal(ownedPipeConnector(PIPE, options), undefined);
+  assert.equal(warnings.length, 1);
+  assert.match(warnings[0], /cargo build --release --manifest-path src-tauri\/coven-pipe\/Cargo\.toml/);
+});
