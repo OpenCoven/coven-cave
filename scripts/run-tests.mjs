@@ -1745,6 +1745,7 @@ export const SUITES = {
     "src/components/markdown-viewer-focus.test.ts",
     "src/components/ui/origin-chip.behavior.test.tsx",
     "src/components/ui/session-status-pill.behavior.test.tsx",
+    "src/components/chat-model-replaced-notice.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3459,6 +3460,7 @@ const VITEST_TESTS = new Set([
   "src/components/chat-view/use-chat-project-context.test.ts",
   "src/components/ui/origin-chip.behavior.test.tsx",
   "src/components/ui/session-status-pill.behavior.test.tsx",
+  "src/components/chat-model-replaced-notice.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
