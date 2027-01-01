@@ -58,13 +58,14 @@ extension EnvironmentValues {
 
 private struct SidebarColumnWidth: ViewModifier {
     @Environment(\.displayFold) private var fold
+    @Environment(\.navigationRailWidth) private var railWidth
 
     func body(content: Content) -> some View {
-        // Split views here span the window, so the window is the container.
+        // Split views here span the window after the navigation rail.
         // One modifier either way: branching would swap the sidebar's view
         // identity as the fold arrives, and the split drops the column. The
         // minimum stays at 300: a minimum past ~400pt collapses it too.
-        let onFold = fold.flatMap { FoldLayout.splitColumnWidth(container: $0.window, fold: $0) }
+        let onFold = fold.flatMap { FoldLayout.splitColumnWidth(window: $0.window, railWidth: railWidth, fold: $0) }
         content.navigationSplitViewColumnWidth(
             min: min(300, onFold ?? 300),
             ideal: onFold ?? 340,
