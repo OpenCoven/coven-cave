@@ -45,7 +45,7 @@ configured remote hub and perform daemon health and API requests.
 | Rust shell -> Node sidecar | Exact owned-child ready log plus a bounded sidecar-token-authenticated API handshake that verifies service identity, native protocol v1, exact app version, bundle mode, and API dependency readiness | Keep new daemon and CLI spawn paths on the correlation ID that #4498 threads through daemon starts and requests |
 | Webview -> Node sidecar | Per-launch token passed in startup URL and enforced by the sidecar bridge | Correlated handshake evidence and bounded recovery transcript |
 | Mobile/tailnet -> Node sidecar | Separate persisted access token and request classification | Continue validating forwarded-peer assumptions and token lifecycle |
-| Next routes -> local daemon | Socket/named-pipe request with bounded timeout; health document and compatibility checks in status/start paths | Endpoint ownership/permission evidence and one shared handshake contract |
+| Next routes -> local daemon | Socket/named-pipe request with bounded timeout; health document and compatibility checks in status/start paths; on Windows, [who owns the pipe](#who-owns-the-windows-pipe) | One shared handshake contract |
 | Next routes -> remote hub | Normalized HTTP(S) URL and bearer token | Protocol negotiation, explicit certificate/trust diagnostics, replay-safe retry policy |
 | Node sidecar -> CLI children | Direct spawn helpers, platform-aware executable discovery, output capture, and secret-scrubbing helpers in several paths | Prove every spawn path uses the safe environment, cancellation, and output limits |
 | Runtime files/config -> processes | Bundled runtime closure and per-platform resource resolution | Diagnostic manifest, version provenance, corruption detection, and repair verification |
@@ -59,10 +59,37 @@ Primary implementation seams:
 - `src-tauri/src/sidecar_supervisor.rs`
 - `server.ts`
 - `src/lib/coven-daemon.ts`
+- `src/lib/server/coven-pipe.ts` and `src-tauri/coven-pipe`
 - `src/lib/daemon-start.ts`
 - `src/lib/daemon-startup-contract.ts`
 - `src/app/api/daemon/status/route.ts`
 - `src/components/settings-daemon.tsx`
+
+### Who owns the Windows pipe
+
+On Windows, any account can create a pipe with a name nobody is using. So
+before each request to this computer's Coven, Cave opens the pipe and checks the
+open connection (#7256). Only then does it send the request, over that same
+connection.
+
+- The pipe must belong to this account, and its access list must have exactly
+  one entry: full control for its owner. Coven has created its pipe this way
+  since 0.4.4, and its own client applies the same rule.
+- The pipe is opened for identification only, so the other end can't act as
+  this account.
+- A refused pipe is sent nothing and is not tried again. It counts as in use, so
+  Cave doesn't start a second Coven.
+- The check is a native module built from `src-tauri/coven-pipe`. The installed
+  app won't connect without it. A development copy warns once and connects.
+- Diagnostics record `pipe-refused` and which check failed, without the pipe's
+  name or the account.
+
+**What this doesn't stop:** another program running as the same Windows account.
+Windows gives both the same rights. Checking which program owns the pipe is the
+next step in #7256, and only makes that harder. The `daemon-lifecycle-probe`
+developer script connects without this check.
+
+macOS and Linux use a socket file protected by file permissions instead.
 
 ## Current launch-to-first-request flow
 
