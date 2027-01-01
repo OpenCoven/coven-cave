@@ -1665,6 +1665,7 @@ export const SUITES = {
     "src/lib/use-pinned-sessions.test.ts",
     "src/lib/workflow-builder-pref.test.ts",
     "src/lib/use-scroll-strip-edges.test.ts",
+    "src/lib/use-unlisted-chat-row.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3280,6 +3281,7 @@ const VITEST_TESTS = new Set([
   "src/lib/use-pinned-sessions.test.ts",
   "src/lib/workflow-builder-pref.test.ts",
   "src/lib/use-scroll-strip-edges.test.ts",
+  "src/lib/use-unlisted-chat-row.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
