@@ -1670,6 +1670,7 @@ export const SUITES = {
     "src/lib/cave-familiar-order.test.ts",
     "src/lib/use-chat-terminal-height.test.ts",
     "src/lib/use-tool-milestones.test.ts",
+    "src/components/ui/beautiful/use-timed-stages.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3310,6 +3311,7 @@ const VITEST_TESTS = new Set([
   "src/lib/cave-familiar-order.test.ts",
   "src/lib/use-chat-terminal-height.test.ts",
   "src/lib/use-tool-milestones.test.ts",
+  "src/components/ui/beautiful/use-timed-stages.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
