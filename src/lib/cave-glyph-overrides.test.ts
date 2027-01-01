@@ -108,6 +108,15 @@ test("a pick the daemon could not save stays on screen and is reported until one
   }
 });
 
+test("a picked icon still shows and is saved to the familiar when browser storage is full", async () => {
+  const { setGlyphOverride } = await open();
+  localStorage.setItem = () => { throw new DOMException("The quota has been exceeded.", "QuotaExceededError"); };
+  await change(() => setGlyphOverride("sage", "ph:leaf"));
+  expect(picks).toEqual({ sage: "ph:leaf" });
+  expect(recent).toEqual(["ph:leaf"]);
+  expect(sent()).toEqual([["/api/familiars/sage/icon", "PUT", { icon: "ph:leaf" }]]);
+});
+
 test("damaged saved icons read as none", async () => {
   localStorage.setItem(OVERRIDES, "{broken");
   localStorage.setItem(RECENT, JSON.stringify({ not: "a list" }));
