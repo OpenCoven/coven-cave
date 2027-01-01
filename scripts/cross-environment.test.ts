@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Cross-environment conformance suite (#1990).
 //
 // One definition of "works" that runs IDENTICALLY on ubuntu-latest /
@@ -203,7 +202,7 @@ shell: ; rm -rf ~ | $(evil) && echo "%PATH%" > pwned <'quote\``;
   const windowsLaunch = openCodeLaunch(
     hostileArgs,
     "win32",
-    { Path: "C:\\npm", PATHEXT: ".COM;.EXE;.BAT;.CMD" },
+    { NODE_ENV: "test", Path: "C:\\npm", PATHEXT: ".COM;.EXE;.BAT;.CMD" },
     {
       statFile: (candidate) => candidate === simulatedShim,
       resolveWindowsShim: (candidate) => {
@@ -277,12 +276,12 @@ shell: ; rm -rf ~ | $(evil) && echo "%PATH%" > pwned <'quote\``;
     skip("OpenCode Windows shim resolution: requires a Windows host (matrix runs it on windows-latest)");
   }
 
-  assert.equal(openCodeNeedsTmpRuntimeDir("win32", {}), false, "Windows does not receive an XDG runtime directory");
-  assert.equal(openCodeNeedsTmpRuntimeDir("linux", {}), true, "headless Linux receives /tmp for OpenCode runtime files");
-  assert.equal(openCodeNeedsTmpRuntimeDir("linux", { XDG_RUNTIME_DIR: "/run/user/1000" }), false, "native Linux preserves its XDG runtime directory");
-  assert.equal(openCodeNeedsTmpRuntimeDir("linux", { WSL_INTEROP: "/run/WSL/1_interop", XDG_RUNTIME_DIR: "/run/user/1000" }), true, "WSL overrides a stale inherited XDG runtime directory");
-  assert.equal(openCodeNeedsTmpRuntimeDir("darwin", {}), true, "headless macOS receives /tmp for OpenCode runtime files");
-  assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { XDG_RUNTIME_DIR: "/var/folders/runtime" }), false, "native macOS preserves its XDG runtime directory");
+  assert.equal(openCodeNeedsTmpRuntimeDir("win32", { NODE_ENV: "test" }), false, "Windows does not receive an XDG runtime directory");
+  assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test" }), true, "headless Linux receives /tmp for OpenCode runtime files");
+  assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test", XDG_RUNTIME_DIR: "/run/user/1000" }), false, "native Linux preserves its XDG runtime directory");
+  assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test", WSL_INTEROP: "/run/WSL/1_interop", XDG_RUNTIME_DIR: "/run/user/1000" }), true, "WSL overrides a stale inherited XDG runtime directory");
+  assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { NODE_ENV: "test" }), true, "headless macOS receives /tmp for OpenCode runtime files");
+  assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { NODE_ENV: "test", XDG_RUNTIME_DIR: "/var/folders/runtime" }), false, "native macOS preserves its XDG runtime directory");
 }
 
 // ---------------------------------------------------------------------------
