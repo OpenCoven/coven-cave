@@ -20,11 +20,13 @@ test("Backup accepts a file from the keyboard before a separate restore", async 
   const picker = page.getByLabel("Choose backup", { exact: true });
   const label = page.locator('[data-slot="file-picker-button"]').filter({ has: picker });
   await expect(picker).toBeEnabled();
-  const restingShadow = await label.evaluate(element => getComputedStyle(element).boxShadow);
+  await expect(label).toHaveCSS("outline-style", "none");
   await page.getByLabel("Backup passphrase").focus();
   await page.keyboard.press("Tab");
   await expect(picker).toBeFocused();
-  await expect.poll(() => label.evaluate(element => getComputedStyle(element).boxShadow)).not.toBe(restingShadow);
+  // The library draws keyboard focus as a solid outline, clear of the control.
+  await expect(label).toHaveCSS("outline-style", "solid");
+  await expect(label).toHaveCSS("outline-width", "2px");
   if (await page.evaluate(() => matchMedia("(pointer: coarse)").matches)) {
     const box = await label.boundingBox();
     expect(box!.height).toBeGreaterThanOrEqual(44);
