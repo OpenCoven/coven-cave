@@ -574,6 +574,13 @@ enum ReplyFooter: Equatable {
     init(_ message: DisplayMessage) {
         guard message.role != .user else { self = .none; return }
         guard message.streaming else { self = .details; return }
+        // Until the reply has something to show, the room belongs to the message
+        // you just sent: on a closed Duo with the keyboard up, one more line
+        // here pushes it behind the title.
+        let started = !message.text.isEmpty
+            || message.activitySteps.contains { $0.kind == .tool }
+            || message.reasoningBlocks?.contains { $0.validated != nil } == true
+        guard started else { self = .none; return }
         self = message.runtimeIdentity?.validated() == nil ? .room : .details
     }
 }

@@ -569,8 +569,8 @@ assert.match(
 );
 assert.match(
   messageBubble,
-  /guard message\.streaming else \{ self = \.details; return \}\s*self = message\.runtimeIdentity\?\.validated\(\) == nil \? \.room : \.details/,
-  "a finished reply always has the disclosure, a running one once its runtime is known",
+  /guard message\.streaming else \{ self = \.details; return \}[\s\S]*?guard started else \{ self = \.none; return \}\s*self = message\.runtimeIdentity\?\.validated\(\) == nil \? \.room : \.details/,
+  "a finished reply always has the disclosure, a running one once it has something to show and its runtime is known",
 );
 assert.doesNotMatch(messageBubble, /responseModelStatus|responseControlStatus/, "the stacked rows and the separate controls block are gone");
 assert.doesNotMatch(messageBubble, /summaryTitle: "Run details"/, "the tools chip no longer shares the Run details name");
