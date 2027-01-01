@@ -1737,6 +1737,7 @@ export const SUITES = {
     "src/components/role-surfaces/chart-room-claims.behavior.test.tsx",
     "src/components/projects/use-projects-page-data.test.ts",
     "src/components/automations/inbox-daily-report-row.behavior.test.tsx",
+    "src/components/ui/beautiful/RecordsTable.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3444,6 +3445,7 @@ const VITEST_TESTS = new Set([
   "src/components/role-surfaces/chart-room-claims.behavior.test.tsx",
   "src/components/projects/use-projects-page-data.test.ts",
   "src/components/automations/inbox-daily-report-row.behavior.test.tsx",
+  "src/components/ui/beautiful/RecordsTable.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
