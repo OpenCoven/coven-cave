@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { afterEach, beforeEach, test } from "node:test";
 import {
@@ -8,12 +7,13 @@ import {
   localRuntimeEvidence,
   observeDaemonLifecycle,
   resetDaemonLifecycleOwnerForTests,
+  type DaemonLifecycleProbeInput,
 } from "./daemon-lifecycle-owner.ts";
 
 beforeEach(() => resetDaemonLifecycleOwnerForTests());
 afterEach(() => resetDaemonLifecycleOwnerForTests());
 
-function probeInput(overrides = {}) {
+function probeInput(overrides: Partial<DaemonLifecycleProbeInput> = {}): DaemonLifecycleProbeInput {
   return {
     targetMode: "local",
     availability: "offline",
