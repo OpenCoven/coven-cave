@@ -94,17 +94,16 @@ extension ChromePalette {
         colorScheme = snapshot.mode.lowercased() == "light" ? .light : .dark
     }
 
-    /// Readable text/icon colour on an accent-filled surface — the iOS mirror
-    /// of the desktop's `--accent-presence-foreground` token. Light accents
-    /// (a pale lavender, a lemon) get near-black text; everything else keeps
-    /// white. Falls back to white when the accent can't be resolved, which is
-    /// exactly the pre-theme behaviour.
+    /// Readable text/icon colour on an accent-filled surface: near-black or
+    /// white, whichever has the higher contrast on this accent. The iOS mirror
+    /// of the desktop's `--accent-presence-foreground` token. Falls back to
+    /// white when the accent can't be resolved.
     var accentForeground: Color {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard UIColor(accent).getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }
-        // Perceived brightness (YIQ): light accents need dark text.
-        let brightness = 0.299 * r + 0.587 * g + 0.114 * b
-        return brightness > 0.62 ? Color(white: 0.08) : .white
+        let nearBlack = Color(white: 0.08)
+        guard let onBlack = nearBlack.contrast(on: accent), let onWhite = Color.white.contrast(on: accent) else {
+            return .white
+        }
+        return onBlack > onWhite ? nearBlack : .white
     }
 
     /// A soft vertical wash of the accent for filled "presence" surfaces (the
