@@ -434,19 +434,8 @@ final class AgentActivityUITests: XCTestCase {
         }
         // Position the start high enough to capture both the runtime and the
         // wrapped full model ID, not merely the first line at the bottom edge.
-        // A slow drag held at its end, so the scroll stops where the finger
-        // did: a released flick carries momentum past the start of the rows
-        // now that the wrapped Run details summary sits above them (#6045).
-        // Ten tenth-height drags, not five: a short landscape viewport (iPhone
-        // Duo's open inner display is 669pt tall) needs more of them.
         let upperThird = visibleTop + (transcript.frame.maxY - visibleTop) / 3
-        for _ in 0..<10 {
-            if identity.frame.minY <= upperThird { break }
-            transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: transcript.coordinate(
-                    withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)
-                ), withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
+        place(identity, topWithin: visibleTop...upperThird, in: transcript)
         XCTAssertGreaterThanOrEqual(identity.frame.minY, visibleTop,
                                     "scrolling exposes the start of the identity report")
         XCTAssertLessThanOrEqual(identity.frame.minY, upperThird,
