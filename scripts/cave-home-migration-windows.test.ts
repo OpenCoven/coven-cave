@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { PathLike } from "node:fs";
 import { lstat, mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
@@ -31,10 +31,8 @@ try {
   // On Windows, renaming a candidate directory over an existing lock reports
   // EPERM rather than EEXIST. A contender must wait for the owner instead of
   // treating ordinary lock contention as a migration failure.
-  let markAcquired;
-  const acquired = new Promise((resolve) => { markAcquired = resolve; });
-  let releaseOwner;
-  const ownerMayFinish = new Promise((resolve) => { releaseOwner = resolve; });
+  const { promise: acquired, resolve: markAcquired } = Promise.withResolvers<void>();
+  const { promise: ownerMayFinish, resolve: releaseOwner } = Promise.withResolvers<void>();
   const owner = migrateCaveHome({
     lockProbe: async (event) => {
       if (event !== "acquired") return;
@@ -117,8 +115,8 @@ try {
   await mkdir(candidateFailureCave, { recursive: true });
   let candidateAttempts = 0;
   let candidateClock = 0;
-  const candidates = new Set<string>();
-  const persistentEperm = async (candidate: string) => {
+  const candidates = new Set<PathLike>();
+  const persistentEperm = async (candidate: PathLike) => {
     candidateAttempts += 1;
     candidateClock += retryStepMs;
     candidates.add(candidate);
@@ -132,7 +130,7 @@ try {
       lockNow: () => candidateClock,
       lockCandidateRename: persistentEperm,
     }),
-    (error) => error?.code === "ETIMEDOUT",
+    (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
   );
   assert.equal(candidateAttempts, expectedRetryAttempts, "candidate publication retries exactly until the injected deadline");
   assert.equal(candidates.size, 1, "candidate retries reuse one directory on Windows");
@@ -167,7 +165,7 @@ try {
         throw error;
       },
     }),
-    (error) => error?.code === "ETIMEDOUT",
+    (error: NodeJS.ErrnoException) => error?.code === "ETIMEDOUT",
   );
   assert.equal(reclaimAttempts, expectedRetryAttempts, "released-lock fencing retries exactly until the injected deadline");
   assert.equal((await lstat(reclaimFailureLock)).isDirectory(), true);
