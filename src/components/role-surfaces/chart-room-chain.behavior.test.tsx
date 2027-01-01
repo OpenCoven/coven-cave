@@ -51,6 +51,12 @@ test("the diagram tells a step that can start from one that waits", () => {
   ]);
 });
 
+test("the diagram says a step can start once the work before it has landed", () => {
+  const next = step("b", "queued", ["a"]);
+  show([step("a", "done"), { ...next, readiness: "ready", edges: next.edges.map((edge) => ({ ...edge, state: "resolved" })) }], "diagram");
+  expect(textContent(steps()[1])).toMatch(/can start$/);
+});
+
 test.each(["strip", "diagram"] as const)("pressing a step in the %s selects it, and the selected one is marked", (shape) => {
   select.mockClear();
   show([step("a", "queued"), step("b", "queued", ["a"])], shape);
