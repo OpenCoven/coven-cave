@@ -1,24 +1,26 @@
-// @ts-nocheck
 // Rows name what Coven's scheduler reports each automation doing right now,
 // each state by its own label, and the list says when that cannot be trusted (#5217).
 import assert from "node:assert/strict";
 import test from "node:test";
-import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { createElement, type ComponentProps } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { InFlightEntry, InFlightView } from "../../lib/automations/in-flight.ts";
+import type { AutomationLifecycleView } from "../../lib/automations/lifecycle.ts";
+import type { CodexAutomation } from "../../lib/codex-automations-types.ts";
+import { textContent as text } from "../../../tests/fixtures/react-rendered-text.ts";
 await import("../../../scripts/test-alias-register.mjs");
 const { AutomationsPanel, ScheduleActionsContext } = await import("./schedule-list.tsx");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const text = (node) => node == null ? "" : typeof node === "string" ? node : Array.isArray(node) ? node.map(text).join("") : text(node.children ?? []);
-const auto = (id) => ({
+const auto = (id: string): CodexAutomation => ({
   id, name: `Cron ${id}`, kind: "cron", status: "ACTIVE", rrule: "RRULE:FREQ=DAILY;BYHOUR=9", model: null, reasoningEffort: null,
   executionEnvironment: null, cwds: [], tags: [], familiars: [], prompt: "", skillPath: null, scheduleHuman: "daily at 9 AM",
 });
-const live = { state: "active", revision: 4, timezone: "UTC", freshness: "live", readAt: "2026-10-18T12:00:00.000Z" };
-const entry = (state, count = 1) => ({ state, count, since: "2026-10-18T09:00:00.000Z", manual: false });
+const live: AutomationLifecycleView = { state: "active", revision: 4, timezone: "UTC", freshness: "live", readAt: "2026-10-18T12:00:00.000Z" };
+const entry = (state: InFlightEntry["state"], count = 1): InFlightEntry => ({ state, count, since: "2026-10-18T09:00:00.000Z", manual: false });
 
-async function render(inFlight, extra = {}) {
-  let renderer;
+async function render(inFlight: Record<string, InFlightView>, extra: Partial<ComponentProps<typeof AutomationsPanel>> = {}) {
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(createElement(ScheduleActionsContext.Provider, {
       value: { runAutomation: () => {}, togglePauseAutomation: () => {}, lifecycleOf: () => live, inFlightOf: (id) => inFlight[id] ?? { entry: null, freshness: "live" }, busyId: null },
