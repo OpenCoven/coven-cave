@@ -12,7 +12,6 @@ const chrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift")
 const home = await read("apps/ios/CovenCave/CovenCave/Views/ChatsHomeView.swift");
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
 const drawer = await read("apps/ios/CovenCave/CovenCave/Views/NavigationDrawer.swift");
-const projects = await read("apps/ios/CovenCave/CovenCave/Views/ProjectsPanel.swift");
 const familiars = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
@@ -691,23 +690,13 @@ assert.match(
   "Chats exposes a concrete recovery action after first-load failure",
 );
 assert.match(
-  projects,
-  /if let error = app\.projectsError, app\.projects\.isEmpty/,
-  "the projects surface renders first-load failure before empty state",
-);
-assert.match(
-  projects,
-  /if let error = app\.tasksError[\s\S]{0,180}ContentUnavailableView/,
-  "project task detail renders board failure before no-tasks state",
-);
-assert.match(
   familiars,
   /guard app\.familiarsLoaded else \{[\s\S]{0,200}if let error = app\.familiarsError \{[\s\S]{0,120}mode = \.firstLoadError\(error\)/,
   "the familiar roster renders first-load failure before empty state",
 );
 assert.match(familiars, /visibleFamiliars = app\.familiars/,
   "participant selection does not inherit an ambient project filter");
-for (const [name, source] of [["projects", projects], ["familiars", familiars]]) {
+for (const [name, source] of [["familiars", familiars]]) {
   assert.match(
     source,
     /Button\("Retry"[\s\S]{0,180}\.frame\(minWidth: 44, minHeight: 44\)/,
@@ -748,36 +737,6 @@ assert.match(
 assert.match(drawer, /openSearch\(\)/, "the drawer search control opens global search");
 assert.match(drawer, /openSearch: \{\s*performNavigation \{\s*app\.selectedTab = \.chats\s*app\.chatSearchRequested = true/,
   "the drawer opens the chat list's search rather than a global operational search");
-assert.match(
-  projects,
-  /threadsByProjectRoot/,
-  "project summaries derive chat activity from real project-root threads",
-);
-assert.match(
-  projects,
-  /Set\([\s\S]{0,180}threads\.flatMap\(\\\.familiarIds\) \+ serverSessions\.compactMap\(\\\.familiarId\)[\s\S]{0,40}\)\.count/,
-  "project summaries count distinct familiars from those chats",
-);
-assert.ok(projects.includes('"\\(chats) chat'), "project summaries label real chat counts");
-assert.ok(
-  projects.includes('"\\(familiars) familiar'),
-  "project summaries label real familiar counts",
-);
-assert.match(
-  projects,
-  /serverSessionsByProjectRoot/,
-  "project summaries include eligible server-only conversations",
-);
-assert.match(
-  projects,
-  /if !app\.sessionsLoaded \{ await app\.loadSessions\(\) \}/,
-  "projects load server sessions before reporting activity",
-);
-assert.match(
-  projects,
-  /Text\(updated, format: \.relative\(presentation: \.numeric\)\)[\s\S]*?\.font\(\.caption\)\.foregroundStyle\(chrome\.textSecondary\)/,
-  "project recency metadata remains legible in dark mode",
-);
 assert.doesNotMatch(chat, /linkedContextStrip|githubContextLabel/,
   "the retired task/PR summary strip cannot return to chat");
 assert.match(
