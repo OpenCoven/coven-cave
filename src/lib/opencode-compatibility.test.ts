@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { generateKeyPairSync, sign } from "node:crypto";
 import { mkdir, mkdtemp, readFile, rm, utimes, writeFile } from "node:fs/promises";
@@ -14,6 +13,7 @@ import {
   quarantineOpenCodeSchema,
   selectOpenCodeSchema,
   isOpenCodeSchemaBundle,
+  type OpenCodeSchemaBundle,
 } from "./opencode-compatibility.ts";
 
 const now = Date.parse("2026-07-24T12:00:00.000Z");
@@ -28,11 +28,12 @@ const canonicalizationVector = {
   signature: { algorithm: "ed25519", value: "excluded-from-payload" },
 };
 assert.equal(
+  // @ts-expect-error the published vector covers the JSON rules alone, so it is not a whole bundle
   openCodeSchemaBundleSigningPayload(canonicalizationVector),
   `{"array":[true,2,null],"nested":{"line":"a\\nb","quote":"\\"","unicode":"é"},"number":0,"runtime":"opencode","z":"last"}`,
   "format-1 signing bytes match the documented cross-publisher canonicalization vector",
 );
-const unsigned = {
+const unsigned: OpenCodeSchemaBundle = {
   format: 1,
   runtime: "opencode",
   sequence: 2,
