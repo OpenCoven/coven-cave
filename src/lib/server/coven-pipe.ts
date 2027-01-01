@@ -84,14 +84,24 @@ const socketFromDescriptor = (fd: number): Socket => new Socket({ fd, readable: 
  */
 export function ownedPipeConnector(socketPath: string, {
   platform = process.platform,
+  packaged = process.env.COVEN_CAVE_BUNDLE === "1",
   pipeModule = loadPipeModule(),
   makeSocket = socketFromDescriptor,
+  warn = console.warn,
 }: {
   platform?: NodeJS.Platform;
+  packaged?: boolean;
   pipeModule?: PipeModule | null;
   makeSocket?: (fd: number) => Socket;
+  warn?: (text: string) => void;
 } = {}): Connector | undefined {
-  if (platform !== "win32" || !pipeModule) return undefined;
+  if (platform !== "win32") return undefined;
+  if (!pipeModule) {
+    // A check that can be skipped protects nobody, so the app never skips it.
+    if (packaged) return (_options, done) => { fail(done, new CovenPipeError("COVEN_PIPE_NO_CHECK")); return undefined; };
+    warnUnchecked(warn);
+    return undefined;
+  }
   return (_options, done) => {
     try {
       done(null, makeSocket(pipeModule.openOwnedPipe(socketPath)));
@@ -100,6 +110,14 @@ export function ownedPipeConnector(socketPath: string, {
     }
     return undefined;
   };
+}
+
+let warned = false;
+
+function warnUnchecked(warn: (text: string) => void): void {
+  if (warned) return;
+  warned = true;
+  warn("[coven-pipe] Connecting to Coven without checking who owns the pipe. To check it, run: cargo build --release --manifest-path src-tauri/coven-pipe/Cargo.toml");
 }
 
 /** Node's types want a socket even when there is only an error to report. */
