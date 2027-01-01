@@ -138,8 +138,8 @@ struct MessageBubble: View {
     private var replySwipe: ReplyPanGesture {
         ReplyPanGesture(enabled: canReply) { distance in
             replyDrag = min(max(distance, 0), 64)
-        } onEnd: { completed in
-            if completed && replyDrag > 48 { Haptics.tap(); fireReply() }
+        } onEnd: { distance in
+            if let distance, distance > 48 { Haptics.tap(); fireReply() }
             withAnimation(ChatMotion.quickNow) { replyDrag = 0 }
         }
     }
@@ -791,7 +791,9 @@ private struct ReasoningSummaryView: View {
 private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     var enabled: Bool
     var onChange: (CGFloat) -> Void
-    var onEnd: (Bool) -> Void
+    /// How far the finger had moved when it lifted, or nil for a cancelled
+    /// drag. A busy phone can deliver a quick swipe with no change in between.
+    var onEnd: (CGFloat?) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -818,8 +820,8 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
         case .began, .changed: onChange(pan.translation(in: pan.view).x)
-        case .ended: onEnd(true)
-        case .cancelled, .failed: onEnd(false)
+        case .ended: onEnd(pan.translation(in: pan.view).x)
+        case .cancelled, .failed: onEnd(nil)
         default: break
         }
     }
