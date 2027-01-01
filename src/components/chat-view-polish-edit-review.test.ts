@@ -1,14 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
-  attachmentsLib,
-  attachStagingHook,
-  emptyStateSource,
   menusHookSource,
   source,
-  splitReasoning,
   styles,
-  turnRow,
 } from "./chat-view-polish-fixtures.ts";
 
 // The composer stays minimal: recommendation cards are neither transcript
