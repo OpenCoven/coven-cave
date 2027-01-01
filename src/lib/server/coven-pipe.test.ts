@@ -177,3 +177,11 @@ test("the module is loaded only on Windows, and once", () => {
   ownedPipeConnector(PIPE, { platform: "win32", loadModule: once });
   assert.equal(loads, 1);
 });
+
+test("a connection that goes silent still times out", async (t) => {
+  const { makeSocket } = await daemon(t, () => { /* never answers */ });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => fakeModule, makeSocket });
+  const late = setTimeout(() => assert.fail("no timeout"), 2_000);
+  await assert.rejects(ask(connector!, { timeout: 50 }), { message: "timeout" });
+  clearTimeout(late);
+});
