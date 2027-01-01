@@ -36,7 +36,6 @@ const CARDS: Card[] = [
     createdAt: "2026-08-02T00:00:00Z", updatedAt: "2026-08-08T00:00:00Z" },
 ];
 
-// The app's ConversationSummary has no projectId; the sessions provider reads one.
 const CONVERSATIONS = [
   { sessionId: "s1", familiarId: "cody", title: "Composer work", status: "running", runtime: "codex",
     branch: "feat/composer", projectId: "p1", updatedAt: "2026-08-09T00:00:00Z" },
