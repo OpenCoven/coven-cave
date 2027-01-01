@@ -1,5 +1,4 @@
-// @ts-nocheck
-import { createElement } from "react";
+import { createElement, type ReactNode } from "react";
 import { Switch } from "@opencoven/ui/components/ui/switch";
 import {
   act,
@@ -34,7 +33,7 @@ vi.mock("@/components/ui/live-region", () => ({
   useAnnouncer: () => ({ announce }),
 }));
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, loading: _loading, ...props }: Record<string, unknown>) =>
+  Button: ({ children, loading: _loading, ...props }: { children?: ReactNode; loading?: boolean }) =>
     createElement("button", props, children),
 }));
 vi.mock("@/components/ui/error-state", () => ({
@@ -43,7 +42,7 @@ vi.mock("@/components/ui/error-state", () => ({
 }));
 vi.mock("@/components/ui/skeleton", () => ({
   Skeleton: () => createElement("span"),
-  SkeletonGroup: ({ children }: { children: unknown }) =>
+  SkeletonGroup: ({ children }: { children: ReactNode }) =>
     createElement("div", null, children),
 }));
 
@@ -93,12 +92,12 @@ async function renderWithConnection(familiar: typeof familiarA, connected: boole
       scopes: ["tweet.read", "users.read", "offline.access"],
     }
     : { configured: true, connected: false, activeFlow: false };
-  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/x/connection" && !init?.method) {
       return jsonResponse(connection);
     }
     throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-  });
+  }));
   let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<FamiliarXSection familiar={familiar} />);
@@ -108,7 +107,7 @@ async function renderWithConnection(familiar: typeof familiarA, connected: boole
 
 function mockPendingAuthorization(onCancel: (flowId: string, keepalive?: boolean) => void) {
   let flowId = "";
-  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/x/oauth/start" && init?.method === "POST") {
       flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
       return jsonResponse({ ok: true, flowId, authorizationUrl: "https://x.com/i/oauth2/authorize" });
@@ -127,7 +126,7 @@ function mockPendingAuthorization(onCancel: (flowId: string, keepalive?: boolean
       });
     }
     throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-  });
+  }));
   return () => flowId;
 }
 
@@ -180,7 +179,7 @@ describe("FamiliarXSection async ownership", () => {
     const renderer = await renderWithConnection(familiarA, false);
     const start = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     const requests: Array<{ method: string; body?: string; signal?: AbortSignal }> = [];
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url !== "/api/x/oauth/start") throw new Error(`unexpected fetch: ${url}`);
       requests.push({
         method: init?.method ?? "GET",
@@ -189,7 +188,7 @@ describe("FamiliarXSection async ownership", () => {
       });
       if (init?.method === "POST") return start.promise;
       return jsonResponse({ ok: true });
-    });
+    }));
 
     await act(async () => {
       renderer.root.findByType("button").props.onClick();
@@ -238,7 +237,7 @@ describe("FamiliarXSection async ownership", () => {
     browserMocks.reserve
       .mockReturnValueOnce(reservationA)
       .mockReturnValueOnce(reservationB);
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/oauth/start" && init?.method === "POST") {
         const body = JSON.parse(init.body as string) as { flowId: string };
         startBodies.push(body);
@@ -266,7 +265,7 @@ describe("FamiliarXSection async ownership", () => {
         });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await act(async () => {
       renderer.root.findByType("button").props.onClick();
@@ -365,11 +364,13 @@ describe("FamiliarXSection async ownership", () => {
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
     let timeoutCallback: (() => void) | undefined;
-    window.setInterval = vi.fn(() => 1);
+    Object.assign(window, { setInterval: vi.fn(() => 1) });
     window.clearInterval = vi.fn();
-    window.setTimeout = vi.fn((callback: () => void) => {
-      timeoutCallback = callback;
-      return 2;
+    Object.assign(window, {
+      setTimeout: vi.fn((callback: () => void) => {
+        timeoutCallback = callback;
+        return 2;
+      }),
     });
     window.clearTimeout = vi.fn();
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
@@ -416,7 +417,7 @@ describe("FamiliarXSection async ownership", () => {
     const start = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
-    globalThis.fetch = vi.fn((url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn((url: string, init?: RequestInit) => {
       if (url === "/api/x/oauth/start" && init?.method === "POST") {
         flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
         return start.promise;
@@ -429,7 +430,7 @@ describe("FamiliarXSection async ownership", () => {
         return Promise.resolve(jsonResponse({ ok: true }));
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await act(async () => {
       renderer.root.findByType("button").props.onClick();
@@ -485,7 +486,7 @@ describe("FamiliarXSection async ownership", () => {
     const renderer = await renderWithConnection(familiarA, false);
     let flowId = "";
     let oauthStarts = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/oauth/start" && init?.method === "POST") {
         oauthStarts += 1;
         flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
@@ -508,7 +509,7 @@ describe("FamiliarXSection async ownership", () => {
         return jsonResponse({ ok: true });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await beginAuthorization(renderer);
 
@@ -528,8 +529,8 @@ describe("FamiliarXSection async ownership", () => {
 
   test("an inherited active flow shows recovery without starting OAuth polling", async () => {
     const inheritedFlowId = "I".repeat(43);
-    window.setInterval = vi.fn(() => 1);
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    Object.assign(window, { setInterval: vi.fn(() => 1) });
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -540,7 +541,7 @@ describe("FamiliarXSection async ownership", () => {
         });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -558,7 +559,7 @@ describe("FamiliarXSection async ownership", () => {
     const inheritedFlowId = "R".repeat(43);
     const cancellations: Array<{ flowId: string; keepalive?: boolean }> = [];
     let connectionReads = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         connectionReads += 1;
         return jsonResponse(
@@ -587,7 +588,7 @@ describe("FamiliarXSection async ownership", () => {
         return jsonResponse({ ok: true, cancelled: true });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -615,7 +616,7 @@ describe("FamiliarXSection async ownership", () => {
     const connectionDeletes: RequestInit[] = [];
     const oauthStarts: Array<{ capability: string; flowId: string }> = [];
     let connectionReads = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         connectionReads += 1;
         return jsonResponse({
@@ -647,7 +648,7 @@ describe("FamiliarXSection async ownership", () => {
         return jsonResponse({ ok: false, error: "stop after proving upgrade" }, false);
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -706,7 +707,7 @@ describe("FamiliarXSection async ownership", () => {
     const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let oauthStarts = 0;
     let configPatches = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -728,7 +729,7 @@ describe("FamiliarXSection async ownership", () => {
         return jsonResponse({ ok: true });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -773,7 +774,7 @@ describe("FamiliarXSection async ownership", () => {
     const inheritedFlowId = "D".repeat(43);
     const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowCancellations = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -793,7 +794,7 @@ describe("FamiliarXSection async ownership", () => {
         return jsonResponse({ ok: true, cancelled: true });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -829,7 +830,7 @@ describe("FamiliarXSection async ownership", () => {
     const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     browserMocks.open.mockReturnValue(browserOpen.promise);
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -852,7 +853,7 @@ describe("FamiliarXSection async ownership", () => {
         return disconnectRequest.promise;
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -910,7 +911,7 @@ describe("FamiliarXSection async ownership", () => {
     const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
     let flowId = "";
     browserMocks.open.mockReturnValue(browserOpen.promise);
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -937,7 +938,7 @@ describe("FamiliarXSection async ownership", () => {
         return disconnectRequest.promise;
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -979,7 +980,7 @@ describe("FamiliarXSection async ownership", () => {
 
   test("a successful global disconnect still updates connection state after switching familiars", async () => {
     const disconnectRequest = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -993,7 +994,7 @@ describe("FamiliarXSection async ownership", () => {
         return disconnectRequest.promise;
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -1025,7 +1026,7 @@ describe("FamiliarXSection async ownership", () => {
   test("an inherited-flow cancellation from the old familiar cannot surface an error on the new familiar", async () => {
     const inheritedFlowId = "S".repeat(43);
     const cancellation = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/connection" && !init?.method) {
         return jsonResponse({
           configured: true,
@@ -1039,7 +1040,7 @@ describe("FamiliarXSection async ownership", () => {
         return cancellation.promise;
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     let renderer!: ReactTestRenderer;
     await act(async () => {
@@ -1072,11 +1073,13 @@ describe("FamiliarXSection async ownership", () => {
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
     let timeoutCallback: (() => void) | undefined;
-    window.setInterval = vi.fn(() => 1);
+    Object.assign(window, { setInterval: vi.fn(() => 1) });
     window.clearInterval = vi.fn();
-    window.setTimeout = vi.fn((callback: () => void) => {
-      timeoutCallback = callback;
-      return 2;
+    Object.assign(window, {
+      setTimeout: vi.fn((callback: () => void) => {
+        timeoutCallback = callback;
+        return 2;
+      }),
     });
     window.clearTimeout = vi.fn();
     const cancelledFlowIds: string[] = [];
@@ -1105,7 +1108,7 @@ describe("FamiliarXSection async ownership", () => {
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
     let flowId = "";
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/oauth/start" && init?.method === "POST") {
         flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
         return jsonResponse({
@@ -1124,7 +1127,7 @@ describe("FamiliarXSection async ownership", () => {
         });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await act(async () => {
       renderer.root.findByType("button").props.onClick();
@@ -1146,7 +1149,7 @@ describe("FamiliarXSection async ownership", () => {
     browserMocks.reserve.mockReturnValue(reservation);
     const renderer = await renderWithConnection(familiarA, false);
     let flowId = "";
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/x/oauth/start" && init?.method === "POST") {
         flowId = (JSON.parse(init.body as string) as { flowId: string }).flowId;
         return jsonResponse({
@@ -1167,7 +1170,7 @@ describe("FamiliarXSection async ownership", () => {
         });
       }
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await act(async () => {
       renderer.root.findByType("button").props.onClick();
@@ -1189,10 +1192,10 @@ describe("FamiliarXSection async ownership", () => {
   test("a failed grant save from the old familiar cannot roll back the new familiar", async () => {
     const renderer = await renderWithConnection(familiarA, true);
     const save = Promise.withResolvers<ReturnType<typeof jsonResponse>>();
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
       if (url === "/api/config" && init?.method === "PATCH") return save.promise;
       throw new Error(`unexpected fetch: ${url} ${init?.method ?? "GET"}`);
-    });
+    }));
 
     await act(async () => {
       changeGrant(renderer, "Allow X research for A");
@@ -1218,7 +1221,7 @@ describe("FamiliarXSection async ownership", () => {
 
 test.each([false, true])("connection repair preserves publishing scope when grant is already enabled (connected=%s)", async (connected) => {
   const starts: Array<Record<string, unknown>> = [];
-  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: RequestInit) => {
     if (url === "/api/x/connection" && !init?.method) return jsonResponse(connected
       ? { configured: true, connected: true, activeFlow: false, account: { id: "42", username: "cave", name: "Cave" }, scopes: ["tweet.read", "users.read", "offline.access"] }
       : { configured: true, connected: false, activeFlow: false });
@@ -1227,7 +1230,7 @@ test.each([false, true])("connection repair preserves publishing scope when gran
       return jsonResponse({ ok: false, error: "Stop after checking requested scopes" }, false);
     }
     throw new Error(`unexpected fetch: ${url}`);
-  });
+  }));
   let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(<FamiliarXSection familiar={{ ...familiarA, xPublishEnabled: true }} />); });
   const action = renderer.root.find(node => node.type === "button" && node.children.includes(connected ? "Reconnect" : "Connect X"));
