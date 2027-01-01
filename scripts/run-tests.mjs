@@ -2382,6 +2382,7 @@ export const SUITES = {
     "src/lib/store-broadcast.test.ts",
     "src/lib/reading-preference.test.ts",
     "src/lib/psyche-observation.test.ts",
+    "src/lib/server/familiar-tombstones.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
@@ -3068,7 +3069,8 @@ const ALIAS_LOADER = new Set([
   "src/lib/server/hf-paper-metadata.upstream-anomalies.test.ts",
   "src/app/api/asana/pat/route.upstream-anomalies.test.ts",
   "src/app/api/asana/workspaces/route.upstream-anomalies.test.ts",
-  // #6359 alias (end)
+  // #6359 alias (end),
+  "src/lib/server/familiar-tombstones.test.ts",
 ]);
 
 // These gates inspect physical source files. The CSS facade expander would
