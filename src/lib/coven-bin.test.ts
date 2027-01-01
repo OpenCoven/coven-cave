@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Windows npm installs create command shims in %APPDATA%\npm and expose
 // executables through semicolon-delimited PATH entries. Cave must preserve
 // that shape when launched as a desktop app, otherwise /api/onboarding/status
@@ -11,6 +10,7 @@ import path from "node:path";
 import { COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV, caveToolSpawnEnv, covenAdapterDirsEnvValue, covenBinaryFromEnvironment, covenLaunchCommandForBinary, covenOverrideRejection, covenSpawnEnv, covenWrapperSpawnEnv, isWindowsRemoteExecutablePath, pickWindowsLauncher, refreshCovenSpawnEnv, runnableNodeToolchainDirs, scrubSidecarInternalEnv, windowsPathFromRegQuery, withCovenWrapperWindowPolicy, withSearchPath } from "./coven-bin.ts";
 import { scrubInheritedProcessModeEnv, scrubLauncherClaudeSessionEnv } from "./child-spawn-env.ts";
 import { harnessSpawnEnv } from "./harness-spawn-env.ts";
+import { escapeRegExp } from "./string-literals.ts";
 
 const source = await readFile(new URL("./coven-bin.ts", import.meta.url), "utf8");
 const childSpawnEnvSource = await readFile(
@@ -73,13 +73,13 @@ assert.match(
 );
 
 assert.equal(
-  withCovenWrapperWindowPolicy({}, "win32")[COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV],
+  withCovenWrapperWindowPolicy({ NODE_ENV: "test" }, "win32")[COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV],
   "1",
   "every Cave-owned Coven wrapper invocation opts into hidden native Windows children",
 );
 assert.equal(
   withCovenWrapperWindowPolicy(
-    { [COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV]: "1" },
+    { NODE_ENV: "test", [COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV]: "1" },
     "linux",
   )[COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV],
   undefined,
@@ -87,15 +87,15 @@ assert.equal(
 );
 assert.deepEqual(
   withCovenWrapperWindowPolicy(
-    { coven_windows_hide_native_window: "1" },
+    { NODE_ENV: "test", coven_windows_hide_native_window: "1" },
     "win32",
     false,
   ),
-  {},
+  { NODE_ENV: "test" },
   "user-selected project tools never inherit Cave's wrapper window policy",
 );
 assert.equal(
-  covenWrapperSpawnEnv({}, "win32")[COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV],
+  covenWrapperSpawnEnv({ NODE_ENV: "test" }, "win32")[COVEN_WINDOWS_HIDE_NATIVE_WINDOW_ENV],
   "1",
   "the semantic helper opts one exact Coven wrapper launch into native window suppression",
 );
@@ -300,6 +300,7 @@ assert.match(
 );
 {
   const env = scrubSidecarInternalEnv({
+    NODE_ENV: "test",
     PATH: "/usr/bin",
     HOME: "/Users/witch",
     SHELL: "/bin/zsh",
@@ -323,6 +324,7 @@ assert.match(
   assert.deepEqual(
     env,
     {
+      NODE_ENV: "test",
       PATH: "/usr/bin",
       HOME: "/Users/witch",
       SHELL: "/bin/zsh",
@@ -333,6 +335,7 @@ assert.match(
 }
 {
   const env = scrubSidecarInternalEnv({
+    NODE_ENV: "test",
     PATH: "C:\\Windows\\System32",
     HOME: "C:\\Users\\witch",
     CoVeN_CaVe_Auth_Token: "sidecar-mixed-case-secret",
@@ -347,6 +350,7 @@ assert.match(
   assert.deepEqual(
     env,
     {
+      NODE_ENV: "test",
       PATH: "C:\\Windows\\System32",
       HOME: "C:\\Users\\witch",
       MY_APP_TOKEN: "kept",
@@ -482,7 +486,7 @@ assert.match(
   runnableNodeToolchainDirs([probeDir], {
     platform: "win32",
     exists: (file) => existing.has(file),
-    env: { Path: "C:\\stale", USERPROFILE: "C:\\u" },
+    env: { NODE_ENV: "test", Path: "C:\\stale", USERPROFILE: "C:\\u" },
     probe: (_command, _args, options) => seen.push(options.env),
   });
   assert.ok(seen.length > 0, "the toolchain was probed");
@@ -522,7 +526,7 @@ assert.match(
       assert.equal(env.COVEN_CAVE_AUTH_TOKEN, undefined, "node/npm probes do not receive sidecar auth tokens");
       assert.equal(env.__NEXT_PRIVATE_ORIGIN, undefined, "node/npm probes do not receive Next private env");
       assert.equal(env.GITHUB_PAT, undefined, "node/npm probes do not receive forbidden GitHub token keys");
-      assert.match(env.PATH ?? "", new RegExp(`^${secretDir.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`), "probe PATH still prioritizes the candidate directory");
+      assert.match(env.PATH ?? "", new RegExp(`^${escapeRegExp(secretDir)}`), "probe PATH still prioritizes the candidate directory");
     }
   } finally {
     for (const [key, value] of Object.entries(originalSecretEnv)) {
@@ -546,7 +550,8 @@ assert.match(
   process.env.COVEN_TEST_VAULT_SENTINEL = "vault-secret";
   process.env.COVEN_CAVE_TEST_DISCOVERY_SENTINEL = "sidecar-secret";
   try {
-    const explicitDiscoveryEnv = {
+    const explicitDiscoveryEnv: NodeJS.ProcessEnv = {
+      NODE_ENV: "test",
       PATH: "/credential-free/discovery-path",
       UNRELATED_DISCOVERY_VALUE: "keep",
     };
@@ -603,7 +608,7 @@ assert.match(
   const runnable = runnableNodeToolchainDirs([expiredDir], {
     platform: "linux",
     exists: (file) => existing.has(file),
-    env: { PATH: "/discovery" },
+    env: { NODE_ENV: "test", PATH: "/discovery" },
     deadline: 5_000,
     now: () => 5_000,
     probe: (command) => probes.push(command),
@@ -623,7 +628,7 @@ assert.match(
   const runnable = runnableNodeToolchainDirs([interruptedDir], {
     platform: "linux",
     exists: (file) => existing.has(file),
-    env: { PATH: "/discovery" },
+    env: { NODE_ENV: "test", PATH: "/discovery" },
     deadline: 7_100,
     now: () => clock,
     probe: (command) => {
@@ -653,7 +658,7 @@ assert.match(
   const runnable = runnableNodeToolchainDirs([expiredAfterNpmDir], {
     platform: "linux",
     exists: (file) => existing.has(file),
-    env: { PATH: "/discovery" },
+    env: { NODE_ENV: "test", PATH: "/discovery" },
     deadline: 8_100,
     now: () => clock,
     probe: (command) => {
@@ -825,13 +830,13 @@ const regExpandOutput = [
 ].join("\r\n");
 
 assert.equal(
-  windowsPathFromRegQuery(regExpandOutput, { USERPROFILE: "C:\\Users\\annie" }),
+  windowsPathFromRegQuery(regExpandOutput, { NODE_ENV: "test", USERPROFILE: "C:\\Users\\annie" }),
   "C:\\Users\\annie\\go\\bin;C:\\Program Files\\Git\\cmd;%COVEN_UNSET%\\bin",
   "REG_EXPAND_SZ values expand %VAR% and leave unknown variables intact, like Windows does",
 );
 
 assert.equal(
-  windowsPathFromRegQuery(regExpandOutput, { UserProfile: "C:\\Users\\annie" }),
+  windowsPathFromRegQuery(regExpandOutput, { NODE_ENV: "test", UserProfile: "C:\\Users\\annie" }),
   "C:\\Users\\annie\\go\\bin;C:\\Program Files\\Git\\cmd;%COVEN_UNSET%\\bin",
   "%VAR% expansion is case-insensitive, like Windows env lookup",
 );
@@ -839,7 +844,7 @@ assert.equal(
 assert.equal(
   windowsPathFromRegQuery(
     "HKEY_CURRENT_USER\\Environment\r\n    PATH    REG_SZ    %USERPROFILE%\\bin;C:\\tools\r\n",
-    { USERPROFILE: "C:\\Users\\annie" },
+    { NODE_ENV: "test", USERPROFILE: "C:\\Users\\annie" },
   ),
   "%USERPROFILE%\\bin;C:\\tools",
   "REG_SZ values are returned verbatim (Windows does not expand them either)",
@@ -955,28 +960,28 @@ if (process.platform === "win32") {
     await copyFile(process.execPath, path.join(directory, "coven.exe"));
     await copyFile(process.execPath, path.join(verifiedDirectory, "coven.exe"));
     assert.equal(
-      covenBinaryFromEnvironment({ Path: ".", COVEN_BIN: "coven.exe" }),
+      covenBinaryFromEnvironment({ NODE_ENV: "test", Path: ".", COVEN_BIN: "coven.exe" }),
       null,
       "an explicit relative override and relative PATH never consult the process cwd",
     );
     assert.equal(
-      covenBinaryFromEnvironment({ Path: verifiedDirectory }),
+      covenBinaryFromEnvironment({ NODE_ENV: "test", Path: verifiedDirectory }),
       path.join(verifiedDirectory, "coven.exe"),
       "an existing launcher in an explicit absolute PATH directory is eligible",
     );
     assert.equal(
-      covenBinaryFromEnvironment({ Path: "\\\\remote-host\\share" }),
+      covenBinaryFromEnvironment({ NODE_ENV: "test", Path: "\\\\remote-host\\share" }),
       null,
       "remote UNC search roots cannot supply Cave's owner-local Coven CLI",
     );
     assert.equal(
-      covenBinaryFromEnvironment({ COVEN_BIN: "\\\\remote-host\\share\\coven.exe" }),
+      covenBinaryFromEnvironment({ NODE_ENV: "test", COVEN_BIN: "\\\\remote-host\\share\\coven.exe" }),
       null,
       "a remote UNC override cannot supply Cave's owner-local Coven CLI",
     );
     await symlink(verifiedDirectory, junctionDirectory, "junction");
     assert.equal(
-      covenBinaryFromEnvironment({ Path: junctionDirectory })?.toLowerCase(),
+      covenBinaryFromEnvironment({ NODE_ENV: "test", Path: junctionDirectory })?.toLowerCase(),
       (await realpath(path.join(verifiedDirectory, "coven.exe"))).toLowerCase(),
       "a local reparse path is resolved to its canonical executable before launch",
     );
@@ -1032,7 +1037,7 @@ if (process.platform === "win32") {
 // the maintenance gate refused a stale `cargo install` copy while a supported
 // npm install sat further along the same PATH (cave-6bb4m).
 {
-  const collapsed = withSearchPath({ Path: "C:\\stale", USERPROFILE: "C:\\u" }, "C:\\fresh", "win32");
+  const collapsed = withSearchPath({ NODE_ENV: "test", Path: "C:\\stale", USERPROFILE: "C:\\u" }, "C:\\fresh", "win32");
   assert.deepEqual(
     Object.keys(collapsed).filter((key) => key.toUpperCase() === "PATH"),
     ["Path"],
@@ -1050,12 +1055,12 @@ if (process.platform === "win32") {
 
   // An environment that already carries both spellings (Node merges nothing)
   // must not keep the loser around for a later reader to pick up.
-  const deduped = withSearchPath({ Path: "C:\\a", PATH: "C:\\b" }, "C:\\fresh", "win32");
+  const deduped = withSearchPath({ NODE_ENV: "test", Path: "C:\\a", PATH: "C:\\b" }, "C:\\fresh", "win32");
   assert.deepEqual(Object.keys(deduped).filter((key) => key.toUpperCase() === "PATH"), ["Path"]);
   assert.equal(deduped.Path, "C:\\fresh");
   assert.equal(firstMatch(deduped), "C:\\fresh");
   assert.equal(
-    withSearchPath({ HOME: "/h" }, "/fresh", "win32").PATH,
+    withSearchPath({ NODE_ENV: "test", HOME: "/h" }, "/fresh", "win32").PATH,
     "/fresh",
     "an environment with no search path at all gets the canonical spelling",
   );
@@ -1077,12 +1082,12 @@ if (process.platform === "win32") {
   // POSIX is deliberately untouched: there `Path` and `PATH` are two different
   // variables, so collapsing them would invent a change the platform never had.
   assert.deepEqual(
-    withSearchPath({ PATH: "/stale", HOME: "/h" }, "/fresh", "linux"),
-    { PATH: "/fresh", HOME: "/h" },
+    withSearchPath({ NODE_ENV: "test", PATH: "/stale", HOME: "/h" }, "/fresh", "linux"),
+    { NODE_ENV: "test", PATH: "/fresh", HOME: "/h" },
   );
   assert.deepEqual(
-    withSearchPath({ Path: "/unrelated" }, "/fresh", "linux"),
-    { Path: "/unrelated", PATH: "/fresh" },
+    withSearchPath({ NODE_ENV: "test", Path: "/unrelated" }, "/fresh", "linux"),
+    { NODE_ENV: "test", Path: "/unrelated", PATH: "/fresh" },
     "a POSIX variable that merely looks like PATH is left exactly as it was",
   );
 }
@@ -1107,10 +1112,9 @@ if (process.platform === "win32") {
     await writeFile(path.join(cargoBin, "coven.exe"), "stale");
     await writeFile(path.join(npmGlobal, "coven.cmd"), "@echo supported");
 
-    const baseEnv: NodeJS.ProcessEnv = {};
-    for (const [key, value] of Object.entries(process.env)) {
-      if (key.toUpperCase() === "PATH" || key === "COVEN_BIN") continue;
-      baseEnv[key] = value;
+    const baseEnv: NodeJS.ProcessEnv = { ...process.env };
+    for (const key of Object.keys(baseEnv)) {
+      if (key.toUpperCase() === "PATH" || key === "COVEN_BIN") delete baseEnv[key];
     }
     const moduleHref = new URL(`./coven-bin.ts?path-casing=${Date.now()}`, import.meta.url).href;
     // The child also reports how many search-path keys the env it hands a
@@ -1123,7 +1127,7 @@ if (process.platform === "win32") {
       `try { console.log(JSON.stringify({ bin: covenBin(), spawn: count(covenSpawnEnv()), tool: count(caveToolSpawnEnv()) })); }`,
       `catch (error) { console.error(error.message); }`,
     ].join(" ");
-    const resolveUnder = (pathKey: string, extra: NodeJS.ProcessEnv = {}, searchPath?: string) => {
+    const resolveUnder = (pathKey: string, extra: Record<string, string> = {}, searchPath?: string) => {
       const probe = spawnSync(
         process.execPath,
         ["--experimental-strip-types", "--input-type=module", "-e", script],
@@ -1191,13 +1195,13 @@ if (process.platform === "win32") {
       process.chdir(planted);
       for (const relative of [".", "tools", ".\\tools", "..\\" + path.basename(planted)]) {
         assert.equal(
-          covenBinaryFromEnvironment({ Path: relative }, "win32"),
+          covenBinaryFromEnvironment({ NODE_ENV: "test", Path: relative }, "win32"),
           null,
           `a relative search-path entry (${relative}) never supplies coven, even holding one`,
         );
       }
       assert.equal(
-        covenBinaryFromEnvironment({ Path: [".", planted].join(path.delimiter) }, "win32"),
+        covenBinaryFromEnvironment({ NODE_ENV: "test", Path: [".", planted].join(path.delimiter) }, "win32"),
         path.join(planted, "coven.exe"),
         "the absolute twin of that same directory IS eligible - only the spelling is refused",
       );
@@ -1295,12 +1299,12 @@ assert.match(
     "scrubInheritedProcessModeEnv drops NODE_ENV and the pnpm lifecycle keys and nothing else",
   );
   assert.deepEqual(
-    scrubInheritedProcessModeEnv({ node_env: "development", Path: "C:\\w" }, "win32"),
+    scrubInheritedProcessModeEnv({ NODE_ENV: "test", node_env: "development", Path: "C:\\w" }, "win32"),
     { Path: "C:\\w" },
     "Windows environments are case-insensitive, so a lower-case spelling is the same variable",
   );
   assert.deepEqual(
-    scrubInheritedProcessModeEnv({ node_env: "development" }, "linux"),
+    scrubInheritedProcessModeEnv({ NODE_ENV: "test", node_env: "development" }, "linux"),
     { node_env: "development" },
     "on POSIX a variable that merely looks like NODE_ENV is a different variable and survives",
   );
@@ -1317,6 +1321,7 @@ assert.match(
 // every chat. The launcher session's own variables go; user configuration stays.
 {
   const scrubbed = scrubLauncherClaudeSessionEnv({
+    NODE_ENV: "test",
     CLAUDECODE: "1",
     CLAUDE_PID: "123",
     CLAUDE_EFFORT: "high",
@@ -1338,6 +1343,7 @@ assert.match(
   assert.deepEqual(
     scrubbed,
     {
+      NODE_ENV: "test",
       CLAUDE_CONFIG_DIR: "/Users/witch/.claude",
       CLAUDE_CODE_USE_BEDROCK: "1",
       ANTHROPIC_BASE_URL: "https://example.test",
@@ -1346,8 +1352,8 @@ assert.match(
     "scrubLauncherClaudeSessionEnv drops the launching session's variables and keeps the user's Claude configuration",
   );
   assert.deepEqual(
-    scrubLauncherClaudeSessionEnv({ claudecode: "1", Path: "C:\\w" }, "win32"),
-    { Path: "C:\\w" },
+    scrubLauncherClaudeSessionEnv({ NODE_ENV: "test", claudecode: "1", Path: "C:\\w" }, "win32"),
+    { NODE_ENV: "test", Path: "C:\\w" },
     "Windows environments are case-insensitive",
   );
 
@@ -1379,9 +1385,7 @@ assert.match(
 {
   const inherited = ["NODE_ENV", "INIT_CWD", "PNPM_SCRIPT_SRC_DIR"] as const;
   const previous = Object.fromEntries(inherited.map((key) => [key, process.env[key]]));
-  process.env.NODE_ENV = "development";
-  process.env.INIT_CWD = "/from-pnpm";
-  process.env.PNPM_SCRIPT_SRC_DIR = "/from-pnpm";
+  Object.assign(process.env, { NODE_ENV: "development", INIT_CWD: "/from-pnpm", PNPM_SCRIPT_SRC_DIR: "/from-pnpm" });
   try {
     for (const [label, env] of [
       ["covenSpawnEnv", covenSpawnEnv()],
@@ -1396,7 +1400,7 @@ assert.match(
   } finally {
     for (const key of inherited) {
       if (previous[key] === undefined) delete process.env[key];
-      else process.env[key] = previous[key];
+      else Object.assign(process.env, { [key]: previous[key] });
     }
   }
 }
