@@ -1711,6 +1711,7 @@ export const SUITES = {
     "src/components/github-card/gate-section.behavior.test.tsx",
     "src/components/ui/beautiful/FilterTable.behavior.test.tsx",
     "src/components/familiar-runs-per-day-chart.recharts.behavior.test.tsx",
+    "src/components/auto-mode-feedback-modal.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3392,6 +3393,7 @@ const VITEST_TESTS = new Set([
   "src/components/github-card/gate-section.behavior.test.tsx",
   "src/components/ui/beautiful/FilterTable.behavior.test.tsx",
   "src/components/familiar-runs-per-day-chart.recharts.behavior.test.tsx",
+  "src/components/auto-mode-feedback-modal.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
