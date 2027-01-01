@@ -2,3 +2,6 @@
 //! it (#7256). The rules match the ones Coven's own client uses.
 
 pub mod access;
+
+#[cfg(windows)]
+pub mod account;
