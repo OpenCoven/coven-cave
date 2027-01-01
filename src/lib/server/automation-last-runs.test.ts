@@ -1,11 +1,10 @@
-// @ts-nocheck
 // #5687: one request answers every Schedules row's last-run badge.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { CovenAutomationsUnavailableError } from "../coven-automations-types.ts";
+import { CovenAutomationsUnavailableError, type RoutineRun } from "../coven-automations-types.ts";
 import { MAX_LAST_RUN_IDS, parseLastRunIds, readLastRuns } from "./automation-last-runs.ts";
 
-const run = (automationId, id) => ({
+const run = (automationId: string, id: string): RoutineRun => ({
   id,
   automationId,
   runtime: "coven-code",
@@ -34,16 +33,16 @@ test("control characters are rejected before trimming could hide them", () => {
 });
 
 test("each automation gets its newest run, asked for with limit 1", async () => {
-  const asked = [];
+  const asked: [string, number][] = [];
   const result = await readLastRuns(["a", "b"], async (id, limit) => {
     asked.push([id, limit]);
     return id === "a" ? [run("a", "r2"), run("a", "r1")] : [];
   });
   assert.deepEqual(asked, [["a", 1], ["b", 1]]);
   assert.equal(result.ok, true);
-  assert.equal(result.runs.a.id, "r2");
-  assert.equal(result.runs.a.automationName, "a");
-  assert.equal(result.runs.a.summary, "{\"summary\":\"ok\"}");
+  assert.equal(result.runs.a?.id, "r2");
+  assert.equal(result.runs.a?.automationName, "a");
+  assert.equal(result.runs.a?.summary, "{\"summary\":\"ok\"}");
   assert.equal(result.runs.b, null, "an automation that never ran has no badge");
 });
 
@@ -53,7 +52,7 @@ test("one failing automation only loses its own badge", async () => {
     return [run("a", "r1")];
   });
   assert.equal(result.ok, true);
-  assert.equal(result.runs.a.id, "r1");
+  assert.equal(result.runs.a?.id, "r1");
   assert.equal(result.runs.b, null);
 });
 
