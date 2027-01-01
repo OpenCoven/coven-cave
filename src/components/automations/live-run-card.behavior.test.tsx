@@ -1,4 +1,4 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import type { LiveRunView } from "@/lib/automations/live-run";
 import { textContent } from "../../../tests/fixtures/react-rendered-text.ts";
@@ -62,4 +62,11 @@ test("the time of a running run moves on every second, and a new reading correct
   act(() => renderer.update(<LiveRunCard view={finished} onDismiss={() => {}} />));
   act(() => { vi.advanceTimersByTime(5000); });
   expect(time()).toBe("1m 04s");
+});
+
+test("a screen reader can reach the buttons, but does not hear the run a second time", () => {
+  show(finished, () => {});
+  const hidden = (node: ReactTestInstance | null): boolean => node !== null && (Boolean(node.props["aria-hidden"]) || hidden(node.parent));
+  expect(renderer.root.findAllByType("button").map(hidden)).toEqual([false, false]);
+  for (const part of ["mark", "body"]) expect(hidden(renderer.root.findByProps({ className: `live-run-card__${part}` }))).toBe(true);
 });

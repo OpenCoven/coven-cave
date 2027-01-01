@@ -22,8 +22,9 @@ type Props = {
  * sighted user sees a button stop being busy and nothing else. `cave-06qka`
  * records the same asymmetry on the Review Deck. This is the seen half.
  *
- * `aria-hidden` for exactly that reason: the announcement already exists, and
- * a screen reader should not hear every run twice.
+ * The text is `aria-hidden` for exactly that reason: the announcement already
+ * exists, and a screen reader should not hear every run twice. The buttons are
+ * not: they can be reached with Tab, so they need their names.
  *
  * What it deliberately does NOT draw — because `AutomationRunRecord` carries
  * none of it — is a progress bar, a stage breakdown, or output chips. A bar
@@ -40,8 +41,8 @@ export function LiveRunCard({ view, onDismiss, onOpenCron }: Props) {
   const elapsedMs = view.settled ? view.elapsedMs : view.elapsedMs + Math.max(0, Date.now() - arrivedAt);
 
   return (
-    <div aria-hidden className={`live-run-card live-run-card--${view.phase}`}>
-      <span className="live-run-card__mark">
+    <div className={`live-run-card live-run-card--${view.phase}`}>
+      <span aria-hidden className="live-run-card__mark">
         {view.phase === "running" ? (
           <span className="live-run-card__pulse" />
         ) : (
@@ -60,7 +61,7 @@ export function LiveRunCard({ view, onDismiss, onOpenCron }: Props) {
         )}
       </span>
 
-      <span className="live-run-card__body">
+      <span aria-hidden className="live-run-card__body">
         <span className="live-run-card__head">
           <span className="live-run-card__name">{view.name}</span>
           <span className="live-run-card__elapsed">{formatElapsed(elapsedMs)}</span>
