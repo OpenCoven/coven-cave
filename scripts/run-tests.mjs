@@ -1679,6 +1679,7 @@ export const SUITES = {
     "src/components/home/home-slash-menu.behavior.test.tsx",
     "src/components/settings-storage-chart.recharts.behavior.test.tsx",
     "src/components/familiar-runtime-slices-chart.recharts.behavior.test.tsx",
+    "src/components/workflow-builder/use-workflow-test-run.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3328,6 +3329,7 @@ const VITEST_TESTS = new Set([
   "src/components/home/home-slash-menu.behavior.test.tsx",
   "src/components/settings-storage-chart.recharts.behavior.test.tsx",
   "src/components/familiar-runtime-slices-chart.recharts.behavior.test.tsx",
+  "src/components/workflow-builder/use-workflow-test-run.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
