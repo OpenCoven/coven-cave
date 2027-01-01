@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -81,6 +80,7 @@ try {
 
   // Round-trip: provenance survives the vault's parse.
   const reread = await readKnowledgeEntry("retry-policy");
+  assert.ok(reread);
   assert.equal(reread.title, "Retry Policy");
   assert.deepEqual(reread.pins, [{ kind: "paste", ref: "paste", title: "Note" }]);
   assert.equal(reread.enabled, true);
@@ -90,7 +90,7 @@ try {
   const second = await writeSewnEntry(thread, { title: "Retry Policy", tags: [], body: "v2" });
   assert.equal(second.ok, true);
   assert.equal(second.entry.id, "retry-policy-2");
-  assert.equal((await readKnowledgeEntry("retry-policy")).body, "Use 5 retries.");
+  assert.equal((await readKnowledgeEntry("retry-policy"))?.body, "Use 5 retries.");
 
   // ── sew into a collection (cave-kwx4) ──────────────────────────────────────
   await writeCollectionMeta("policies", { name: "Policies" });
@@ -100,6 +100,7 @@ try {
   // Ids are unique per destination — the root entry didn't force a suffix.
   assert.equal(filed.entry.id, "retry-policy");
   const rereadFiled = await readKnowledgeEntry("retry-policy", "policies");
+  assert.ok(rereadFiled);
   assert.equal(rereadFiled.body, "Filed.");
   assert.deepEqual(rereadFiled.pins, [{ kind: "paste", ref: "paste", title: "Note" }]);
 
