@@ -70,3 +70,5 @@ export function loadPipeModule({
     return null;
   }
 }
+
+export const ownedPipeConnector = (_path: string, _options: object): import("node:http").RequestOptions["createConnection"] => undefined;

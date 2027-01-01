@@ -1,6 +1,11 @@
 import assert from "node:assert/strict";
-import { test } from "node:test";
-import { CovenPipeError, loadPipeModule, pipeRefusal, type PipeModule } from "./coven-pipe.ts";
+import { once } from "node:events";
+import http from "node:http";
+import net from "node:net";
+import os from "node:os";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { CovenPipeError, loadPipeModule, ownedPipeConnector, pipeRefusal, type PipeModule } from "./coven-pipe.ts";
 
 const coded = (code: string) => Object.assign(new Error("native text"), { code });
 
@@ -45,4 +50,63 @@ test("a module that is missing or has no check counts as none", () => {
   const missing = () => { throw new Error("no such file"); };
   assert.equal(loadPipeModule({ packaged: true, root: "/app", load: missing }), null);
   assert.equal(loadPipeModule({ packaged: true, root: "/app", load: () => ({}) }), null);
+});
+
+const PIPE = "\\\\.\\pipe\\coven-test";
+
+/** A real local server stands in for the pipe; the fake module "opens" it. */
+async function daemon(t: TestContext, answer: http.RequestListener = (_, response) => response.end("hello")) {
+  const requests: string[] = [];
+  const server = http.createServer((request, response) => { requests.push(`${request.method} ${request.url}`); answer(request, response); });
+  const address = path.join(os.tmpdir(), `cp-${process.pid}-${Math.random().toString(36).slice(2, 8)}.sock`);
+  server.listen(address);
+  await once(server, "listening");
+  t.after(() => { server.closeAllConnections(); server.close(); });
+  return { requests, makeSocket: () => net.connect(address) };
+}
+
+type Connector = NonNullable<ReturnType<typeof ownedPipeConnector>>;
+
+function ask(createConnection: Connector, options: http.RequestOptions = {}): Promise<string> {
+  return new Promise((resolve, reject) => {
+    const request = http.request({ socketPath: PIPE, path: "/health", createConnection, ...options }, (response) => {
+      let body = "";
+      response.on("data", (chunk) => { body += chunk; });
+      response.on("end", () => resolve(body));
+    });
+    request.on("timeout", () => request.destroy(new Error("timeout")));
+    request.on("error", reject);
+    request.end();
+  });
+}
+
+const refusing = (code: string): PipeModule => ({ openOwnedPipe: () => { throw coded(code); } });
+
+test("a request uses the connection the check returned", async (t) => {
+  const { requests, makeSocket } = await daemon(t);
+  const opened: string[] = [];
+  const pipeModule = { openOwnedPipe: (name: string) => { opened.push(name); return 7; } };
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket });
+  assert.equal(await ask(connector!), "hello");
+  assert.deepEqual(opened, [PIPE]);
+  assert.deepEqual(requests, ["GET /health"]);
+});
+
+test("a refused pipe is never sent the request", async (t) => {
+  const { requests, makeSocket } = await daemon(t);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: refusing("COVEN_PIPE_WRONG_OWNER"), makeSocket });
+  await assert.rejects(ask(connector!), { name: "CovenPipeError", code: "COVEN_PIPE_WRONG_OWNER" });
+  assert.deepEqual(requests, []);
+});
+
+test("a pipe that isn't there stays an ordinary offline error", async (t) => {
+  const { makeSocket } = await daemon(t);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: refusing("ENOENT"), makeSocket });
+  await assert.rejects(ask(connector!), { code: "ENOENT" });
+});
+
+test("macOS and Linux connect as before", () => {
+  for (const platform of ["darwin", "linux"] as const) {
+    assert.equal(ownedPipeConnector("/tmp/coven.sock", { platform, pipeModule: refusing("COVEN_PIPE_WRONG_OWNER") }), undefined);
+  }
 });
