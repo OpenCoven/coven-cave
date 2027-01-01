@@ -1688,6 +1688,7 @@ export const SUITES = {
     "src/components/chat-link-context.behavior.test.tsx",
     "src/components/role-surfaces/chart-room-handoff-reference.behavior.test.tsx",
     "src/components/update-release-notes.behavior.test.tsx",
+    "src/components/home/home-destinations.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3140,6 +3141,7 @@ const ALIAS_LOADER = new Set([
   "src/lib/command-palette-grouping.test.ts",
   "src/lib/board-schedule.test.ts",
   "src/lib/opencoven-submission-store.test.ts",
+  "src/components/home/home-destinations.test.ts",
 ]);
 
 // These gates inspect physical source files. The CSS facade expander would
