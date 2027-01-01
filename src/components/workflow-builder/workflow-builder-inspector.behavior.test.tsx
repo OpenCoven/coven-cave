@@ -57,6 +57,19 @@ test("JSON that cannot be read is explained and never saved", () => {
   expect(on.onParam).toHaveBeenCalledExactlyOnceWith("body", '{"ok":true}', "Body (JSON)");
 });
 
+test("putting back the saved text, or an undo, clears the error about the broken one", () => {
+  show(step("http", { params: { body: '{"ok":true}' } }));
+  const breakIt = () => { type("Body (JSON)", "{oops"); leave("Body (JSON)"); };
+  breakIt();
+  expect(alerts()).toEqual(["Enter valid JSON."]);
+  type("Body (JSON)", '{"ok":true}');
+  leave("Body (JSON)");
+  expect(alerts()).toEqual([]);
+  breakIt();
+  act(() => renderer.update(panel(step("http", { params: { body: "{}" } }))));
+  expect(alerts()).toEqual([]);
+});
+
 test("a number is saved as a number, and words or nothing are not saved", () => {
   show(step("trigger.schedule"));
   for (const bad of ["soon", "", "  "]) {

@@ -226,9 +226,15 @@ function CommitTextField({
   const [draft, setDraft] = useState(value);
   const [invalid, setInvalid] = useState<string | null>(null);
   // A familiar change or an undo replaces the value under the field.
-  useEffect(() => setDraft(value), [value]);
+  useEffect(() => {
+    setDraft(value);
+    setInvalid(null);
+  }, [value]);
   const commit = () => {
-    if (draft === value) return;
+    if (draft === value) {
+      setInvalid(null);
+      return;
+    }
     const problem = validate?.(draft) ?? null;
     setInvalid(problem);
     if (!problem) onCommit(draft);
