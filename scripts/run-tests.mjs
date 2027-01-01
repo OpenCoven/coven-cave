@@ -2410,6 +2410,7 @@ export const SUITES = {
     "src/lib/private-state-access.test.ts",
     "src/lib/server/session-security-inputs.test.ts",
     "src/lib/prompt-sentinels.test.ts",
+    "src/lib/server/research-resource-state.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
