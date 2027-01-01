@@ -28,6 +28,9 @@ jobs:
       - uses: Swatinem/rust-cache@e18b497796c12c097a38f9edb9d0641fb99eee32 # v2
         with:
           workspaces: src-tauri -> target
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version-file: .nvmrc
       - name: Prepare native test resources
         shell: bash
         run: |
@@ -70,3 +73,21 @@ jobs:
           Invoke-NativeTest 'app_lifecycle_tests::windows_normal_quit_requests_drain_over_the_private_pipe_before_the_job_fallback' 1 -Exact
           Invoke-NativeTest 'app_lifecycle_tests::windows_normal_quit_keeps_the_job_fallback_when_the_child_ignores_eof' 1 -Exact
           Invoke-NativeTest 'app_lifecycle_tests::windows_startup_failure_terminates_immediately_without_a_drain_window' 1 -Exact
+      # Cave's server runs in Node, so this needs Node on Windows (#7256).
+      - name: Check who owns Coven's pipe
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $manifest = 'src-tauri/coven-pipe/Cargo.toml'
+          cargo build --manifest-path $manifest --locked --lib --examples
+          if ($LASTEXITCODE -ne 0) { throw 'The pipe module did not build.' }
+          cargo test --manifest-path $manifest --locked --lib
+          if ($LASTEXITCODE -ne 0) { throw 'The access rule tests failed.' }
+          $env:COVEN_PIPE_MODULE = (Resolve-Path src-tauri/coven-pipe/target/debug/coven_pipe.dll).Path
+          $env:COVEN_PIPE_SERVER = (Resolve-Path src-tauri/coven-pipe/target/debug/examples/pipe_server.exe).Path
+          $output = @(node --test --test-reporter=tap src-tauri/coven-pipe/handover.test.mjs 2>&1)
+          $testExitCode = $LASTEXITCODE
+          $output | ForEach-Object { Write-Host $_ }
+          if ($testExitCode -ne 0) { throw 'The pipe tests failed.' }
+          # A skipped test proves nothing.
+          if (($output -join "`n") -notmatch '(?m)^# skipped 0$') { throw 'A pipe test was skipped.' }
