@@ -2407,6 +2407,7 @@ export const SUITES = {
     "src/lib/toggle-set-member.test.ts",
     "src/lib/private-state-access.test.ts",
     "src/lib/server/session-security-inputs.test.ts",
+    "src/lib/prompt-sentinels.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
