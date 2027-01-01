@@ -447,6 +447,9 @@ struct ChatView: View {
         .navigationTitle(thread.title)
         .navigationBarTitleDisplayMode(.inline)
         .groupedBackNavigation(canGoBack: $canGoBack)
+        // The split detail's native bar lives outside the content hidden by
+        // MainShellView. Hide the bar itself without unmounting the draft.
+        .toolbar(app.selectedTab == .settings ? .hidden : .automatic, for: .navigationBar)
         .toolbar {
             if CaveTimelinePerformanceFixture.isEnabled {
                 ToolbarItem(placement: .topBarTrailing) {

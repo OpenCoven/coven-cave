@@ -1,8 +1,17 @@
 import XCTest
 
-/// "Open navigation" is queried with `firstMatch`: a wide window (iPad, an
-/// open iPhone Duo) shows the split view's sidebar header and the
-/// conversation toolbar together, and both carry the control.
+/// Chats may have multiple visible columns. Settings has one drawer control,
+/// either its own toolbar button or the persistent rail on a wide display.
+@MainActor
+func openSettingsDrawer(_ app: XCUIApplication) {
+    let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
+    XCTAssertEqual(menus.count, 1, "only Settings may expose navigation")
+    XCTAssertFalse(app.buttons["Session controls"].exists)
+    XCTAssertTrue(menus.element.isHittable)
+    menus.element.tap()
+    XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+}
+
 final class DrawerNavigationUITests: XCTestCase {
 
     @MainActor
@@ -16,19 +25,46 @@ final class DrawerNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars[launchThreadTitle].waitForExistence(timeout: 10),
                       "the launch thread opens on the first Chats mount")
 
-        let openNavigation = app.buttons["Open navigation"].firstMatch
-        XCTAssertTrue(openNavigation.waitForExistence(timeout: 10),
-                      "the conversation exposes navigation")
-        openNavigation.tap()
-        app.buttons["Profile and settings"].tap()
+        for _ in 0..<2 {
+            roundTripThroughSettings(app, returningTo: launchThreadTitle)
+        }
+    }
 
-        XCTAssertTrue(openNavigation.waitForExistence(timeout: 10),
-                      "Settings exposes the navigation drawer")
-        openNavigation.tap()
+    @MainActor
+    private func roundTripThroughSettings(_ app: XCUIApplication, returningTo title: String) {
+        // The rail owns the menu when the selected conversation occupies
+        // the detail column. In Settings count every menu across the app.
+        let chatBar = app.navigationBars[title]
+        let railMenu = app.buttons["Navigation rail menu"]
+        let chatMenu = railMenu.exists ? railMenu : chatBar.buttons["Open navigation"]
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: 10))
+        XCTAssertTrue(chatMenu.isHittable)
+        chatMenu.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+        let settings = app.buttons["Profile and settings"]
+        XCTAssertTrue(settings.isHittable)
+        settings.tap()
+
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "Settings accessibility hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.lifetime = .keepAlways
+        add(screen)
+        openSettingsDrawer(app)
         app.buttons["Chats"].tap()
 
-        XCTAssertTrue(app.navigationBars[launchThreadTitle].waitForExistence(timeout: 10),
+        XCTAssertTrue(chatBar.waitForExistence(timeout: 10),
                       "Settings does not remount Chats or select a different conversation")
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
+        XCTAssertTrue(chatMenu.isHittable)
+        XCTAssertTrue(chatBar.buttons["Session controls"].isHittable)
+        let restored = XCTAttachment(string: app.debugDescription)
+        restored.name = "Restored conversation accessibility hierarchy"
+        restored.lifetime = .keepAlways
+        add(restored)
     }
 
     @MainActor
@@ -37,10 +73,8 @@ final class DrawerNavigationUITests: XCTestCase {
         app.launchArguments = ["--ui-preview-empty-chat", "--ui-tab", "settings"]
         app.launch()
 
-        let openNavigation = app.buttons["Open navigation"].firstMatch
-        XCTAssertTrue(openNavigation.waitForExistence(timeout: 10),
-                      "Settings exposes the navigation drawer")
-        openNavigation.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        openSettingsDrawer(app)
 
         let recentThread = app.buttons["Chat with Nyx on Jul 26"]
         XCTAssertTrue(recentThread.waitForExistence(timeout: 5),
@@ -83,9 +117,7 @@ final class DrawerNavigationUITests: XCTestCase {
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10),
                       "the profile avatar opens Settings")
 
-        XCTAssertTrue(openNavigation.waitForExistence(timeout: 10),
-                      "Settings exposes the navigation drawer")
-        openNavigation.tap()
+        openSettingsDrawer(app)
         app.buttons["Chats"].tap()
         XCTAssertTrue(openNavigation.waitForExistence(timeout: 10),
                       "Chats is mounted after drawer routing")
@@ -141,6 +173,7 @@ final class DrawerNavigationUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Chat with Nyx on Jul 26"].waitForExistence(timeout: 10))
         app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Search chats"].tap()
 
         let field = app.textFields["Search chats…"]
@@ -165,10 +198,12 @@ final class DrawerNavigationUITests: XCTestCase {
 
         XCTAssertTrue(app.navigationBars["Chat with Nyx on Jul 26"].waitForExistence(timeout: 10))
         app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Search chats"].tap()
         XCTAssertTrue(app.textFields["Search chats…"].waitForExistence(timeout: 10))
 
         app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Chat with Nyx on Jul 26"].tap()
         let composer = app.descendants(matching: .any)["Message"].firstMatch
         let visible = XCTNSPredicateExpectation(
@@ -192,13 +227,18 @@ final class DrawerNavigationUITests: XCTestCase {
         composer.typeText("Draft only for Nyx")
 
         app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Lyra design review"].tap()
         XCTAssertTrue(app.navigationBars["Lyra design review"].waitForExistence(timeout: 10))
         XCTAssertFalse((composer.value as? String ?? "").contains("Draft only for Nyx"))
         composer.tap()
         composer.typeText("Draft only for Lyra")
+        let draft = composer.value as? String
+        roundTripThroughSettings(app, returningTo: "Lyra design review")
+        XCTAssertEqual(composer.value as? String, draft)
 
         app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Chat with Nyx on Jul 26"].tap()
         XCTAssertTrue(app.navigationBars["Chat with Nyx on Jul 26"].waitForExistence(timeout: 10))
         XCTAssertTrue((composer.value as? String ?? "").contains("Draft only for Nyx"))

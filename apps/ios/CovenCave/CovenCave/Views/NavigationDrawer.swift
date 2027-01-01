@@ -282,6 +282,7 @@ struct CaveNavigationHost<Content: View>: View {
             ZStack(alignment: .leading) {
                 content()
                     .environment(\.caveNavigationAllowed, canNavigate)
+                    .environment(\.caveNavigationHasRail, showsRail)
                     .environment(\.caveNavigationRoute, performNavigation)
                     .padding(.leading, showsRail ? 64 : 0)
                     .frame(width: geometry.size.width, height: geometry.size.height)
@@ -435,7 +436,16 @@ private struct CaveNavigationRouteKey: EnvironmentKey {
     static let defaultValue: (@escaping () -> Void) -> Void = { $0() }
 }
 
+private struct CaveNavigationHasRailKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
 extension EnvironmentValues {
+    var caveNavigationHasRail: Bool {
+        get { self[CaveNavigationHasRailKey.self] }
+        set { self[CaveNavigationHasRailKey.self] = newValue }
+    }
+
     var caveNavigationAllowed: Bool {
         get { self[CaveNavigationAllowedKey.self] }
         set { self[CaveNavigationAllowedKey.self] = newValue }
