@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   DAILY_REFRESH_MIN_INTERVAL_MS,
@@ -6,10 +5,13 @@ import {
   dailySummarySignature,
   shouldRefreshDailySummary,
 } from "./daily-summary-refresh.ts";
+import type { InboxItem } from "./cave-inbox.ts";
+import type { SessionRow } from "./types.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 const now = new Date("2026-06-18T21:15:00.000Z");
 
-const item = (over = {}) => ({
+const item = (over: Partial<InboxItem> = {}): InboxItem => ({
   id: "item-1",
   kind: "reminder",
   title: "Review release notes",
@@ -29,7 +31,7 @@ const item = (over = {}) => ({
   ...over,
 });
 
-const session = (over = {}) => ({
+const session = (over: Partial<SessionRow> = {}) => sessionRow({
   id: "s1",
   title: "Fix board chat route",
   status: "completed",
