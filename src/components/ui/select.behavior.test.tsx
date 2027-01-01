@@ -1,35 +1,34 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
+import type { PopoverProps } from "./popover";
 import { StandardSelect } from "./select";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/popover", async (importOriginal) => ({
   ...(await importOriginal<typeof import("@/components/ui/popover")>()),
-  Popover: ({ open, children }) => open ? children : null,
+  Popover: ({ open, children }: PopoverProps) => open ? children : null,
 }));
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
+let renderer!: ReactTestRenderer;
 afterEach(() => {
   act(() => renderer?.unmount());
-  renderer = null;
   vi.unstubAllGlobals();
 });
 
 test.each([false, true])("keyboard opening preserves menu navigation when initial focus is delayed (%s)", (deferred) => {
-  let activeElement = null;
+  let activeElement: { name: string; disabled: boolean; focus(): void; } | null = null;
   const options = ["First", "Unavailable", "Last"].map((name, index) => ({
     name, disabled: index === 1, focus() { activeElement = this; },
   }));
-  let applyInitialFocus;
+  let applyInitialFocus!: () => void;
   const menu = {
-    contains: (element) => options.includes(element),
+    contains: (element: { name: string; disabled: boolean; focus(): void; }) => options.includes(element),
     querySelector: () => options[0],
-    querySelectorAll: (selector) => selector.includes(":not(:disabled)")
+    querySelectorAll: (selector: string | string[]) => selector.includes(":not(:disabled)")
       ? options.filter((option) => !option.disabled) : options,
   };
   vi.stubGlobal("document", { get activeElement() { return activeElement; }, querySelector: () => menu });
-  vi.stubGlobal("requestAnimationFrame", (callback) => { applyInitialFocus = callback; if (!deferred) callback(); return 1; });
+  vi.stubGlobal("requestAnimationFrame", (callback: () => void) => { applyInitialFocus = callback; if (!deferred) callback(); return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => {});
   const change = vi.fn();
   act(() => {
@@ -42,7 +41,7 @@ test.each([false, true])("keyboard opening preserves menu navigation when initia
   const trigger = renderer.root.findByProps({ "aria-label": "Voice" });
   act(() => trigger.props.onClick({ detail: 0 }));
   if (!deferred) expect(activeElement).toBe(options[0]);
-  const press = (key) => {
+  const press = (key: string) => {
     const body = renderer.root.findByProps({ role: "menu" });
     act(() => body.props.onKeyDown({ key, currentTarget: menu, preventDefault() {}, stopPropagation() {} }));
   };
@@ -64,7 +63,7 @@ test.each([false, true])("keyboard opening preserves menu navigation when initia
   expect(activeElement).toBe(options[2]);
   // Activate the enabled final option as a native Enter click would.
   const finalOption = renderer.root.findAllByType("button").filter((button) => button.props.role === "menuitemradio").at(-1);
-  act(() => finalOption.props.onClick());
+  act(() => finalOption!.props.onClick());
   expect(change).toHaveBeenCalledWith("last");
   expect(trigger.props["aria-expanded"]).toBe(false);
 });
@@ -72,7 +71,7 @@ test.each([false, true])("keyboard opening preserves menu navigation when initia
 test("pointer opening retains trigger focus and ArrowDown can enter a closed menu", () => {
   const first = { focus: vi.fn() };
   vi.stubGlobal("document", { querySelector: () => ({ querySelector: () => first }) });
-  vi.stubGlobal("requestAnimationFrame", (callback) => { callback(); return 1; });
+  vi.stubGlobal("requestAnimationFrame", (callback: () => void) => { callback(); return 1; });
   vi.stubGlobal("cancelAnimationFrame", () => {});
   act(() => {
     renderer = create(<StandardSelect label="Voice" value="first" onChange={() => {}} options={[{ value: "first", label: "First" }]} />);
