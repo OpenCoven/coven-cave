@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test, beforeEach } from "node:test";
 import assert from "node:assert/strict";
 
@@ -6,10 +5,10 @@ const realFetch = globalThis.fetch;
 let nextFetchResponse: Response | null = null;
 let lastFetchCall: { url: string; init: RequestInit } | null = null;
 
-(globalThis as any).fetch = async (url: string | URL, init?: RequestInit) => {
+globalThis.fetch = async (url, init) => {
   lastFetchCall = { url: String(url), init: init ?? {} };
   if (nextFetchResponse) return nextFetchResponse;
-  return realFetch(url as any, init);
+  return realFetch(url, init);
 };
 
 const { elevenLabsProvider, probeElevenLabs } = await import("./elevenlabs.ts");
@@ -45,8 +44,9 @@ test("probeElevenLabs distinguishes bad key from unreachable service", async () 
   const invalid = await probeElevenLabs("xi-bad");
   assert.equal(invalid.ok, false);
   assert.equal(invalid.code, "elevenlabs_key_invalid");
+  assert.ok(lastFetchCall);
   assert.match(lastFetchCall.url, /api\.elevenlabs\.io\/v1\/models/);
-  assert.equal(lastFetchCall.init.headers["xi-api-key"], "xi-bad");
+  assert.equal(new Headers(lastFetchCall.init.headers).get("xi-api-key"), "xi-bad");
 
   const down = await probeElevenLabs("xi-x", async () => { throw new Error("no route"); });
   assert.equal(down.ok, false);
@@ -150,41 +150,51 @@ test("parseElevenLabsModels keeps only TTS-capable models", async () => {
   assert.deepEqual(parseElevenLabsModels({ not: "an array" }), []);
 });
 
+type FakeSource = {
+  buffer: { duration: number } | null;
+  onended: (() => void) | null;
+  stopped: boolean;
+  connect(): void;
+  disconnect(): void;
+  start(at: number): void;
+  stop(): void;
+};
+
 function installAudioContext({ blocked = false } = {}) {
-  const sources = [];
-  const buffers = [];
-  const contexts = [];
-  globalThis.AudioContext = class {
+  const sources: FakeSource[] = [];
+  const buffers: Float32Array[] = [];
+  const contexts: { state: string }[] = [];
+  Object.assign(globalThis, { AudioContext: class {
     currentTime = 0;
     state = blocked ? "suspended" : "running";
     destination = {};
     constructor() { contexts.push(this); }
     async resume() { if (blocked) throw new Error("NotAllowedError"); }
     async close() { this.state = "closed"; }
-    createBuffer(_channels, length, sampleRate) {
+    createBuffer(_channels: number, length: number, sampleRate: number) {
       const data = new Float32Array(length);
       const buffer = { duration: length / sampleRate, getChannelData: () => data };
       buffers.push(data); return buffer;
     }
     createBufferSource() {
-      const source = { buffer: null, onended: null, stopped: false,
+      const source: FakeSource = { buffer: null, onended: null, stopped: false,
         connect() {}, disconnect() {}, start() { setImmediate(() => source.onended?.()); },
         stop() { source.stopped = true; source.onended?.(); },
       };
       sources.push(source); return source;
     }
-  };
+  } });
   return { sources, buffers, contexts };
 }
 
 test("mouth plays PCM before synthesis finishes and preserves split 16-bit samples", async () => {
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   const audio = installAudioContext();
-  let upstream;
-  let request;
+  let upstream!: ReadableStreamDefaultController<Uint8Array>;
+  let request!: { format: string };
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: "eleven_v3_conversational",
     fetchImpl: async (_url, init) => {
-      request = JSON.parse(init.body);
+      request = JSON.parse(String(init?.body));
       return new Response(new ReadableStream({ start(controller) {
         upstream = controller;
         controller.enqueue(new Uint8Array([0, 64, 0]));
@@ -205,7 +215,7 @@ test("mouth interruption settles pending audio, cancels its reader, and stays re
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   const audio = installAudioContext();
   let cancelled = false;
-  let upstream;
+  let upstream!: ReadableStreamDefaultController<Uint8Array>;
   let calls = 0;
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: "eleven_v3_conversational",
     fetchImpl: async () => ++calls === 1 ? new Response(new ReadableStream({
@@ -215,7 +225,7 @@ test("mouth interruption settles pending audio, cancels its reader, and stays re
   });
   const pending = mouth.speak("An interrupted utterance.");
   await new Promise(setImmediate);
-  mouth.interrupt();
+  mouth.interrupt!();
   try { assert.equal(cancelled, true); }
   finally { if (!cancelled) upstream.close(); await pending; }
   await mouth.speak("A fresh utterance.");
@@ -248,7 +258,7 @@ test("interrupt settles a browser that leaves AudioContext.resume pending", asyn
   let settled = false;
   const pending = mouth.speak("Hello.").then(() => { settled = true; });
   await new Promise(setImmediate);
-  mouth.interrupt();
+  mouth.interrupt!();
   await new Promise(setImmediate);
   try { assert.equal(settled, true, "barge-in must release the speech queue"); }
   finally { mouth.cancel(); if (settled) await pending; }
@@ -260,7 +270,7 @@ test("a pending resume reports blocked playback after a bounded wait", async (t)
   globalThis.AudioContext.prototype.resume = () => new Promise(() => {});
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID });
-  let error;
+  let error!: Error | undefined;
   const pending = mouth.speak("Hello.").catch(e => { error = e; });
   t.mock.timers.tick(3_000);
   await new Promise(setImmediate);
@@ -281,7 +291,7 @@ test("interrupt stops scheduled audio that has not finished playing", async () =
   const playing = mouth.speak("Hello.");
   await new Promise(setImmediate);
   assert.equal(audio.sources.length, 1);
-  mouth.interrupt();
+  mouth.interrupt!();
   await playing;
   assert.equal(audio.sources[0].stopped, true);
   mouth.cancel();
@@ -299,6 +309,11 @@ for (const bytes of [new Uint8Array(), new Uint8Array([0, 64, 0])]) {
   });
 }
 
+class FakeMediaStream {
+  getAudioTracks() { return []; }
+}
+Object.assign(globalThis, { MediaStream: FakeMediaStream });
+
 function holdAudioPlayback() {
   const audio = installAudioContext();
   const createSource = globalThis.AudioContext.prototype.createBufferSource;
@@ -314,11 +329,11 @@ test("speech loop overlaps exactly one TTS request with playback without reading
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   const { connectSpeechLoop } = await import("./speech-loop.ts");
   const audio = holdAudioPlayback();
-  const requests = [];
-  const pulls = [];
+  const requests: string[] = [];
+  const pulls: string[] = [];
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
     fetchImpl: async (_url, init) => {
-      const text = JSON.parse(init.body).text;
+      const text = JSON.parse(String(init?.body)).text;
       requests.push(text);
       return new Response(new ReadableStream({ pull(controller) {
         pulls.push(text);
@@ -328,7 +343,7 @@ test("speech loop overlaps exactly one TTS request with playback without reading
     },
   });
   const session = connectSpeechLoop({
-    mic: { getAudioTracks: () => [] }, mouth,
+    mic: new MediaStream(), mouth,
     ears: () => ({ listen() {}, hush() {}, close() {} }),
     callbacks: { onUserTranscriptFinal() {}, onAssistantTranscriptFinal() {}, onPartialTranscript() {},
       onError(error) { throw error; }, onDisconnect() {} },
@@ -336,38 +351,38 @@ test("speech loop overlaps exactly one TTS request with playback without reading
     brainErrorCode: "test", brainErrorHint: "test",
   });
   try {
-    session.sendText("count");
+    session.sendText!("count");
     await new Promise(setImmediate);
     assert.deepEqual(requests, ["1", "2"], "current synthesis starts first, followed by one lookahead");
     assert.deepEqual(pulls, ["1"], "prepared PCM remains unread under stream backpressure");
     assert.equal(audio.sources.length, 1);
-    audio.sources[0].onended();
+    audio.sources[0].onended!();
     await new Promise(setImmediate);
     assert.deepEqual(requests, ["1", "2", "3"]);
     assert.deepEqual(pulls, ["1", "2"]);
-    audio.sources[1].onended();
+    audio.sources[1].onended!();
     await new Promise(setImmediate);
     assert.deepEqual(pulls, ["1", "2", "3"]);
     assert.deepEqual(audio.buffers.map(buffer => buffer[0]), [0.25, 0.5, 0.75]);
-    audio.sources[2].onended();
+    audio.sources[2].onended!();
     await new Promise(setImmediate);
   } finally { await session.close(); }
 });
 
-for (const action of ["interrupt", "cancel"]) {
+for (const action of ["interrupt", "cancel"] as const) {
   test(`${action} aborts pending synthesis and disposes a late speculative response`, async () => {
     const { createElevenLabsMouth } = await import("./elevenlabs.ts");
     installAudioContext();
-    let resolveFetch;
-    let signal;
+    let resolveFetch!: (response: Response) => void;
+    let signal!: AbortSignal;
     let disposed = false;
     const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
-      fetchImpl: (_url, init) => { signal = init.signal; return new Promise(resolve => { resolveFetch = resolve; }); },
+      fetchImpl: (_url, init) => { signal = init!.signal!; return new Promise(resolve => { resolveFetch = resolve; }); },
     });
     assert.equal(typeof mouth.prepare, "function");
-    const prepared = mouth.prepare("Speculative speech.");
+    const prepared = mouth.prepare!("Speculative speech.");
     await new Promise(setImmediate);
-    mouth[action]();
+    mouth[action]!();
     assert.equal(signal.aborted, true);
     resolveFetch(new Response(new ReadableStream({ cancel() { disposed = true; } })));
     await new Promise(setImmediate);
@@ -382,7 +397,7 @@ test("a prepared synthesis failure waits its turn before surfacing", async () =>
   const audio = holdAudioPlayback();
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
     fetchImpl: async (_url, init) => {
-      if (JSON.parse(init.body).text === "next") throw new Error("offline");
+      if (JSON.parse(String(init?.body)).text === "next") throw new Error("offline");
       return new Response(new Uint8Array([0, 64]));
     },
   });
@@ -390,10 +405,10 @@ test("a prepared synthesis failure waits its turn before surfacing", async () =>
     assert.equal(typeof mouth.prepare, "function");
     const current = mouth.speak("current");
     await new Promise(setImmediate);
-    const next = mouth.prepare("next");
+    const next = mouth.prepare!("next");
     await new Promise(setImmediate);
     assert.equal(audio.sources[0].stopped, false, "a speculative failure must not interrupt current audio");
-    audio.sources[0].onended();
+    audio.sources[0].onended!();
     await current;
     await assert.rejects(next.speak(), /elevenlabs_tts_failed/);
   } finally { mouth.cancel(); }
@@ -402,10 +417,10 @@ test("a prepared synthesis failure waits its turn before surfacing", async () =>
 test("a playback failure cancels the unread speculative response", async () => {
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   installAudioContext();
-  let failAudio;
+  let failAudio!: () => void;
   let disposed = false;
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
-    fetchImpl: async (_url, init) => JSON.parse(init.body).text === "current"
+    fetchImpl: async (_url, init) => JSON.parse(String(init?.body)).text === "current"
       ? new Response(new ReadableStream({ start(controller) { failAudio = () => controller.error(new Error("broken PCM")); } }))
       : new Response(new ReadableStream({ cancel() { disposed = true; } })),
   });
@@ -414,7 +429,7 @@ test("a playback failure cancels the unread speculative response", async () => {
     const current = mouth.speak("current");
     const failed = assert.rejects(current, /audio_playback_failed/);
     await new Promise(setImmediate);
-    const next = mouth.prepare("next");
+    const next = mouth.prepare!("next");
     await new Promise(setImmediate);
     failAudio();
     await failed;
@@ -426,21 +441,21 @@ test("a playback failure cancels the unread speculative response", async () => {
 test("a stale prepared failure cannot cancel speech prepared after interruption", async () => {
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   const audio = installAudioContext();
-  let rejectOld;
-  let nextSignal;
+  let rejectOld!: (error: Error) => void;
+  let nextSignal!: AbortSignal;
   const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
     fetchImpl: (_url, init) => {
-      if (JSON.parse(init.body).text === "old") return new Promise((_resolve, reject) => { rejectOld = reject; });
-      nextSignal = init.signal;
+      if (JSON.parse(String(init?.body)).text === "old") return new Promise((_resolve, reject) => { rejectOld = reject; });
+      nextSignal = init!.signal!;
       return Promise.resolve(new Response(new Uint8Array([0, 64])));
     },
   });
   try {
     assert.equal(typeof mouth.prepare, "function");
-    const old = mouth.prepare("old");
+    const old = mouth.prepare!("old");
     await new Promise(setImmediate);
-    mouth.interrupt();
-    const next = mouth.prepare("new");
+    mouth.interrupt!();
+    const next = mouth.prepare!("new");
     rejectOld(new Error("late failure"));
     await new Promise(setImmediate);
     await old.speak();
@@ -459,7 +474,7 @@ test("interrupt releases playback even when a pending fetch ignores its abort si
   let settled = false;
   const current = mouth.speak("current").then(() => { settled = true; });
   await new Promise(setImmediate);
-  mouth.interrupt();
+  mouth.interrupt!();
   await new Promise(setImmediate);
   try { assert.equal(settled, true); }
   finally { mouth.cancel(); if (settled) await current; }
@@ -469,26 +484,26 @@ test("lookahead hides fixture network delay between sentences without delaying f
   const { createElevenLabsMouth } = await import("./elevenlabs.ts");
   const { connectSpeechLoop } = await import("./speech-loop.ts");
   t.mock.timers.enable({ apis: ["setTimeout"] });
-  const run = async (lookahead) => {
+  const run = async (lookahead: boolean) => {
     let elapsed = 0;
     let ended = 0;
-    const scheduled = [];
-    const errors = [];
-    globalThis.AudioContext = class {
+    const scheduled: { start: number; end: number }[] = [];
+    const errors: Error[] = [];
+    Object.assign(globalThis, { AudioContext: class {
       state = "running";
       destination = {};
       get currentTime() { return elapsed / 1_000; }
       async resume() {}
       async close() { this.state = "closed"; }
-      createBuffer(_channels, count, rate) {
+      createBuffer(_channels: number, count: number, rate: number) {
         return { duration: count / rate, getChannelData: () => new Float32Array(count) };
       }
       createBufferSource() {
-        let timer;
-        const source = { buffer: null, onended: null, connect() {}, disconnect() {},
-          start(at) {
+        let timer: string | number | NodeJS.Timeout | undefined;
+        const source: Omit<FakeSource, "stopped"> = { buffer: null, onended: null, connect() {}, disconnect() {},
+          start(at: number) {
             const start = Math.round(at * 1_000);
-            const end = start + Math.round(source.buffer.duration * 1_000);
+            const end = start + Math.round(source.buffer!.duration * 1_000);
             scheduled.push({ start, end });
             timer = setTimeout(() => { ended += 1; source.onended?.(); }, end - elapsed);
           },
@@ -496,7 +511,7 @@ test("lookahead hides fixture network delay between sentences without delaying f
         };
         return source;
       }
-    };
+    } });
     const mouth = createElevenLabsMouth({ voiceId: DEFAULT_ELEVENLABS_VOICE_ID, modelId: DEFAULT_ELEVENLABS_MODEL_ID,
       fetchImpl: () => new Promise(resolve => {
         // Fixed 40 ms synthesis/network delay, then 100 ms of PCM.
@@ -504,7 +519,7 @@ test("lookahead hides fixture network delay between sentences without delaying f
       }),
     });
     const session = connectSpeechLoop({
-      mic: { getAudioTracks: () => [] }, mouth: lookahead ? mouth : { ...mouth, prepare: undefined },
+      mic: new MediaStream(), mouth: lookahead ? mouth : { ...mouth, prepare: undefined },
       ears: () => ({ listen() {}, hush() {}, close() {} }),
       callbacks: { onUserTranscriptFinal() {}, onAssistantTranscriptFinal() {}, onPartialTranscript() {},
         onError(error) { errors.push(error); }, onDisconnect() {} },
@@ -512,7 +527,7 @@ test("lookahead hides fixture network delay between sentences without delaying f
       brainErrorCode: "test", brainErrorHint: "test",
     });
     try {
-      session.sendText("count");
+      session.sendText!("count");
       await new Promise(setImmediate);
       while (ended < 3 && elapsed < 700) {
         elapsed += 1;
