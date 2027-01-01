@@ -103,3 +103,14 @@ test("leaving the page stops the check", async () => {
   act(() => renderer.update(<></>));
   expect(signal?.aborted).toBe(true);
 });
+
+test("Check again says when the check failed, until one works", async () => {
+  request.mockImplementation(() => answer(installed));
+  await show();
+  request.mockRejectedValueOnce(new TypeError("offline"));
+  const problems = () => renderer.root.findAll((node) => node.type === "p" && node.props.role === "alert").map((node) => textContent(node));
+  await press("Check again");
+  expect(problems()).toEqual(["Cave's server didn't answer. Try again."]);
+  await press("Check again");
+  expect(problems()).toEqual([]);
+});
