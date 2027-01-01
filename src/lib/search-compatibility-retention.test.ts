@@ -65,7 +65,7 @@ assert.ok(textOutcome.results.some((r) => r.document.id === "command:/help"), "f
 const indexedSource = readFileSync(new URL("./search-indexed-providers.ts", import.meta.url), "utf8");
 assert.match(
   indexedSource,
-  /kind: "command" | "destination" | "setting" | "memory"/,
+  /kind: "command" \| "destination" \| "setting" \| "memory"/,
   "the compatibility row kinds are still declared",
 );
 assert.match(
