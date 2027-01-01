@@ -133,10 +133,8 @@ export function xctestMethodNames(source) {
  *   - `byName` maps a bare method name to EVERY file that declares it, which is
  *     what makes the quarantine registry's key checkable. The result bundle
  *     reports an unqualified `testFoo()` with no class attached, so a key that
- *     matches two declarations identifies neither. Measured on this tree:
- *     684 declarations, 683 distinct names, one genuine collision
- *     (`testRawValuesAreStable`, in DrawerDestinationOrderTests and
- *     FamiliarHubNavigationTests). The ambiguity is real, not hypothetical.
+ *     matches two declarations identifies neither. The tree has had one such
+ *     pair (`testRawValuesAreStable`, in two navigation test classes).
  */
 export function countXCTestMethodsInDirectory(dir, { readDir = readdirSync, readFile = readFileSync } = {}) {
   const perFile = new Map();

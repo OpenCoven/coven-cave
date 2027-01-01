@@ -28,8 +28,11 @@ struct ChromePalette: Equatable {
     var dangerSoft: Color = Color(uiColor: .systemRed).opacity(0.12)
     var info: Color = Color(uiColor: .systemBlue)
     var textPrimary: Color = .primary
-    var textSecondary: Color = .secondary
-    var textMuted: Color = Color(uiColor: .tertiaryLabel)
+    /// The system's secondary and tertiary labels are about 3.5 and 2 to 1 on
+    /// white, too faint for small text. These keep 4.5 to 1 on every built-in
+    /// background, in light and dark (#7362).
+    var textSecondary: Color = .readableSecondary
+    var textMuted: Color = .readableMuted
     var border: Color = Color(uiColor: .separator)
     /// `accent` mirrors the asset-catalog accent, so `.tint(accent)` is a no-op
     /// until the desktop publishes `--accent-presence`.
@@ -47,6 +50,22 @@ struct ChromePalette: Equatable {
     static let fallback = ChromePalette()
 }
 
+private extension Color {
+    // Shared, because two colours built from a closure never compare equal, and
+    // an unchanged palette must stay equal or every chat view redraws.
+    static let readableSecondary = readable(light: 0x5C5C63, dark: 0xA6A6AD, darkSheet: 0xB0B0B7)
+    static let readableMuted = readable(light: 0x6B6B70, dark: 0x96969C, darkSheet: 0xA6A6AD)
+
+    /// In dark mode a sheet's backgrounds are lighter, so its quiet text is too.
+    static func readable(light: UInt32, dark: UInt32, darkSheet: UInt32) -> Color {
+        Color(uiColor: UIColor { traits in
+            let hex = traits.userInterfaceStyle == .light ? light : traits.userInterfaceLevel == .elevated ? darkSheet : dark
+            return UIColor(red: CGFloat(hex >> 16 & 0xFF) / 255, green: CGFloat(hex >> 8 & 0xFF) / 255,
+                           blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
+        })
+    }
+}
+
 extension ChromePalette {
     /// Build a palette from a published theme, keeping the fallback colour for
     /// any token the desktop didn't send.
@@ -57,8 +76,12 @@ extension ChromePalette {
         if let c = Color(hex: t["--bg-raised"]) { bgRaised = c }
         if let c = Color(hex: t["--bg-elevated"]) { bgElevated = c }
         if let c = Color(hex: t["--text-primary"]) { textPrimary = c }
-        if let c = Color(hex: t["--text-secondary"]) { textSecondary = c }
-        if let c = Color(hex: t["--text-muted"]) { textMuted = c }
+        // Some published themes are a little under 4.5 to 1 for small text.
+        // Sheets keep the phone's own card colour, so that counts as well.
+        let grounds = ["--bg-base", "--bg-raised", "--bg-elevated"].compactMap { Color(hex: t[$0]) }
+            + [Self.sheetCard(light: snapshot.mode.lowercased() == "light")]
+        if let c = Color(hex: t["--text-secondary"]) { textSecondary = c.readable(on: grounds, toward: textPrimary) }
+        if let c = Color(hex: t["--text-muted"]) { textMuted = c.readable(on: grounds, toward: textPrimary) }
         if let c = Color(hex: t["--border-hairline"]) { border = c }
         if let c = Color(hex: t["--accent-presence"]) { accent = c; accentHex = t["--accent-presence"] }
         if let c = Color(hex: t["--bg-panel"]) { bgPanel = c }
@@ -75,17 +98,25 @@ extension ChromePalette {
         colorScheme = snapshot.mode.lowercased() == "light" ? .light : .dark
     }
 
-    /// Readable text/icon colour on an accent-filled surface — the iOS mirror
-    /// of the desktop's `--accent-presence-foreground` token. Light accents
-    /// (a pale lavender, a lemon) get near-black text; everything else keeps
-    /// white. Falls back to white when the accent can't be resolved, which is
-    /// exactly the pre-theme behaviour.
+    /// What the system draws behind a row in a grouped list on a sheet.
+    static func sheetCard(light: Bool) -> Color {
+        let traits = UITraitCollection {
+            $0.userInterfaceStyle = light ? .light : .dark
+            $0.userInterfaceLevel = .elevated
+        }
+        return Color(uiColor: UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits))
+    }
+
+    /// Readable text/icon colour on an accent-filled surface: near-black or
+    /// white, whichever has the higher contrast on this accent. The iOS mirror
+    /// of the desktop's `--accent-presence-foreground` token. Falls back to
+    /// white when the accent can't be resolved.
     var accentForeground: Color {
-        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
-        guard UIColor(accent).getRed(&r, green: &g, blue: &b, alpha: &a) else { return .white }
-        // Perceived brightness (YIQ): light accents need dark text.
-        let brightness = 0.299 * r + 0.587 * g + 0.114 * b
-        return brightness > 0.62 ? Color(white: 0.08) : .white
+        let nearBlack = Color(white: 0.08)
+        guard let onBlack = nearBlack.contrast(on: accent), let onWhite = Color.white.contrast(on: accent) else {
+            return .white
+        }
+        return onBlack > onWhite ? nearBlack : .white
     }
 
     /// A soft vertical wash of the accent for filled "presence" surfaces (the
@@ -99,6 +130,40 @@ extension ChromePalette {
 }
 
 extension Color {
+    private var channels: (r: Double, g: Double, b: Double, a: Double)? {
+        var r: CGFloat = 0, g: CGFloat = 0, b: CGFloat = 0, a: CGFloat = 0
+        guard UIColor(self).getRed(&r, green: &g, blue: &b, alpha: &a) else { return nil }
+        return (Double(r), Double(g), Double(b), Double(a))
+    }
+
+    /// WCAG contrast of this colour drawn on an opaque background, from 1 to
+    /// 21. A see-through colour is blended with the background first.
+    func contrast(on background: Color) -> Double? {
+        guard let ink = channels, let ground = background.channels else { return nil }
+        func luminance(_ r: Double, _ g: Double, _ b: Double) -> Double {
+            func linear(_ v: Double) -> Double { v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+            return 0.2126 * linear(r) + 0.7152 * linear(g) + 0.0722 * linear(b)
+        }
+        func drawn(_ top: Double, _ under: Double) -> Double { top * ink.a + under * (1 - ink.a) }
+        let text = luminance(drawn(ink.r, ground.r), drawn(ink.g, ground.g), drawn(ink.b, ground.b))
+        let behind = luminance(ground.r, ground.g, ground.b)
+        return (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
+    }
+
+    /// This colour, moved toward `strong` in tenths until it reaches 4.5 to 1
+    /// on every background. Unchanged when it already does.
+    func readable(on backgrounds: [Color], toward strong: Color) -> Color {
+        guard let from = channels, let to = strong.channels else { return self }
+        for step in 0...10 {
+            let t = Double(step) / 10
+            func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
+            let candidate = step == 0 ? self : Color(.sRGB, red: mix(from.r, to.r), green: mix(from.g, to.g),
+                                                     blue: mix(from.b, to.b), opacity: mix(from.a, to.a))
+            if backgrounds.allSatisfy({ (candidate.contrast(on: $0) ?? 21) >= 4.5 }) { return candidate }
+        }
+        return strong
+    }
+
     /// Blend a colour toward white by `lighter` (0–1). Returns self unchanged
     /// when the colour can't be resolved to RGBA (e.g. some dynamic colours),
     /// so callers degrade to the flat original rather than misrendering.

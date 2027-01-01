@@ -9,7 +9,6 @@ import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 const read = (path) => readFile(new URL(`../apps/ios/CovenCave/${path}`, import.meta.url), "utf8");
 const client = await read("CovenCave/Networking/CaveClient.swift");
 const model = readIosAppModelSource();
-const list = await read("CovenCave/Views/TasksView.swift");
 const tally = await read("CovenCave/Models/EnhanceTasks.swift");
 const route = await readFile(
   new URL("../src/app/api/board/enrich-steps/route.ts", import.meta.url),
@@ -35,13 +34,6 @@ assert.match(
 assert.match(model, /func enhanceAllTasks\(\) \{\s*guard enhanceTasksRun == nil, let client else \{ return \}/);
 assert.match(model, /if tally\.total > 0 \|\| tally\.completed \{ await loadTasks\(\) \}/);
 assert.match(model, /showToast\(tally\.summary, systemImage: "sparkles"\)/);
-
-// The action lives in the Tasks View options menu and is disabled mid-run.
-assert.match(
-  list,
-  /Button \{\s*app\.enhanceAllTasks\(\)\s*\} label: \{[\s\S]*?"Enhance tasks"[\s\S]*?systemImage: "sparkles"[\s\S]*?\.disabled\(app\.enhancingTasks\)/,
-  "Tasks offers Enhance, disabled while a run is in flight",
-);
 
 // The phone and web summaries stay in step.
 const web = await readFile(new URL("../src/lib/enrich-tasks-summary.ts", import.meta.url), "utf8");

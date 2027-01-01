@@ -24,6 +24,31 @@ final class FilterRailUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Whether the screen that `bar` heads has the navigation rail. Each one
+    /// decides from its own width: 600pt or more shows the rail, so a phone's
+    /// landscape sheet has it and an iPad's narrower sheet does not.
+    @MainActor
+    private func showsRail(_ bar: XCUIElement, in app: XCUIApplication) -> Bool {
+        let rail = app.buttons.matching(identifier: "Navigation rail settings")
+        let shown = rail.firstMatch.exists
+        let width = bar.frame.width + (shown ? 64 : 0)
+        XCTAssertEqual(shown, width >= 600, "a \(width)pt wide screen has the wrong navigation")
+        XCTAssertLessThanOrEqual(rail.count, 1, "only the screen in front exposes navigation")
+        if shown {
+            XCTAssertEqual(rail.firstMatch.frame.midX + 32, bar.frame.minX, accuracy: 2,
+                           "the rail belongs to this screen, not the one behind it")
+        }
+        return shown
+    }
+
+    /// Open the drawer in the screen in front and use one of its buttons.
+    @MainActor
+    private func chooseInDrawer(_ label: String, in app: XCUIApplication) {
+        app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+        app.buttons[label].firstMatch.tap()
+    }
+
     @MainActor
     func testFiltersShareOneRowAndCombineWithoutChangingConversationBinding() {
         let app = XCUIApplication()
@@ -148,12 +173,13 @@ final class FilterRailUITests: XCTestCase {
         add(hierarchy)
         attach("Reader content before navigation", app: app)
         XCTAssertTrue(responseVisible, "the reader must render its actual response before navigation acceptance")
-        let settings = app.buttons["Navigation rail settings"].firstMatch
-        XCTAssertTrue(settings.exists)
-        XCTAssertEqual(app.buttons.matching(identifier: "Navigation rail settings").count, 1,
-                       "the reader alone exposes navigation; the background rail is hidden")
-        attach("Landscape response reader rail", app: app)
-        settings.tap()
+        if showsRail(app.navigationBars.containing(.button, identifier: "Reading options").firstMatch, in: app) {
+            attach("Landscape response reader rail", app: app)
+            app.buttons["Navigation rail settings"].firstMatch.tap()
+        } else {
+            attach("Landscape response reader drawer", app: app)
+            chooseInDrawer("Profile and settings", in: app)
+        }
         XCTAssertTrue(app.buttons["Reading options"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.buttons["Navigation rail chats"].tap()
@@ -239,7 +265,11 @@ final class FilterRailUITests: XCTestCase {
         XCTAssertTrue(reader.waitForExistence(timeout: 10))
         reader.tap()
         XCTAssertTrue(app.buttons["Reading options"].waitForExistence(timeout: 10))
-        app.buttons["Navigation rail new chat"].tap()
+        if showsRail(app.navigationBars.containing(.button, identifier: "Reading options").firstMatch, in: app) {
+            app.buttons["Navigation rail new chat"].tap()
+        } else {
+            chooseInDrawer("New chat", in: app)
+        }
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Reading options"].exists)
         app.buttons["Cancel"].tap()
@@ -263,8 +293,13 @@ final class FilterRailUITests: XCTestCase {
         app.buttons["Navigation rail new chat"].tap()
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
         let settings = app.buttons["Navigation rail settings"].firstMatch
-        XCTAssertTrue(settings.exists)
-        attach("New chat with shared rail", app: app)
+        if showsRail(app.navigationBars["New chat"], in: app) {
+            attach("New chat with shared rail", app: app)
+        } else {
+            attach("New chat without a rail", app: app)
+            app.navigationBars["New chat"].buttons["Cancel"].tap()
+            XCTAssertTrue(settings.waitForExistence(timeout: 5), "the window behind still has its rail")
+        }
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars["New chat"].exists)
@@ -286,12 +321,18 @@ final class FilterRailUITests: XCTestCase {
         app.buttons["Session controls"].tap()
         app.buttons["Switch session"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Thread row local-ui-preview-second-chat"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Navigation rail settings"].firstMatch.exists)
-        attach("Session picker with shared rail", app: app)
+        let railInPicker = showsRail(app.navigationBars.containing(.button, identifier: "Done").firstMatch, in: app)
+        attach(railInPicker ? "Session picker with shared rail" : "Session picker without a rail", app: app)
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "New chat", "square.and.pencil")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons.matching(identifier: "Navigation rail settings").count, 1,
-                       "only the top nested presentation exposes its rail")
+        if showsRail(app.navigationBars["New chat"], in: app) {
+            XCTAssertTrue(railInPicker)
+        } else {
+            app.navigationBars["New chat"].buttons["Cancel"].tap()
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Navigation rail settings"].waitForExistence(timeout: 5),
+                          "the window behind still has its rail")
+        }
         app.buttons["Navigation rail settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.buttons["Navigation rail chats"].tap()
@@ -299,7 +340,7 @@ final class FilterRailUITests: XCTestCase {
     }
 
     @MainActor
-    func testPortraitKeyboardRetainsCompactDrawerAndDraft() {
+    func testPortraitKeyboardKeepsTheSameNavigationAndDraft() {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-empty-chat", "-cave.chat.draft.ui-preview-empty-chat", ""]
@@ -307,13 +348,16 @@ final class FilterRailUITests: XCTestCase {
         app.launch()
         let composer = app.descendants(matching: .any)["Message"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        // An iPad window is wide enough for the rail in portrait too.
+        let wide = app.windows.firstMatch.frame.width >= 600
+        XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide)
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         composer.typeText("Portrait keyboard draft")
         XCTAssertTrue(app.keyboards.firstMatch.exists)
-        XCTAssertFalse(app.buttons["Navigation rail settings"].exists,
-                       "the keyboard must not turn a narrow portrait window into landscape navigation")
+        XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide,
+                       "the keyboard must not change which navigation this window has")
         XCTAssertTrue(app.buttons["Open navigation"].firstMatch.exists)
         XCTAssertTrue((composer.value as? String ?? "").contains("Portrait keyboard draft"))
-        attach("Portrait keyboard keeps compact navigation", app: app)
+        attach("Portrait keyboard keeps its navigation", app: app)
     }
 }

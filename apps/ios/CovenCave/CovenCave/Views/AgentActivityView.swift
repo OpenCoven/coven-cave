@@ -44,7 +44,7 @@ struct AgentActivityView: View {
             if inlineTool && !expanded, let failure = steps.first?.errorOutput, !failure.isEmpty {
                 Text(failure)
                     .font(.caption2.monospaced())
-                    .foregroundStyle(Color.red)
+                    .foregroundStyle(chrome.textPrimary)
                     .lineLimit(ActivityFold.errorOutputLines)
                     .fixedSize(horizontal: false, vertical: true)
             }
@@ -77,11 +77,11 @@ struct AgentActivityView: View {
                     Image(systemName: steps.contains(where: { $0.status == .error })
                             ? "exclamationmark.triangle.fill" : "hammer.fill")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                 }
                 Text(chipLabel)
                     .font(.caption.weight(.medium))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .lineLimit(inlineTool ? 3 : 1)
                     // "Bash — <argument>": keep the tool name and the end of
                     // the argument, drop the middle. Same reasoning as the
@@ -91,13 +91,16 @@ struct AgentActivityView: View {
                     .contentTransition(reduceMotion ? .identity : .opacity)
                 Image(systemName: "chevron.down")
                     .font(.system(size: 9, weight: .semibold))
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(chrome.textMuted)
                     .rotationEffect(.degrees(expanded ? 180 : 0))
             }
             .padding(.horizontal, 10)
             .padding(.vertical, 5)
             .frame(minHeight: inlineTool ? 44 : nil)
             .glassFill(.control, in: Capsule())
+            // The pill stays small; the room around it takes the tap.
+            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+            .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .animation(reduceMotion ? nil : .snappy(duration: 0.2), value: chipLabel)
@@ -137,7 +140,7 @@ struct AgentActivityView: View {
             if steps.count > Self.expandedCap {
                 Text("Earlier steps omitted — showing the last \(Self.expandedCap).")
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(chrome.textSecondary)
             }
             ForEach(steps.suffix(Self.expandedCap)) { step in
                 stepRow(step)
@@ -155,26 +158,26 @@ struct AgentActivityView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text(step.title)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                 if step.status.isRequested || step.status.isRejected || step.status == .cancelRequested || step.status == .cancelled || step.status == .unknown {
                     Text(step.status.label)
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                 }
                 if step.kind == .tool {
                     Text(step.activity?.validated(callId: step.id, status: step.status.rawValue)?.sourceLabel ?? "Source unavailable for this observation.")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                     Text("Approval and change confirmation unavailable.")
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(chrome.textSecondary)
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 if let detail = step.detail, !detail.isEmpty {
                     Text(detail)
                         .font(.caption2.monospaced())
-                        .foregroundStyle(.tertiary)
+                        .foregroundStyle(chrome.textSecondary)
                         .lineLimit(1)
                         // Both ends identify the argument; the middle rarely
                         // does. Clipping the tail cost a path its filename —
@@ -184,19 +187,23 @@ struct AgentActivityView: View {
                 }
                 if let failure = step.errorOutput, !failure.isEmpty {
                     // Why it failed. Wraps rather than truncating to one line —
-                    // a reason clipped mid-sentence is no reason at all.
+                    // a reason clipped mid-sentence is no reason at all. The red
+                    // is left to the symbol: these words are too small for it.
                     Text(failure)
                         .font(.caption2.monospaced())
-                        .foregroundStyle(Color.red.opacity(0.85))
+                        .foregroundStyle(chrome.textPrimary)
                         .lineLimit(ActivityFold.errorOutputLines)
                         .fixedSize(horizontal: false, vertical: true)
                         .textSelection(.enabled)
                         .padding(.top, 2)
                 }
                 if step.kind == .tool, let onShowToolOutput {
-                    Button("Show output") { onShowToolOutput(step) }
-                        .font(.caption.weight(.medium))
-                        .frame(minHeight: 44)
+                    Button { onShowToolOutput(step) } label: {
+                        Text("Show output")
+                            .font(.caption.weight(.medium))
+                            .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                            .contentShape(Rectangle())
+                    }
                         .accessibilityLabel("Show output for \(step.title)")
                 }
             }
@@ -204,7 +211,7 @@ struct AgentActivityView: View {
             if let duration = Self.durationLabel(step.durationMs) {
                 Text(duration)
                     .font(.caption2.monospacedDigit())
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(chrome.textSecondary)
             }
         }
         .accessibilityElement(children: .contain)
@@ -215,7 +222,7 @@ struct AgentActivityView: View {
         case .requested, .approvalRequested:
             Image(systemName: "clock")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
                 .accessibilityLabel(step.status.label)
         case .running where streaming, .cancelRequested where streaming:
             ProgressView().controlSize(.mini).tint(chrome.textSecondary)
@@ -224,32 +231,32 @@ struct AgentActivityView: View {
             // Stream over but never settled (transport drop mid-step).
             Image(systemName: "clock")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(chrome.textMuted)
                 .accessibilityLabel(step.status.label)
         case .ok:
             Image(systemName: "checkmark.circle.fill")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
         case .notice:
             // Informational, not an outcome — a harness note the run carried on
             // past. Settled on arrival, so it never spins.
             Image(systemName: "info.circle")
                 .font(.caption2)
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(chrome.textMuted)
         case .unknown:
             Image(systemName: "questionmark.circle")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
                 .accessibilityLabel("Outcome unknown")
         case .rejected, .policyRejected, .userRejected:
             Image(systemName: "nosign")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
                 .accessibilityLabel(step.status.label)
         case .cancelled:
             Image(systemName: "xmark.circle")
                 .font(.caption2)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
                 .accessibilityLabel(step.status.label)
         case .error:
             Image(systemName: "xmark.circle.fill")

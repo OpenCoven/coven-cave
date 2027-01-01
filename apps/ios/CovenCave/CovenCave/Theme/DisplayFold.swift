@@ -59,6 +59,14 @@ enum FoldLayout {
         return leading.rounded()
     }
 
+    /// The same boundary for a split view that starts after a navigation rail.
+    static func splitColumnWidth(window: CGRect, railWidth: CGFloat, fold: DisplayFold?) -> CGFloat? {
+        var container = window
+        container.origin.x += railWidth
+        container.size.width -= railWidth
+        return splitColumnWidth(container: container, fold: fold)
+    }
+
     /// Insets that keep one fixed composition wholly on one side of an active
     /// fold crossing `container`. Book pose uses the trailing pane, nearer the
     /// outer display the content returns to when the device closes (where the
@@ -177,7 +185,12 @@ private struct FoldAvoiding: ViewModifier {
         content
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .padding(FoldLayout.avoidingInsets(container: container, fold: fold, tabletop: tabletop))
-            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { container = $0 }
+            .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { frame in
+                // Chats waits off-screen behind Settings. Keep the last place
+                // it was seen, or its open conversation would wrap again.
+                if let fold, !fold.window.intersects(frame) { return }
+                container = frame
+            }
             .animation(reduceMotion ? nil : .snappy(duration: 0.3), value: fold)
     }
 }
