@@ -1,8 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { runRefreshSafely, shouldRefresh, safeUnlisten, useRefreshOnFocus } from "./use-refresh-on-focus.ts";
 
 // ── shouldRefresh: throttle gate ──
@@ -54,8 +53,8 @@ assert.doesNotThrow(
 // TypeError arrives as a rejected promise, which must be swallowed too or it
 // becomes an unhandled rejection (Next dev overlay error).
 {
-  let unhandled;
-  const onUnhandled = (reason) => { unhandled = reason; };
+  let unhandled: unknown;
+  const onUnhandled = (reason: unknown) => { unhandled = reason; };
   process.on("unhandledRejection", onUnhandled);
   safeUnlisten((async () => {
     throw new TypeError("undefined is not an object (evaluating 'listeners[eventId].handlerId')");
@@ -76,15 +75,14 @@ assert.doesNotThrow(
   globalThis.IS_REACT_ACT_ENVIRONMENT = true;
   const win = new EventTarget();
   const doc = Object.assign(new EventTarget(), { visibilityState: "visible" });
-  globalThis.window = win;
-  globalThis.document = doc;
+  Object.assign(globalThis, { window: win, document: doc });
   const order: string[] = [];
   function Caller({ name }: { name: string }) {
     useRefreshOnFocus(() => { order.push(name); });
     return null;
   }
-  let earlier;
-  let later;
+  let earlier!: ReactTestRenderer;
+  let later!: ReactTestRenderer;
   try {
     await act(async () => { earlier = create(createElement(Caller, { name: "earlier refresh" })); });
     // The later surface adds its own handler, then mounts its focus refresh.
