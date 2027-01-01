@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #7116: a primary action wears the New chat look (a quiet accent tint, one
 // accent-tinted hairline, primary ink and a soft lift), never a solid block of
 // accent. One shared rule paints every primary; hand-made buttons take its
@@ -8,7 +7,7 @@ import { readFileSync, readdirSync, statSync } from "node:fs";
 import path from "node:path";
 
 const root = path.resolve(path.dirname(new URL(import.meta.url).pathname), "../..");
-const read = (file) => readFileSync(path.join(root, file), "utf8");
+const read = (file: string) => readFileSync(path.join(root, file), "utf8");
 const primitives = read("src/styles/globals/primitives.css");
 
 const shared = primitives.match(/\/\* ---- Quiet primary[\s\S]*?\n\}\n/);
@@ -33,8 +32,8 @@ assert.match(
 // No button-like CSS rule paints a solid accent or primary fill.
 const solid = /background(?:-color)?:\s*var\(--(?:accent-presence|primary)\)\s*;/;
 const buttonish = /btn|button|cta|send|submit|save|create|apply|connect|primary-action|peek-primary/i;
-const offenders = [];
-const walk = (dir) => {
+const offenders: string[] = [];
+const walk = (dir: string) => {
   for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
     if (statSync(full).isDirectory()) walk(full);
@@ -59,8 +58,8 @@ const solidMarks = new Map([
   ["src/components/chat-list.tsx", 1], // a ticked select-mode checkbox
   ["src/components/settings-appearance.tsx", 1], // the chosen theme's check badge
 ]);
-const tsxOffenders = [];
-const walkTsx = (dir) => {
+const tsxOffenders: string[] = [];
+const walkTsx = (dir: string) => {
   for (const name of readdirSync(dir)) {
     const full = path.join(dir, name);
     if (statSync(full).isDirectory()) walkTsx(full);
@@ -96,7 +95,7 @@ for (const [file, count] of [
   ["src/components/github-stream.tsx", 1],
   ["src/components/chat-familiar-capabilities.tsx", 2],
   ["src/components/chat-artifact-viewer.tsx", 1],
-]) {
+] as const) {
   assert.equal((read(file).match(/cave-action-primary/g) ?? []).length, count, `${file} uses the shared primary`);
 }
 
