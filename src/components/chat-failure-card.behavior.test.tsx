@@ -148,3 +148,14 @@ test("an access refusal leads with its grant, and the question opens below the r
   await press("Confirm write access");
   expect(granted).toHaveBeenCalledTimes(1);
 });
+
+test("every button on the card is the shared Button, so one look and one size apply", async () => {
+  const bare = () => all((node) => node.type === "button" && node.props["data-slot"] !== "button").map(label);
+  await show({ code: "runtime_signed_out", message: "signed out", harnessId: "codex" });
+  expect(bare()).toEqual([]);
+  await show({ code: "harness_auth_configuration_required", message: "api key missing", harnessId: "codex", authFamiliarId: "nova" });
+  expect(buttons()[0][0]).toBe("Open familiar Vault");
+  expect(bare()).toEqual([]);
+  await show({ code: "harness_usage_limit", message: "limit", harnessId: "claude", modelOptions: [], onRetryWithModel() {}, onManageUsage() {} });
+  expect(bare()).toEqual([]);
+});
