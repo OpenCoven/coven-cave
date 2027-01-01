@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
@@ -20,8 +19,10 @@ const provider = createServer(async (req, res) => {
   for (const [event, data] of fixture.events) res.write(`event: ${event}\ndata: ${JSON.stringify(data)}\n\n`);
   res.end();
 });
-await new Promise(resolve => provider.listen(0, "127.0.0.1", resolve));
-process.env.HERMES_API_URL = `http://127.0.0.1:${provider.address().port}`;
+await new Promise<void>(resolve => provider.listen(0, "127.0.0.1", resolve));
+const address = provider.address();
+assert.ok(address && typeof address === "object");
+process.env.HERMES_API_URL = `http://127.0.0.1:${address.port}`;
 process.env.HERMES_API_KEY = "local-fixture-key";
 
 try {
@@ -49,11 +50,14 @@ try {
     assert.equal(terminal.activity.authority.effect, "unavailable");
   }
   const done = events.findLast(event => event.kind === "done");
-  const saved = (await loadConversation(done.sessionId)).turns.at(-1);
-  assert.equal(saved.tools.length, fixture.expected.tools.length, "duplicate same-name envelopes must not create extra cards");
-  assert.deepEqual(new Set(saved.tools.map(tool => tool.id)), new Set(fixture.expected.tools.map(tool => tool.id)));
+  const saved = (await loadConversation(done.sessionId))?.turns.at(-1);
+  assert.ok(saved?.tools);
+  const savedTools = saved.tools;
+  assert.equal(savedTools.length, fixture.expected.tools.length, "duplicate same-name envelopes must not create extra cards");
+  assert.deepEqual(new Set(savedTools.map(tool => tool.id)), new Set(fixture.expected.tools.map((tool: { id: string }) => tool.id)));
   for (const expected of fixture.expected.tools) {
-    const tool = saved.tools.find(tool => tool.id === expected.id);
+    const tool = savedTools.find(tool => tool.id === expected.id);
+    assert.ok(tool);
     assert.equal(tool.status, expected.status);
     assert.equal(tool.output, expected.output);
     assert.deepEqual(tool.activity, tools.findLast(event => event.id === expected.id).activity);
