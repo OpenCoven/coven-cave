@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { InboxItem } from "./cave-inbox.ts";
 import {
   calendarSlot,
   isAllDay,
@@ -10,8 +10,8 @@ import {
   DAY_MAX_LANES,
 } from "./calendar-layout.ts";
 
-// Build an InboxItem-ish object at HH:MM on a fixed date.
-function at(id: string, h: number, m = 0) {
+// Build an InboxItem at HH:MM on a fixed date.
+function at(id: string, h: number, m = 0): InboxItem {
   const d = new Date(2026, 5, 13, h, m, 0, 0);
   return { id, kind: "reminder", title: id, status: "pending", createdAt: d.toISOString(), updatedAt: d.toISOString(), fireAt: d.toISOString(), recurrence: { type: "none" }, source: "user" };
 }
@@ -58,7 +58,7 @@ function at(id: string, h: number, m = 0) {
 
 // Items with no date are dropped.
 {
-  const noDate = { id: "x", kind: "reminder", title: "x", status: "pending", createdAt: "", updatedAt: "", fireAt: null, firedAt: null, recurrence: { type: "none" }, source: "user" };
+  const noDate: InboxItem = { id: "x", kind: "reminder", title: "x", status: "pending", createdAt: "", updatedAt: "", fireAt: null, firedAt: null, recurrence: { type: "none" }, source: "user" };
   assert.equal(packEventColumns([noDate]).length, 0);
 }
 
@@ -112,7 +112,7 @@ function at(id: string, h: number, m = 0) {
 
 // Distinct overlapping clusters each get their own pill.
 {
-  const burst = (h) => [at(`${h}-a`, h, 0), at(`${h}-b`, h, 2), at(`${h}-c`, h, 4), at(`${h}-d`, h, 6)];
+  const burst = (h: number) => [at(`${h}-a`, h, 0), at(`${h}-b`, h, 2), at(`${h}-c`, h, 4), at(`${h}-d`, h, 6)];
   const { overflows } = packEventColumnsWithOverflow([...burst(9), ...burst(14)], WEEK_MAX_LANES);
   assert.equal(overflows.length, 2, "one pill per overflowing cluster");
 }
