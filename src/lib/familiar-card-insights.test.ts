@@ -1,28 +1,49 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { FamiliarAnalyticsModel } from "../components/familiar-analytics-data.ts";
+import { buildActivityLattice } from "./activity-lattice.ts";
 import { deriveFamiliarCardInsights } from "./familiar-card-insights.ts";
+import type { ContractReport } from "./familiar-contract.ts";
+import type { FamiliarGrowthReport, GrowthSignal } from "./familiar-growth-signals.ts";
+import type { SelfHealRequest } from "./familiar-heal-requests.ts";
+import { deriveSignalTrends } from "./signal-trends.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 const NOW = Date.parse("2026-07-12T12:00:00.000Z");
 
-function baseModel(overrides = {}) {
+const growthReport: FamiliarGrowthReport = {
+  familiarId: "nova",
+  healthLabel: "active",
+  sessionsLast7d: 5,
+  retroAcceptRate: null,
+  lastActiveAt: new Date(NOW).toISOString(),
+  signals: [],
+  recentRuns: [],
+  trackStats: {
+    synthesis: { total: 0, accepted: 0 },
+    prompt: { total: 0, accepted: 0 },
+    memory: { total: 0, accepted: 0 },
+  },
+};
+
+const healRequest = (id: string, resolved: boolean): SelfHealRequest => ({
+  id,
+  familiarId: "nova",
+  source: "growth-signal",
+  severity: "warn",
+  title: "Memory stale",
+  detail: "",
+  suggestedAction: "Write a memory",
+  actionKind: "write-memory",
+  createdAt: new Date(NOW).toISOString(),
+  resolved,
+});
+
+function baseModel(overrides: Partial<FamiliarAnalyticsModel> = {}): FamiliarAnalyticsModel {
   return {
     familiarId: "nova",
     familiar: { id: "nova", display_name: "Nova", role: "orchestrator" },
     contractReport: null,
-    growthReport: {
-      familiarId: "nova",
-      healthLabel: "active",
-      sessionsLast7d: 5,
-      retroAcceptRate: null,
-      lastActiveAt: new Date(NOW).toISOString(),
-      signals: [],
-      recentRuns: [],
-      trackStats: {
-        synthesis: { total: 0, accepted: 0 },
-        prompt: { total: 0, accepted: 0 },
-        memory: { total: 0, accepted: 0 },
-      },
-    },
+    growthReport,
     confidence: {
       score: 82,
       label: "Trusted",
@@ -31,11 +52,18 @@ function baseModel(overrides = {}) {
       metrics: [],
       contextCounts: { adequate: 3, tight: 0, excess: 0, critical: 0 },
     },
+    signalTrends: deriveSignalTrends([], NOW),
     healRequests: [],
     threadReports: [],
+    metricSnapshots: [],
     modelFeedback: { up: 0, down: 0, total: 0, models: [], runtimes: [] },
+    executionAnalytics: null,
+    outcomes: [],
+    progression: null,
     sessionPulse: [],
+    activityLattice: buildActivityLattice([], "nova", NOW),
     recentSessions: [],
+    sessionCounts: { recent: 5, allTime: 5 },
     errors: [],
     ...overrides,
   };
@@ -58,11 +86,11 @@ function baseModel(overrides = {}) {
 // ── running sessions surface as workload + resume action ────────────────────
 {
   const sessions = [
-    { id: "s1", title: "Fix onboarding flake", status: "running", archived_at: null, updated_at: "2026-07-12T11:59:00.000Z" },
-    { id: "s2", title: "Docs pass", status: "done", archived_at: null, updated_at: "2026-07-12T11:00:00.000Z" },
-    { id: "s3", title: "Refactor tokens", status: "running", archived_at: null, updated_at: "2026-07-12T10:00:00.000Z" },
-    { id: "s4", title: "Old run", status: "running", archived_at: "2026-07-01T00:00:00.000Z", updated_at: "2026-07-01T00:00:00.000Z" },
-    { id: "s5", title: "Third live", status: "running", archived_at: null, updated_at: "2026-07-12T09:00:00.000Z" },
+    sessionRow({ id: "s1", title: "Fix onboarding flake", status: "running", archived_at: null, updated_at: "2026-07-12T11:59:00.000Z" }),
+    sessionRow({ id: "s2", title: "Docs pass", status: "done", archived_at: null, updated_at: "2026-07-12T11:00:00.000Z" }),
+    sessionRow({ id: "s3", title: "Refactor tokens", status: "running", archived_at: null, updated_at: "2026-07-12T10:00:00.000Z" }),
+    sessionRow({ id: "s4", title: "Old run", status: "running", archived_at: "2026-07-01T00:00:00.000Z", updated_at: "2026-07-01T00:00:00.000Z" }),
+    sessionRow({ id: "s5", title: "Third live", status: "running", archived_at: null, updated_at: "2026-07-12T09:00:00.000Z" }),
   ];
   const out = deriveFamiliarCardInsights(baseModel({ recentSessions: sessions }));
   assert.deepEqual(
@@ -87,19 +115,21 @@ function baseModel(overrides = {}) {
       },
     }),
   );
-  assert.equal(out.feedback.total, 10);
-  assert.equal(out.feedback.approval, 0.9);
-  assert.equal(out.feedback.topModel, "gpt-6");
+  assert.equal(out.feedback?.total, 10);
+  assert.equal(out.feedback?.approval, 0.9);
+  assert.equal(out.feedback?.topModel, "gpt-6");
 }
 
 // ── failing contract wins the health-action slot over heal review ───────────
 {
-  const contractReport = {
+  const contractReport: ContractReport = {
+    specVersion: "0.1.0",
     pass: false,
-    properties: [{ id: "p1", pass: false }, { id: "p2", pass: true }],
+    properties: [{ property: "Named Identity", pass: false }, { property: "Defined Purpose", pass: true }],
     violations: [],
+    warnings: [],
   };
-  const heals = [{ id: "h1", resolved: false }];
+  const heals = [healRequest("h1", false)];
   const out = deriveFamiliarCardInsights(baseModel({ contractReport, healRequests: heals }));
   assert.ok(out.actions.some((a) => a.kind === "fix-contract"), "failing contract → fix action");
   assert.ok(!out.actions.some((a) => a.kind === "review-heals"), "contract action claims the slot");
@@ -109,7 +139,7 @@ function baseModel(overrides = {}) {
 // ── open heals without contract failure → review action, warn tone ──────────
 {
   const out = deriveFamiliarCardInsights(
-    baseModel({ healRequests: [{ id: "h1", resolved: false }, { id: "h2", resolved: true }] }),
+    baseModel({ healRequests: [healRequest("h1", false), healRequest("h2", true)] }),
   );
   assert.ok(out.actions.some((a) => a.kind === "review-heals"));
   assert.equal(out.insight.tone, "warn");
@@ -118,14 +148,14 @@ function baseModel(overrides = {}) {
 
 // ── top signal: severity-sorted, healthy filtered; stale memory → action ────
 {
-  const signals = [
+  const signals: GrowthSignal[] = [
     { kind: "low-retro-volume", label: "Low retro volume", detail: "", severity: "info" },
     { kind: "stale-memory", label: "Memory stale", detail: "", severity: "warn" },
   ];
   const out = deriveFamiliarCardInsights(
-    baseModel({ growthReport: { ...baseModel().growthReport, signals } }),
+    baseModel({ growthReport: { ...growthReport, signals } }),
   );
-  assert.equal(out.topSignal.kind, "stale-memory", "warn outranks info");
+  assert.equal(out.topSignal?.kind, "stale-memory", "warn outranks info");
   assert.ok(out.actions.some((a) => a.kind === "refresh-memory"), "stale memory → refresh action");
 }
 
@@ -133,10 +163,10 @@ function baseModel(overrides = {}) {
 {
   const out = deriveFamiliarCardInsights(
     baseModel({
-      recentSessions: [{ id: "s1", title: "Live", status: "running", archived_at: null, updated_at: "2026-07-12T11:00:00.000Z" }],
-      contractReport: { pass: false, properties: [{ id: "p", pass: false }], violations: [] },
+      recentSessions: [sessionRow({ id: "s1", title: "Live", status: "running", archived_at: null, updated_at: "2026-07-12T11:00:00.000Z" })],
+      contractReport: { specVersion: "0.1.0", pass: false, properties: [{ property: "Named Identity", pass: false }], violations: [], warnings: [] },
       growthReport: {
-        ...baseModel().growthReport,
+        ...growthReport,
         signals: [{ kind: "stale-memory", label: "Memory stale", detail: "", severity: "warn" }],
       },
     }),
