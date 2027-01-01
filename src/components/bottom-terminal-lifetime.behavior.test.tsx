@@ -1,21 +1,27 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import React from "react";
-import { act, create } from "react-test-renderer";
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import type { ComponentProps, ReactElement, ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { afterEach, beforeEach, expect, test, vi, type Mock } from "vitest";
 import { BottomTerminal, terminalThreadMounted } from "./bottom-terminal";
 import { HarnessAuthTerminal } from "./harness-auth-terminal";
+import type { HarnessAuthFailure } from "@/lib/harness-failure";
 
-const fixture = vi.hoisted(() => ({ platform: "desktop", start: null, bridges: [], stop: vi.fn(), invoke: vi.fn(), announce: vi.fn(), listeners: {} }));
+type Bridge = {
+  write: Mock<(data: Uint8Array) => void>;
+  reconnect: Mock<() => Promise<void>>;
+  closeHandler: (code: number, reason: string) => void;
+};
+
+const fixture = vi.hoisted(() => ({ platform: "desktop", start: null as Promise<void> | null, bridges: [] as Bridge[], stop: vi.fn(), invoke: vi.fn(), announce: vi.fn(), listeners: {} as Record<string, (event: unknown) => void> }));
 vi.mock("@/lib/tauri-platform", () => ({ useTauriPlatform: () => fixture.platform }));
 vi.mock("@/lib/use-viewport", () => ({ useIsCoarsePointer: () => false }));
 vi.mock("@/lib/use-prefers-reduced-motion", () => ({ usePrefersReducedMotion: () => true }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: fixture.announce }) }));
-vi.mock("@/components/ui/modal", () => ({ Modal: ({ children }) => children }));
-vi.mock("@/components/ui/button", () => ({ Button: ({ size, ...props }) => <button {...props} /> }));
+vi.mock("@/components/ui/modal", () => ({ Modal: ({ children }: { children: ReactNode }) => children }));
+vi.mock("@/components/ui/button", () => ({ Button: ({ size, ...props }: ComponentProps<"button"> & { size?: string }) => <button {...props} /> }));
 vi.mock("@/components/terminal-key-bar", () => ({ TerminalKeyBar: () => null }));
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
-vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args) => fixture.invoke(...args) }));
-vi.mock("@tauri-apps/api/event", () => ({ listen: async (event, handler) => { fixture.listeners[event] = handler; return () => {}; } }));
+vi.mock("@tauri-apps/api/core", () => ({ invoke: (...args: unknown[]) => fixture.invoke(...args) }));
+vi.mock("@tauri-apps/api/event", () => ({ listen: async (event: string, handler: (event: unknown) => void) => { fixture.listeners[event] = handler; return () => {}; } }));
 vi.mock("@xterm/xterm", () => ({ Terminal: class {
   cols = 80; rows = 24; options = {}; element = {};
   loadAddon() {} attachCustomKeyEventHandler() {} open() {} write() {} focus() {} dispose() {} reset() {}
@@ -27,13 +33,14 @@ vi.mock("@xterm/addon-search", () => ({ SearchAddon: class { onDidChangeResults(
 vi.mock("@/lib/pty-ws-bridge", () => ({ PtyWsBridge: class {
   disposed = false;
   isOpen = true;
-  write = vi.fn();
-  reconnect = vi.fn(async () => {});
+  write: Bridge["write"] = vi.fn();
+  reconnect: Bridge["reconnect"] = vi.fn(async () => {});
+  closeHandler!: Bridge["closeHandler"];
   constructor() { fixture.bridges.push(this); }
   onData() {} onReplayReset() {} onExit() {} resize() {}
-  onClose(handler) { this.closeHandler = handler; }
+  onClose(handler: Bridge["closeHandler"]) { this.closeHandler = handler; }
   dispose() { this.disposed = true; }
-  connect(id) { fixture.invoke("connect", id); return fixture.start; }
+  connect(id: string) { fixture.invoke("connect", id); return fixture.start; }
   kill() {
     // Closing the socket before its handshake settles cannot deliver a kill.
     if (!this.disposed) fixture.stop();
@@ -42,8 +49,8 @@ vi.mock("@/lib/pty-ws-bridge", () => ({ PtyWsBridge: class {
 } }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
-let resolveStart;
+let renderer: ReactTestRenderer | undefined;
+let resolveStart: (value: void | PromiseLike<void>) => void;
 beforeEach(() => {
   fixture.bridges = [];
   fixture.stop.mockClear();
@@ -56,7 +63,7 @@ beforeEach(() => {
     if (command === "pty_stop") fixture.stop();
     return Promise.resolve();
   });
-  vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, setTimeout: (...args) => setTimeout(...args), clearTimeout: (...args) => clearTimeout(...args), addEventListener() {}, removeEventListener() {} });
+  vi.stubGlobal("window", { __TAURI_INTERNALS__: {}, setTimeout: (run: () => void, ms?: number) => setTimeout(run, ms), clearTimeout: (id?: number) => clearTimeout(id), addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("document", { hidden: false, addEventListener() {}, removeEventListener() {} });
   vi.stubGlobal("requestAnimationFrame", () => 1);
   vi.stubGlobal("cancelAnimationFrame", () => {});
@@ -73,7 +80,7 @@ test("desktop starts the real shell without requiring a diagnostic echo", async 
   await act(async () => { resolveStart(); await fixture.start; });
 });
 afterEach(async () => {
-  if (renderer) await act(async () => renderer.unmount());
+  if (renderer) await act(async () => renderer!.unmount());
   renderer = undefined;
   vi.useRealTimers();
   vi.unstubAllGlobals();
@@ -88,7 +95,7 @@ for (const platform of ["desktop", "browser", "ios"]) {
       });
       await vi.waitFor(() => expect(fixture.invoke.mock.calls.some(([cmd]) => cmd === (platform === "desktop" ? "pty_start" : "connect"))).toBe(true));
       if (!duringStartup) await act(async () => { resolveStart(); await fixture.start; });
-      await act(async () => renderer.unmount());
+      await act(async () => renderer!.unmount());
       renderer = undefined;
       if (duringStartup) {
         expect(fixture.stop).not.toHaveBeenCalled();
@@ -106,7 +113,7 @@ test("ordinary desktop terminals keep their shell on unmount", async () => {
   });
   await vi.waitFor(() => expect(fixture.invoke.mock.calls.some(([cmd]) => cmd === "pty_start")).toBe(true));
   await act(async () => { resolveStart(); await fixture.start; });
-  await act(async () => renderer.unmount());
+  await act(async () => renderer!.unmount());
   renderer = undefined;
   expect(fixture.stop).not.toHaveBeenCalled();
 });
@@ -116,7 +123,7 @@ test("ordinary desktop terminals keep their shell on unmount", async () => {
 test("a terminal says which thread it shows while mounted, and only then", async () => {
   fixture.platform = "desktop";
   expect(terminalThreadMounted("cave.rail.shown")).toBe(false);
-  let second;
+  let second!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<BottomTerminal threadId="cave.rail.shown" />, { createNodeMock: () => ({}) });
     second = create(<BottomTerminal threadId="cave.rail.shown" />, { createNodeMock: () => ({}) });
@@ -124,14 +131,14 @@ test("a terminal says which thread it shows while mounted, and only then", async
   expect(terminalThreadMounted("cave.rail.shown")).toBe(true);
   await act(async () => second.unmount());
   expect(terminalThreadMounted("cave.rail.shown"), "one of two still shows it").toBe(true);
-  await act(async () => renderer.unmount());
+  await act(async () => renderer!.unmount());
   renderer = undefined;
   expect(terminalThreadMounted("cave.rail.shown")).toBe(false);
 });
 
-const authFailure = { harness: "codex", harnessLabel: "Codex", loginCommand: "codex login" };
+const authFailure: HarnessAuthFailure = { harness: "codex", harnessLabel: "Codex", loginCommand: "codex login", kind: "login" };
 
-async function mountReadyTerminal(element, startCommand) {
+async function mountReadyTerminal(element: ReactElement, startCommand: string) {
   vi.useFakeTimers();
   await act(async () => {
     renderer = create(element, { createNodeMock: () => ({}) });
@@ -154,9 +161,9 @@ test("a native ephemeral terminal runs its ready callback once per replacement s
   // The desktop health probe finds no shell; Reconnect creates a new ephemeral PTY.
   for (let retry = 0; retry < 2; retry++) {
     await act(async () => { await vi.advanceTimersByTimeAsync(5000); });
-    const button = renderer.root.findAllByType("button").find((node) => node.props.children === "Reconnect");
+    const button = renderer!.root.findAllByType("button").find((node) => node.props.children === "Reconnect");
     expect(button).toBeDefined();
-    await act(async () => button.props.onClick());
+    await act(async () => button!.props.onClick());
     await vi.waitFor(() => expect(startedIds()).toHaveLength(retry + 2));
     await act(async () => { await vi.advanceTimersByTimeAsync(0); });
     expect(new Set(startedIds()).size).toBe(retry + 2);
@@ -171,7 +178,7 @@ for (const platform of ["desktop", "browser", "ios"]) {
     const bridge = fixture.bridges[0];
     expect(bridge.write).toHaveBeenCalledTimes(1);
     expect(new TextDecoder().decode(bridge.write.mock.calls[0][0])).toBe("codex login\r");
-    let finishReconnect;
+    let finishReconnect: (value: void | PromiseLike<void>) => void;
     bridge.reconnect.mockImplementation(() => new Promise<void>((resolve) => { finishReconnect = resolve; }));
     await act(async () => bridge.closeHandler(1006, "network lost"));
     // Keep recovering and healthy in separate renders, like a real handshake.
@@ -191,7 +198,7 @@ for (const platform of ["desktop", "browser", "ios"]) {
       renderer = create(<HarnessAuthTerminal failure={authFailure} onClose={() => {}} />, { createNodeMock: () => ({}) });
     });
     await vi.waitFor(() => expect(fixture.invoke.mock.calls.some(([cmd]) => cmd === "connect")).toBe(true));
-    await act(async () => renderer.unmount());
+    await act(async () => renderer!.unmount());
     renderer = undefined;
     await act(async () => { resolveStart(); await fixture.start; });
     expect(fixture.invoke.mock.calls.filter(([cmd]) => cmd === "pty_write")).toHaveLength(0);
@@ -207,11 +214,11 @@ test("desktop: a shell that ended says so, and a new one starts from the pane", 
   const starts = () => fixture.invoke.mock.calls.filter(([cmd]) => cmd === "pty_start").length;
   expect(starts()).toBe(1);
   await act(async () => fixture.listeners["pty:exit"]({ payload: { thread_id: "cave.rail.ended", code: 0 } }));
-  expect(JSON.stringify(renderer.toJSON())).toContain("The shell ended.");
-  const button = renderer.root.findAllByType("button").find((node) => JSON.stringify(node.props.children).includes("Start a new shell"));
-  await act(async () => button.props.onClick());
+  expect(JSON.stringify(renderer!.toJSON())).toContain("The shell ended.");
+  const button = renderer!.root.findAllByType("button").find((node) => JSON.stringify(node.props.children).includes("Start a new shell"));
+  await act(async () => button!.props.onClick());
   await vi.waitFor(() => expect(starts()).toBe(2));
   await act(async () => { await vi.advanceTimersByTimeAsync(0); });
-  expect(JSON.stringify(renderer.toJSON())).not.toContain("The shell ended.");
+  expect(JSON.stringify(renderer!.toJSON())).not.toContain("The shell ended.");
   expect(fixture.stop).not.toHaveBeenCalled();
 });
