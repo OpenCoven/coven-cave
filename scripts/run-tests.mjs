@@ -2421,6 +2421,7 @@ export const SUITES = {
     "src/lib/command-palette-grouping.test.ts",
     "src/lib/redact.test.ts",
     "src/lib/board-schedule.test.ts",
+    "src/lib/opencoven-submission-store.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
@@ -3113,6 +3114,7 @@ const ALIAS_LOADER = new Set([
   "src/lib/server/direct-transport-reasoning-gates.test.ts",
   "src/lib/command-palette-grouping.test.ts",
   "src/lib/board-schedule.test.ts",
+  "src/lib/opencoven-submission-store.test.ts",
 ]);
 
 // These gates inspect physical source files. The CSS facade expander would
