@@ -137,6 +137,7 @@ test("a post that is out of the person's hands can be read but not changed", () 
   show([post("First", { media: [image({ origin: "generated" })] }), post("Second", { poll: { options: ["a", "b", "c"], duration: "1d" } }), post("Third")], { carets: { 0: 2 }, editable: false });
   const enabled = renderer.root.findAllByType("button").filter((button) => !button.props.disabled);
   expect(enabled.map((button) => button.props["aria-label"] ?? textContent(button))).toEqual([]);
+  expect(renderer.root.findByType(StandardSelect).props.disabled).toBe(true);
   const fields = renderer.root.findAll((node) => node.type === "input" || node.type === "textarea");
   expect(fields.every((field) => field.props.readOnly)).toBe(true);
   expect(renderer.root.findAllByType("article").map((article) => article.props.draggable)).toEqual([false, false, false]);

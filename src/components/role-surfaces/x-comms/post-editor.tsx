@@ -357,6 +357,7 @@ export function PostEditor({
                     runs
                     <StandardSelect<XPollDuration>
                       label="Poll duration"
+                      disabled={!editable}
                       value={post.poll.duration}
                       options={[...X_POLL_DURATIONS]}
                       onChange={(next) => actions.setPollDuration(index, next)}
