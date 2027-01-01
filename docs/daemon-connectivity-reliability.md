@@ -385,6 +385,7 @@ Tests: `daemon-diagnostics-export.test.ts` (contract),
 | Sidecar crash on macOS/Linux | Native bounded revive | None | Restart daemon/app |
 | Sidecar crash on Windows | Bounded native supervisor revival | None | Restart app if the recovery budget/cooldown cannot restore readiness |
 | Port conflict | Refuse duplicate start, naming the owning process where the claim identifies it | Switch to the running copy, or quit the named occupant | Set an explicit free Cave port with `COVEN_CAVE_PORT` |
+| Another program owns Coven's Windows pipe | Refuse to connect or start a second Coven | Close the other program, then restart Coven | Sign out of the other Windows account, or restart the computer |
 | Unauthorized hub | Do not retry credentials | Reconnect/repair authorization | Re-enter verified hub invite/token |
 | Incompatible runtime | Refuse adoption | Update Coven, then restart | Repair/reinstall Coven |
 | Missing bundled runtime | Refuse partial startup | Repair/reinstall CovenCave | Copy redacted diagnostics for support |
