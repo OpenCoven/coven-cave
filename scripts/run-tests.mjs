@@ -2427,6 +2427,7 @@ export const SUITES = {
     "src/lib/server/research-resource-restore-durability.test.ts",
     "src/lib/cave-config-normalize.test.ts",
     "src/lib/cave-conversations-search.test.ts",
+    "src/lib/server/research-resource-store-ops.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
