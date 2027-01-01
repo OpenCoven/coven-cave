@@ -1771,6 +1771,7 @@ export const SUITES = {
     "src/components/role-surfaces/x-comms/post-editor.behavior.test.tsx",
     "src/components/role-surfaces/chart-room-schedule.behavior.test.tsx",
     "src/components/splash-cursor-controller.behavior.test.tsx",
+    "src/components/magic-triggers.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3511,6 +3512,7 @@ const VITEST_TESTS = new Set([
   "src/components/role-surfaces/x-comms/post-editor.behavior.test.tsx",
   "src/components/role-surfaces/chart-room-schedule.behavior.test.tsx",
   "src/components/splash-cursor-controller.behavior.test.tsx",
+  "src/components/magic-triggers.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
