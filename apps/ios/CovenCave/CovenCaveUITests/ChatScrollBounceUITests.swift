@@ -165,13 +165,20 @@ final class ChatScrollBounceUITests: XCTestCase {
     func testHorizontalDragOnLatestRichReplyQuotesIt() {
         let (app, transcript) = openRich("--ui-preview-rich-chat-scroll",
                                          thread: "ui-preview-rich-chat-scroll", needle: bottomMarker)
-        // Drag across the reply's own text: on a wide screen the chat's scroll
-        // area continues under the chat list, so a share of it can miss.
-        let paragraph = transcript.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "This paragraph"))
-            .allElementsBoundByIndex.last { $0.isHittable }
-        guard let paragraph else { return XCTFail("no paragraph of the latest reply is on screen") }
-        paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
-            .press(forDuration: 0.05, thenDragTo: paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
+        // Drag across the reply's own last line: on a wide screen the chat's
+        // scroll area continues under the chat list, so a share of it can miss.
+        // Find that line by its words and read its place once. Counting
+        // paragraphs picks another one while older messages load, and the drag
+        // then ends past the top edge, where iOS switches apps.
+        let lastLine = transcript.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", bottomMarker)).firstMatch
+        let onScreen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
+                                                 object: lastLine)
+        XCTAssertEqual(XCTWaiter.wait(for: [onScreen], timeout: 10), .completed,
+                       "the latest reply's last line is on screen")
+        let line = lastLine.frame.offsetBy(dx: -app.frame.minX, dy: -app.frame.minY)
+        let start = app.coordinate(withNormalizedOffset: .zero)
+            .withOffset(CGVector(dx: line.minX + 40, dy: line.midY))
+        start.press(forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 170, dy: 0)))
         let cancelReply = app.buttons["Cancel reply"]
         XCTAssertTrue(cancelReply.waitForExistence(timeout: 5))
         cancelReply.tap()
