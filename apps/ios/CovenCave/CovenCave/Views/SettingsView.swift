@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.caveNavigationHasRail) private var hasNavigationRail
     @Environment(AppLock.self) private var appLock
     @Environment(\.chrome) private var chrome
     @Environment(\.dismiss) private var dismiss
@@ -50,12 +51,16 @@ struct SettingsView: View {
             .readableListWidth(680)
             .navigationTitle("Settings")
             .navigationBarTitleDisplayMode(.inline)
+            // The shell keeps Settings mounted after a visit. Its native bar
+            // must leave the accessibility tree when Chats takes over.
+            .toolbar(presentedModally || app.selectedTab == .settings ? .automatic : .hidden, for: .navigationBar)
             .toolbar {
                 ToolbarItem(placement: .topBarLeading) {
                     if presentedModally {
                         Button("Close") { dismiss() }
                             .accessibilityLabel("Close")
-                    } else {
+                    } else if !hasNavigationRail {
+                        // On wide displays the persistent rail owns the drawer.
                         Button { app.navigationDrawerOpen = true } label: {
                             Image(systemName: "line.3.horizontal")
                         }

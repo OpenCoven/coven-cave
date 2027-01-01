@@ -535,5 +535,9 @@
   align-items: center;
   gap: var(--space-3);
 }
+.journal-auto__degraded[data-failure-kind] {
+  grid-template-columns: minmax(0, 1fr);
+  overflow-wrap: anywhere;
+}
 .journal-auto__degraded .journal-details { grid-column: 1 / -1; min-width: 0; }
 .journal-auto__degraded code { white-space: pre-wrap; overflow-wrap: anywhere; }
