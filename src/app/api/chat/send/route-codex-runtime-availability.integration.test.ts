@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { waitForFixtureMarker } from "../../../../lib/testing/chat-cli-fixture-files.ts";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
@@ -160,7 +159,7 @@ if (process.platform === "win32") {
 }
 
 
-async function clearFile(file) {
+async function clearFile(file: string) {
   await unlink(file).catch(() => undefined);
 }
 
@@ -479,14 +478,14 @@ try {
     assert.ok(run, "Codex was started");
     assert.doesNotMatch(run.join(" "), /claude-opus|gpt-5\.5/, "neither the Claude model nor the stale Cave default is forwarded");
     const saved = await loadConversation(events.findLast((event) => event.kind === "done").sessionId);
-    assert.ok(saved.turns.some((turn) => turn.progress?.some((step) => step.id === "model-replaced")), "the saved chat keeps the notice");
+    assert.ok(saved?.turns.some((turn) => turn.progress?.some((step) => step.id === "model-replaced")), "the saved chat keeps the notice");
     await saveConfig({ familiars: { opal: { harness: "codex", model: "" } } });
   }
 
   // Coven relays Codex's own failure reason in the result frame, not on
   // stderr. Cave must count it as runtime output (so the copy no longer
   // claims Codex was silent) while still withholding its contents.
-  const postResultFailure = async (mode, prompt) => {
+  const postResultFailure = async (mode: string, prompt: string) => {
     process.env.COVEN_TEST_MODE = mode;
     return readSse(await POST(new Request("http://localhost/api/chat/send", {
       method: "POST",
@@ -500,7 +499,7 @@ try {
       }),
     })));
   };
-  const progressDetail = (events, id) =>
+  const progressDetail = (events: Awaited<ReturnType<typeof readSse>>["events"], id: string) =>
     events.find((event) => event.kind === "progress" && event.id === id)?.detail;
   {
     const { body, events } = await postResultFailure("result-error", "relayed failure");
@@ -523,12 +522,13 @@ try {
     assert.equal(events.findLast((event) => event.kind === "done")?.isError, true);
     assert.equal(events.findLast((event) => event.kind === "done")?.responseMetadata?.modelApplicationState, "pending");
   }
-  for (const [mode,reason,copy] of [
+  const startupFailures: Array<[mode: string, reason: string, copy: RegExp]> = [
     ["result-config","configuration",/configuration could not be loaded/],
     ["result-cli-arguments","cli_arguments",/rejected its launch arguments/],
     ["result-unknown","unknown",/diagnostic output, which Cave withheld/],
     ["result-context-exit-0","context_exhausted",/reached its context limit/],
-  ]) {
+  ];
+  for (const [mode,reason,copy] of startupFailures) {
     const {body,events} = await postResultFailure(mode,"controlled startup failure");
     const error = events.find(event=>event.kind==="error");
     assert.equal(error?.code,"runtime_process_failed");
@@ -558,11 +558,12 @@ try {
       assert.equal(retryDone?.isError, false);
       assert.equal(retryDone?.sessionId, done.sessionId, "retry retains the conversation identity");
       const retried = await loadConversation(done.sessionId);
+      assert.ok(retried);
       const assistantTurns = retried.turns.filter((turn) => turn.role === "assistant");
       assert.deepEqual(assistantTurns.map((turn) => turn.isError), [true, false]);
       assert.match(assistantTurns[0].text, /configuration could not be loaded/);
       assert.equal(assistantTurns[1].text, "Coven envelope response");
-      assert.equal(assistantTurns[1].responseMetadata.forwardedModel, "openai/gpt-5.6-sol");
+      assert.equal(assistantTurns[1].responseMetadata?.forwardedModel, "openai/gpt-5.6-sol");
       assert.equal(progressDetail(retry.events, "runtime-launch-diagnostics"), undefined,
         "a successful retry does not inherit the first attempt's diagnostic");
     }
@@ -757,7 +758,7 @@ try {
     process.env.CODEX_BIN = detected;
     process.env.COVEN_TEST_MODE = "key-wrapper";
     saveVaultMap({ OPENAI_API_KEY: { storage: "encrypted", scope: ["opal"] } });
-    const sendKey = async selection => readSse(await POST(new Request("http://localhost/api/chat/send", {
+    const sendKey = async (selection: { credentialMode?: string; sessionId?: string }) => readSse(await POST(new Request("http://localhost/api/chat/send", {
       method: "POST", headers: { "content-type": "application/json" },
       body: JSON.stringify({ familiarId: "opal", projectRoot: familiarWorkspace, prompt: "fixture", ...selection }),
     })));
@@ -769,7 +770,7 @@ try {
     const resumed = await sendKey({ sessionId });
     assert.match(resumed.body, /rotated receipt/);
     const saved = await loadConversation(sessionId);
-    assert.equal(saved.inferenceRouteId, "chat-key:codex");
+    assert.equal(saved?.inferenceRouteId, "chat-key:codex");
     assert.doesNotMatch(JSON.stringify(saved) + first.body + resumed.body, /synthetic-provider-(one|two)/);
     deleteLocalEncryptedSecret("OPENAI_API_KEY");
     const removed = await sendKey({ sessionId });
