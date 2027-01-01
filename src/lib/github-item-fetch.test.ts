@@ -1,17 +1,15 @@
-// @ts-nocheck
 // #5615: cards for the same item share one request and a short-lived answer.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { clearGitHubItemFetchCache, fetchGitHubItem } from "./github-item-fetch.ts";
 
-function stubFetch(status = 200, body = { ok: true }) {
-  const calls = [];
-  let release = () => {};
-  const gate = new Promise((resolve) => { release = resolve; });
+function stubFetch(status = 200, body: Record<string, unknown> = { ok: true }) {
+  const calls: (RequestInfo | URL)[] = [];
+  const { promise: gate, resolve: release } = Promise.withResolvers<void>();
   globalThis.fetch = async (url) => {
     calls.push(url);
     await gate;
-    return { ok: status >= 200 && status < 300, status, json: async () => body };
+    return Response.json(body, { status });
   };
   return { calls, release };
 }
@@ -37,8 +35,8 @@ test("a refresh asks the server for a fresh answer and replaces the kept one", a
   second.release();
   const refreshed = await fetchGitHubItem("acme/repo", 31, { fresh: true });
   assert.equal(second.calls[0], "/api/github/item?repo=acme%2Frepo&number=31&pull=1&fresh=1");
-  assert.equal(refreshed.data.n, 2);
-  assert.equal((await fetchGitHubItem("acme/repo", 31)).data.n, 2);
+  assert.deepEqual(refreshed.data, { ok: true, n: 2 });
+  assert.deepEqual((await fetchGitHubItem("acme/repo", 31)).data, { ok: true, n: 2 });
 });
 
 test("a failed answer is not kept", async () => {
@@ -75,12 +73,12 @@ test("shared card lookups join, reuse within their window, and refresh live", as
   assert.equal(await a, await b);
   assert.equal(first.calls.length, 1, "concurrent cards share one request");
   now = 14_999;
-  assert.equal((await fetchSharedGitHubJson(url, { freshMs: 15_000, now: () => now })).data.n, 1);
+  assert.deepEqual((await fetchSharedGitHubJson(url, { freshMs: 15_000, now: () => now })).data, { ok: true, n: 1 });
   const refreshed = stubFetch(200, { ok: true, n: 2 });
   refreshed.release();
-  assert.equal((await fetchSharedGitHubJson(url, { freshMs: 15_000, fresh: true, now: () => now })).data.n, 2);
+  assert.deepEqual((await fetchSharedGitHubJson(url, { freshMs: 15_000, fresh: true, now: () => now })).data, { ok: true, n: 2 });
   now = 30_000;
   const expired = stubFetch(200, { ok: true, n: 3 });
   expired.release();
-  assert.equal((await fetchSharedGitHubJson(url, { freshMs: 15_000, now: () => now })).data.n, 3, "past the window it asks again");
+  assert.deepEqual((await fetchSharedGitHubJson(url, { freshMs: 15_000, now: () => now })).data, { ok: true, n: 3 }, "past the window it asks again");
 });
