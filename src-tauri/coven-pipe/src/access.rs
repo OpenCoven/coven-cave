@@ -1,8 +1,26 @@
 //! Who may use the pipe, read from its access list.
 
+const ACCESS_ALLOWED: u8 = 0;
+/// The well-known "owner rights" account, S-1-3-4: whoever owns the object.
+const OWNER_RIGHTS: [u8; 12] = [1, 1, 0, 0, 0, 0, 0, 3, 4, 0, 0, 0];
+const GENERIC_ALL: u32 = 0x1000_0000;
+const FILE_ALL_ACCESS: u32 = 0x001f_01ff;
+
 /// True when one access entry gives full control to the pipe's owner.
-pub fn is_owner_only_entry(_entry: &[u8]) -> bool {
-    false
+///
+/// An entry is a type, flags, a two-byte size, a four-byte mask, then the
+/// account it is for.
+pub fn is_owner_only_entry(entry: &[u8]) -> bool {
+    let Some((&[kind, flags, s0, s1, m0, m1, m2, m3], account)) = entry.split_first_chunk::<8>()
+    else {
+        return false;
+    };
+    let mask = u32::from_le_bytes([m0, m1, m2, m3]);
+    kind == ACCESS_ALLOWED
+        && flags == 0
+        && usize::from(u16::from_le_bytes([s0, s1])) == entry.len()
+        && matches!(mask, GENERIC_ALL | FILE_ALL_ACCESS)
+        && account == OWNER_RIGHTS
 }
 
 #[cfg(test)]
