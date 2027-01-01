@@ -1773,6 +1773,7 @@ export const SUITES = {
     "src/components/splash-cursor-controller.behavior.test.tsx",
     "src/components/magic-triggers.behavior.test.tsx",
     "src/components/runtime-sign-in-notice.behavior.test.tsx",
+    "src/components/ui/floating-notice.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3515,6 +3516,7 @@ const VITEST_TESTS = new Set([
   "src/components/splash-cursor-controller.behavior.test.tsx",
   "src/components/magic-triggers.behavior.test.tsx",
   "src/components/runtime-sign-in-notice.behavior.test.tsx",
+  "src/components/ui/floating-notice.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
