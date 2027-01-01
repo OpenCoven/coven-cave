@@ -564,8 +564,13 @@ assert.match(
 );
 assert.match(
   messageBubble,
-  /if !isUser, !message\.streaming \|\| message\.runtimeIdentity\?\.validated\(\) != nil \{\s*ResponseRunDetailsView\(message: message, sentAt: timestampText\)/,
-  "the bubble renders the shared disclosure under finished replies, and running ones whose runtime is known",
+  /let footer = ReplyFooter\(message\)\s*if footer == \.details \{\s*ResponseRunDetailsView\(message: message, sentAt: timestampText\)/,
+  "the bubble renders the shared disclosure wherever the footer rule asks for it",
+);
+assert.match(
+  messageBubble,
+  /guard message\.streaming else \{ self = \.details; return \}\s*self = message\.runtimeIdentity\?\.validated\(\) == nil \? \.room : \.details/,
+  "a finished reply always has the disclosure, a running one once its runtime is known",
 );
 assert.doesNotMatch(messageBubble, /responseModelStatus|responseControlStatus/, "the stacked rows and the separate controls block are gone");
 assert.doesNotMatch(messageBubble, /summaryTitle: "Run details"/, "the tools chip no longer shares the Run details name");
