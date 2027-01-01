@@ -288,6 +288,7 @@ struct CaveNavigationHost<Content: View>: View {
                         isOpen: app.navigationDrawerOpen,
                         availableWidth: geometry.size.width
                     ))
+                    .environment(\.navigationRailWidth, showsRail ? geometry.safeAreaInsets.leading + 64 : 0)
                     .overlayPreferenceValue(StackedChatBackAction.self) { goBack in
                         if showsRail && !presentedChild && !app.navigationDrawerOpen {
                             CaveNavigationRail(navigate: performNavigation)

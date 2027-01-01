@@ -43,6 +43,19 @@ extension View {
     }
 }
 
+/// How much of the window's leading edge the rail takes, with any safe area
+/// before it, so a split view can place its column in window coordinates.
+private struct NavigationRailWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var navigationRailWidth: CGFloat {
+        get { self[NavigationRailWidthKey.self] }
+        set { self[NavigationRailWidthKey.self] = newValue }
+    }
+}
+
 private struct SidebarColumnWidth: ViewModifier {
     @Environment(\.displayFold) private var fold
 
