@@ -62,6 +62,14 @@ test.each([
   expect(button("Save").disabled).toBe(false);
 });
 
+test("pressing Enter again while the token is being checked does not send it twice", () => {
+  request.mockReturnValue(new Promise(() => {}));
+  type("1/12:ab");
+  act(() => field().onKeyDown({ key: "Enter" }));
+  act(() => field().onKeyDown({ key: "Enter" }));
+  expect(request).toHaveBeenCalledOnce();
+});
+
 test("Generate token opens Asana's own page", () => {
   act(() => button("Generate token →").onClick());
   expect(openExternalUrl).toHaveBeenCalledExactlyOnceWith(ASANA_PAT_URL);
