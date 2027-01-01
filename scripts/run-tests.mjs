@@ -2369,6 +2369,7 @@ export const SUITES = {
     "src/lib/server/upstream-fetch.test.ts",
     // #6359 (end),
     "src/lib/string-literals.test.ts",
+    "src/lib/window-drag-events.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
