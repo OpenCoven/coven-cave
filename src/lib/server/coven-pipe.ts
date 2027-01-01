@@ -5,6 +5,7 @@
  * open connection, and returns that same connection. macOS and Linux don't use
  * any of this; file permissions protect the socket there.
  */
+import path from "node:path";
 
 const IN_USE = "another program is using Coven's connection";
 const NOT_CHECKED = "Cave could not check who owns Coven's connection";
@@ -40,5 +41,32 @@ export function pipeRefusal(error: unknown): CovenPipeError | null {
     : null;
 }
 
+/** What src-tauri/coven-pipe exports: a file descriptor for the connection. */
 export type PipeModule = { openOwnedPipe(path: string): number };
-export const loadPipeModule = (_options: object): PipeModule | null => null;
+
+function loadNative(file: string): unknown {
+  const native: { exports: unknown } = { exports: {} };
+  process.dlopen(native, file);
+  return native.exports;
+}
+
+/** The native module, or null when it is missing or won't load. */
+export function loadPipeModule({
+  packaged = process.env.COVEN_CAVE_BUNDLE === "1",
+  root = process.cwd(),
+  load = loadNative,
+}: {
+  packaged?: boolean;
+  root?: string;
+  load?: (file: string) => unknown;
+} = {}): PipeModule | null {
+  const file = packaged
+    ? path.join(/* turbopackIgnore: true */ root, "native", "coven-pipe.node")
+    : path.join(/* turbopackIgnore: true */ root, "src-tauri", "coven-pipe", "target", "release", "coven_pipe.dll");
+  try {
+    const native = load(file) as Partial<PipeModule> | null;
+    return typeof native?.openOwnedPipe === "function" ? (native as PipeModule) : null;
+  } catch {
+    return null;
+  }
+}
