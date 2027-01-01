@@ -2381,6 +2381,7 @@ export const SUITES = {
     "src/lib/projects/detect-remote.test.ts",
     "src/lib/store-broadcast.test.ts",
     "src/lib/reading-preference.test.ts",
+    "src/lib/psyche-observation.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
