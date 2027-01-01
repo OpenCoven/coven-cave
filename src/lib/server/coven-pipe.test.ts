@@ -127,3 +127,41 @@ test("a development copy without the check says so once, and connects", () => {
   assert.equal(warnings.length, 1);
   assert.match(warnings[0], /cargo build --release --manifest-path src-tauri\/coven-pipe\/Cargo\.toml/);
 });
+
+/** Busy for the first few tries, as a pipe is between two clients. */
+const busyFor = (tries: number): PipeModule & { asked: number } => ({
+  asked: 0,
+  openOwnedPipe() {
+    this.asked += 1;
+    if (this.asked <= tries) throw coded("EBUSY");
+    return 7;
+  },
+});
+
+test("waits out a briefly busy pipe", async (t) => {
+  const { makeSocket } = await daemon(t);
+  const pipeModule = busyFor(3);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket });
+  assert.equal(await ask(connector!), "hello");
+  assert.equal(pipeModule.asked, 4);
+});
+
+test("gives up on a pipe that stays busy", async (t) => {
+  const { makeSocket } = await daemon(t);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: busyFor(Infinity), makeSocket, busyMs: 60 });
+  await assert.rejects(ask(connector!), { code: "EBUSY" });
+});
+
+test("a cancelled request stops waiting", async (t) => {
+  const { requests, makeSocket } = await daemon(t);
+  const pipeModule = busyFor(Infinity);
+  const cancel = new AbortController();
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket, signal: cancel.signal });
+  const asking = ask(connector!, { signal: cancel.signal });
+  setTimeout(() => cancel.abort(), 40);
+  await assert.rejects(asking, { name: "AbortError" });
+  const asked = pipeModule.asked;
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.equal(pipeModule.asked, asked);
+  assert.deepEqual(requests, []);
+});
