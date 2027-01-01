@@ -1,5 +1,4 @@
-// @ts-nocheck
-import { createElement } from "react";
+import { createElement, type ChangeEvent, type ComponentProps } from "react";
 import {
   act,
   create,
@@ -7,6 +6,10 @@ import {
   type ReactTestRenderer,
 } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
+import type { ButtonProps } from "@/components/ui/button";
+import type { ErrorStateProps } from "@/components/ui/error-state";
+import type { StandardSelectProps } from "@/components/ui/select";
+import type { SettingsGroup } from "@/components/ui/settings-group";
 
 const preferences = vi.hoisted(() => ({
   voice: { defaultProvider: "", defaultModel: "", defaultVoice: "" },
@@ -26,7 +29,7 @@ vi.mock("@/components/ui/live-region", () => ({
 }));
 
 vi.mock("@/components/ui/settings-group", () => ({
-  SettingsGroup: ({ label, description, meta, action, children }) =>
+  SettingsGroup: ({ label, description, meta, action, children }: ComponentProps<typeof SettingsGroup>) =>
     createElement(
       "section",
       { "aria-label": label },
@@ -39,9 +42,9 @@ vi.mock("@/components/ui/settings-group", () => ({
 }));
 
 vi.mock("@/components/ui/select", () => ({
-  StandardSelect: ({ label, value, onChange, options, disabled, id, "aria-describedby": ariaDescribedBy }) => {
+  StandardSelect: ({ label, value, onChange, options, disabled, id, "aria-describedby": ariaDescribedBy }: StandardSelectProps<string>) => {
     const flattened = options.flatMap((entry) =>
-      Array.isArray(entry.options) ? entry.options : [entry],
+      "options" in entry ? entry.options : [entry],
     );
     return createElement(
       "select",
@@ -51,7 +54,7 @@ vi.mock("@/components/ui/select", () => ({
         id,
         value,
         disabled,
-        onChange: (event) => onChange(event.target.value),
+        onChange: (event: ChangeEvent<HTMLSelectElement>) => onChange(event.target.value),
       },
       flattened.map((option) =>
         createElement(
@@ -65,12 +68,12 @@ vi.mock("@/components/ui/select", () => ({
 }));
 
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, loading, leadingIcon: _leadingIcon, ...props }) =>
+  Button: ({ children, loading, leadingIcon: _leadingIcon, ...props }: ButtonProps) =>
     createElement("button", { ...props, disabled: props.disabled || loading, "aria-busy": loading || undefined }, children),
 }));
 
 vi.mock("@/components/ui/error-state", () => ({
-  ErrorState: ({ headline, subtitle, actions, live = true }) =>
+  ErrorState: ({ headline, subtitle, actions, live = true }: ErrorStateProps) =>
     createElement("div", { role: live ? "alert" : undefined }, headline, subtitle, actions),
 }));
 
@@ -119,8 +122,11 @@ const localPayload = {
   },
 };
 
-function installFetch(overrides = {}) {
-  globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+type FetchOverride = (url: string, init?: RequestInit) => Promise<Response>;
+
+function installFetch(overrides: Record<string, FetchOverride> = {}) {
+  globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+    const url = String(input);
     const override = overrides[url];
     if (override) return override(url, init);
     if (url === "/api/vault" && init?.method === "POST") return jsonResponse({ ok: true });
@@ -431,7 +437,8 @@ describe("VoiceProviderSettings", () => {
     const writes: Array<{ signal: AbortSignal; response: PromiseWithResolvers<Response> }> = [];
     let vaultReads = 0;
     let catalogReads = 0;
-    globalThis.fetch = vi.fn(async (url: string, init?: RequestInit) => {
+    globalThis.fetch = vi.fn(async (input: RequestInfo | URL, init?: RequestInit) => {
+      const url = String(input);
       if (url === "/api/vault" && init?.method === "POST") {
         const response = Promise.withResolvers<Response>();
         writes.push({ signal: init.signal as AbortSignal, response });
@@ -569,7 +576,8 @@ describe("VoiceProviderSettings", () => {
     const signals: AbortSignal[] = [];
     installFetch({
       "/api/voice/preview?voice=alloy": async (_url, init) => {
-        const signal = init.signal as AbortSignal;
+        const signal = init?.signal;
+        if (!signal) throw new Error("the preview request can't be cancelled");
         signals.push(signal);
         return new Promise((_resolve, reject) => {
           signal.addEventListener("abort", () => reject(Object.assign(new Error("cancelled"), { name: "AbortError" })), { once: true });
@@ -742,9 +750,9 @@ describe("VoiceProviderSettings", () => {
   test("explains the keyless familiar path and aborts every stale request while revoking preview URLs", async () => {
     preferences.voice = { defaultProvider: "familiar", defaultModel: "", defaultVoice: "Ava" };
     const pendingSignals: AbortSignal[] = [];
-    globalThis.fetch = vi.fn(async (_url: string, init?: RequestInit) => {
+    globalThis.fetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
       if (init?.signal) pendingSignals.push(init.signal);
-      return new Promise(() => {});
+      return new Promise<Response>(() => {});
     });
     const renderer = await renderSettings();
     expect(text(renderer)).toContain("familiar runtime, identity, memory, and skills");
