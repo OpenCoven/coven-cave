@@ -2393,6 +2393,7 @@ export const SUITES = {
     "src/lib/familiar-surface-navigation.test.ts",
     "src/lib/avatar-image-policy.test.ts",
     "src/lib/hub-url.test.ts",
+    "src/lib/summon-events.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
