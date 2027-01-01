@@ -85,7 +85,7 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'The access rule tests failed.' }
           $env:COVEN_PIPE_MODULE = (Resolve-Path src-tauri/coven-pipe/target/debug/coven_pipe.dll).Path
           $env:COVEN_PIPE_SERVER = (Resolve-Path src-tauri/coven-pipe/target/debug/examples/pipe_server.exe).Path
-          $output = @(node --test --test-reporter=tap src-tauri/coven-pipe/handover.test.mjs 2>&1)
+          $output = @(node --test --experimental-strip-types --test-reporter=tap src-tauri/coven-pipe/handover.test.mjs src-tauri/coven-pipe/cave-request.test.mjs 2>&1)
           $testExitCode = $LASTEXITCODE
           $output | ForEach-Object { Write-Host $_ }
           if ($testExitCode -ne 0) { throw 'The pipe tests failed.' }
