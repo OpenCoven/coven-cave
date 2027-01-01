@@ -1754,6 +1754,7 @@ export const SUITES = {
     "src/components/settings-agy.behavior.test.tsx",
     "src/components/ui/beautiful/FineTuneCard.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/approval-card.behavior.test.tsx",
+    "src/components/chat-view/use-chat-model-controls.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3477,6 +3478,7 @@ const VITEST_TESTS = new Set([
   "src/components/settings-agy.behavior.test.tsx",
   "src/components/ui/beautiful/FineTuneCard.behavior.test.tsx",
   "src/components/role-surfaces/x-comms/approval-card.behavior.test.tsx",
+  "src/components/chat-view/use-chat-model-controls.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
