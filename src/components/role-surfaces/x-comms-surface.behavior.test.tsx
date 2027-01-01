@@ -1,4 +1,3 @@
-// @ts-nocheck
 // The X Comms room's wiring. The rules it enforces live in
 // src/lib/x-comms-model.test.ts; what is checked here is what the model cannot
 // see — what the room actually does when someone approves, discards, undoes, or
@@ -6,8 +5,10 @@
 // its own copy: that nothing reaches X, and that Trends never touches a body.
 import { Segmented } from "./x-comms/segmented";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { beforeEach, expect, test, vi } from "vitest";
+import { testWindow } from "../../../tests/fixtures/memory-storage.ts";
+import type { RoleSurfaceContext } from "@/lib/role-surfaces";
 
 vi.mock("@/lib/icon", () => ({
   Icon: () => createElement("span"),
@@ -18,7 +19,7 @@ vi.mock("@/lib/icon", () => ({
 // only touches `document` to bind its keyboard shortcuts, so a listener-shaped
 // stub is enough; `requestAnimationFrame` is used to move focus after a jump.
 const listeners: Record<string, Array<(event: unknown) => void>> = {};
-globalThis.document = {
+Object.assign(globalThis, { document: {
   body: {},
   addEventListener: (type: string, handler: (event: unknown) => void) => {
     (listeners[type] ??= []).push(handler);
@@ -26,7 +27,7 @@ globalThis.document = {
   removeEventListener: (type: string, handler: (event: unknown) => void) => {
     listeners[type] = (listeners[type] ?? []).filter((entry) => entry !== handler);
   },
-};
+} });
 globalThis.requestAnimationFrame = (callback: FrameRequestCallback) => {
   callback(0);
   return 0;
@@ -38,7 +39,7 @@ globalThis.cancelAnimationFrame = () => {};
 // than something to guard away. `setViewport` re-runs the listeners the way a
 // resize would.
 const windowListeners: Record<string, Array<() => void>> = {};
-globalThis.window = {
+globalThis.window = testWindow({
   innerWidth: 1600,
   addEventListener: (type: string, handler: () => void) => {
     (windowListeners[type] ??= []).push(handler);
@@ -46,7 +47,7 @@ globalThis.window = {
   removeEventListener: (type: string, handler: () => void) => {
     windowListeners[type] = (windowListeners[type] ?? []).filter((entry) => entry !== handler);
   },
-};
+});
 
 async function setViewport(width: number) {
   globalThis.window.innerWidth = width;
@@ -60,12 +61,12 @@ import { XCommsSurface } from "./x-comms-surface";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const CONTEXT = {
-  activeFamiliar: { id: "echo", name: "Echo", xPublishEnabled: true },
+const CONTEXT: RoleSurfaceContext = {
+  activeFamiliar: { id: "echo", name: "Echo", display_name: "Echo", role: "Social", xPublishEnabled: true },
   activePerson: null,
   currentThread: null,
-  runtimeState: {},
-  memory: {},
+  runtimeState: { daemonRunning: true, sessions: [], activeSessionId: null },
+  memory: { listEntries: async () => [], readFile: async () => null },
   tools: { listTools: async () => [] },
   plugins: { listPlugins: async () => [] },
   openUrl: () => {},
@@ -81,7 +82,7 @@ beforeEach(() => {
 });
 
 async function render() {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       createElement(LiveRegionProvider, null, createElement(XCommsSurface, { context: CONTEXT })),
@@ -98,10 +99,13 @@ async function render() {
  * on the announcement alone and say nothing about what a person sees — the
  * same trap the x-publish-panel suite documents having verified by mutation.
  */
-function roomText(renderer): string {
+function roomText(renderer: ReactTestRenderer): string {
   const tree = renderer.toJSON();
   const roots = Array.isArray(tree) ? tree : [tree];
-  return JSON.stringify(roots.filter((node) => node?.props?.className?.startsWith?.("x-comms")));
+  return JSON.stringify(roots.filter((node) => {
+    const className = node?.props.className;
+    return typeof className === "string" && className.startsWith("x-comms");
+  }));
 }
 
 /**
@@ -110,7 +114,7 @@ function roomText(renderer): string {
  * `JSON.stringify(node.props.children)` is the obvious thing to reach for and
  * throws: a React element's props carry context Providers that close a cycle.
  */
-function textOf(node): string {
+function textOf(node: ReactTestInstance): string {
   const parts: string[] = [];
   const walk = (child: unknown) => {
     if (child == null || typeof child === "boolean") return;
@@ -130,20 +134,20 @@ function textOf(node): string {
   return parts.join(" ");
 }
 
-function byClass(renderer, className: string) {
+function byClass(renderer: ReactTestRenderer, className: string) {
   return renderer.root.findAll(
     (node) => typeof node.props?.className === "string" && node.props.className.split(" ").includes(className),
   );
 }
 
 /** The queue row whose title matches, as its clickable open button. */
-function queueRow(renderer, titleFragment: string) {
+function queueRow(renderer: ReactTestRenderer, titleFragment: string) {
   return byClass(renderer, "x-comms-row-open").find((node) =>
     String(node.props.title ?? "").includes(titleFragment),
   );
 }
 
-function buttonByText(renderer, text: string) {
+function buttonByText(renderer: ReactTestRenderer, text: string) {
   return renderer.root.findAll((node) => {
     if (node.type !== "button") return false;
     return textOf(node).includes(text);
@@ -163,13 +167,13 @@ test("the room says up front that nothing reaches X", async () => {
 });
 
 test("no request leaves the room", async () => {
-  const fetchSpy = vi.fn();
-  globalThis.fetch = fetchSpy as typeof fetch;
+  const fetchSpy = vi.fn<typeof fetch>();
+  globalThis.fetch = fetchSpy;
   const renderer = await render();
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  await act(async () => approve.props.onClick());
+  await act(async () => approve!.props.onClick());
   expect(fetchSpy).not.toHaveBeenCalled();
 });
 
@@ -184,8 +188,8 @@ test("approving from the queue row schedules it and says where it landed", async
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  expect(approve.props.disabled).toBe(false);
-  await act(async () => approve.props.onClick());
+  expect(approve!.props.disabled).toBe(false);
+  await act(async () => approve!.props.onClick());
 
   const text = roomText(renderer);
   expect(text).toContain("approved · queued for");
@@ -205,8 +209,8 @@ test("a blocked draft's inline approve is disabled and says why", async () => {
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  expect(approve.props.disabled).toBe(true);
-  expect(approve.props.title).toContain("fix the destination");
+  expect(approve!.props.disabled).toBe(true);
+  expect(approve!.props.title).toContain("fix the destination");
 });
 
 test("the composer's own primary refuses with the same reason", async () => {
@@ -223,7 +227,7 @@ test("undo puts the draft back where it was", async () => {
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  await act(async () => approve.props.onClick());
+  await act(async () => approve!.props.onClick());
   expect(roomText(renderer)).toContain("approved · queued for");
 
   const undo = byClass(renderer, "x-comms-toast-undo")[0];
@@ -295,9 +299,9 @@ test("converting a post to a thread keeps what was already written", async () =>
   const slashThread = byClass(renderer, "x-comms-slash").find((node) =>
     textOf(node).includes("/thread"),
   );
-  await act(async () => slashThread.props.onClick());
+  await act(async () => slashThread!.props.onClick());
 
-  const areas = byClass(renderer, "x-comms-textarea").filter(node => node.type === "textarea");
+  const areas = byClass(renderer, "x-comms-textarea").filter((node) => node.type === "textarea");
   expect(areas.length).toBe(2);
   expect(areas[0].props.value).toBe(original);
   expect(areas[1].props.value).toBe("");
@@ -316,7 +320,7 @@ test("a missing alt text is quoted in the preview, where approval is being decid
   const renderer = await render();
 
   // The seeded thread carries an image; strip its alt and preview it.
-  await act(async () => queueRow(renderer, "Three familiars").props.onClick());
+  await act(async () => queueRow(renderer, "Three familiars")!.props.onClick());
   const alt = byClass(renderer, "x-comms-alt-input")[0];
   await act(async () => alt.props.onChange({ target: { value: "" } }));
 
@@ -329,10 +333,10 @@ test("a missing alt text is quoted in the preview, where approval is being decid
 
 // Exercise the room's response to a selection. Real keyboard and pointer events
 // are covered by x-publish-recovery.spec.ts in the packed browser consumer.
-async function chooseSegment(renderer, label: string, value: string) {
-  const group = renderer.root.findAllByType(Segmented).find(node => node.props.ariaLabel === label);
+async function chooseSegment(renderer: ReactTestRenderer, label: string, value: string) {
+  const group = renderer.root.findAllByType(Segmented).find((node) => node.props.ariaLabel === label);
   expect(group?.props.options).toContain(value);
-  await act(async () => group.props.onChange(value));
+  await act(async () => group!.props.onChange(value));
 }
 
 test("a disconnected account blocks approval and says what happens to the queue", async () => {
@@ -351,9 +355,9 @@ test("a disconnected account blocks approval and says what happens to the queue"
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  expect(approve.props.disabled).toBe(false);
+  expect(approve!.props.disabled).toBe(false);
   const pairsBefore = byClass(renderer, "x-comms-inline-action").length;
-  await act(async () => approve.props.onClick());
+  await act(async () => approve!.props.onClick());
   expect(byClass(renderer, "x-comms-inline-action")).toHaveLength(pairsBefore - 2);
   expect(roomText(renderer)).toContain("approved · queued for");
 });
@@ -372,7 +376,7 @@ test("a spent API budget is shown as spent, and still does not lose the queue", 
 test("the failed and slot-passed states are reachable, and each says what did NOT happen", async () => {
   const renderer = await render();
 
-  await act(async () => queueRow(renderer, "The write-up is live").props.onClick());
+  await act(async () => queueRow(renderer, "The write-up is live")!.props.onClick());
   let text = roomText(renderer);
   expect(text).toContain("post failed");
   expect(text).toContain("403 · duplicate content");
@@ -380,7 +384,7 @@ test("the failed and slot-passed states are reachable, and each says what did NO
   expect(text).toContain("Nothing was posted.");
   expect(buttonByText(renderer, "Retry at next slot").length).toBeGreaterThan(0);
 
-  await act(async () => queueRow(renderer, "Office hours").props.onClick());
+  await act(async () => queueRow(renderer, "Office hours")!.props.onClick());
   text = roomText(renderer);
   expect(text).toContain("slot passed");
   expect(text).toContain("Approving picks the next");
@@ -388,19 +392,19 @@ test("the failed and slot-passed states are reachable, and each says what did NO
 
 test("merging two posts refuses rather than quietly dropping an attachment", async () => {
   const renderer = await render();
-  await act(async () => queueRow(renderer, "Three familiars").props.onClick());
+  await act(async () => queueRow(renderer, "Three familiars")!.props.onClick());
 
   // Post 2 of the seeded thread carries an image; give post 1 a poll so the
   // pair cannot legally combine.
   const addPoll = renderer.root
     .findAll((node) => node.type === "button" && textOf(node) === "+poll")
     .find((node) => !node.props.disabled);
-  await act(async () => addPoll.props.onClick());
+  await act(async () => addPoll!.props.onClick());
 
   const mergeDown = renderer.root
     .findAll((node) => node.type === "button" && textOf(node).startsWith("merge"))
     .find((node) => !node.props.disabled);
-  await act(async () => mergeDown.props.onClick());
+  await act(async () => mergeDown!.props.onClick());
 
   // Said, not done: the poll and the image both survive.
   expect(roomText(renderer)).toContain("can't merge");
@@ -460,17 +464,14 @@ test("the queue resizes from the keyboard, not only by dragging", async () => {
 
 
 test("Live publishing opens the real familiar-scoped panel without dispatching a write", async () => {
-  const fetchSpy = vi.fn(async () => ({
-    ok: true,
-    json: async () => ({ ok: true, publications: [] }),
-  }));
-  globalThis.fetch = fetchSpy as typeof fetch;
+  const fetchSpy = vi.fn<typeof fetch>(async () => Response.json({ ok: true, publications: [] }));
+  globalThis.fetch = fetchSpy;
   const renderer = await render();
   expect(fetchSpy).not.toHaveBeenCalled();
   const approve = byClass(renderer, "x-comms-inline-action").find(
     (node) => node.props["data-variant"] === "approve",
   );
-  await act(async () => approve.props.onClick());
+  await act(async () => approve!.props.onClick());
   const approvalsAfter = byClass(renderer, "x-comms-inline-action").filter(
     (node) => node.props["data-variant"] === "approve",
   ).length;
