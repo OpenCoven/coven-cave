@@ -1,60 +1,54 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
+import { memoryStorage, testWindow } from "../../tests/fixtures/memory-storage.ts";
 import {
   applyPreferencesPatch,
   createDefaultPreferences,
   validatePreferencesPatch,
+  type CavePreferencesPatch,
 } from "./preferences-schema.ts";
 
-class MemoryStorage {
-  values = new Map();
-  get length() { return this.values.size; }
-  clear() { this.values.clear(); }
-  getItem(key) { return this.values.get(key) ?? null; }
-  key(index) { return [...this.values.keys()][index] ?? null; }
-  removeItem(key) { this.values.delete(key); }
-  setItem(key, value) { this.values.set(key, String(value)); }
-}
-
-const channels = [];
+const channels: TestBroadcastChannel[] = [];
 class TestBroadcastChannel {
-  onmessage = null;
-  messages = [];
-  constructor(name) { this.name = name; channels.push(this); }
-  postMessage(message) { this.messages.push(message); }
+  onmessage: ((event: MessageEvent) => void) | null = null;
+  messages: unknown[] = [];
+  name: string;
+  unreferenced = false;
+  constructor(name: string) { this.name = name; channels.push(this); }
+  postMessage(message: unknown) { this.messages.push(message); }
   unref() { this.unreferenced = true; }
 }
 
-const storage = new MemoryStorage();
+const storage = memoryStorage();
 storage.setItem("cave:font:sans", "source-sans-3");
 
 let server = createDefaultPreferences(false);
-let firstResponse = null;
+let firstResponse: (() => void) | undefined;
 let failNext = false;
 let terminalNext = false;
-const sent = [];
+const sent: CavePreferencesPatch[] = [];
 
 function preferenceResponse(ok = true, status = ok ? 200 : 503) {
-  return {
-    ok,
-    status,
-    json: async () => ok
+  return Response.json(
+    ok
       ? { ok: true, preferences: server }
       : { ok: false, error: "temporary failure" },
-  };
+    { status },
+  );
 }
 
-globalThis.window = {
+globalThis.window = testWindow({
   localStorage: storage,
   __COVEN_CAVE_PREFERENCES__: server,
-};
+});
 globalThis.localStorage = storage;
-globalThis.document = { getElementById: () => null };
-globalThis.BroadcastChannel = TestBroadcastChannel;
+Object.assign(globalThis, {
+  document: { getElementById: () => null },
+  BroadcastChannel: TestBroadcastChannel,
+});
 globalThis.fetch = async (url, init = {}) => {
   if (url === "/api/preferences" && init.method === "PATCH") {
-    const patch = JSON.parse(String(init.body));
+    const patch: CavePreferencesPatch = JSON.parse(String(init.body));
     sent.push(patch);
     if (terminalNext) {
       terminalNext = false;
@@ -65,7 +59,7 @@ globalThis.fetch = async (url, init = {}) => {
       return preferenceResponse(false);
     }
     if (sent.length === 1) {
-      return await new Promise((resolve) => {
+      return await new Promise<Response>((resolve) => {
         firstResponse = () => {
           server = applyPreferencesPatch(server, validatePreferencesPatch(patch));
           resolve(preferenceResponse(true));
@@ -79,7 +73,7 @@ globalThis.fetch = async (url, init = {}) => {
   throw new Error(`unexpected fetch ${String(url)}`);
 };
 
-const preferences = await import(`./app-preferences.ts?runtime-race=${Date.now()}`);
+const preferences: typeof import("./app-preferences.ts") = await import(`./app-preferences.ts?runtime-race=${Date.now()}`);
 assert.strictEqual(
   preferences.readAppPreferences(),
   preferences.readAppPreferences(),
@@ -98,8 +92,8 @@ await initializing;
 assert.equal(await preferences.flushAppPreferences(), true);
 
 assert.equal(sent.length, 2, "the in-flight write is followed by one serialized patch");
-assert.equal(sent[0].appearance.fonts.sans, "source-sans-3", "legacy font migration is retained");
-assert.equal(sent[0].appearance.cornerRadius, "round", "pre-init user choice joins migration");
+assert.equal(sent[0].appearance?.fonts?.sans, "source-sans-3", "legacy font migration is retained");
+assert.equal(sent[0].appearance?.cornerRadius, "round", "pre-init user choice joins migration");
 assert.deepEqual(sent[1], { appearance: { screenScale: 125 } }, "in-flight user choice is not cleared");
 assert.equal(server.appearance.fonts.sans, "source-sans-3");
 assert.equal(server.appearance.cornerRadius, "round");
@@ -112,9 +106,10 @@ assert.equal(channel.name, "cave:app-preferences");
 assert.equal(channel.unreferenced, true);
 assert.deepEqual(channel.messages, sent.map(() => "changed"));
 server = applyPreferencesPatch(server, validatePreferencesPatch({ appearance: { screenScale: 105 } }));
-const refreshed = new Promise((resolve) => {
+const refreshed = new Promise<void>((resolve) => {
   const unsubscribe = preferences.subscribeAppPreferences(() => { unsubscribe(); resolve(); });
 });
+assert.ok(channel.onmessage);
 channel.onmessage(new MessageEvent("message", { data: "changed" }));
 await refreshed;
 assert.equal(preferences.readAppPreferences().appearance.screenScale, 105);
@@ -152,34 +147,26 @@ assert.equal(
 
 // A transient failure during the very first migration also retries without a
 // second edit, an online event, or a reload.
-const secondStorage = new MemoryStorage();
+const secondStorage = memoryStorage();
 secondStorage.setItem("cave:mobile-mode-enabled", "false");
 let secondServer = createDefaultPreferences(false);
 let secondCalls = 0;
-globalThis.window = {
+globalThis.window = testWindow({
   localStorage: secondStorage,
   __COVEN_CAVE_PREFERENCES__: secondServer,
-};
+});
 globalThis.localStorage = secondStorage;
 globalThis.fetch = async (url, init = {}) => {
   if (url !== "/api/preferences" || init.method !== "PATCH") {
     throw new Error(`unexpected second fetch ${String(url)}`);
   }
   secondCalls += 1;
-  if (secondCalls === 1) return {
-    ok: false,
-    status: 503,
-    json: async () => ({ ok: false, error: "warming up" }),
-  };
+  if (secondCalls === 1) return Response.json({ ok: false, error: "warming up" }, { status: 503 });
   const patch = JSON.parse(String(init.body));
   secondServer = applyPreferencesPatch(secondServer, validatePreferencesPatch(patch));
-  return {
-    ok: true,
-    status: 200,
-    json: async () => ({ ok: true, preferences: secondServer }),
-  };
+  return Response.json({ ok: true, preferences: secondServer });
 };
-const secondClient = await import(`./app-preferences.ts?initial-retry=${Date.now()}`);
+const secondClient: typeof import("./app-preferences.ts") = await import(`./app-preferences.ts?initial-retry=${Date.now()}`);
 await secondClient.initializeAppPreferences();
 for (let attempt = 0; attempt < 20 && !secondServer.initialized; attempt += 1) {
   await new Promise((resolve) => setTimeout(resolve, 50));
