@@ -1,10 +1,17 @@
-// @ts-nocheck
 // #5682: an unchanged Grimoire corpus reuses its last graph.
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createDocGraphMemo } from "./doc-graph-memo.ts";
+import type { GraphSourceDoc } from "../grimoire-graph.ts";
+import type { WikiDocIndex } from "../wiki-link-resolve.ts";
 
-function corpus() {
+/** The memo's inputs, with lists a test can edit in place. */
+type Corpus = {
+  docs: (GraphSourceDoc & { tags?: string[] })[];
+  index: { [K in keyof WikiDocIndex]: WikiDocIndex[K][number][] };
+};
+
+function corpus(): Corpus {
   return {
     docs: [
       { ref: { kind: "knowledge", id: "k1", collection: "notes" }, title: "Plan", markdown: "see [[2026-09-01]]", tags: ["a"] },
@@ -21,7 +28,10 @@ function corpus() {
 
 function counting() {
   let builds = 0;
-  const memo = createDocGraphMemo(() => ({ nodes: [{ id: `n${++builds}` }], edges: [] }), 2);
+  const memo = createDocGraphMemo(() => ({
+    nodes: [{ id: `n${++builds}`, ref: null, kind: "tag", title: "#n", degree: 0, scanned: false }],
+    edges: [],
+  }), 2);
   return { memo, builds: () => builds };
 }
 
@@ -34,7 +44,7 @@ test("equal inputs rebuilt as fresh objects reuse the graph", () => {
   assert.equal(builds(), 1);
 });
 
-const changes = {
+const changes: Record<string, (c: Corpus) => void> = {
   "a doc body": (c) => { c.docs[1].markdown = "edited"; },
   "a doc title": (c) => { c.docs[0].title = "Renamed"; },
   "a tag": (c) => { c.docs[0].tags = ["a", "b"]; },
@@ -69,13 +79,15 @@ test("inputs edited in place after a build still rebuild", () => {
   c.docs[1].markdown = "edited in place";
   assert.notEqual(memo.build("", c.docs, c.index), first, "a mutated doc rebuilds");
   const second = memo.build("", c.docs, c.index);
-  c.docs[0].tags.push("b");
+  c.docs[0].tags!.push("b");
   assert.notEqual(memo.build("", c.docs, c.index), second, "a mutated tag list rebuilds");
   const third = memo.build("", c.docs, c.index);
   c.index.memory.push({ path: "/m/new.md" });
   assert.notEqual(memo.build("", c.docs, c.index), third, "a mutated index rebuilds");
   const fourth = memo.build("", c.docs, c.index);
-  c.docs[1].ref.path = "/m/moved.md";
+  const { ref } = c.docs[1];
+  assert.ok(ref.kind === "memory");
+  ref.path = "/m/moved.md";
   assert.notEqual(memo.build("", c.docs, c.index), fourth, "a mutated ref rebuilds");
   assert.equal(builds(), 5);
 });
