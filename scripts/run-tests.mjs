@@ -1763,6 +1763,7 @@ export const SUITES = {
     "src/components/ui/beautiful/SearchList.behavior.test.tsx",
     "src/components/workflow-builder/saved-workflows.behavior.test.tsx",
     "src/components/device-pairing.behavior.test.tsx",
+    "src/components/familiar-signal-charts.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3495,6 +3496,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/beautiful/SearchList.behavior.test.tsx",
   "src/components/workflow-builder/saved-workflows.behavior.test.tsx",
   "src/components/device-pairing.behavior.test.tsx",
+  "src/components/familiar-signal-charts.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
