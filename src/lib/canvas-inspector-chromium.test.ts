@@ -114,8 +114,16 @@ if (!existsSync(executablePath)) {
     "immediate pre-load navigation prevents the inspector loaded signal",
   );
   assert.equal(
-    await page.evaluate(() => document.querySelector<HTMLIFrameElement>("#navigated")!.contentWindow!.location.href).catch(() => "opaque"),
-    "opaque",
+    await page.evaluate(() => {
+      const destination = document.querySelector<HTMLIFrameElement>("#navigated")?.contentWindow;
+      if (!destination) return "no frame";
+      try {
+        return destination.location.href;
+      } catch (error) {
+        return error instanceof DOMException ? error.name : String(error);
+      }
+    }),
+    "SecurityError",
     "the opaque destination exposes no parent-readable state or transferred port",
   );
 
