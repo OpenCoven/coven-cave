@@ -1,16 +1,23 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 
 import { resetProjectRegistryListenersForTests } from "./project-registry-events.ts";
 import { resetProjectsCacheForTests } from "./use-projects-cache.ts";
 import { useGroupProjects } from "./use-group-projects.ts";
+import type { CaveProject } from "./cave-projects-types.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-function Probe({ familiarIds, snapshots }) {
+type Snapshot = {
+  ids: string[];
+  access: CaveProject["access"][];
+  loading: boolean;
+  loadedSuccessfully: boolean;
+};
+
+function Probe({ familiarIds, snapshots }: { familiarIds: string[]; snapshots: Snapshot[] }) {
   const state = useGroupProjects(familiarIds);
   snapshots.push({
     ids: state.projects.map((project) => project.id),
@@ -21,7 +28,7 @@ function Probe({ familiarIds, snapshots }) {
   return createElement("group-project-probe");
 }
 
-const project = (id, access) => ({
+const project = (id: string, access: CaveProject["access"]): CaveProject => ({
   id,
   name: id,
   root: `/repo/${id}`,
@@ -34,18 +41,18 @@ test("loads each familiar scope and exposes only their verified intersection", a
   const originalFetch = globalThis.fetch;
   resetProjectRegistryListenersForTests();
   resetProjectsCacheForTests();
-  globalThis.fetch = (async (input) => {
+  globalThis.fetch = async (input) => {
     const url = String(input);
     if (url.endsWith("familiarId=alpha")) {
-      return { ok: true, json: async () => ({ ok: true, projects: [project("shared", "write"), project("alpha", "write")] }) };
+      return Response.json({ ok: true, projects: [project("shared", "write"), project("alpha", "write")] });
     }
     if (url.endsWith("familiarId=beta")) {
-      return { ok: true, json: async () => ({ ok: true, projects: [project("shared", "read"), project("beta", "write")] }) };
+      return Response.json({ ok: true, projects: [project("shared", "read"), project("beta", "write")] });
     }
     throw new Error(`unexpected URL: ${url}`);
-  });
-  const snapshots = [];
-  let renderer = null;
+  };
+  const snapshots: Snapshot[] = [];
+  let renderer!: ReactTestRenderer;
 
   try {
     await act(async () => {
@@ -66,17 +73,19 @@ test("loads each familiar scope and exposes only their verified intersection", a
 
 test("a participant-scope change masks the previous group's choices immediately", async () => {
   const originalFetch = globalThis.fetch;
-  const pending = [];
+  const pending: { url: string; resolve: (response: Response) => void }[] = [];
   resetProjectRegistryListenersForTests();
   resetProjectsCacheForTests();
-  globalThis.fetch = (async (input) =>
-    await new Promise((resolve) => pending.push({ url: String(input), resolve })));
-  const snapshots = [];
-  let renderer = null;
+  globalThis.fetch = async (input) =>
+    await new Promise((resolve) => pending.push({ url: String(input), resolve }));
+  const snapshots: Snapshot[] = [];
+  let renderer!: ReactTestRenderer;
 
-  const settle = async (request, projects) => {
+  const settle = async (projects: CaveProject[]) => {
+    const request = pending.shift();
+    assert.ok(request, "a project list was asked for");
     await act(async () => {
-      request.resolve({ ok: true, json: async () => ({ ok: true, projects }) });
+      request.resolve(Response.json({ ok: true, projects }));
       await Promise.resolve();
     });
   };
@@ -85,7 +94,7 @@ test("a participant-scope change masks the previous group's choices immediately"
     await act(async () => {
       renderer = create(createElement(Probe, { familiarIds: ["alpha"], snapshots }));
     });
-    await settle(pending.shift(), [project("alpha", "write")]);
+    await settle([project("alpha", "write")]);
     assert.deepEqual(snapshots.at(-1)?.ids, ["alpha"]);
 
     snapshots.length = 0;
