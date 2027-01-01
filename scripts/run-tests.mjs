@@ -1742,6 +1742,7 @@ export const SUITES = {
     "src/components/github-subscriptions-modal.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/article-editor.behavior.test.tsx",
     "src/components/chat-view/use-chat-project-context.test.ts",
+    "src/components/markdown-viewer-focus.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
