@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Route tests for DELETE /api/chat/conversation/[id]/turns/[turnId].
 //
 // COVEN_CAVE_HOME (and the CONV_DIR derived from it) is computed once at
@@ -73,7 +72,7 @@ test("deleting a turn persists to the conversation file", async () => {
   // The durable file is the point of the whole change — an in-memory response
   // would look identical to the client-side splice this replaces.
   const stored = readConversation("sess-basic");
-  assert.deepEqual(stored.turns.map((t) => t.id), ["u1"]);
+  assert.deepEqual(stored.turns.map((t: { id: string }) => t.id), ["u1"]);
   assert.equal(stored.activeLeafId, "u1", "the leaf follows the deletion to the parent");
   assert.notEqual(stored.updatedAt, "2026-06-01T00:00:00Z", "the chat is marked touched");
 });
@@ -88,8 +87,8 @@ test("deleting a turn keeps the replies that followed it", async () => {
   await call("sess-splice", "a1");
 
   const stored = readConversation("sess-splice");
-  assert.deepEqual(stored.turns.map((t) => t.id), ["u1", "u2", "a2"]);
-  assert.equal(stored.turns.find((t) => t.id === "u2").parentId, "u1");
+  assert.deepEqual(stored.turns.map((t: { id: string }) => t.id), ["u1", "u2", "a2"]);
+  assert.equal(stored.turns.find((t: { id: string }) => t.id === "u2").parentId, "u1");
   assert.equal(stored.activeLeafId, "a2", "an unrelated leaf is untouched");
 });
 
@@ -179,7 +178,7 @@ test("a turn id holding a percent sign is matched literally, not decoded again",
 
   assert.equal(res.status, 200);
   assert.equal(body.deleted, true);
-  assert.deepEqual(readConversation("sess-percent").turns.map((t) => t.id), ["u1"]);
+  assert.deepEqual(readConversation("sess-percent").turns.map((t: { id: string }) => t.id), ["u1"]);
 });
 
 test("an escape-shaped turn id is not double-decoded into a different id", async () => {
@@ -194,7 +193,7 @@ test("an escape-shaped turn id is not double-decoded into a different id", async
   });
 
   assert.equal((await res.json()).deleted, true);
-  assert.deepEqual(readConversation("sess-escape").turns.map((t) => t.id), ["u1"]);
+  assert.deepEqual(readConversation("sess-escape").turns.map((t: { id: string }) => t.id), ["u1"]);
 });
 
 test("an over-long turn id is refused", async () => {
@@ -240,7 +239,7 @@ test("a legacy linear conversation is migrated and spliced, not corrupted", asyn
   assert.equal(body.deleted, true);
 
   const stored = readConversation("sess-legacy");
-  assert.deepEqual(stored.turns.map((t) => t.id), ["u1", "u2"]);
-  assert.equal(stored.turns.find((t) => t.id === "u2").parentId, "u1");
+  assert.deepEqual(stored.turns.map((t: { id: string }) => t.id), ["u1", "u2"]);
+  assert.equal(stored.turns.find((t: { id: string }) => t.id === "u2").parentId, "u1");
   assert.equal(stored.activeLeafId, "u2");
 });
