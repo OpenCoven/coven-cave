@@ -741,6 +741,9 @@ test("A long private-state refusal remains fully readable", async ({ page }, tes
 test("a cramped chat never draws the transcript over the failure card", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 600 });
   await setup(page, { overlapMessage: `${OVERLAP_MESSAGE} ${OVERLAP_MESSAGE}` });
+  // First-run toasts land over the card for a few seconds; this is about the chat's own layout.
+  await page.route("**/api/milestones**", (route) => route.fulfill({ json: { ok: true, awarded: [] } }));
+  await page.route("**/api/inbox/daily-summary**", (route) => route.fulfill({ json: { ok: true, created: false, updated: false } }));
   await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
   const chat = page.getByTestId("chat-main");
   await chat.locator(".cave-composer-input").fill("resume the restyle");
@@ -748,11 +751,11 @@ test("a cramped chat never draws the transcript over the failure card", async ({
   const close = chat.getByRole("button", { name: "Dismiss error", exact: true });
   await expect(close).toBeVisible();
   for (const part of [chat.locator(".cave-chat-error-card__title"), close]) {
-    expect(await part.evaluate((el) => {
+    await expect.poll(() => part.evaluate((el) => {
       const box = el.getBoundingClientRect();
       const hit = document.elementFromPoint(box.left + Math.min(8, box.width / 2), box.top + 2);
-      return Boolean(hit?.closest(".cave-chat-error-strip"));
-    })).toBe(true);
+      return hit?.closest(".cave-chat-error-strip, .cave-chat-transcript")?.className.split(" ")[0] ?? "nothing";
+    })).toBe("cave-chat-error-strip");
   }
   await close.click({ timeout: 5_000 });
   await expect(chat.locator(".cave-chat-error-strip")).toHaveCount(0);
