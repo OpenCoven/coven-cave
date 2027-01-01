@@ -2371,6 +2371,7 @@ export const SUITES = {
     "src/lib/string-literals.test.ts",
     "src/lib/window-drag-events.test.ts",
     "src/lib/runtime-speeds.test.ts",
+    "src/lib/local-json-storage.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
