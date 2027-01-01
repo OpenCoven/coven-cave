@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { useVisibleInterval } from "@/lib/use-visible-interval";
 import { Icon } from "@/lib/icon";
 import { IconButton } from "@/components/ui/icon-button";
@@ -35,6 +35,9 @@ export function LiveRunCard({ view, onDismiss, onOpenCron }: Props) {
   // in the corner of the surface.
   const [, setTick] = useState(0);
   useVisibleInterval(() => setTick((n) => n + 1), 1000, !view.settled);
+  // `view` is only as fresh as the last poll, so add the time since it arrived.
+  const arrivedAt = useMemo(() => Date.now(), [view]);
+  const elapsedMs = view.settled ? view.elapsedMs : view.elapsedMs + Math.max(0, Date.now() - arrivedAt);
 
   return (
     <div aria-hidden className={`live-run-card live-run-card--${view.phase}`}>
@@ -60,7 +63,7 @@ export function LiveRunCard({ view, onDismiss, onOpenCron }: Props) {
       <span className="live-run-card__body">
         <span className="live-run-card__head">
           <span className="live-run-card__name">{view.name}</span>
-          <span className="live-run-card__elapsed">{formatElapsed(view.elapsedMs)}</span>
+          <span className="live-run-card__elapsed">{formatElapsed(elapsedMs)}</span>
         </span>
         <span className="live-run-card__headline">{view.headline}</span>
         {view.summary ? <span className="live-run-card__summary">{view.summary}</span> : null}

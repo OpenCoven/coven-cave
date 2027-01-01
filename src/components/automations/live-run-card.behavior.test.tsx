@@ -51,3 +51,15 @@ test("details open the routine where there is one to open, and dismissing is sep
   act(() => renderer.update(<LiveRunCard view={finished} onDismiss={onDismiss} />));
   expect(renderer.root.findAllByType("button")).toHaveLength(1);
 });
+
+test("the time of a running run moves on every second, and a new reading corrects it", () => {
+  const time = () => textContent(renderer.root.findByProps({ className: "live-run-card__elapsed" }));
+  show({ ...running, elapsedMs: 40_000 });
+  act(() => { vi.advanceTimersByTime(2000); });
+  expect(time()).toBe("42s");
+  act(() => renderer.update(<LiveRunCard view={{ ...running, elapsedMs: 50_000 }} onDismiss={() => {}} />));
+  expect(time()).toBe("50s");
+  act(() => renderer.update(<LiveRunCard view={finished} onDismiss={() => {}} />));
+  act(() => { vi.advanceTimersByTime(5000); });
+  expect(time()).toBe("1m 04s");
+});
