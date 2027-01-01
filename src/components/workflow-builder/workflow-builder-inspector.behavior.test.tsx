@@ -70,11 +70,12 @@ test("putting back the saved text, or an undo, clears the error about the broken
   expect(alerts()).toEqual([]);
 });
 
-test("a number is saved as a number, and words or nothing are not saved", () => {
-  show(step("trigger.schedule"));
+test("a number is saved as a number, and words or nothing are refused with a reason", () => {
+  show(step("trigger.schedule", { params: { everyMinutes: 30 } }));
   for (const bad of ["soon", "", "  "]) {
     type("Every N minutes", bad);
     leave("Every N minutes");
+    expect(alerts()).toEqual(["Enter a number."]);
   }
   expect(on.onParam).not.toHaveBeenCalled();
   type("Every N minutes", "15");
@@ -87,6 +88,7 @@ test("a blank step name is refused and a real one is trimmed", () => {
   type("Step name", "   ");
   leave("Step name");
   expect(on.onRename).not.toHaveBeenCalled();
+  expect(alerts()).toEqual(["Enter a step name."]);
   type("Step name", "  Fetch news ");
   leave("Step name");
   expect(on.onRename).toHaveBeenCalledExactlyOnceWith("Fetch news");
