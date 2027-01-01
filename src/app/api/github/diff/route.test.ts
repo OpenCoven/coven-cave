@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * /api/github/diff — the bounds are the contract.
  *
@@ -182,14 +181,14 @@ test("patches past the shared budget keep their row and say the budget dropped t
   assert.equal(body.total, 20);
   assert.equal(body.files.length, 20, "every file keeps a metadata row");
 
-  const dropped = body.files.filter((entry) => entry.noPatchReason === "budget");
+  const dropped = body.files.filter((entry: { noPatchReason: string }) => entry.noPatchReason === "budget");
   assert.ok(dropped.length > 0, "the budget must actually run out on this payload");
   for (const entry of dropped) assert.equal(entry.patch, null);
   // Nothing is misattributed to GitHub when it was this route's own budget.
-  assert.equal(body.files.filter((entry) => entry.noPatchReason === "github").length, 0);
+  assert.equal(body.files.filter((entry: { noPatchReason: string }) => entry.noPatchReason === "github").length, 0);
 
-  const kept = body.files.filter((entry) => entry.patch !== null);
-  const spent = kept.reduce((sum, entry) => sum + entry.patch.length, 0);
+  const kept = body.files.filter((entry: { patch: string | null }) => entry.patch !== null);
+  const spent = kept.reduce((sum: number, entry: { patch: string }) => sum + entry.patch.length, 0);
   assert.ok(spent <= 60_000, `patch budget overspent: ${spent}`);
   for (const entry of kept) assert.ok(entry.patch.length <= 4_000, "per-file slice exceeded");
 });
