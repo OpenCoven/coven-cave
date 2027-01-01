@@ -136,7 +136,7 @@ test("a thinking level the new model lacks moves to the nearest one and says so"
   read = async () => ({ ok: true, state: state("small"), controls: [thinking("low", "high")] });
   await pick("small");
   expect(hook.modelControls).toEqual({ reasoning: "high" });
-  expect(announce).toHaveBeenCalledExactlyOnceWith(expect.stringContaining("Thinking set to HIGH."));
+  expect(announce).toHaveBeenCalledExactlyOnceWith("Thinking set to HIGH. This model does not offer Extra high.");
   act(() => hook.handleModelControlChange("reasoning", null));
   expect(hook.modelControls).toEqual({});
 });

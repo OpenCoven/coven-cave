@@ -23,6 +23,7 @@ import {
 import { createModelSelectionMutationQueue } from "@/lib/model-selection-mutation-queue";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
 import { sharedJsonFetch } from "@/lib/shared-json-fetch";
+import { thinkingLevelLabel } from "@/lib/thinking-levels";
 import { useChatSpeed } from "@/lib/use-chat-speed";
 import { inventoryProvenanceLabel, useRuntimeModelInventory } from "@/lib/use-runtime-model-options";
 import { visibleModelId } from "../chat-view-mobile-chrome";
@@ -207,8 +208,10 @@ export function useChatModelState({
       setModelControls(values);
       const thinking = modelCapabilities.find((capability) => capability.family === "reasoning");
       if (moved.reasoning && thinking) {
-        const name = (value: string) => thinking.values.find((option) => option.value === value)?.label ?? value;
-        announce(`Thinking set to ${name(moved.reasoning.to)}. This model does not offer ${name(moved.reasoning.from)}.`);
+        const { from, to } = moved.reasoning;
+        const chosen = thinking.values.find((option) => option.value === to)?.label ?? to;
+        // This model's own list can't name the level it lacks.
+        announce(`Thinking set to ${chosen}. This model does not offer ${thinkingLevelLabel(from)}.`);
       }
       return;
     }
