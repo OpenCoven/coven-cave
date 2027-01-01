@@ -1,6 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { EventEmitter } from "node:events";
+import { ChildProcess } from "node:child_process";
 import { PassThrough } from "node:stream";
 import { test } from "node:test";
 import { readFile } from "node:fs/promises";
@@ -15,6 +14,7 @@ import {
   terminateDaemonLaunchTree,
 } from "./daemon-start.ts";
 import { waitForDaemonReadiness } from "./daemon-readiness.ts";
+import type { DaemonServiceManager } from "./daemon-service-manager.ts";
 import {
   clearDaemonDiagnosticEventsForTests,
   createDaemonDiagnosticContext,
@@ -114,7 +114,7 @@ for (const [payload, expected] of [
 }
 
 function fakeChild(pid = 4321) {
-  const child = Object.assign(new EventEmitter(), {
+  const child = Object.assign(new ChildProcess(), {
     pid,
     exitCode: null,
     signalCode: null,
@@ -152,7 +152,7 @@ test("a launcher that failed to spawn ends readiness after one final probe, not 
 for (const [name, code, expectedMessage] of [
   ["missing", "ENOENT", /Coven CLI|coven/i],
   ["corrupt or non-executable", "EACCES", /EACCES|permission/i],
-]) {
+] as const) {
   test(`a ${name} binary is a named spawn failure that does not wait out the readiness deadline`, async () => {
     const child = fakeChild();
     const result = await startLocalDaemon({
@@ -161,7 +161,7 @@ for (const [name, code, expectedMessage] of [
       inspectLifecycle: async () => ({ status: "stopped" }),
       inspectAddress: async () => "free",
       launchCommand: () => ({ command: "coven", args: ["daemon", "start"] }),
-      spawnEnvironment: () => ({}),
+      spawnEnvironment: () => ({ NODE_ENV: "test" }),
       spawnImpl: () => {
         queueMicrotask(() => {
           child.emit("error", Object.assign(new Error(`spawn coven ${code}`), { code }));
@@ -284,7 +284,7 @@ test("an exited launcher keeps probing through a bounded supervisor grace", asyn
   assert.deepEqual(result, { ready: true, attempts: 3, elapsedMs: 200, runnerExited: true });
 });
 
-for (const lifecycle of ["stale", "unknown"]) {
+for (const lifecycle of ["stale", "unknown"] as const) {
   test(`automatic recovery defers without spawning when lifecycle is ${lifecycle}`, async () => {
     let spawnCalls = 0;
     const result = await startLocalDaemon({
@@ -325,9 +325,9 @@ test("an automatic request cannot use restart to skip the lifecycle preflight", 
 
 test("a start is visible as the in-flight lifecycle operation until it settles", async () => {
   resetDaemonLifecycleOwnerForTests();
-  const seen = [];
+  const seen: (string | null)[] = [];
   try {
-    for (const [automatic, restart, kind] of [[false, false, "start"], [true, false, "recovery"], [false, true, "restart"]]) {
+    for (const [automatic, restart, kind] of [[false, false, "start"], [true, false, "recovery"], [false, true, "restart"]] as const) {
       let probes = 0;
       const result = await startLocalDaemon({
         automatic,
@@ -399,7 +399,7 @@ test("Windows daemon launch is hidden, shell-free, and signals the native wrappe
     probe: async () => ({ ok: true }),
     platform: "win32",
     launchCommand: () => ({ command: process.execPath, args: ["coven.js", "daemon", "start"], shell: false }),
-    spawnEnvironment: () => ({ PATH: "C:\\Windows\\System32" }),
+    spawnEnvironment: () => ({ NODE_ENV: "test", PATH: "C:\\Windows\\System32" }),
     spawnImpl: (command, args, options) => {
       seen = { command, args, options: options as Record<string, unknown> };
       return child;
@@ -419,13 +419,13 @@ test("Windows daemon launch is hidden, shell-free, and signals the native wrappe
 
 test("the Windows app starts Coven outside the job that ends with Cave (#7281)", () => {
   const launch = { command: "C:\\Coven\\coven.exe", args: ["daemon", "start"] };
-  const env = { COVEN_CAVE_OUTSIDE_JOB_LAUNCHER: "C:\\Cave\\app.exe" } as NodeJS.ProcessEnv;
+  const env: NodeJS.ProcessEnv = { NODE_ENV: "test", COVEN_CAVE_OUTSIDE_JOB_LAUNCHER: "C:\\Cave\\app.exe" };
   const wrapped = outsideWindowsJobLaunch(launch, env, () => true);
   assert.equal(wrapped.command, "C:\\Cave\\app.exe");
   assert.deepEqual(wrapped.args, ["--coven-cave-internal-outside-job-v1", "C:\\Coven\\coven.exe", "daemon", "start"]);
   assert.ok(wrapped.cwd, "the service must not hold Cave's own folder open");
 
-  assert.equal(outsideWindowsJobLaunch(launch, {} as NodeJS.ProcessEnv, () => true), launch, "a server run without the app launches directly");
+  assert.equal(outsideWindowsJobLaunch(launch, { NODE_ENV: "test" }, () => true), launch, "a server run without the app launches directly");
   assert.equal(outsideWindowsJobLaunch(launch, env, (file) => file !== launch.command), launch, "a missing Coven keeps its own error");
   assert.equal(outsideWindowsJobLaunch(launch, env, (file) => file === launch.command), launch, "a missing launcher never blocks the start");
   const bare = { command: "coven", args: ["daemon", "start"] };
@@ -629,7 +629,7 @@ test("an already-bound address is refused by name instead of spawning a doomed l
   assert.doesNotMatch(result.error, /[\\/]/, "the diagnostic never carries a socket path across the API boundary");
 });
 
-for (const occupancy of ["free", "unknown"]) {
+for (const occupancy of ["free", "unknown"] as const) {
   test(`a ${occupancy} address still launches`, async () => {
     let spawnCalls = 0;
     let probes = 0;
@@ -667,7 +667,7 @@ test("restart never consults occupancy, because the occupant is what it replaces
 });
 
 test("automatic recovery checks lifecycle ownership before it checks the address", async () => {
-  const order = [];
+  const order: string[] = [];
   let spawnCalls = 0;
   const result = await startLocalDaemon({
     automatic: true,
@@ -688,6 +688,7 @@ test("automatic recovery checks lifecycle ownership before it checks the address
 
   assert.deepEqual(order, ["lifecycle", "address"], "a live owner is the more specific answer and reports first");
   assert.equal(spawnCalls, 0);
+  assert.equal(result.ok, false);
   assert.equal(result.code, "address_in_use");
 });
 
@@ -730,7 +731,7 @@ test("Windows cleanup delegates the complete owned tree to taskkill", async () =
 
 test("POSIX cleanup escalates an owned process group when the launcher does not exit", async () => {
   const child = fakeChild(5200);
-  const signals = [];
+  const signals: [number, NodeJS.Signals][] = [];
   const result = await terminateDaemonLaunchTree(child, {
     platform: "linux",
     killProcessGroup: (pid, signal) => signals.push([pid, signal]),
@@ -750,32 +751,32 @@ console.log("daemon-start.test.ts: ok");
 // crash-looping, and its harness sessions could not sign in. With a service
 // installed, Cave hands every start and restart to it and never spawns.
 
-const SERVICE = { kind: "launchd", label: "com.opencoven.coven-daemon", target: "gui/501/com.opencoven.coven-daemon" };
+const SERVICE: DaemonServiceManager = { kind: "launchd", label: "com.opencoven.coven-daemon", target: "gui/501/com.opencoven.coven-daemon" };
+
+type StartOptions = NonNullable<Parameters<typeof startLocalDaemon>[0]>;
 
 function serviceHarness({ running = true, kick = { code: 0, stdout: "", stderr: "" }, readyAfter = 2 } = {}) {
-  const calls = { spawn: 0, kick: [], stop: 0 };
+  const calls = { spawn: 0, kick: [] as { label: string; restart: boolean }[], stop: 0 };
   let probes = 0;
-  return {
-    calls,
-    options: {
-      findService: async () => SERVICE,
-      serviceRunning: async () => running,
-      kickstartService: async (service, options) => {
-        calls.kick.push({ label: service.label, restart: options.restart });
-        return kick;
-      },
-      stopDaemon: async () => { calls.stop += 1; },
-      probe: async () => ({ ok: readyAfter > 0 && ++probes >= readyAfter }),
-      inspectLifecycle: async () => ({ status: "stopped" }),
-      inspectAddress: async () => "free",
-      startTimeoutMs: 40,
-      readinessPollMs: 1,
-      spawnImpl: () => {
-        calls.spawn += 1;
-        return fakeChild();
-      },
+  const options: StartOptions = {
+    findService: async () => SERVICE,
+    serviceRunning: async () => running,
+    kickstartService: async (service, options) => {
+      calls.kick.push({ label: service.label, restart: options.restart });
+      return kick;
+    },
+    stopDaemon: async () => { calls.stop += 1; },
+    probe: async () => ({ ok: readyAfter > 0 && ++probes >= readyAfter }),
+    inspectLifecycle: async () => ({ status: "stopped" }),
+    inspectAddress: async () => "free",
+    startTimeoutMs: 40,
+    readinessPollMs: 1,
+    spawnImpl: () => {
+      calls.spawn += 1;
+      return fakeChild();
     },
   };
+  return { calls, options };
 }
 
 test("automatic recovery with a launchd service kicks the service and never spawns a daemon of its own", async () => {
@@ -807,7 +808,7 @@ test("restart hands a displaced daemon back: stop it, then kickstart -k the serv
 
 test("the restart hand-back projects stopping while the displaced daemon stops, then recovering", async () => {
   resetDaemonLifecycleOwnerForTests();
-  const seen = [];
+  const seen: ReturnType<typeof daemonLifecycleOperation>[] = [];
   const { options } = serviceHarness({ running: false });
   options.stopDaemon = async () => { seen.push(daemonLifecycleOperation()); };
   options.kickstartService = async () => {
@@ -818,10 +819,12 @@ test("the restart hand-back projects stopping while the displaced daemon stops, 
     const result = await startLocalDaemon({ restart: true, ...options });
     assert.equal(result.ok, true);
     assert.equal(seen.length, 2);
-    assert.equal(seen[0].kind, "restart");
-    assert.equal(seen[0].phase, "stopping", "the stop window is visible as stopping");
-    assert.equal(seen[1].kind, "restart");
-    assert.equal(seen[1].phase, undefined, "the kick runs after the stopping phase clears");
+    const [stopping, kicking] = seen;
+    assert.ok(stopping && kicking);
+    assert.equal(stopping.kind, "restart");
+    assert.equal(stopping.phase, "stopping", "the stop window is visible as stopping");
+    assert.equal(kicking.kind, "restart");
+    assert.equal(kicking.phase, undefined, "the kick runs after the stopping phase clears");
     assert.equal(daemonLifecycleOperation(), null);
   } finally {
     resetDaemonLifecycleOwnerForTests();
@@ -866,9 +869,13 @@ test("a healthy daemon serving while its service is not running is reported as a
 
   const owned = serviceHarness({ running: true, readyAfter: 1 });
   const ownedResult = await startLocalDaemon({ ...owned.options });
+  assert.equal(ownedResult.ok, true);
+  assert.equal(ownedResult.alreadyRunning, true);
   assert.equal(ownedResult.serviceConflict, undefined, "the service's own daemon is not a conflict");
 
   const unmanaged = await startLocalDaemon({ probe: async () => ({ ok: true }), findService: async () => null });
+  assert.equal(unmanaged.ok, true);
+  assert.equal(unmanaged.alreadyRunning, true);
   assert.equal(unmanaged.serviceConflict, undefined);
 });
 
@@ -881,7 +888,7 @@ test("without a service, Cave still launches its own daemon (unchanged)", async 
 });
 
 test("a daemon Cave launches does not inherit the Next server's runtime settings", async () => {
-  let spawnEnv;
+  let spawnEnv: NodeJS.ProcessEnv | undefined;
   await startLocalDaemon({
     restart: true,
     startTimeoutMs: 20,
@@ -907,6 +914,7 @@ test("a daemon Cave launches does not inherit the Next server's runtime settings
       return fakeChild();
     },
   });
+  assert.ok(spawnEnv);
   for (const key of ["PORT", "HOSTNAME", "NODE_ENV", "TURBOPACK", "NEXT_DEPLOYMENT_ID", "__NEXT_PRIVATE_ORIGIN", "npm_lifecycle_event", "npm_package_name", "INIT_CWD"]) {
     assert.equal(spawnEnv[key], undefined, `${key} stays with the server`);
   }
@@ -917,7 +925,7 @@ test("a daemon Cave launches does not inherit the Next server's runtime settings
 });
 
 test("daemonLaunchEnv keeps the user's own npm configuration", () => {
-  const env = daemonLaunchEnv({ NPM_CONFIG_PREFIX: "/Users/me/.npm-global", npm_config_registry: "https://r.example", PATH: "/bin" });
+  const env = daemonLaunchEnv({ NODE_ENV: "test", NPM_CONFIG_PREFIX: "/Users/me/.npm-global", npm_config_registry: "https://r.example", PATH: "/bin" });
   assert.equal(env.NPM_CONFIG_PREFIX, "/Users/me/.npm-global", "an exported user setting is not a server runtime var");
   assert.equal(env.npm_config_registry, undefined, "lowercase npm_config_* is injected by `npm run`/`pnpm start`");
 });
@@ -943,6 +951,7 @@ test("the service is asked before Cave's own preflights, which could refuse firs
 
 test("package-manager lifecycle state stays with the server too", () => {
   const env = daemonLaunchEnv({
+    NODE_ENV: "test",
     PATH: "/bin",
     PNPM_SCRIPT_SRC_DIR: "/Applications/CovenCave.app",
     npm_execpath: "/usr/local/lib/node_modules/pnpm/bin/pnpm.cjs",
