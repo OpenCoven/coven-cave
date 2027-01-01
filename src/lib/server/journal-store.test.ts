@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, readFile, readdir, rm, utimes, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { JournalEntry } from "../journal.ts";
 
 // Every case runs against a throwaway COVEN_HOME — never the real ~/.coven.
 const root = await mkdtemp(path.join(os.tmpdir(), "cave-journal-store-"));
@@ -12,23 +12,23 @@ const store = await import("./journal-store.ts");
 const { formatJournalEntry } = await import("../journal.ts");
 const date = "2026-07-26";
 const journalDir = path.join(root, "journal");
-const legacyFile = (d) => path.join(journalDir, `${d}.md`);
-const familiarFile = (id, d) => path.join(journalDir, "familiars", id, `${d}.md`);
-const entry = (reflectedBy, reflection, generatedAt = null) => ({ reflectedBy, generatedAt, reflection });
-const exists = async (file) => readFile(file, "utf8").then(() => true, () => false);
+const legacyFile = (d: string) => path.join(journalDir, `${d}.md`);
+const familiarFile = (id: string, d: string) => path.join(journalDir, "familiars", id, `${d}.md`);
+const entry = (reflectedBy: string | null, reflection: string, generatedAt: string | null = null) => ({ reflectedBy, generatedAt, reflection });
+const exists = async (file: string) => readFile(file, "utf8").then(() => true, () => false);
 
 async function reset() {
   await rm(root, { recursive: true, force: true });
   await mkdir(root, { recursive: true });
 }
 
-async function writeLegacy(d, e, mtime) {
+async function writeLegacy(d: string, e: JournalEntry, mtime?: Date) {
   await mkdir(journalDir, { recursive: true });
   await writeFile(legacyFile(d), formatJournalEntry(e), "utf8");
   if (mtime) await utimes(legacyFile(d), mtime, mtime);
 }
 
-async function writeFamiliar(id, d, e, mtime) {
+async function writeFamiliar(id: string, d: string, e: JournalEntry, mtime?: Date) {
   await mkdir(path.dirname(familiarFile(id, d)), { recursive: true });
   await writeFile(familiarFile(id, d), formatJournalEntry(e), "utf8");
   if (mtime) await utimes(familiarFile(id, d), mtime, mtime);
