@@ -1,0 +1,16 @@
+[package]
+name = "coven-pipe"
+version = "0.0.0"
+description = "Opens Coven's Windows pipe for Cave's server, and only if this account owns it."
+license = "MIT OR AGPL-3.0-only"
+repository = "https://github.com/OpenCoven/coven-cave"
+edition = "2021"
+rust-version = "1.90"
+publish = false
+
+# Built on its own, not with the app.
+[workspace]
+
+[lib]
+# cdylib is the Node module; rlib lets the test pipe server share the code.
+crate-type = ["cdylib", "rlib"]
