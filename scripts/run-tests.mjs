@@ -1660,6 +1660,7 @@ export const SUITES = {
     "src/lib/cave-glyph-overrides.test.ts",
     "src/lib/use-needs-you-seen.test.ts",
     "src/lib/use-slash-search-shortcut.test.ts",
+    "src/lib/use-outside-press.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3260,6 +3261,7 @@ const VITEST_TESTS = new Set([
   "src/lib/cave-glyph-overrides.test.ts",
   "src/lib/use-needs-you-seen.test.ts",
   "src/lib/use-slash-search-shortcut.test.ts",
+  "src/lib/use-outside-press.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
