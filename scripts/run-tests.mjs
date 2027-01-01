@@ -1687,6 +1687,7 @@ export const SUITES = {
     "src/components/code-work-scheduler.behavior.test.tsx",
     "src/components/chat-link-context.behavior.test.tsx",
     "src/components/role-surfaces/chart-room-handoff-reference.behavior.test.tsx",
+    "src/components/update-release-notes.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3344,6 +3345,7 @@ const VITEST_TESTS = new Set([
   "src/components/code-work-scheduler.behavior.test.tsx",
   "src/components/chat-link-context.behavior.test.tsx",
   "src/components/role-surfaces/chart-room-handoff-reference.behavior.test.tsx",
+  "src/components/update-release-notes.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
