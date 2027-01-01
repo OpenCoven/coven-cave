@@ -5,3 +5,7 @@ pub mod access;
 
 #[cfg(windows)]
 pub mod account;
+#[cfg(windows)]
+mod node;
+#[cfg(windows)]
+pub mod pipe;
