@@ -579,9 +579,6 @@ guard open, and the next appearance retrying is correct behavior, not a
 duplicate. Removing new chat's guard, or setting the session list's window to
 zero, makes the matching journey fail.
 
-`FamiliarsListView` also loads on appear, behind a `familiarsLoaded` guard. No
-current screen presents it, so it has no journey.
-
 History loads only when `openServerSession` creates the local thread. A
 reappearance returns that thread without loading. So a first load that
 failed is not retried by reopening; pull-to-refresh reloads the chat.

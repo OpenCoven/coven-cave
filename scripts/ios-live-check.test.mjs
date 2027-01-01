@@ -56,17 +56,17 @@ assert.match(
 // --- Status row copy -------------------------------------------------------------
 assert.match(
   view,
-  /Desktop found · responding on :\\\(\$0\)/,
+  /Found your computer \(port \\\(\$0\)\)/,
   "success names the discovered port",
 );
 assert.match(
   view,
-  /Desktop found — pairing needed\. Connect will walk you through it\./,
+  /Found your computer\. It needs to be paired: scan its code or paste its link\./,
   "a token-gated desktop reads as found-but-pairing-required, not as a failure",
 );
 assert.match(
   view,
-  /failure\.map\(\\\.previewLine\)/,
+  /\(failure \?\? \.transport\)\.previewLine/,
   "failures render the classified one-line story (DNS vs refused vs timeout…)",
 );
 

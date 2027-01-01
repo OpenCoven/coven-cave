@@ -10,28 +10,6 @@ import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const model = readIosAppModelSource();
-const tasksView = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
-const detailView = await read("apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift");
-
-// -- Full-swipe semantics -------------------------------------------------
-// TasksView is allowed a full-swipe delete precisely because it does not
-// delete: it opens a confirmation. If that ever becomes a direct call, the
-// full swipe stops being safe.
-//
-// Extract the block by brace matching rather than a fixed character window —
-// a window can slide onto an identical-looking Button elsewhere in the file
-// (TasksView has one at the row context menu) and pass while the swipe itself
-// regressed.
-const trailingSwipe = blockAfter(
-  tasksView,
-  ".swipeActions(edge: .trailing, allowsFullSwipe: true) {",
-);
-assert.ok(trailingSwipe, "TasksView must keep a trailing swipe action");
-assert.match(
-  trailingSwipe,
-  /Button\(role: \.destructive\) \{ pendingDelete = card \}/,
-  "TasksView's full-swipe delete must route through pendingDelete (a confirmation), not delete outright",
-);
 
 // -- Status-write races ---------------------------------------------------
 assert.match(
@@ -86,19 +64,5 @@ assert.match(
   /private func revertTaskMutation\([\s\S]*TaskMutationToken[\s\S]*\) -> Bool/,
   "the scoped revert helper must exist so stale failures cannot restore an older whole-card snapshot",
 );
-
-// -- No view may re-introduce an uncancellable write ----------------------
-for (const [name, src] of [
-  ["TasksView", tasksView],
-  ["TaskDetailView", detailView],
-]) {
-  assert.doesNotMatch(
-    src,
-    /Task \{ await app\.setTaskStatus\(/,
-    `${name} must call app.requestTaskStatus — a detached Task cannot be cancelled, which is the bug`,
-  );
-}
-assert.match(tasksView, /app\.requestTaskStatus\(/, "TasksView must use the managed entry point");
-assert.match(detailView, /app\.requestTaskStatus\(/, "TaskDetailView must use the managed entry point");
 
 console.log("ios-swipe-ux: ok");

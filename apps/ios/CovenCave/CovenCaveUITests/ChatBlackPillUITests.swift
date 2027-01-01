@@ -298,19 +298,22 @@ final class ChatBlackPillUITests: XCTestCase {
         let message = app.descendants(matching: .any).matching(identifier: "Message").firstMatch
         message.tap()
         message.typeText("Draft stays with this conversation")
+        // A wide window's rail has its own "Search chats", so name the drawer's.
+        let drawerSearch = app.buttons.matching(NSPredicate(
+            format: "label == %@ AND identifier != %@", "Search chats", "Navigation rail search")).firstMatch
         app.buttons["Open navigation"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Search chats"].waitForExistence(timeout: 5))
+        XCTAssertTrue(drawerSearch.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["Chat with Nyx on Jul 26"].isSelected,
                       "the drawer exposes the real current conversation as selected")
         capture("Readable active drawer with dimmed destination")
         let close = app.buttons["Close menu"]
-        print("DRAWER TARGET close=\(close.frame) search=\(app.buttons["Search chats"].frame)")
-        XCTAssertGreaterThanOrEqual(close.frame.minX, app.buttons["Search chats"].frame.maxX,
+        print("DRAWER TARGET close=\(close.frame) search=\(drawerSearch.frame)")
+        XCTAssertGreaterThanOrEqual(close.frame.minX, drawerSearch.frame.maxX,
                                    "the accessible dismissal target belongs to the exposed destination")
         close.tap()
         XCTAssertTrue(app.buttons["Close menu"].waitForNonExistence(timeout: 5),
                       "dismissal returns interaction to the conversation")
-        XCTAssertFalse(app.buttons["Search chats"].exists)
+        XCTAssertFalse(drawerSearch.exists)
         XCTAssertTrue(message.waitForExistence(timeout: 5))
         XCTAssertEqual(message.value as? String, "Draft stays with this conversation")
         let controlsReturned = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"),
@@ -318,6 +321,6 @@ final class ChatBlackPillUITests: XCTestCase {
         XCTAssertEqual(XCTWaiter.wait(for: [controlsReturned], timeout: 5), .completed)
         capture("Drawer dismissed with the original draft")
         app.buttons["Open navigation"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["Search chats"].waitForExistence(timeout: 5), "the same drawer owner can reopen")
+        XCTAssertTrue(drawerSearch.waitForExistence(timeout: 5), "the same drawer owner can reopen")
     }
 }

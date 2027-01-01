@@ -62,6 +62,7 @@ enum ContentZoom {
 /// fragments (tables/diagrams/images) render in a pinch-zoomable WebView styled
 /// with the same markdown CSS so they look like the chat.
 struct ZoomableContentView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let target: ZoomTarget
     @Environment(\.dismiss) private var dismiss
     @State private var copied = false
@@ -134,12 +135,13 @@ struct ZoomableContentView: View {
     private func copy(_ text: String) {
         UIPasteboard.general.string = text
         Haptics.tap()
-        withAnimation(.snappy) { copied = true }
+        withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { copied = true }
     }
 }
 
 /// Pinch-to-zoom + drag-to-pan + double-tap-to-toggle for a native image.
 private struct ZoomableImageView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     let image: UIImage
     let description: String?
 
@@ -166,7 +168,7 @@ private struct ZoomableImageView: View {
                     .updating($pinch) { value, state, _ in state = value }
                     .onEnded { value in
                         scale = min(max(scale * value, minScale), maxScale)
-                        if scale <= minScale { withAnimation(.easeOut(duration: 0.2)) { offset = .zero } }
+                        if scale <= minScale { withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { offset = .zero } }
                     }
             )
             .simultaneousGesture(
@@ -181,7 +183,7 @@ private struct ZoomableImageView: View {
                     }
             )
             .onTapGesture(count: 2) {
-                withAnimation(.easeInOut(duration: 0.22)) {
+                withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) {
                     if scale > minScale { scale = minScale; offset = .zero } else { scale = 2.5 }
                 }
             }
@@ -190,6 +192,8 @@ private struct ZoomableImageView: View {
 
 /// Full-screen rendering for rich fragments and scrollable code blocks.
 private struct ZoomableWebView: UIViewRepresentable {
+    /// The size the reply was drawn at, so opening a block never shrinks it.
+    @ScaledMetric(relativeTo: .body) private var textSize = MarkdownStyleSignature.defaultTextSize
     let html: String
     let isCode: Bool
 
@@ -200,7 +204,7 @@ private struct ZoomableWebView: UIViewRepresentable {
         webView.scrollView.backgroundColor = .clear
         if isCode { webView.scrollView.indicatorStyle = .white }
         webView.loadHTMLString(
-            Self.document(for: html, isCode: isCode),
+            Self.document(for: html, isCode: isCode, textSize: textSize),
             baseURL: ContentZoom.restrictedHTMLBaseURL
         )
         return webView
@@ -208,7 +212,7 @@ private struct ZoomableWebView: UIViewRepresentable {
 
     func updateUIView(_ uiView: WKWebView, context: Context) {}
 
-    private static func document(for fragment: String, isCode: Bool) -> String {
+    private static func document(for fragment: String, isCode: Bool, textSize: CGFloat) -> String {
         let css = (try? String(contentsOf: cssURL, encoding: .utf8)) ?? ""
         let styles = isCode ? codeStyles : fragmentStyles
         return """
@@ -218,6 +222,7 @@ private struct ZoomableWebView: UIViewRepresentable {
         <style>
         \(css)
         html,body { margin:0; background:transparent; }
+        body { font-size:\(Int(textSize.rounded()))px; }
         \(styles)
         </style>
         </head><body><div id="zoom">\(fragment)</div></body></html>

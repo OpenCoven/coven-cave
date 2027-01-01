@@ -30,12 +30,12 @@ extension View {
         modifier(SidebarColumnWidth())
     }
 
-    /// The other half of `sidebarColumn()` on a folded iPhone Duo. The split
-    /// view caps the sidebar below the hinge (~420pt of the inner display's
-    /// 951pt; any larger minimum collapses the sidebar entirely), so the
-    /// detail starts short of the fold. This keeps the detail's content in
-    /// the pane past the hinge and leaves the sliver before it empty, rather
-    /// than folding a conversation down the middle. Tabletop leaves it alone:
+    /// The other half of `sidebarColumn()` on a folded iPhone Duo. The sidebar
+    /// ends at the hinge, or short of it where the split view caps its width
+    /// (about 420pt; any larger minimum collapses the sidebar entirely). This
+    /// keeps the detail's content in the pane past the hinge and leaves any
+    /// sliver before it empty, rather than folding a conversation down the
+    /// middle. Tabletop leaves it alone:
     /// a transcript scrolls across that fold and its composer already sits in
     /// the lower pane. A no-op everywhere else.
     func splitDetailColumn() -> some View {
@@ -43,15 +43,29 @@ extension View {
     }
 }
 
+/// How much of the window's leading edge the rail takes, with any safe area
+/// before it, so a split view can place its column in window coordinates.
+private struct NavigationRailWidthKey: EnvironmentKey {
+    static let defaultValue: CGFloat = 0
+}
+
+extension EnvironmentValues {
+    var navigationRailWidth: CGFloat {
+        get { self[NavigationRailWidthKey.self] }
+        set { self[NavigationRailWidthKey.self] = newValue }
+    }
+}
+
 private struct SidebarColumnWidth: ViewModifier {
     @Environment(\.displayFold) private var fold
+    @Environment(\.navigationRailWidth) private var railWidth
 
     func body(content: Content) -> some View {
-        // Split views here span the window, so the window is the container.
+        // Split views here span the window after the navigation rail.
         // One modifier either way: branching would swap the sidebar's view
         // identity as the fold arrives, and the split drops the column. The
         // minimum stays at 300: a minimum past ~400pt collapses it too.
-        let onFold = fold.flatMap { FoldLayout.splitColumnWidth(container: $0.window, fold: $0) }
+        let onFold = fold.flatMap { FoldLayout.splitColumnWidth(window: $0.window, railWidth: railWidth, fold: $0) }
         content.navigationSplitViewColumnWidth(
             min: min(300, onFold ?? 300),
             ideal: onFold ?? 340,

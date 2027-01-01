@@ -1,7 +1,7 @@
 import Foundation
 
 extension CaveClient {
-    /// Project roots are shared by chat creation and the Projects panel.
+    /// Project roots are used when a chat is created.
     func projects() async throws -> [ProjectInfo] {
         try await projects(familiarId: nil)
     }

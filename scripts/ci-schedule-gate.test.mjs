@@ -17,7 +17,7 @@ const MON_UTC = new Date("2026-12-14T09:11:00Z"); // Monday
 test("iOS transcript PR gate skips provably non-transcript iOS changes", () => {
   for (const files of [
     ["apps/ios/CovenCave/CovenCaveWidgets/CovenCaveWidgets.swift"],
-    ["apps/ios/CovenCave/CovenCave/Views/SettingsView.swift", "apps/ios/CovenCave/CovenCave/Views/TasksView.swift"],
+    ["apps/ios/CovenCave/CovenCave/Views/SettingsView.swift", "apps/ios/CovenCave/CovenCave/Views/ConnectionView.swift"],
     ["apps/ios/CovenCave/CovenCave/State/AppModel+Tasks.swift", "apps/ios/CovenCave/CovenCaveTests/CaveClientRetryTests.swift"],
     ["apps/ios/CovenCave/CovenCave/Voice/LiveVoiceCallState.swift", "apps/ios/CovenCave/CovenCave/Views/Voice/LiveVoiceCallView.swift"],
     ["apps/ios/CovenCave/CovenCave/LiveActivity/LiveActivityManager.swift", "apps/ios/CovenCave/CovenCave/Security/AppLock.swift"],
