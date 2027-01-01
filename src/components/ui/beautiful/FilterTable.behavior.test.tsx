@@ -31,3 +31,11 @@ test("every task is listed to begin with, and again after All", () => {
   act(() => chips()[0].props.onClick());
   expect(rows().map((row) => textContent(row))).toEqual(names);
 });
+
+test("a screen reader skips the tasks that were filtered out", () => {
+  const skipped = () => table().findAll((node) => node.type === "div" && node.props.inert === true).map((row) => textContent(row));
+  expect(skipped()).toEqual([]);
+  act(() => chips()[3].props.onClick());
+  expect(skipped()).toHaveLength(4);
+  expect(skipped().join()).not.toContain("Order waffle cones");
+});
