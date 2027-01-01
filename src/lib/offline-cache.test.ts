@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { readChatViewSource } from "../components/chat-view/chat-view-source.ts";
@@ -13,24 +12,23 @@ import {
   readOfflineCacheStatus,
   sanitizeForOfflineCache,
   writeOfflineCache,
+  type OfflineCacheDependencies,
 } from "./offline-cache.ts";
 
 /** Records every native call so a test can assert what reached the disk. */
-function recorder(result) {
-  const calls = [];
-  return {
-    calls,
-    dependencies: {
-      supported: () => true,
-      invoke: (command, args) => {
-        calls.push({ command, args });
-        return Promise.resolve(typeof result === "function" ? result(command, args) : result);
-      },
+function recorder(result: unknown) {
+  const calls: { command: string; args?: Record<string, unknown> }[] = [];
+  const dependencies: OfflineCacheDependencies = {
+    supported: () => true,
+    invoke: (command, args) => {
+      calls.push({ command, args });
+      return Promise.resolve(typeof result === "function" ? result(command, args) : result);
     },
   };
+  return { calls, dependencies };
 }
 
-function hit(payload, overrides = {}) {
+function hit(payload: string, overrides = {}) {
   return {
     purged: false,
     entry: {
@@ -80,7 +78,11 @@ test("opaque provider state never reaches the payload", () => {
   const { value, dropped } = sanitizeForOfflineCache({ conversation: { turns: [{ id: "a", role: "assistant", text: "Done", tools: [tool] }] } });
 
   assert.equal(JSON.stringify(value).includes(sentinel), false);
-  assert.deepEqual(value.conversation.turns[0].tools[0], { id: "golden13-read", name: "Read", status: "ok" });
+  assert.deepEqual(value, {
+    conversation: {
+      turns: [{ id: "a", role: "assistant", text: "Done", tools: [{ id: "golden13-read", name: "Read", status: "ok" }] }],
+    },
+  });
   assert.equal(dropped.length, 6);
 });
 
@@ -113,15 +115,13 @@ test("attachment bytes are dropped while ordinary prose survives", () => {
 test("long prose is kept even though a long base64 run is not", () => {
   const prose = "The quick brown fox. ".repeat(600);
   const { value, dropped } = sanitizeForOfflineCache({ prose });
-  assert.equal(value.prose, prose);
+  assert.deepEqual(value, { prose });
   assert.deepEqual(dropped, []);
 });
 
 test("values that are not plain JSON data are dropped rather than serialized", () => {
   class Message {
-    constructor() {
-      this.role = "user";
-    }
+    role = "user";
   }
   const { value, dropped } = sanitizeForOfflineCache({
     turns: [{ id: "t1", text: "hi", when: new Date(0) }],
@@ -146,9 +146,10 @@ test("prototype-polluting keys are refused", () => {
   const { value, dropped } = sanitizeForOfflineCache(
     JSON.parse('{"ok":true,"__proto__":{"polluted":true},"constructor":1}'),
   );
+  assert.ok(value && typeof value === "object");
   assert.deepEqual(Object.keys(value), ["ok"]);
   assert.deepEqual(dropped.sort(), ["__proto__", "constructor"]);
-  assert.equal({}.polluted, undefined);
+  assert.equal(Reflect.get({}, "polluted"), undefined);
 });
 
 test("a write sanitizes before it invokes and forwards the entry identity", async () => {
@@ -174,7 +175,7 @@ test("a write sanitizes before it invokes and forwards the entry identity", asyn
 });
 
 test("a write says what the sanitizer removed instead of dropping it silently", async () => {
-  const warnings = [];
+  const warnings: string[] = [];
   const { calls, dependencies } = recorder(null);
   dependencies.warn = (message) => warnings.push(message);
 
@@ -194,11 +195,11 @@ test("a write says what the sanitizer removed instead of dropping it silently", 
   assert.match(warnings[0], /token/);
   assert.match(warnings[0], /attachment\.bytes/);
   assert.ok(!warnings[0].includes("sk-live-abc"), "a diagnostic must name keys, never values");
-  assert.equal(calls[0].args.payload, '{"title":"Standup","attachment":{}}');
+  assert.equal(calls[0].args?.payload, '{"title":"Standup","attachment":{}}');
 });
 
 test("a write that drops nothing says nothing", async () => {
-  const warnings = [];
+  const warnings: string[] = [];
   const { dependencies } = recorder(null);
   dependencies.warn = (message) => warnings.push(message);
   await writeOfflineCache("conversation", "abc", { title: "Standup" }, "r", dependencies);
@@ -262,8 +263,8 @@ test("an unusable entry name is refused without touching the native side", async
 });
 
 test("nothing is read or written outside the desktop shell", async () => {
-  const calls = [];
-  const dependencies = {
+  const calls: string[] = [];
+  const dependencies: OfflineCacheDependencies = {
     supported: () => false,
     invoke: (command) => {
       calls.push(command);
@@ -312,8 +313,8 @@ test("an entry the native side did not mark read-only is not served", async () =
 });
 
 test("a native failure is absorbed rather than surfaced", async () => {
-  const warnings = [];
-  const dependencies = {
+  const warnings: string[] = [];
+  const dependencies: OfflineCacheDependencies = {
     supported: () => true,
     warn: (message) => warnings.push(message),
     invoke: () => Promise.reject(new Error("keychain is locked")),
@@ -416,15 +417,14 @@ test("Windows replacement uses replace-existing write-through semantics", () => 
 
 for (const operation of ["delete", "clear"]) {
   test(`${operation} fences a pending durable read`, async () => {
-    let finishRead;
-    let started;
-    const reading = new Promise((resolve) => { started = resolve; });
-    const dependencies = {
+    const { promise: nativeRead, resolve: finishRead } = Promise.withResolvers<unknown>();
+    const { promise: reading, resolve: started } = Promise.withResolvers<void>();
+    const dependencies: OfflineCacheDependencies = {
       supported: () => true,
       invoke: async (command) => {
         if (command === "offline_cache_read") {
           started();
-          return new Promise((resolve) => { finishRead = resolve; });
+          return nativeRead;
         }
       },
     };
@@ -438,17 +438,16 @@ for (const operation of ["delete", "clear"]) {
   });
 
   test(`${operation} cannot be overtaken by a pending durable write`, async () => {
-    let finishWrite;
-    let started;
-    const writing = new Promise((resolve) => { started = resolve; });
-    let disk = null;
-    const dependencies = {
+    const { promise: nativeWrite, resolve: finishWrite } = Promise.withResolvers<void>();
+    const { promise: writing, resolve: started } = Promise.withResolvers<void>();
+    let disk: unknown = null;
+    const dependencies: OfflineCacheDependencies = {
       supported: () => true,
       invoke: async (command, args) => {
         if (command === "offline_cache_write") {
           started();
-          await new Promise((resolve) => { finishWrite = resolve; });
-          disk = args.payload;
+          await nativeWrite;
+          disk = args?.payload;
         } else if (command === "offline_cache_delete" || command === "offline_cache_clear") {
           disk = null;
         }
@@ -468,11 +467,11 @@ for (const operation of ["delete", "clear"]) {
 
 test("a failed native purge stays unreadable until a fresh successful write", async () => {
   let disk = JSON.stringify({ text: "old" });
-  const dependencies = {
+  const dependencies: OfflineCacheDependencies = {
     supported: () => true,
     invoke: async (command, args) => {
       if (command === "offline_cache_delete") throw new Error("unavailable");
-      if (command === "offline_cache_write") disk = args.payload;
+      if (command === "offline_cache_write") disk = String(args?.payload);
       if (command === "offline_cache_read") return hit(disk);
     },
   };
