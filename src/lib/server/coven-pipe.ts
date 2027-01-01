@@ -8,6 +8,7 @@
 import type { RequestOptions } from "node:http";
 import { Socket } from "node:net";
 import path from "node:path";
+import { recordPipeProgram } from "./coven-pipe-program.ts";
 
 const IN_USE = "another program is using Coven's connection";
 const NOT_CHECKED = "Cave could not check who owns Coven's connection";
@@ -43,8 +44,13 @@ export function pipeRefusal(error: unknown): CovenPipeError | null {
     : null;
 }
 
-/** What src-tauri/coven-pipe exports: a file descriptor for the connection. */
-export type PipeModule = { openOwnedPipe(path: string): number };
+/** What src-tauri/coven-pipe exports. */
+export type PipeModule = {
+  /** A file descriptor for the checked connection. */
+  openOwnedPipe(path: string): number;
+  /** The path of the program serving that descriptor, or null. */
+  pipeServerProgram(fd: number): string | null;
+};
 
 function loadNative(file: string): unknown {
   const native: { exports: unknown } = { exports: {} };
@@ -67,7 +73,9 @@ export function loadPipeModule({
     : path.join(/* turbopackIgnore: true */ root, "src-tauri", "coven-pipe", "target", "release", "coven_pipe.dll");
   try {
     const native = load(file) as Partial<PipeModule> | null;
-    return typeof native?.openOwnedPipe === "function" ? (native as PipeModule) : null;
+    return typeof native?.openOwnedPipe === "function" && typeof native.pipeServerProgram === "function"
+      ? (native as PipeModule)
+      : null;
   } catch {
     return null;
   }
@@ -95,6 +103,7 @@ export function ownedPipeConnector(socketPath: string, {
   packaged = process.env.COVEN_CAVE_BUNDLE === "1",
   loadModule = installedModule,
   makeSocket = socketFromDescriptor,
+  noteProgram = recordPipeProgram,
   warn = console.warn,
   signal,
   busyMs = 2_000,
@@ -103,6 +112,8 @@ export function ownedPipeConnector(socketPath: string, {
   packaged?: boolean;
   loadModule?: () => PipeModule | null;
   makeSocket?: (fd: number) => Socket;
+  /** Only records for now, so the request never waits for it. */
+  noteProgram?: (program: string | null) => Promise<void>;
   warn?: (text: string) => void;
   signal?: AbortSignal;
   /** How long to keep asking a busy pipe. */
@@ -121,7 +132,10 @@ export function ownedPipeConnector(socketPath: string, {
     const attempt = () => {
       if (signal?.aborted) return fail(done, signal.reason);
       try {
-        const socket = makeSocket(pipeModule.openOwnedPipe(socketPath));
+        const fd = pipeModule.openOwnedPipe(socketPath);
+        // Before the socket takes the descriptor and may close it.
+        void noteProgram(programServing(pipeModule, fd));
+        const socket = makeSocket(fd);
         // Node sets this only on connections it makes itself.
         if (timeout) socket.setTimeout(timeout);
         done(null, socket);
@@ -140,6 +154,14 @@ export function ownedPipeConnector(socketPath: string, {
 }
 
 const BUSY_RETRY_MS = 10;
+
+function programServing(pipeModule: PipeModule, fd: number): string | null {
+  try {
+    return pipeModule.pipeServerProgram(fd);
+  } catch {
+    return null;
+  }
+}
 
 let warned = false;
 
