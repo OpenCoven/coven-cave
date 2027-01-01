@@ -736,6 +736,28 @@ test("A long private-state refusal remains fully readable", async ({ page }, tes
   await testInfo.attach("readable-private-state-refusal", { path: screenshot, contentType: "image/png" });
 });
 
+// With no room left, the transcript's own padding painted over the card's top
+// and took presses meant for its title and its close button (#7205).
+test("a cramped chat never draws the transcript over the failure card", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 600 });
+  await setup(page, { overlapMessage: `${OVERLAP_MESSAGE} ${OVERLAP_MESSAGE}` });
+  await page.goto(`/?mode=chat#chat-${SESSION_ID}`, { waitUntil: "domcontentloaded" });
+  const chat = page.getByTestId("chat-main");
+  await chat.locator(".cave-composer-input").fill("resume the restyle");
+  await chat.getByRole("button", { name: "Send message" }).click();
+  const close = chat.getByRole("button", { name: "Dismiss error", exact: true });
+  await expect(close).toBeVisible();
+  for (const part of [chat.locator(".cave-chat-error-card__title"), close]) {
+    expect(await part.evaluate((el) => {
+      const box = el.getBoundingClientRect();
+      const hit = document.elementFromPoint(box.left + Math.min(8, box.width / 2), box.top + 2);
+      return Boolean(hit?.closest(".cave-chat-error-strip"));
+    })).toBe(true);
+  }
+  await close.click({ timeout: 5_000 });
+  await expect(chat.locator(".cave-chat-error-strip")).toHaveCount(0);
+});
+
 // #7179 review: a sent command left "Check it, then send it" up, which invites
 // a second send.
 test("a restored command clears its notice once it is sent (#7104)", async ({ page }) => {
