@@ -214,6 +214,11 @@ struct MainShellView: View {
                 .opacity(app.selectedTab == .settings ? 0 : 1)
                 .allowsHitTesting(app.selectedTab != .settings)
                 .accessibilityHidden(app.selectedTab == .settings)
+                // Off-screen too, for the reason given on Settings below: its
+                // UIKit lists ignore accessibilityHidden, so VoiceOver could
+                // read the chats behind Settings (#7362).
+                .offset(x: app.selectedTab == .settings ? 10_000 : 0)
+                .transaction(value: app.selectedTab) { $0.animation = nil }
             // Settings mounts on its first visit and then stays, hidden like
             // Chats. Rebuilding its NavigationStack and Form on every visit
             // made switching to Settings the slowest destination change.
