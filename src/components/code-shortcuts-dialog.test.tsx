@@ -1,6 +1,4 @@
-// @ts-nocheck — react-test-renderer ships no types; rendered shortcut-dialog behavior test.
-import React from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { expect, test, vi, beforeEach, afterEach } from "vitest";
 
 import { CodeShortcutsDialog } from "./code-shortcuts-dialog";
@@ -23,14 +21,15 @@ let listeners: Record<string, WindowListener[]>;
 let previousWindow: typeof globalThis.window | undefined;
 
 function dispatchKey(event: Partial<KeyboardEvent> & { key: string }) {
+  let defaultPrevented = false;
   const keyboardEvent = {
     altKey: false,
     ctrlKey: false,
     metaKey: false,
     shiftKey: false,
-    defaultPrevented: false,
+    get defaultPrevented() { return defaultPrevented; },
     preventDefault() {
-      this.defaultPrevented = true;
+      defaultPrevented = true;
     },
     stopPropagation() {},
     ...event,
@@ -63,7 +62,7 @@ afterEach(() => {
 
 test("reserved queue combos are refused during rebinding", () => {
   const onChange = vi.fn();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
       <CodeShortcutsDialog
@@ -89,7 +88,7 @@ test("reserved queue combos are refused during rebinding", () => {
 
 // #5795: capture took Tab, Enter, Space and the arrows as bindings.
 function startCapture(onChange: () => void) {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   act(() => {
     renderer = create(
       <CodeShortcutsDialog open onClose={() => {}} keymap={defaultCodeKeymap()} onChange={onChange} />,
@@ -108,7 +107,7 @@ test("Tab ends the capture and moves on, binding nothing", () => {
   const onChange = vi.fn();
   const { capturing } = startCapture(onChange);
   expect(capturing()).toBe(true);
-  let event;
+  let event!: KeyboardEvent;
   act(() => {
     event = dispatchKey({ key: "Tab" });
   });
@@ -122,7 +121,7 @@ test("Enter, Space and the arrows on their own are refused, with a reason", () =
   const onChange = vi.fn();
   const { capturing } = startCapture(onChange);
   for (const key of ["Enter", " ", "ArrowDown", "PageUp"]) {
-    let event;
+    let event!: KeyboardEvent;
     act(() => {
       event = dispatchKey({ key });
     });
