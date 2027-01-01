@@ -9,3 +9,5 @@ pub mod account;
 mod node;
 #[cfg(windows)]
 pub mod pipe;
+#[cfg(windows)]
+pub mod program;

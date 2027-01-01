@@ -8,6 +8,7 @@ import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { randomUUID } from "node:crypto";
 import { once } from "node:events";
+import { closeSync, openSync, realpathSync } from "node:fs";
 import http from "node:http";
 import net from "node:net";
 import { createInterface } from "node:readline";
@@ -131,4 +132,23 @@ test("refuses a name that is not a pipe on this computer", { skip }, () => {
 test("says when nothing is listening", { skip }, () => {
   const pipe = loadPipeModule();
   assert.equal(refusal(pipe, `\\\\.\\pipe\\coven-pipe-test-${randomUUID()}`), "ENOENT");
+});
+
+test("names the program serving the pipe", { skip }, async (t) => {
+  const pipe = loadPipeModule();
+  const { path } = await servePipe(t, "coven");
+  const fd = pipe.openOwnedPipe(path);
+  const program = pipe.pipeServerProgram(fd);
+  const socket = new net.Socket({ fd, readable: true, writable: true });
+  // Asking must leave the connection usable.
+  assert.equal((await ask(socket)).status, 200);
+  assert.equal(realpathSync.native(program).toLowerCase(), realpathSync.native(serverPath).toLowerCase());
+});
+
+test("has no program for something that is not a pipe", { skip }, () => {
+  const pipe = loadPipeModule();
+  const fd = openSync(modulePath, "r");
+  assert.equal(pipe.pipeServerProgram(fd), null);
+  closeSync(fd);
+  for (const other of [undefined, "1", -1]) assert.equal(pipe.pipeServerProgram(other), null, String(other));
 });
