@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The read-only contract of the extracted session-list compute.
  *
@@ -20,6 +19,8 @@ import { mkdtempSync, realpathSync } from "node:fs";
 import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { ConversationFile } from "../cave-conversations-types.ts";
+import type { SessionRow } from "../types.ts";
 
 const previousEnv = {
   COVEN_HOME: process.env.COVEN_HOME,
@@ -35,7 +36,7 @@ const previousEnv = {
 const scratchRoot = realpathSync(mkdtempSync(path.join(tmpdir(), "slct-")));
 assert.throws(
   () => execFileSync("git", ["-C", scratchRoot, "rev-parse", "--git-dir"], { stdio: "pipe" }),
-  (error) => error.code === "ENOENT" || /not a git repository/.test(String(error.stderr)),
+  (error: NodeJS.ErrnoException & { stderr?: unknown }) => error.code === "ENOENT" || /not a git repository/.test(String(error.stderr)),
   "the fixture root must not sit inside a Git checkout",
 );
 const covenHome = path.join(scratchRoot, "h");
@@ -50,17 +51,18 @@ const rootlessCwd = path.join(scratchRoot, "scratch");
 const configPath = path.join(covenHome, "cave", "config.json");
 
 let stopDaemon = async () => {};
-let eventResponse = null;
-const eventCursors = [];
+type EventPage = { events: unknown[]; hasMore?: boolean; nextCursor?: unknown } | null;
+let eventResponse: EventPage | ((cursor: number) => EventPage | Promise<EventPage>) = null;
+const eventCursors: number[] = [];
 
-async function startDaemon(rows) {
+async function startDaemon(rows: Omit<SessionRow, "attention">[]) {
   const server = createServer(async (req, res) => {
     if (req.url === "/api/v1/sessions") {
       res.writeHead(200, { "content-type": "application/json" });
       res.end(JSON.stringify(rows));
       return;
     }
-    if (req.url.startsWith("/api/v1/events") && eventResponse) {
+    if (req.url?.startsWith("/api/v1/events") && eventResponse) {
       const cursor = Number(new URL(req.url, "http://daemon").searchParams.get("afterSeq"));
       eventCursors.push(cursor);
       const page = typeof eventResponse === "function" ? await eventResponse(cursor) : eventResponse;
@@ -71,14 +73,15 @@ async function startDaemon(rows) {
     res.writeHead(404, { "content-type": "application/json" });
     res.end(JSON.stringify({ ok: false, error: "not found" }));
   });
-  await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
-  const { port } = server.address();
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  assert.ok(address && typeof address === "object");
   stopDaemon = async () =>
-    new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
-  return `http://127.0.0.1:${port}`;
+    new Promise<void>((resolve, reject) => server.close((error) => (error ? reject(error) : resolve())));
+  return `http://127.0.0.1:${address.port}`;
 }
 
-async function writeConfig(url) {
+async function writeConfig(url: string) {
   await mkdir(path.dirname(configPath), { recursive: true });
   await writeFile(
     configPath,
@@ -114,11 +117,10 @@ async function writeConfig(url) {
   );
 }
 
-const STALE = {
+const STALE: ConversationFile = {
   sessionId: "stale-chat",
   familiarId: "charm",
   harness: "claude",
-  runtime: null,
   title: "Stale chat",
   createdAt: "2000-08-01T10:00:00.000Z",
   updatedAt: "2000-08-01T11:00:00.000Z",
@@ -141,7 +143,7 @@ const STALE = {
   activeLeafId: "a1",
 };
 
-function chat(sessionId, runtime, updatedAt) {
+function chat(sessionId: string, runtime: string, updatedAt: string): ConversationFile {
   return {
     sessionId,
     familiarId: "charm",
@@ -170,7 +172,11 @@ function chat(sessionId, runtime, updatedAt) {
   };
 }
 
-async function saveFixtureConversation(saveConversation, clearConversationListMetadataCache, conversation) {
+async function saveFixtureConversation(
+  saveConversation: (conversation: ConversationFile) => Promise<unknown>,
+  clearConversationListMetadataCache: () => void,
+  conversation: ConversationFile,
+) {
   const createdAt = conversation.createdAt;
   const updatedAt = conversation.updatedAt;
   await saveConversation(conversation);
@@ -183,7 +189,7 @@ async function saveFixtureConversation(saveConversation, clearConversationListMe
   clearConversationListMetadataCache();
 }
 
-async function writeProjects(clearCaveStoreReadCache) {
+async function writeProjects(clearCaveStoreReadCache: { (): void; (): void; }) {
   await writeFile(
     projectsPath,
     JSON.stringify({
@@ -230,7 +236,7 @@ async function writeProjects(clearCaveStoreReadCache) {
   clearCaveStoreReadCache();
 }
 
-async function writeFamiliarsToml(clearCaveStoreReadCache) {
+async function writeFamiliarsToml(clearCaveStoreReadCache: { (): void; (): void; }) {
   await writeFile(
     path.join(covenHome, "familiars.toml"),
     `[[familiar]]
@@ -663,7 +669,7 @@ workspace = "${relocatedProjectRoot}
   await reset();
   await stopDaemon();
   daemonUrl = await startDaemon([{
-    id: "daemon-flow", harness: "claude", project_root: projectRoot,
+    id: "daemon-flow", title: "Daemon flow", harness: "claude", project_root: projectRoot,
     status: "failed", exit_code: 1, archived_at: null,
     created_at: "2099-08-23T11:00:00.000Z", updated_at: "2099-08-23T11:01:00.000Z",
   }]);
@@ -688,8 +694,8 @@ workspace = "${relocatedProjectRoot}
   await computeSessionsList(false, null, false, { enrichGit: false });
   await scheduleFlowSessionReconciliation([]);
   const afterRuns = await listFlowRuns();
-  assert.equal(afterRuns.find((run) => run.sessionId === "daemon-flow").status, "failed");
-  assert.equal(afterRuns.find((run) => run.sessionId === "direct-flow").status, "running",
+  assert.equal(afterRuns.find((run) => run.sessionId === "daemon-flow")?.status, "failed");
+  assert.equal(afterRuns.find((run) => run.sessionId === "direct-flow")?.status, "running",
     "local-only transcript presentation is not evidence of a daemon execution finishing");
   assert.equal((await loadInbox()).items.length, 1);
 
@@ -703,7 +709,7 @@ workspace = "${relocatedProjectRoot}
     startedAt: "2099-08-23T11:00:00.000Z", steps: [],
   });
   daemonUrl = await startDaemon([{
-    id: "hydrate-flow", harness: "claude", project_root: projectRoot,
+    id: "hydrate-flow", title: "Hydrate flow", harness: "claude", project_root: projectRoot,
     status: "completed", exit_code: 0, archived_at: null,
     created_at: "2099-08-23T11:00:00.000Z", updated_at: "2099-08-23T11:01:00.000Z",
   }]);
@@ -711,12 +717,10 @@ workspace = "${relocatedProjectRoot}
   clearCaveStoreReadCache();
   await computeSessionsList(false, null, false, { enrichGit: false });
   await scheduleFlowSessionReconciliation([]);
-  assert.equal((await loadState()).sessionFlowCompleted["hydrate-flow"], false,
+  assert.equal((await loadState()).sessionFlowCompleted?.["hydrate-flow"], false,
     "unavailable transcript must not permanently acknowledge completion");
-  let releaseTranscript;
-  const heldTranscript = new Promise((resolve) => { releaseTranscript = resolve; });
-  let transcriptStarted;
-  const startedTranscript = new Promise((resolve) => { transcriptStarted = resolve; });
+  const { promise: heldTranscript, resolve: releaseTranscript } = Promise.withResolvers<null>();
+  const { promise: startedTranscript, resolve: transcriptStarted } = Promise.withResolvers<void>();
   eventResponse = async () => { transcriptStarted(); return heldTranscript; };
   let listReturned = false;
   const listing = computeSessionsList(false, null, false, { enrichGit: false }).then(() => { listReturned = true; });
@@ -738,22 +742,22 @@ workspace = "${relocatedProjectRoot}
     { ...firstPage, nextCursor: { afterSeq: 0 } },
     { ...firstPage, nextCursor: { afterSeq: "500" } },
     { events: firstPage.events },
-    (cursor) => cursor === 0 ? firstPage : null,
+    (cursor: number) => cursor === 0 ? firstPage : null,
   ]) {
     eventResponse = brokenPage;
     await computeSessionsList(false, null, false, { enrichGit: false });
     await scheduleFlowSessionReconciliation([]);
-    assert.equal((await loadState()).sessionFlowCompleted["hydrate-flow"], false,
+    assert.equal((await loadState()).sessionFlowCompleted?.["hydrate-flow"], false,
       "incomplete pages or invalid cursors must never acknowledge a partial transcript");
   }
   eventCursors.length = 0;
-  eventResponse = (cursor) => ({ ...firstPage, nextCursor: { afterSeq: cursor + 500 } });
+  eventResponse = (cursor: number) => ({ ...firstPage, nextCursor: { afterSeq: cursor + 500 } });
   await computeSessionsList(false, null, false, { enrichGit: false });
   await scheduleFlowSessionReconciliation([]);
-  assert.equal((await loadState()).sessionFlowCompleted["hydrate-flow"], false);
+  assert.equal((await loadState()).sessionFlowCompleted?.["hydrate-flow"], false);
   assert.equal(eventCursors.length, 8, "strict hydration has a finite eight-page budget");
   eventCursors.length = 0;
-  eventResponse = (cursor) => cursor === 0 ? firstPage : {
+  eventResponse = (cursor: number) => cursor === 0 ? firstPage : {
     events: [{ kind: "output", payload_json: JSON.stringify({ data: 'Recovered result. <coven:attention reason="approval" />' }) }],
     hasMore: false, nextCursor: { afterSeq: 501 },
   };
@@ -763,9 +767,9 @@ workspace = "${relocatedProjectRoot}
   eventCursors.length = 0;
   await computeSessionsList(false, null, false, { enrichGit: false });
   await scheduleFlowSessionReconciliation([]);
-  assert.equal((await loadState()).sessionFlowCompleted["hydrate-flow"], true);
+  assert.equal((await loadState()).sessionFlowCompleted?.["hydrate-flow"], true);
   assert.deepEqual(eventCursors, [0, 500], "completion reads through the second page before acknowledging");
-  assert.equal((await listFlowRuns()).find((run) => run.id === hydrationRun.id).status, "succeeded");
+  assert.equal((await listFlowRuns()).find((run) => run.id === hydrationRun.id)?.status, "succeeded");
   assert.equal((await loadInbox()).items.filter((item) => item.auto === `flow-attention:run:${hydrationRun.id}`).length, 1);
   await recordOwnedSession("empty-flow");
   await recordFlowRun({
@@ -777,7 +781,7 @@ workspace = "${relocatedProjectRoot}
   await reconcileFlowSessionOutcomes([{
     id: "empty-flow", status: "completed", exit_code: 0, updated_at: "2099-08-23T11:01:00.000Z",
   }]);
-  assert.equal((await loadState()).sessionFlowCompleted["empty-flow"], true,
+  assert.equal((await loadState()).sessionFlowCompleted?.["empty-flow"], true,
     "a verified empty event response can be acknowledged");
 
 
@@ -786,7 +790,7 @@ workspace = "${relocatedProjectRoot}
       await stopDaemon();
       stopDaemon = async () => {};
     }
-    for (const outcome of ["failed", "cancelled", "completed"]) {
+    for (const outcome of ["failed", "cancelled", "completed"] as const) {
       const sessionId = `settled-${degraded}-${outcome}`;
       const run = await recordFlowRun({
         flowId: "direct", sessionId, source: "cave", status: "running",
@@ -799,14 +803,14 @@ workspace = "${relocatedProjectRoot}
       });
       await computeSessionsList(false, null, false, { sweepArchives: false, enrichGit: false });
       await scheduleFlowSessionReconciliation([]);
-      assert.equal((await loadState()).sessionFlowCompleted[sessionId], false);
+      assert.equal((await loadState()).sessionFlowCompleted?.[sessionId], false);
       if (outcome === "failed") {
         await rename(INBOX_PATH, `${INBOX_PATH}.saved`);
         await mkdir(INBOX_PATH);
         try {
           await computeSessionsList(false, null, false, { enrichGit: false });
           await scheduleFlowSessionReconciliation([]);
-          assert.equal((await loadState()).sessionFlowCompleted[sessionId], false,
+          assert.equal((await loadState()).sessionFlowCompleted?.[sessionId], false,
             "failed inbox persistence leaves exact local completion retryable");
         } finally {
           await rm(INBOX_PATH, { recursive: true });
@@ -815,9 +819,9 @@ workspace = "${relocatedProjectRoot}
       }
       await computeSessionsList(false, null, false, { enrichGit: false });
       await scheduleFlowSessionReconciliation([]);
-      assert.equal((await loadState()).sessionFlowCompleted[sessionId], true,
+      assert.equal((await loadState()).sessionFlowCompleted?.[sessionId], true,
         `poll must retry explicit local completion, daemon degraded=${degraded}`);
-      assert.equal((await listFlowRuns()).find((item) => item.id === run.id).status,
+      assert.equal((await listFlowRuns()).find((item) => item.id === run.id)?.status,
         outcome === "completed" ? "succeeded" : "failed");
       assert.equal((await loadInbox()).items.filter((item) => item.auto === `flow-attention:run:${run.id}`).length,
         outcome === "failed" ? 1 : 0, "cancelled execution must not generate failure attention");
