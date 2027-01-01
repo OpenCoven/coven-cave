@@ -1,18 +1,40 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import type { Card } from "./cave-board-types.ts";
 import { deriveStarterSuggestions } from "./chat-starter-suggestions.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 // Local noon keeps "today" boundaries stable in any timezone.
 const NOW_MS = new Date(2026, 6, 6, 12, 0, 0).getTime(); // Jul 6 2026, 12:00 local
-const hoursAgoIso = (hours) => new Date(NOW_MS - hours * 3_600_000).toISOString();
+const hoursAgoIso = (hours: number) => new Date(NOW_MS - hours * 3_600_000).toISOString();
 
-const reviewCard = (id) => ({ id, status: "review" });
-const sessionAt = (iso) => ({ id: "s", created_at: iso, updated_at: iso });
+const card = (id: string, status: "review" | "running"): Card => ({
+  id,
+  title: `Card ${id}`,
+  notes: "",
+  status,
+  priority: "medium",
+  familiarId: null,
+  sessionId: null,
+  cwd: null,
+  links: [],
+  github: [],
+  asana: [],
+  labels: [],
+  createdAt: hoursAgoIso(3),
+  updatedAt: hoursAgoIso(3),
+  lifecycle: status,
+  lifecycleAt: hoursAgoIso(3),
+  retryCount: 0,
+  maxRetries: 2,
+  steps: [],
+});
+const reviewCard = (id: string) => card(id, "review");
+const sessionAt = (iso: string) => sessionRow({ id: "s", created_at: iso, updated_at: iso });
 
 test("every rule earns its slot: review count, today summary, project prompts", () => {
   const out = deriveStarterSuggestions({
-    cards: [reviewCard("a"), reviewCard("b"), { id: "c", status: "running" }],
+    cards: [reviewCard("a"), reviewCard("b"), card("c", "running")],
     sessions: [sessionAt(hoursAgoIso(2))],
     projectName: "Cast Codes",
     nowMs: NOW_MS,
@@ -72,7 +94,7 @@ test("caps at 4 and is deterministic for the same inputs", () => {
 
 // ── taskCards → "Continue the task" pills (cave-qvwu) ───────────────────────
 
-const taskCard = (id, title, updatedAt, status = "inbox") => ({ id, title, status, updatedAt });
+const taskCard = (id: string, title: string, updatedAt: string, status = "inbox") => ({ id, title, status, updatedAt });
 
 test("task pills lead, use home's Continue-the-task copy, and cap at 2", () => {
   const out = deriveStarterSuggestions({
