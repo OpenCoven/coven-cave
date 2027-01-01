@@ -1,9 +1,11 @@
-// @ts-nocheck
 // Smart chat → task autofill (chat "Create task" button). The pure derivation
 // logic: links, GitHub links, priority keywords, natural-language due dates,
 // and subtasks mined from assistant plan lists, assembled into a full board
 // draft. UI wiring is guarded in chat-task-create-button-wiring.test.ts.
 import assert from "node:assert/strict";
+import type { CardGitHubLink } from "./cave-board-types.ts";
+import type { ChatTaskDraft } from "./chat-task-autofill.ts";
+import type { HandoffTurn } from "./chat-task-handoff.ts";
 
 const {
   extractLinksFromTurns,
@@ -16,7 +18,9 @@ const {
   createSmartTaskFromChat,
 } = await import("./chat-task-autofill.ts");
 
-const t = (id, role, text, extra = {}) => ({ id, role, text, ...extra });
+const t = (id: string, role: HandoffTurn["role"], text: string, extra: Partial<HandoffTurn> = {}): HandoffTurn => ({ id, role, text, ...extra });
+
+type Call = { url: RequestInfo | URL; init?: RequestInit };
 
 // ── link extraction ──────────────────────────────────────────────────────────
 {
@@ -127,8 +131,8 @@ assert.equal(
 // holds in any runner TZ.
 {
   const lateEvening = new Date("2026-07-13T02:30:00.000Z");
-  const pad = (n) => String(n).padStart(2, "0");
-  const localDate = (d) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const pad = (n: number) => String(n).padStart(2, "0");
+  const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
   assert.equal(
     inferDueDateFromTurns([t("u1", "user", "need this done by today")], lateEvening),
     localDate(lateEvening),
@@ -208,8 +212,8 @@ assert.deepEqual(extractSubtasksFromTurns([t("u1", "user", "- user\n- lists\n- i
 
 // ── createTaskFromDraft posts the supplied draft unchanged ───────────────────
 {
-  const calls = [];
-  const draft = {
+  const calls: Call[] = [];
+  const draft: ChatTaskDraft = {
     title: "Preserve the reviewed task",
     notes: "Reviewed from chat.",
     status: "inbox",
@@ -225,31 +229,25 @@ assert.deepEqual(extractSubtasksFromTurns([t("u1", "user", "- user\n- lists\n- i
   };
   globalThis.fetch = async (url, init) => {
     calls.push({ url, init });
-    return {
-      ok: true,
-      json: async () => ({ ok: true, card: { id: "card-draft", title: draft.title } }),
-    };
+    return Response.json({ ok: true, card: { id: "card-draft", title: draft.title } });
   };
 
   const result = await createTaskFromDraft(draft);
 
   assert.equal(result.ok, true);
-  assert.equal(result.card.id, "card-draft");
+  assert.equal(result.card?.id, "card-draft");
   assert.equal(calls.length, 1, "the draft is posted once");
   assert.equal(calls[0].url, "/api/board");
-  assert.equal(calls[0].init.method, "POST");
-  assert.deepEqual(JSON.parse(calls[0].init.body), draft, "the supplied draft is not rebuilt or altered");
+  assert.equal(calls[0].init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(calls[0].init?.body)), draft, "the supplied draft is not rebuilt or altered");
 }
 
 // ── createSmartTaskFromChat posts the draft ──────────────────────────────────
 {
-  const calls = [];
+  const calls: Call[] = [];
   globalThis.fetch = async (url, init) => {
     calls.push({ url, init });
-    return {
-      ok: true,
-      json: async () => ({ ok: true, card: { id: "card-1", title: "t" } }),
-    };
+    return Response.json({ ok: true, card: { id: "card-1", title: "t" } });
   };
   const result = await createSmartTaskFromChat({
     sessionId: "sess-3",
@@ -264,19 +262,19 @@ assert.deepEqual(extractSubtasksFromTurns([t("u1", "user", "- user\n- lists\n- i
     now: wed,
   });
   assert.equal(result.ok, true);
-  assert.equal(result.card.id, "card-1");
+  assert.equal(result.card?.id, "card-1");
   assert.equal(calls.length, 1);
   assert.equal(calls[0].url, "/api/board");
-  const body = JSON.parse(calls[0].init.body);
+  const body = JSON.parse(String(calls[0].init?.body));
   assert.equal(body.priority, "urgent");
   assert.equal(body.endDate, "2026-07-16");
   assert.equal(body.status, "inbox");
   assert.equal(body.sessionId, "sess-3");
-  assert.deepEqual(body.github.map((g) => g.number), [7]);
+  assert.deepEqual(body.github.map((g: CardGitHubLink) => g.number), [7]);
   assert.deepEqual(body.steps, [{ text: "do a" }, { text: "do b" }]);
 }
 {
-  globalThis.fetch = async () => ({ ok: false, status: 500, json: async () => null });
+  globalThis.fetch = async () => Response.json(null, { status: 500 });
   const result = await createSmartTaskFromChat({
     sessionId: "sess-4",
     context: { turns: [t("u1", "user", "x")] },
