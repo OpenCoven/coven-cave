@@ -1677,6 +1677,7 @@ export const SUITES = {
     "src/components/familiar-pulse-chart.behavior.test.tsx",
     "src/components/asana-connect-inline.behavior.test.tsx",
     "src/components/home/home-slash-menu.behavior.test.tsx",
+    "src/components/settings-storage-chart.recharts.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3324,6 +3325,7 @@ const VITEST_TESTS = new Set([
   "src/components/familiar-pulse-chart.behavior.test.tsx",
   "src/components/asana-connect-inline.behavior.test.tsx",
   "src/components/home/home-slash-menu.behavior.test.tsx",
+  "src/components/settings-storage-chart.recharts.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
