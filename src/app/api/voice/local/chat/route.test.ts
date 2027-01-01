@@ -1,10 +1,10 @@
-// @ts-nocheck
 import { test, beforeEach, after } from "node:test";
 import assert from "node:assert/strict";
 
 const realFetch = globalThis.fetch;
 let nextFetch: ((url: string, init: RequestInit) => Promise<Response>) | null = null;
-let lastCall: { url: string; body: any } | null = null;
+type ChatBody = { model: string; stream: boolean; messages: { role: string; content: string }[] };
+let lastCall: { url: string; body: ChatBody } | null = null;
 
 globalThis.fetch = async (url, init) => {
   lastCall = { url: String(url), body: init?.body ? JSON.parse(String(init.body)) : null };
@@ -92,6 +92,7 @@ test("forwards system + turns to the loopback chat-completions API and returns t
   }));
   const json = await res.json();
   assert.deepEqual(json, { ok: true, text: "hello there" });
+  assert.ok(lastCall);
   assert.match(lastCall.url, /^http:\/\/127\.0\.0\.1:11434\/v1\/chat\/completions$/);
   assert.equal(lastCall.body.model, "qwen3");
   assert.equal(lastCall.body.stream, false);
@@ -112,6 +113,7 @@ test("a system message with empty content still counts as the persona slot", asy
   }));
   const json = await res.json();
   assert.deepEqual(json, { ok: true, text: "ok" });
+  assert.ok(lastCall);
   assert.equal(lastCall.body.messages[0].role, "system");
   assert.equal(lastCall.body.messages.length, 2);
 });
@@ -123,5 +125,6 @@ test("honors the COVEN_LOCAL_LLM_URL base override", async () => {
     { status: 200 },
   );
   await POST(req({ messages: [{ role: "user", content: "hi" }] }));
+  assert.ok(lastCall);
   assert.match(lastCall.url, /^http:\/\/127\.0\.0\.1:1234\//);
 });
