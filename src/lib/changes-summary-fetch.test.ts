@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/changes-summary-fetch.ts (cave-v8hh): the shared, deduped
  * gate in front of the bare `/api/changes?projectRoot=` summary GET.
@@ -22,18 +21,14 @@ import {
   resetChangesSummaryCacheForTests,
 } from "./changes-summary-fetch.ts";
 
-const calls = [];
-let responder = null;
+const calls: { url: string; init: RequestInit | undefined }[] = [];
+let responder: (() => Promise<Response>) | null = null;
 
 function stubFetch() {
   globalThis.fetch = async (url, init) => {
-    calls.push({ url, init });
-    if (responder) return responder(url);
-    return {
-      ok: true,
-      status: 200,
-      json: async () => ({ ok: true, repo: true, files: [], branch: "main", worktree: null }),
-    };
+    calls.push({ url: String(url), init });
+    if (responder) return responder();
+    return Response.json({ ok: true, repo: true, files: [], branch: "main", worktree: null });
   };
 }
 
@@ -50,11 +45,10 @@ try {
   // ── 1. concurrent callers share one fetch ─────────────────────────────────
   {
     reset();
-    let release;
-    const gate = new Promise((r) => { release = r; });
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     responder = async () => {
       await gate;
-      return { ok: true, status: 200, json: async () => ({ ok: true, files: [1, 2] }) };
+      return Response.json({ ok: true, files: [1, 2] });
     };
     const a = fetchChangesSummary("/repo");
     const b = fetchChangesSummary("/repo");
@@ -116,11 +110,7 @@ try {
   // ── 7. request shape + result passthrough ───────────────────────────────────
   {
     reset();
-    responder = async () => ({
-      ok: false,
-      status: 500,
-      json: async () => ({ ok: false, error: "boom" }),
-    });
+    responder = async () => Response.json({ ok: false, error: "boom" }, { status: 500 });
     const result = await fetchChangesSummary("/some root/with spaces");
     assert.equal(
       calls[0].url,
@@ -139,11 +129,10 @@ try {
   {
     reset();
     await fetchChangesSummary("/repo"); // an older, cached read
-    let release;
-    const gate = new Promise((r) => { release = r; });
+    const { promise: gate, resolve: release } = Promise.withResolvers<void>();
     responder = async () => {
       await gate;
-      return { ok: true, status: 200, json: async () => ({ ok: true, files: [] }) };
+      return Response.json({ ok: true, files: [] });
     };
     const before = calls.length;
     const event = new Event("cave:changes-refresh");
