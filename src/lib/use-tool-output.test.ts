@@ -1,17 +1,20 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createElement, StrictMode, useMemo } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { useToolOutput } from "./use-tool-output.ts";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
+type ToolOutput = ReturnType<typeof useToolOutput>;
+type Call = { session: string; tool: string; signal: AbortSignal; resolve: (text: string) => void; reject: (error: Error) => void };
+type ProbeProps = { session?: string; tool?: string; open?: boolean; revision?: object };
+
 function fixture() {
-  const calls = [];
-  const paints = [];
-  const load = (session, tool, signal) => new Promise((resolve, reject) => calls.push({ session, tool, signal, resolve, reject }));
-  let state;
-  function Probe({ session = "s", tool = "t", open = false, revision }) {
+  const calls: Call[] = [];
+  const paints: Array<ToolOutput & { session: string; tool: string; open: boolean }> = [];
+  const load = (session: string, tool: string, signal: AbortSignal) => new Promise<string>((resolve, reject) => calls.push({ session, tool, signal, resolve, reject }));
+  let state!: ToolOutput;
+  function Probe({ session = "s", tool = "t", open = false, revision }: ProbeProps) {
     const target = useMemo(() => ({ id: tool, outputSessionId: session }), [session, tool, revision]);
     state = useToolOutput(target, open, load);
     paints.push({ session, tool, open, ...state });
@@ -21,7 +24,7 @@ function fixture() {
 }
 
 test("a disclosure loads once while open, clears on close and rechecks on reopen", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(f.Probe)); });
     assert.equal(f.calls.length, 0);
@@ -44,7 +47,7 @@ test("a disclosure loads once while open, clears on close and rechecks on reopen
 });
 
 test("scope replacement suppresses old content before effects and ignores late replies", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(f.Probe, { session: "original", open: true })); });
     await act(async () => f.calls[0].resolve("ORIGINAL_PRIVATE_OUTPUT"));
@@ -62,10 +65,10 @@ test("scope replacement suppresses old content before effects and ignores late r
 });
 
 test("tool replacement, retry and unmount cancel obsolete reads", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view: ReactTestRenderer | null = null;
   try {
     await act(async () => { view = create(createElement(f.Probe, { tool: "a", open: true })); });
-    await act(async () => view.update(createElement(f.Probe, { tool: "b", open: true })));
+    await act(async () => view!.update(createElement(f.Probe, { tool: "b", open: true })));
     assert.equal(f.calls[0].signal.aborted, true);
     await act(async () => f.calls[0].reject(new Error("late private error")));
     assert.equal(f.state().status, "loading");
@@ -74,7 +77,7 @@ test("tool replacement, retry and unmount cancel obsolete reads", async () => {
     await act(async () => f.state().retry());
     assert.equal(f.calls.length, 3);
     assert.equal(f.calls[1].signal.aborted, true);
-    await act(async () => view.unmount()); view = null;
+    await act(async () => view!.unmount()); view = null;
     assert.equal(f.calls[2].signal.aborted, true);
     const before = f.paints.length;
     await act(async () => f.calls[2].resolve("late after unmount"));
@@ -83,7 +86,7 @@ test("tool replacement, retry and unmount cancel obsolete reads", async () => {
 });
 
 test("an unavailable history source never guesses another session", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(f.Probe, { session: "", open: true })); });
     assert.equal(f.state().status, "error");
@@ -92,7 +95,7 @@ test("an unavailable history source never guesses another session", async () => 
 });
 
 test("StrictMode cleanup refuses the first replayed effect's late result", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(StrictMode, null, createElement(f.Probe, { open: true }))); });
     assert.equal(f.calls.length, 2);
@@ -106,7 +109,7 @@ test("StrictMode cleanup refuses the first replayed effect's late result", async
 
 
 test("replacing a history record revokes its loaded output even when IDs match", async () => {
-  const f = fixture(); let view;
+  const f = fixture(); let view!: ReactTestRenderer;
   try {
     await act(async () => { view = create(createElement(f.Probe, { open: true, revision: {} })); });
     await act(async () => f.calls[0].resolve("OLD_HISTORY_OUTPUT"));
@@ -125,7 +128,7 @@ test("replacing a history record revokes its loaded output even when IDs match",
 test("access invalidation removes ready output and fences a delayed output without redispatch", async () => {
   const { invalidateChatAccess } = await import("./chat-access-invalidation.ts");
   for (const ready of [false, true]) {
-    const f = fixture(); let view;
+    const f = fixture(); let view!: ReactTestRenderer;
     try {
       await act(async () => { view = create(createElement(f.Probe, { open: true })); });
       if (ready) await act(async () => f.calls[0].resolve("restricted"));
