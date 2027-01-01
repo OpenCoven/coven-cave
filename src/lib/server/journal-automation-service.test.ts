@@ -64,6 +64,8 @@ function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, 
         revisions.set(routine.id, params.expectedRevision + 1);
         return okPayload({ outcome: "committed", revision: params.expectedRevision + 1, result: { routine, revision: params.expectedRevision + 1 } });
       }
+      case "coven.automations.run.get.v1":
+        return okPayload({ run: Object.values(runs).flat().find(run => run.id === params.id) ?? null });
       case "coven.automations.runs":
         return okPayload({ runs: runs[params.id] ?? [] });
       case "coven.automations.run":
@@ -76,7 +78,7 @@ function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, 
     if (offline) return { ok: false, status: 0, data: null };
     if (request.method === "GET") return { ok: true, status: 200, data: Buffer.from(JSON.stringify({ capabilities: [{
       id: "coven.automations", label: "Automations", adapter: "coven-daemon", status: "available", policy: "allow",
-      actions: ["coven.automations.definition.get.v1", "coven.automations.runs", "coven.automations.command.v1", "coven.automations.definition.create.v1", "coven.automations.definition.revise.v1", "coven.automations.definition.pause.v1"],
+      actions: ["coven.automations.definition.get.v1", "coven.automations.runs", "coven.automations.run.get.v1", "coven.automations.command.v1", "coven.automations.definition.create.v1", "coven.automations.definition.revise.v1", "coven.automations.definition.pause.v1"],
       variantNegotiation: { version: 1, contractProfile: "coven.automations.v1", description: "Fixture",
         supported: { triggers: [], conditions: [], actions: [], triggerPolicies: [], deliveryPolicies: [], retentionPolicies: [] },
         experimental: [], refused: [], negotiationRules: [] },
@@ -640,6 +642,7 @@ test("only a final, safe reflection failure can explain a missing entry", async 
     for (const messages of [
       [JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reason } }), JSON.stringify({ type: "turn.completed" })],
       [JSON.stringify({ type: "result", subtype: "success", result: reason })],
+      [[JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reason } }), JSON.stringify({ type: "turn.completed" }), 'exit: {"exitCode":0}'].join("\r\n")],
       ["progress\r\n\u001b[31m" + reason + "\u001b[0m\r\n"],
     ]) {
       const view = await read(messages.map(message => ({ message })));
@@ -737,4 +740,25 @@ test("real journal files preserve an earlier day while a delayed entry resolves 
   assert.equal(second.body.lastRunFailure, null);
   assert.deepEqual(await store.readJournalEntry("2026-03-08", "astra"), saved);
   assert.equal((await store.readJournalEntry("2026-03-07", "astra")).entry.reflection, entry.reflection);
+});
+
+test("a newer execution does not hide a watched retry or expose another routine's run", async () => {
+  const routine = { id: astraId, prompt: "(journal-reflection instructions v3)" };
+  const retry = { id: "retry", automationId: astraId, startedAt: "2026-03-09T08:00:00Z", status: "succeeded",
+    occurrenceId: "occ-retry", sessionId: null, familiarId: "astra", runtime: "codex", exitCode: 0, logJson: "private",
+    automationRevision: 4, definitionDigest: null, authorityProfile: null, timeoutAt: null,
+    outputCommit: null, finishedAt: "2026-03-09T08:01:00Z", receiptId: null, attempts: [] };
+  const latest = { ...retry, id: "next", startedAt: "2026-03-10T08:00:00Z", finishedAt: null, status: "running" };
+  const read = async (owner, exists) => service.readJournalAutomation("astra", {
+    ...fakeDaemon({ routines: [routine], runs: { [astraId]: [latest], other: [{ ...retry, automationId: owner }] } }),
+    readEntry: async () => ({ exists, source: exists ? "familiar" : null, modified: null }),
+  }, "retry");
+  for (const exists of [true, false]) {
+    const { body } = await read(astraId, exists);
+    assert.equal(body.lastRun.id, "next");
+    assert.equal(body.lastRun.status, "running");
+    assert.deepEqual(body.watchedRun, { id: "retry", status: exists ? "succeeded" : "failed", entry: { date: "2026-03-08", written: exists } });
+    assert.equal(JSON.stringify(body).includes("private"), false);
+  }
+  assert.equal((await read("other", true)).body.watchedRun, null);
 });

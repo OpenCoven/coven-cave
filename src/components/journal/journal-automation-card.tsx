@@ -38,6 +38,7 @@ type CardState =
       routine: RoutineView | null;
       lastRun: RunView | null;
       lastRunUnavailable: boolean;
+      watchedRun?: { id: string; status: RunView["status"]; entry: RunEntryView } | null;
       lastRunEntry: RunEntryView;
       lastRunFailure: RunFailureView;
       /** The routine was saved with older reflection instructions. */
@@ -147,11 +148,13 @@ export function JournalAutomationCard({
   }, [familiarId]);
 
   /** Load the routine; resolves to the fresh state (or null when stale). */
-  const load = useCallback(async (quiet = false): Promise<CardState | null> => {
+  const load = useCallback(async (quiet = false, watchId?: string): Promise<CardState | null> => {
     const reqId = ++reqRef.current;
     if (!quiet) setState({ kind: "loading" });
     try {
-      const res = await fetch(`/api/journal/automation?familiar=${encodeURIComponent(familiarId)}`, { cache: "no-store" });
+      const query = new URLSearchParams({ familiar: familiarId });
+      if (watchId) query.set("watchRun", watchId);
+      const res = await fetch(`/api/journal/automation?${query}`, { cache: "no-store" });
       const json = await res.json().catch(() => ({}));
       if (reqId !== reqRef.current || !mountedRef.current) return null;
       if (json.available === false || res.status === 503) {
@@ -169,6 +172,7 @@ export function JournalAutomationCard({
         kind: "ready",
         routine: json.routine ?? null,
         lastRun: json.lastRun ?? null,
+        watchedRun: json.watchedRun,
         lastRunUnavailable: json.lastRunUnavailable === true,
         lastRunEntry: json.lastRunEntry ?? null,
         lastRunFailure: json.lastRunFailure ?? null,
@@ -303,22 +307,27 @@ export function JournalAutomationCard({
   usePausablePoll(async () => {
     const watch = watchRef.current;
     if (!watch) return;
-    const next = await load(true);
+    const next = await load(true, watch.runId);
     if (!mountedRef.current || !next || watchRef.current !== watch) return;
-    const run = next.kind === "ready" ? next.lastRun : null;
+    if (next.kind !== "ready") {
+      stopWatching();
+      return;
+    }
+    const watched = watch.runId && next.watchedRun?.id === watch.runId ? next.watchedRun : null;
+    const run = watched ?? next.lastRun;
     const matches = run && (watch.runId ? run.id === watch.runId
-      : run.id !== watch.previousId && Date.parse(run.startedAt) >= watch.startedAfter);
+      : run.id !== watch.previousId && "startedAt" in run && Date.parse(run.startedAt) >= watch.startedAfter);
     if (matches && run.status !== "running") {
       stopWatching();
-      const verified = next.kind === "ready" && next.lastRunEntry?.written;
-      announce(run.status === "succeeded" && !verified
+      const entry = watched ? watched.entry : next.lastRunEntry;
+      announce(run.status === "succeeded" && !entry?.written
         ? "The run finished. The journal entry could not be verified."
         : `Reflection run ${RUN_STATUS_LABEL[run.status].toLowerCase()}.`);
-      onRunFinishedRef.current?.(next.kind === "ready" ? next.lastRunEntry : null);
+      onRunFinishedRef.current?.(entry);
       return;
     }
     watch.tries += 1;
-    if (next.kind !== "ready" || watch.tries >= RUN_POLL_LIMIT) stopWatching();
+    if (watch.tries >= RUN_POLL_LIMIT) stopWatching();
   }, RUN_POLL_MS, { enabled: watchingRun });
 
   const runNow = useCallback(async () => {

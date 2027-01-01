@@ -7,7 +7,8 @@ import { JournalAutomationCard } from "./journal-automation-card";
 const { confirm, announce } = vi.hoisted(() => ({ confirm: vi.fn(), announce: vi.fn() }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => confirm }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce }) }));
-vi.mock("@/lib/use-pausable-poll", () => ({ usePausablePoll: () => undefined }));
+const { poll } = vi.hoisted(() => ({ poll: vi.fn() }));
+vi.mock("@/lib/use-pausable-poll", () => ({ usePausablePoll: poll }));
 
 let renderer: ReactTestRenderer | undefined;
 const response = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -109,4 +110,30 @@ test("a confirmed missing entry announces the reflection failure and keeps retry
     item.props["data-failure-kind"] === "other")).toBe(true);
   expect(JSON.stringify(renderer!.toJSON())).toContain(message);
   expect(JSON.stringify(renderer!.toJSON())).toContain("Run now");
+});
+
+test("polling reports the requested retry even after a later run finishes", async () => {
+  const finished = vi.fn();
+  const entry = { date: "2026-03-08", written: true };
+  const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
+    if (options?.method === "POST") return response({ ok: true, run: { runId: "retry" } });
+    const watching = new URL(url, "http://localhost").searchParams.get("watchRun") === "retry";
+    return response({
+      ...body({ ...paused, status: "ACTIVE" }),
+      lastRun: { id: "newer", status: "failed", startedAt: "2026-03-10T08:00:00Z" },
+      watchedRun: watching ? { id: "retry", status: "succeeded", entry } : null,
+    });
+  });
+  vi.stubGlobal("fetch", fetcher);
+  await act(async () => {
+    renderer = create(<JournalAutomationCard familiarId="astra" familiarName="Astra" onRunFinished={finished} />);
+  });
+  const run = () => renderer!.root.findAllByType("button").find((button: ReactTestRenderer) =>
+    button.props.className?.includes("journal-auto__run"))!;
+  await act(async () => { run().props.onClick(); });
+  expect(run().props.disabled).toBe(true);
+  await act(async () => { await poll.mock.lastCall![0](); });
+  expect(finished).toHaveBeenCalledWith(entry);
+  expect(run().props.disabled).toBe(false);
+  expect(renderer!.root.findByProps({ "data-run-status": "failed" })).toBeTruthy();
 });

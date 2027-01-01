@@ -11,7 +11,7 @@ import {
   runRoutine,
   type AutomationTransport,
 } from "@/lib/server/coven-automations-client";
-import { listRoutineRuns, readRoutineDefinition, type AutomationReadTransport } from "@/lib/server/automation-consumer-reads";
+import { readRoutineRun, listRoutineRuns, readRoutineDefinition, type AutomationReadTransport } from "@/lib/server/automation-consumer-reads";
 import { createRoutineDraft, reviseRoutineDefinition, pauseRoutine, parseReviewedAutomationSource, type ReviewedAutomationSource } from "@/lib/server/automation-consumer-commands";
 import { createHash } from "node:crypto";
 import { retainedJournalDefinition } from "./journal-command-intent.ts";
@@ -52,6 +52,7 @@ export type JournalAutomationBody = {
   routine?: JournalRoutineView | null;
   lastRun?: RoutineRun | null;
   lastRunUnavailable?: boolean;
+  watchedRun?: { id: string; status: RoutineRun["status"]; entry: { date: string; written: boolean } | null } | null;
   /**
    * Whether the last SUCCEEDED run actually wrote the familiar's entry for its
    * day. A harness that is signed out still exits 0, so the daemon records
@@ -261,35 +262,37 @@ function reflectionFailure(log: readonly { message?: unknown }[]): JournalRunFai
   for (let index = log.length - 1; index >= 0; index--) {
     const message = log[index]?.message;
     if (typeof message !== "string") return null;
-    const text = message.trim();
-    if (!text) continue;
-    if (text.startsWith("exit: {")) {
-      const exit = JSON.parse(text.slice("exit: ".length));
-      if (exit?.exitCode !== 0) return null;
-      continue;
-    }
-    // PTYs may group progress and the final reply into one chunk.
-    let line = text.slice(text.lastIndexOf("\n") + 1).trim();
-    if (line.startsWith("{")) {
-      const event = JSON.parse(line);
-      if (event.type === "turn.completed") continue;
-      if (event.type === "item.completed" && event.item?.type === "agent_message") {
-        line = event.item.text;
-      } else if (event.type === "result" && event.subtype === "success") {
-        line = event.result;
-      } else {
-        return null;
+    // A single PTY read may contain a reply and several terminal events.
+    for (const raw of message.split("\n").reverse()) {
+      const text = raw.trim();
+      if (!text) continue;
+      if (text.startsWith("exit: {")) {
+        const exit = JSON.parse(text.slice("exit: ".length));
+        if (exit?.exitCode !== 0) return null;
+        continue;
       }
-      if (typeof line !== "string") return null;
+      let line = text;
+      if (line.startsWith("{")) {
+        const event = JSON.parse(line);
+        if (event.type === "turn.completed") continue;
+        if (event.type === "item.completed" && event.item?.type === "agent_message") {
+          line = event.item.text;
+        } else if (event.type === "result" && event.subtype === "success") {
+          line = event.result;
+        } else {
+          return null;
+        }
+        if (typeof line !== "string") return null;
+      }
+      line = line.replace(/\u001b\[[0-9;]*m/g, "").trim();
+      if (!line.startsWith("failed: ") || !line.endsWith("; nothing written")) return null;
+      const reason = line.slice("failed: ".length, -"; nothing written".length);
+      if (!SAFE_REFLECTION_FAILURES.has(reason.toLowerCase())) return null;
+      if (reason.toLowerCase().includes("approval")) {
+        return { kind: "other", message: line, hint: "Review the approval request in the session before choosing Run now." };
+      }
+      return diagnoseJournalRunFailure([{ message: line }]);
     }
-    line = line.replace(/\u001b\[[0-9;]*m/g, "").trim();
-    if (!line.startsWith("failed: ") || !line.endsWith("; nothing written")) return null;
-    const reason = line.slice("failed: ".length, -"; nothing written".length);
-    if (!SAFE_REFLECTION_FAILURES.has(reason.toLowerCase())) return null;
-    if (reason.toLowerCase().includes("approval")) {
-      return { kind: "other", message: line, hint: "Review the approval request in the session before choosing Run now." };
-    }
-    return diagnoseJournalRunFailure([{ message: line }]);
   }
   return null;
 }
@@ -319,6 +322,7 @@ async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDep
 export async function readJournalAutomation(
   familiar: unknown,
   deps: JournalAutomationDeps = {},
+  watchId?: string | null,
 ): Promise<JournalAutomationResult> {
   if (!isJournalFamiliarId(familiar)) return invalid("invalid familiar");
   try {
@@ -336,6 +340,17 @@ export async function readJournalAutomation(
     // this response. A failed read gives no evidence that the entry is absent.
     const missingEntry = entry?.written === false;
     const lastRun = missingEntry && history.run ? { ...history.run, status: "failed" as const } : history.run;
+    // A scheduled run may overtake a manual run between two polls. Keep the
+    // latest card state separate and never serialize another session's log.
+    let watchedRun: JournalAutomationBody["watchedRun"];
+    if (watchId && routine && watchId !== lastRun?.id) {
+      const watched = await readRoutineRun(routine.id, watchId, deps.readTransport).catch(() => null);
+      watchedRun = null;
+      if (watched && (!watched.familiarId || watched.familiarId === familiar)) {
+        const watchedEntry = await lastRunEntry(familiar, watched, yesterday, deps);
+        watchedRun = { id: watched.id, status: watchedEntry?.written === false ? "failed" : watched.status, entry: watchedEntry };
+      }
+    }
     const failureReason = await lastRunFailure(lastRun, deps, missingEntry);
     return {
       status: 200,
@@ -347,6 +362,7 @@ export async function readJournalAutomation(
         lastRun: lastRun ? { ...lastRun, logJson: undefined } : null,
         ...(history.unavailable ? { lastRunUnavailable: true } : {}),
         lastRunEntry: entry,
+        ...(watchedRun !== undefined ? { watchedRun } : {}),
         lastRunFailure: failureReason,
         ...(routine ? { promptOutdated: !isJournalRoutinePromptCurrent(routine.prompt) } : {}),
       },
