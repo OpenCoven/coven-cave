@@ -640,8 +640,8 @@ final class AppModel {
     /// would redraw while a conversation is being pushed and cancel the push.
     var visibleThreadId: String?
 
-    /// A task the central resolver asked Tasks to open. `TasksView` observes
-    /// this, pushes the card, and clears it (mirrors `threadToOpen`).
+    /// A task that was moved to another project. No screen on this device
+    /// shows tasks, so nothing opens it; Tasks lives on the desktop.
     var cardToOpen: BoardCard?
 
     /// Global Claude Design navigation. Any top-level surface can open the

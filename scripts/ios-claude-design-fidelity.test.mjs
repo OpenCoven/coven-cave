@@ -12,10 +12,6 @@ const chrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift")
 const home = await read("apps/ios/CovenCave/CovenCave/Views/ChatsHomeView.swift");
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
 const drawer = await read("apps/ios/CovenCave/CovenCave/Views/NavigationDrawer.swift");
-const projects = await read("apps/ios/CovenCave/CovenCave/Views/ProjectsPanel.swift");
-const projectSwitcher = await read("apps/ios/CovenCave/CovenCave/Views/ProjectSwitcherView.swift");
-const familiars = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
-const plugins = await read("apps/ios/CovenCave/CovenCave/Views/PluginsPanel.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const modelControl = await read("apps/ios/CovenCave/CovenCave/Views/ChatModelControl.swift");
@@ -26,7 +22,6 @@ const messageBubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubb
 const caveClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const appModel = readIosAppModelSource();
 const caveApp = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
-const tasks = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
 const settings = await read("apps/ios/CovenCave/CovenCave/Views/SettingsView.swift");
 const glass = await read("apps/ios/CovenCave/CovenCave/Theme/Glass.swift");
 const chatChrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift");
@@ -199,11 +194,6 @@ assert.match(
 assert.match(drawer, /CircularIconButton\(systemImage: "magnifyingglass", label: "Search chats"\)/,
   "drawer search names its chat-only scope");
 assert.match(
-  projectSwitcher,
-  /PillSelector\([\s\S]{0,180}fillsWidth: true/,
-  "the global project selector fills the available drawer width",
-);
-assert.match(
   chat,
   /sessionDetailRow\(\s*"Harness"[\s\S]*?sessionDetailRow\(\s*"Runtime"[\s\S]*?sessionDetailRow\("Model"[\s\S]*?sessionDetailRow\(\s*"Project"[\s\S]*?sessionDetailRow\(\s*"Conversation"/,
   "chat configuration leads with runtime identity, then model, project, and conversation",
@@ -224,7 +214,7 @@ assert.match(
   /Theme\.initials\(app\.operatorDisplayName\)/,
   "the bottom action dock carries a readable operator identity tile",
 );
-for (const [name, source] of [["Chats", home], ["Tasks", tasks], ["Settings", settings]]) {
+for (const [name, source] of [["Chats", home], ["Settings", settings]]) {
   assert.match(source, /navigationDrawerOpen = true/, `${name} exposes Open navigation`);
 }
 assert.doesNotMatch(drawer, /label: "Terminal"|go\(\.terminal\)/,
@@ -242,10 +232,6 @@ assert.match(
   "primary destination titles share one editorial component",
 );
 assert.match(home, /visibleConversationLabel/, "the Chats title names its conversation context");
-assert.match(tasks, /EditorialSurfaceTitle\(title: "Tasks", detail: titleDetail\)/,
-  "Tasks shares the editorial primary-surface hierarchy");
-assert.match(tasks, /guard let tally = app\.enhanceTasksTally else \{ return visibleTaskLabel \}/,
-  "the Tasks detail line names the visible task count unless Enhance is running (#5652)");
 assert.match(settings, /EditorialSurfaceTitle\(title: "Settings"\)/,
   "Settings shares the editorial primary-surface hierarchy");
 assert.match(
@@ -351,30 +337,9 @@ assert.match(
   "drawer recents span conversations rather than a global project",
 );
 assert.match(
-  projectSwitcher,
-  /navigationTitle\("Switch project"\)/,
-  "the switcher presents as a first-class destination",
-);
-assert.match(
-  projectSwitcher,
-  /Button \{[\s\S]{0,180}app\.switchProject\(to: row\.context\)/,
-  "choosing a project row switches the app context in place",
-);
-assert.match(
-  projectSwitcher,
-  /struct ProjectContextGateView: View[\s\S]{0,2200}Button\("Settings"\)/,
-  "the project-context gate exposes settings recovery",
-);
-assert.match(familiars, /struct FamiliarDetailView: View/, "familiar rows open a real detail surface");
-assert.match(
   home,
   /NewChatView\(\s*fixedFamiliarId: fixedNewChatFamiliarId/,
   "contextual New chat preserves the familiar without an operational hub",
-);
-assert.match(
-  familiars,
-  /ModelPickerSheet\([\s\S]{0,400}application: \.familiarDefault/,
-  "the familiar default picker labels its real scope",
 );
 assert.match(
   modelControl,
@@ -437,56 +402,6 @@ assert.match(
   "a changed familiar/session masks prior inventory and selected-model controls",
 );
 assert.match(
-  familiars,
-  /presentedModelAllowsRuntimeDefault:[\s\S]{0,500}\(modelAllowsRuntimeDefault \|\| modelState != nil\)/,
-  "familiar defaults keep Runtime default actionable for explicit Cave-owned choices",
-);
-assert.match(
-  familiars,
-  /ModelPickerSheet\([\s\S]{0,320}provenance: presentedModelProvenance/,
-  "familiar defaults pass inventory provenance to the model picker",
-);
-assert.match(
-  familiars,
-  /photosPicker\([\s\S]{0,260}selection: \$avatarPhotoItem/,
-  "familiar details can choose a new avatar from the photo library",
-);
-assert.match(
-  familiars,
-  /uploadFamiliarAvatar\([\s\S]{0,220}applyFamiliarAvatarMutation/,
-  "avatar uploads update the visible familiar immediately",
-);
-assert.match(
-  familiars,
-  /deleteFamiliarAvatar\([\s\S]{0,220}applyFamiliarAvatarMutation/,
-  "familiar details can remove an existing avatar",
-);
-assert.match(
-  familiars,
-  /\.disabled\([\s\S]{0,180}presentedModelOptions\.isEmpty && !presentedModelAllowsRuntimeDefault[\s\S]{0,100}changingModel/,
-  "familiar defaults keep Runtime default actionable without explicit options",
-);
-assert.match(
-  familiars,
-  /modelPresentationScope\.beginLoading\(for: target\)[\s\S]{0,180}modelOptions = \[\][\s\S]{0,180}modelProvenance = nil/,
-  "familiar details mask options when their familiar scope changes",
-);
-assert.match(
-  familiars,
-  /\.task\(id: modelLoadTarget\)[\s\S]{0,12000}modelPresentationScope\.canApplyResponse\([\s\S]{0,180}currentTarget: modelRequestTarget/,
-  "familiar details reload for their full target and reject late responses",
-);
-assert.match(
-  familiars,
-  /private var modelLoadTarget:[\s\S]{0,480}runtimeIdentity: harness/,
-  "familiar details include their known harness identity in the presentation target",
-);
-assert.match(
-  familiars,
-  /modelPresentationScope\.rekeyForResponse\([\s\S]{0,220}bindingScope: response\.presentationBindingScope[\s\S]{0,160}modelBindingScope = response\.presentationBindingScope/,
-  "familiar details rekey responses across local, SSH, and explicit profile bindings",
-);
-assert.match(
   chat,
   /modelPresentationIsCurrent[\s\S]{0,160}modelPresentationScope\.isCurrent\(for: currentModelRequestTarget\)[\s\S]{0,260}presentedModelPickerOptions[\s\S]{0,120}modelPresentationIsCurrent \? modelPickerOptions : \[\]/,
   "chat rendering synchronously masks inventory before a changed-target task runs",
@@ -506,16 +421,6 @@ assert.match(
   /@State private var modelMutationQueue = ChatModelMutationQueue\(\)[\s\S]{0,7000}private func choose\([\s\S]{0,1300}modelMutationQueue\.enqueue[\s\S]{0,1100}client\.setChatModel/,
   "chat model PATCHes are serialized in selection order",
 );
-assert.match(
-  familiars,
-  /@State private var modelMutationQueue = ChatModelMutationQueue\(\)[\s\S]{0,18000}private func chooseModel\([\s\S]{0,900}modelMutationQueue\.enqueue[\s\S]{0,900}client\.setChatModel/,
-  "familiar-default model PATCHes are serialized in selection order",
-);
-assert.doesNotMatch(familiars, /FamiliarDetailStatsModel/,
-  "participant selection does not reconstruct an operational statistics hub");
-for (const section of ["Identity", "Defaults", "Access"]) {
-  assert.match(familiars, new RegExp(`Text\\("${section}"\\)`), `familiar detail includes ${section}`);
-}
 
 // Session controls are transported, persisted for offline replay, and truthful.
 assert.match(client, /var reasoningEffort: ChatThinkingEffort\?/, "send body keeps legacy reasoning effort optional");
@@ -724,100 +629,7 @@ assert.match(
   /private func loadFailure[\s\S]{0,120}ChatStateView\.failed\("Couldn’t load chats", detail: error\)/,
   "Chats exposes a concrete recovery action after first-load failure",
 );
-assert.match(
-  projects,
-  /if let error = app\.projectsError, app\.projects\.isEmpty/,
-  "the projects surface renders first-load failure before empty state",
-);
-assert.match(
-  projects,
-  /if let error = app\.tasksError[\s\S]{0,180}ContentUnavailableView/,
-  "project task detail renders board failure before no-tasks state",
-);
-assert.match(
-  familiars,
-  /guard app\.familiarsLoaded else \{[\s\S]{0,200}if let error = app\.familiarsError \{[\s\S]{0,120}mode = \.firstLoadError\(error\)/,
-  "the familiar roster renders first-load failure before empty state",
-);
-assert.match(familiars, /visibleFamiliars = app\.familiars/,
-  "participant selection does not inherit an ambient project filter");
-for (const [name, source] of [["projects", projects], ["familiars", familiars]]) {
-  assert.match(
-    source,
-    /Button\("Retry"[\s\S]{0,180}\.frame\(minWidth: 44, minHeight: 44\)/,
-    `${name} cached-state retry keeps a 44-point touch target`,
-  );
-}
 
-// Marketplace state comes from the desktop rather than a session-local catalog.
-assert.match(client, /func marketplacePlugins\(\)/, "iOS can read the live marketplace");
-assert.match(client, /func installMarketplacePlugin\(/, "iOS can install a live marketplace plugin");
-assert.match(client, /func uninstallMarketplacePlugin\(/, "iOS can uninstall a live marketplace plugin");
-assert.match(plugins, /\.task \{ await loadPlugins\(\) \}/, "plugin panel loads server state");
-assert.match(
-  plugins,
-  /let catalogOutcome = await loadPlugins\(\)[\s\S]{0,500}disposition\(/,
-  "plugin writes reconcile the authoritative catalog even after transport ambiguity",
-);
-assert.doesNotMatch(plugins, /static let featured/, "plugin panel has no fabricated featured catalog");
-const marketplaceRows = plugins.slice(
-  plugins.indexOf("ForEach(filtered)"),
-  plugins.indexOf("\n    @ViewBuilder", plugins.indexOf("ForEach(filtered)")),
-);
-assert.ok(
-  marketplaceRows.indexOf(".buttonStyle(.plain)") < marketplaceRows.indexOf("installButton(plugin)"),
-  "marketplace details and install are sibling controls rather than nested buttons",
-);
-assert.match(
-  plugins,
-  /Manage this Craft from Cave on your desktop\./,
-  "Craft installation is explicitly handed back to the desktop",
-);
-assert.match(
-  plugins,
-  /plugin\.kind == "craft" \|\| plugin\.kind == "knowledge-pack"/,
-  "knowledge packs are not sent through the generic plugin install endpoint",
-);
-assert.match(
-  plugins,
-  /Manage this Knowledge pack from Cave on your desktop\./,
-  "knowledge-pack seeding is explicitly handed back to the desktop",
-);
-assert.match(
-  plugins,
-  /let catalogOutcome = await loadPlugins\(\)[\s\S]*?MarketplacePluginMutationReconciliation\.disposition\([\s\S]*?installed: currentPlugin\(id\)\?\.installed,[\s\S]*?expectedInstalled: !wasInstalled/,
-  "a mutation only claims success after install state reconciles",
-);
-assert.match(
-  plugins,
-  /if let selected \{\s*self\.selected = currentPlugin\(selected\.id\)\s*\}/,
-  "plugin detail state re-resolves from each authoritative catalog",
-);
-assert.match(
-  plugins,
-  /guard generation == loadGeneration else \{ return \.superseded \}/,
-  "only the newest catalog request may reconcile plugin state",
-);
-assert.match(
-  plugins,
-  /private func installButton[\s\S]*?\.frame\(minWidth: 44, minHeight: 44\)/,
-  "marketplace install controls keep a 44-point minimum hit target",
-);
-assert.match(
-  plugins,
-  /let tryInChat: \(MarketplacePlugin\) -> Void/,
-  "the marketplace chat handoff carries the selected plugin",
-);
-assert.match(
-  plugins,
-  /private var canTryInChat: Bool[\s\S]*?plugin\.installed[\s\S]*?plugin\.configured/,
-  "Try in chat is only available for a usable plugin",
-);
-assert.match(
-  plugins,
-  /Button\(action: \{ tryInChat\(plugin\) \}\)[\s\S]*?\.disabled\(!canTryInChat\)/,
-  "the detail action hands the usable plugin to chat",
-);
 assert.doesNotMatch(chat, /PluginsPanel|prefillPlugin/,
   "chat no longer opens marketplace management");
 const composerBar = chat.slice(
@@ -832,13 +644,6 @@ assert.match(composerBar, /CircularIconButton\(systemImage: showActionMenu \? "x
   "composer attach uses the shared labelled 44-point control");
 assert.match(composerBar, /CircularIconButton\(\s*systemImage: "mic"/,
   "composer dictation uses the shared labelled 44-point control");
-
-// Remaining handoff affordances.
-assert.match(
-  tasks,
-  /@AppStorage\("cave\.tasks\.groupBy"\) private var groupByRaw = GroupBy\.familiar\.rawValue/,
-  "fresh installs default Tasks to the authored familiar grouping",
-);
 assert.match(zoom, /Rotate for width/, "full-screen rich content explains the landscape affordance");
 
 // The newer Claude Design shell promotes the drawer search affordance into a
@@ -851,36 +656,6 @@ assert.match(
 assert.match(drawer, /openSearch\(\)/, "the drawer search control opens global search");
 assert.match(drawer, /openSearch: \{\s*performNavigation \{\s*app\.selectedTab = \.chats\s*app\.chatSearchRequested = true/,
   "the drawer opens the chat list's search rather than a global operational search");
-assert.match(
-  projects,
-  /threadsByProjectRoot/,
-  "project summaries derive chat activity from real project-root threads",
-);
-assert.match(
-  projects,
-  /Set\([\s\S]{0,180}threads\.flatMap\(\\\.familiarIds\) \+ serverSessions\.compactMap\(\\\.familiarId\)[\s\S]{0,40}\)\.count/,
-  "project summaries count distinct familiars from those chats",
-);
-assert.ok(projects.includes('"\\(chats) chat'), "project summaries label real chat counts");
-assert.ok(
-  projects.includes('"\\(familiars) familiar'),
-  "project summaries label real familiar counts",
-);
-assert.match(
-  projects,
-  /serverSessionsByProjectRoot/,
-  "project summaries include eligible server-only conversations",
-);
-assert.match(
-  projects,
-  /if !app\.sessionsLoaded \{ await app\.loadSessions\(\) \}/,
-  "projects load server sessions before reporting activity",
-);
-assert.match(
-  projects,
-  /Text\(updated, format: \.relative\(presentation: \.numeric\)\)[\s\S]*?\.font\(\.caption\)\.foregroundStyle\(chrome\.textSecondary\)/,
-  "project recency metadata remains legible in dark mode",
-);
 assert.doesNotMatch(chat, /linkedContextStrip|githubContextLabel/,
   "the retired task/PR summary strip cannot return to chat");
 assert.match(
@@ -899,16 +674,6 @@ assert.match(
   "the design closeout fixture exposes linked task and GitHub context",
 );
 assert.match(
-  tasks,
-  /private var filtered: \[BoardCard\] \{[\s\S]{0,120}var cards = app\.projectTasks/,
-  "the task list starts from the active project's tasks",
-);
-assert.match(
-  tasks,
-  /if !app\.projectFamiliars\.isEmpty \{[\s\S]{0,260}ForEach\(app\.projectFamiliars\)/,
-  "task familiar filters use the active project's familiars",
-);
-assert.match(
   home,
   /chatListSnapshotCache\.resolve\([\s\S]{0,220}familiars: app\.familiars/,
   "global Chats keeps exact familiar identity without a project filter",
@@ -917,11 +682,6 @@ assert.match(
   home,
   /private func familiarChat[\s\S]{0,260}app\.globalLandingDirectThread\(for: familiar\.id\)/,
   "familiar continuity finds existing history independently of an ambient project",
-);
-assert.match(
-  familiars,
-  /let profile: FamiliarDashboardProfile[\s\S]{0,180}let overview: FamiliarDashboardClientSection<FamiliarDashboardOverview>/,
-  "the Familiar Profile is driven by the coherent dashboard snapshot",
 );
 assert.match(root, /--ui-open-search/, "simulator validation can launch directly into global search");
 assert.doesNotMatch(root, /--ui-open-projects/, "a debug launch cannot resurrect project navigation");
