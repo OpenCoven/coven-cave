@@ -1,6 +1,5 @@
-// @ts-nocheck
 import { createRef } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer, type ReactTestRendererJSON } from "react-test-renderer";
 import { expect, test, vi } from "vitest";
 
 import { ComposerMarkdownLayer } from "./composer-markdown-layer";
@@ -8,7 +7,7 @@ import { ComposerMarkdownLayer } from "./composer-markdown-layer";
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
 /** Every string the layer actually put on screen, in order. */
-function renderedRuns(root): Array<{ className: string; text: string }> {
+function renderedRuns(root: ReactTestInstance): Array<{ className: string; text: string }> {
   return root
     .findAllByType("span")
     .map((span) => ({
@@ -20,7 +19,7 @@ function renderedRuns(root): Array<{ className: string; text: string }> {
 }
 
 async function renderLayer(value: string, onDecoratedChange = vi.fn()) {
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(
       <ComposerMarkdownLayer
@@ -49,7 +48,9 @@ test("the layer paints the draft's characters exactly, with nothing added or dro
   // line a line box the way a textarea already reserves one. Without it the
   // layer is a line short the moment the user presses Enter and the whole
   // thing reads as misaligned.
-  expect(renderer.toJSON().children.at(-1)).toBe("\n");
+  const layer = renderer.toJSON();
+  if (!layer || Array.isArray(layer)) throw new Error("the layer is not one element");
+  expect(layer.children?.at(-1)).toBe("\n");
 });
 
 test("each construct is inked with its own role", async () => {
@@ -81,13 +82,13 @@ test("a fenced block's contents are inked as code, markdown and all", async () =
 });
 
 /** Everything the layer paints, as one string. */
-function paintedText(node): string {
-  if (node === null || node === undefined) return "";
+function paintedText(node: ReactTestRendererJSON | ReactTestRendererJSON[] | string | null): string {
+  if (node === null) return "";
   if (typeof node === "string") return node;
   return (Array.isArray(node) ? node : node.children ?? []).map(paintedText).join("");
 }
 
-const fences = (root) => root.findAll((node) => node.type === "span" && node.props.className === "cave-md-fence");
+const fences = (root: ReactTestInstance) => root.findAll((node) => node.type === "span" && node.props.className === "cave-md-fence");
 
 test("a fenced block is painted inside one container that names its language", async () => {
   const renderer = await renderLayer("before\n```sh\ncode\n```\nafter");
