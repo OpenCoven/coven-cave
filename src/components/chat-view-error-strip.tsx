@@ -12,6 +12,7 @@ import type { ComposerModelInventory } from "@/components/model-inventory-feedba
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
+import { StandardSelect } from "@/components/ui/select";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { failureDescription, failureFacts, retryNote, signInWords, usageLimitWords } from "@/lib/chat-failure-card";
 import type { RecoveryFact } from "@/lib/chat-refusal";
@@ -395,24 +396,14 @@ export function ChatErrorStrip({
           />
         ) : null}
         {pickProject && pickProjectOptions?.length ? (
-          <select
-            className="focus-ring shrink-0 rounded-md border border-[color-mix(in_oklch,var(--color-warning)_42%,transparent)] bg-[var(--bg-base)]/60 px-2 py-1 text-[length:var(--text-xs)] font-medium text-[var(--text-primary)]"
-            defaultValue=""
+          <StandardSelect
+            label="Pick a project to run this chat in"
+            placeholder="Pick a project…"
+            value=""
             disabled={busy}
-            aria-label="Pick a project to run this chat in"
-            onChange={(event) => {
-              if (event.target.value) pickProject(event.target.value);
-            }}
-          >
-            <option value="" disabled>
-              Pick a project…
-            </option>
-            {pickProjectOptions.map((option) => (
-              <option key={option.id} value={option.id}>
-                {option.name}
-              </option>
-            ))}
-          </select>
+            onChange={pickProject}
+            options={pickProjectOptions.map((option) => ({ value: option.id, label: option.name }))}
+          />
         ) : null}
         {noProjects && onRegisterProject ? (
           <Button size="sm" variant="primary" leadingIcon="ph:folders-bold" onClick={onRegisterProject}>Add a folder…</Button>

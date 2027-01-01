@@ -27,6 +27,9 @@ const OVERLAP_MESSAGE =
 type Grant = { familiarId: string; projectId: string; access: "read" | "write" };
 type Group = { id: string; name: string; memberFamiliarIds: string[]; projectGrants: { projectId: string; access: "read" | "write" }[] };
 
+/** Chooses Notes in the failure card's open project menu. */
+const pickNotes = (page: Page) => page.getByRole("menu", { name: "Pick a project to run this chat in options" }).getByRole("menuitemradio", { name: "Notes · Full", exact: true }).click();
+
 async function setup(page: Page, options: {
   send?: (route: Route) => Promise<void> | void;
   overlapMessage?: string;
@@ -363,13 +366,16 @@ test("A chat whose own folder overlaps Cave's private state offers another proje
   // Retry would run in the same folder and be refused again.
   await expect(strip.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(strip.getByRole("button", { name: "Use Explore and retry" })).toBeVisible();
-  const picker = strip.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  const picker = strip.getByRole("button", { name: "Pick a project to run this chat in" });
   // The refused folder is not offered again, nor another folder holding
   // Cave's private state: a Full access turn there is refused the same way.
-  await expect(picker.locator("option", { hasText: "Coven Cave" })).toHaveCount(0);
-  await expect(picker.locator("option", { hasText: "Coven home" })).toHaveCount(0);
-  await expect(picker.locator("option", { hasText: "Cave state" })).toHaveCount(0);
-  await picker.selectOption("notes");
+  await picker.click();
+  const choices = page.getByRole("menu", { name: "Pick a project to run this chat in options" });
+  await expect(choices).toBeVisible();
+  await expect(choices).not.toContainText("Coven Cave");
+  await expect(choices).not.toContainText("Coven home");
+  await expect(choices).not.toContainText("Cave state");
+  await choices.getByRole("menuitemradio", { name: "Notes · Full", exact: true }).click();
   // Choosing a project sends nothing: the message comes back to be checked.
   const input = chat.locator(".cave-composer-input");
   await expect(input).toHaveValue("tidy the readme");
@@ -428,14 +434,15 @@ async function refusedWithFiles(page: Page, options: { holdNotes?: Promise<void>
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => sends.length).toBe(1);
   expect(sends[0].mentionedFiles).toEqual(["README.md", "docs/plan.md"]);
-  const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+  const picker = chat.getByRole("button", { name: "Pick a project to run this chat in" });
   await expect(picker).toBeVisible();
   return { chat, input, picker, sends };
 }
 
 test("a restored message keeps its files, and drops @ references the new project doesn't have (#7104)", async ({ page }) => {
   const { chat, input, picker, sends } = await refusedWithFiles(page);
-  await picker.selectOption("notes");
+  await picker.click();
+  await pickNotes(page);
   await expect(input).toHaveValue("@README.md @docs/plan.md compare these");
   await expect(chat.locator(".cave-composer-panel").getByText("facts.txt")).toBeVisible();
   await expect(chat.getByText("docs/plan.md isn’t in Notes, so it will be sent as plain text.", { exact: false })).toBeVisible();
@@ -449,7 +456,8 @@ test("a restored message keeps its files, and drops @ references the new project
 test("Send waits while @ references are checked in the new project (#7104)", async ({ page }) => {
   let release!: () => void;
   const { chat, input, picker, sends } = await refusedWithFiles(page, { holdNotes: new Promise<void>((resolve) => { release = resolve; }) });
-  await picker.selectOption("notes");
+  await picker.click();
+  await pickNotes(page);
   await expect(input).toHaveValue(/compare these$/);
   const send = chat.getByRole("button", { name: "Send message" });
   await expect(send).toBeDisabled();
@@ -462,7 +470,8 @@ test("Send waits while @ references are checked in the new project (#7104)", asy
 
 test("@ references that can't be checked are sent as plain text, and the person is told (#7104)", async ({ page }) => {
   const { chat, picker, sends } = await refusedWithFiles(page, { notesFiles: null });
-  await picker.selectOption("notes");
+  await picker.click();
+  await pickNotes(page);
   await expect(chat.getByText("Couldn’t check README.md and docs/plan.md in Notes", { exact: false })).toBeVisible();
   await chat.getByRole("button", { name: "Send message" }).click();
   await expect.poll(() => sends.length).toBe(2);
@@ -472,7 +481,8 @@ test("@ references that can't be checked are sent as plain text, and the person 
 test("changing the project again checks the restored references again (#7104)", async ({ page, isMobile }) => {
   test.skip(isMobile, "the project chip is folded into the phone's menu");
   const { chat, input, picker, sends } = await refusedWithFiles(page);
-  await picker.selectOption("notes");
+  await picker.click();
+  await pickNotes(page);
   await expect(input).toHaveValue(/compare these$/);
   await chat.getByRole("button", { name: /^Project:/ }).click();
   await page.getByRole("option", { name: /Blog/ }).or(page.getByRole("menuitem", { name: /Blog/ })).or(page.getByRole("menuitemradio", { name: /Blog/ })).first().click();
@@ -488,7 +498,8 @@ test("a restored message goes above what was typed since (#7104)", async ({ page
   // The new words repeat the old ones without being the same message.
   const newer = "then @README.md @docs/plan.md compare these again";
   await input.fill(newer);
-  await picker.selectOption("notes");
+  await picker.click();
+  await pickNotes(page);
   await expect(input).toHaveValue(`@README.md @docs/plan.md compare these\n\n${newer}`);
   await expect(chat.getByText("It’s above what you were typing.", { exact: false })).toBeVisible();
   expect(sends).toHaveLength(1);
@@ -777,7 +788,8 @@ test("a restored command clears its notice once it is sent (#7104)", async ({ pa
   await expect(input).toBeVisible({ timeout: 45_000 });
   await input.fill("/diagram the login flow");
   await chat.getByRole("button", { name: "Send message" }).click();
-  await chat.getByRole("combobox", { name: "Pick a project to run this chat in" }).selectOption("notes");
+  await chat.getByRole("button", { name: "Pick a project to run this chat in" }).click();
+  await pickNotes(page);
   await expect(input).toHaveValue("/diagram the login flow");
   const notice = chat.getByText("Your message is back in the message box.", { exact: false });
   await expect(notice).toBeVisible();
