@@ -132,18 +132,11 @@ const iosModels = await readFile(
   path.join(root, "apps/ios/CovenCave/CovenCave/Models/MarketplaceModels.swift"),
   "utf8",
 );
-const iosView = await readFile(
-  path.join(root, "apps/ios/CovenCave/CovenCave/Views/PluginsPanel.swift"),
-  "utf8",
-);
 const iosClient = await readFile(
   path.join(root, "apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift"),
   "utf8",
 );
 assert.match(iosModels, /struct MarketplaceLogoIdentity: Codable, Hashable/);
-assert.match(iosView, /MarketplacePluginLogo\(plugin: plugin, size:/);
-assert.match(iosView, /CachedImageView\(/);
-assert.match(iosView, /plugin\.logo\?\.monogram/);
 assert.match(iosClient, /func marketplaceLogoSource\(for plugin: MarketplacePlugin\) -> CaveImageSource\?/);
 assert.match(iosClient, /\.authenticatedRemoteURL\(resolved, bearerToken: token\)/);
 

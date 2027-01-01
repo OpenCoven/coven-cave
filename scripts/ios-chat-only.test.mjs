@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const root = new URL("../apps/ios/CovenCave/CovenCave/", import.meta.url);
@@ -118,4 +118,13 @@ test("shared presentation navigation respects dismissal, parent guards and modal
     assert.ok(read(`Views/${file}.swift`).includes(`.caveNavigationExitBlocked(${guard})`),
       `${file} preserves its protected operation through rail navigation`);
   }
+});
+
+test("retired screens are gone from the source, not just unreachable", () => {
+  const retired = ["PluginsPanel"];
+  const files = readdirSync(root, { recursive: true }).filter((file) => file.endsWith(".swift"));
+  const source = files.map(read).join(" ");
+  const declared = new Set([...source.matchAll(/\b(?:struct|class|enum) (\w+)/g)].map((match) => match[1]));
+  const left = retired.filter((name) => declared.has(name) || files.includes(`Views/${name}.swift`));
+  assert.deepEqual(left, [], "nothing opens these screens, so they must not be compiled into the app");
 });

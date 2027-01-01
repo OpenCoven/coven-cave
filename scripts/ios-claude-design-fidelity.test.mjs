@@ -15,7 +15,6 @@ const drawer = await read("apps/ios/CovenCave/CovenCave/Views/NavigationDrawer.s
 const projects = await read("apps/ios/CovenCave/CovenCave/Views/ProjectsPanel.swift");
 const projectSwitcher = await read("apps/ios/CovenCave/CovenCave/Views/ProjectSwitcherView.swift");
 const familiars = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
-const plugins = await read("apps/ios/CovenCave/CovenCave/Views/PluginsPanel.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const modelControl = await read("apps/ios/CovenCave/CovenCave/Views/ChatModelControl.swift");
@@ -741,71 +740,6 @@ for (const [name, source] of [["projects", projects], ["familiars", familiars]])
 assert.match(client, /func marketplacePlugins\(\)/, "iOS can read the live marketplace");
 assert.match(client, /func installMarketplacePlugin\(/, "iOS can install a live marketplace plugin");
 assert.match(client, /func uninstallMarketplacePlugin\(/, "iOS can uninstall a live marketplace plugin");
-assert.match(plugins, /\.task \{ await loadPlugins\(\) \}/, "plugin panel loads server state");
-assert.match(
-  plugins,
-  /let catalogOutcome = await loadPlugins\(\)[\s\S]{0,500}disposition\(/,
-  "plugin writes reconcile the authoritative catalog even after transport ambiguity",
-);
-assert.doesNotMatch(plugins, /static let featured/, "plugin panel has no fabricated featured catalog");
-const marketplaceRows = plugins.slice(
-  plugins.indexOf("ForEach(filtered)"),
-  plugins.indexOf("\n    @ViewBuilder", plugins.indexOf("ForEach(filtered)")),
-);
-assert.ok(
-  marketplaceRows.indexOf(".buttonStyle(.plain)") < marketplaceRows.indexOf("installButton(plugin)"),
-  "marketplace details and install are sibling controls rather than nested buttons",
-);
-assert.match(
-  plugins,
-  /Manage this Craft from Cave on your desktop\./,
-  "Craft installation is explicitly handed back to the desktop",
-);
-assert.match(
-  plugins,
-  /plugin\.kind == "craft" \|\| plugin\.kind == "knowledge-pack"/,
-  "knowledge packs are not sent through the generic plugin install endpoint",
-);
-assert.match(
-  plugins,
-  /Manage this Knowledge pack from Cave on your desktop\./,
-  "knowledge-pack seeding is explicitly handed back to the desktop",
-);
-assert.match(
-  plugins,
-  /let catalogOutcome = await loadPlugins\(\)[\s\S]*?MarketplacePluginMutationReconciliation\.disposition\([\s\S]*?installed: currentPlugin\(id\)\?\.installed,[\s\S]*?expectedInstalled: !wasInstalled/,
-  "a mutation only claims success after install state reconciles",
-);
-assert.match(
-  plugins,
-  /if let selected \{\s*self\.selected = currentPlugin\(selected\.id\)\s*\}/,
-  "plugin detail state re-resolves from each authoritative catalog",
-);
-assert.match(
-  plugins,
-  /guard generation == loadGeneration else \{ return \.superseded \}/,
-  "only the newest catalog request may reconcile plugin state",
-);
-assert.match(
-  plugins,
-  /private func installButton[\s\S]*?\.frame\(minWidth: 44, minHeight: 44\)/,
-  "marketplace install controls keep a 44-point minimum hit target",
-);
-assert.match(
-  plugins,
-  /let tryInChat: \(MarketplacePlugin\) -> Void/,
-  "the marketplace chat handoff carries the selected plugin",
-);
-assert.match(
-  plugins,
-  /private var canTryInChat: Bool[\s\S]*?plugin\.installed[\s\S]*?plugin\.configured/,
-  "Try in chat is only available for a usable plugin",
-);
-assert.match(
-  plugins,
-  /Button\(action: \{ tryInChat\(plugin\) \}\)[\s\S]*?\.disabled\(!canTryInChat\)/,
-  "the detail action hands the usable plugin to chat",
-);
 assert.doesNotMatch(chat, /PluginsPanel|prefillPlugin/,
   "chat no longer opens marketplace management");
 const composerBar = chat.slice(
