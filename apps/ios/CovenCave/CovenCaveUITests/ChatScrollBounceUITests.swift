@@ -256,37 +256,72 @@ final class ChatScrollBounceUITests: XCTestCase {
             thread: "ui-preview-large-rich-chat-scroll", needle: bottomMarker)
         let capture = app.buttons["Capture timeline metrics"].firstMatch
         XCTAssertTrue(capture.waitForExistence(timeout: 5))
-        var capturedCount = 0
+        var counted = 0
+        var pressedAgain = false
+        typealias Report = (data: Data, samples: [[String: Any]])
 
-        func captureAndCheck() {
-            capture.tap()
-            let expectedCount = capturedCount + 1
-            // Opening 1,001 messages keeps the app busy laying out rows for a
-            // while after the newest one is drawn, and a slow runner can take
-            // over 30 s to answer the first tap. Later ones must be quicker.
-            let deadline = Date().addingTimeInterval(capturedCount == 0 ? 120 : 30)
-            var capturedData: Data?
-            var capturedSamples: [[String: Any]]?
+        func report() -> Report? {
+            guard let data = try? Data(contentsOf: URL(fileURLWithPath: metricsPath)),
+                  let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
+                  let samples = json["captures"] as? [[String: Any]] else { return nil }
+            return (data, samples)
+        }
+
+        func newReport(after count: Int, within seconds: TimeInterval) -> Report? {
+            let deadline = Date().addingTimeInterval(seconds)
             while Date() < deadline {
-                if let data = try? Data(contentsOf: URL(fileURLWithPath: metricsPath)),
-                   let report = try? JSONSerialization.jsonObject(with: data) as? [String: Any],
-                   let samples = report["captures"] as? [[String: Any]], samples.count == expectedCount {
-                    capturedData = data
-                    capturedSamples = samples
-                    break
-                }
+                if let latest = report(), latest.samples.count > count { return latest }
                 Thread.sleep(forTimeInterval: 0.1)
             }
-            guard let data = capturedData, let sample = capturedSamples?.last,
-                  let attached = sample["attachedWebViews"] as? Int,
+            return nil
+        }
+
+        // One measurement per answered press. An extra one is a press that was
+        // given up on and then answered, so the app was slow.
+        func assertNoLateAnswer() {
+            XCTAssertEqual(report()?.samples.count ?? 0, counted, "a press was answered, but too late")
+        }
+
+        func captureAndCheck() {
+            assertNoLateAnswer()
+            let earlier = counted
+            capture.tap()
+            // Opening 1,001 messages keeps the app busy laying out rows for a
+            // while after the newest one is drawn, and a slow runner can take
+            // over 30 s to answer the first press. Later ones get 30 s.
+            var captured = newReport(after: earlier, within: earlier == 0 ? 120 : 30)
+            if captured == nil, !pressedAgain {
+                // On a hosted runner a press has dimmed the button and recorded
+                // nothing while the app sat idle; the cause is not known. Allow
+                // one second press in the whole test.
+                pressedAgain = true
+                attachScreenshot("1,001-message conversation: no measurement after the first press")
+                capture.tap()
+                captured = newReport(after: earlier, within: 30)
+            }
+            guard let captured, captured.samples.count > earlier else {
+                XCTFail("real view-hierarchy and renderer ownership metrics must be captured")
+                return
+            }
+            counted = earlier + 1
+            for (index, sample) in captured.samples.enumerated().dropFirst(earlier) {
+                check(sample, index: index)
+            }
+            let attachment = XCTAttachment(data: captured.data, uniformTypeIdentifier: "public.json")
+            attachment.name = "1,001-message renderer and app-footprint metrics"
+            attachment.lifetime = .keepAlways
+            add(attachment)
+        }
+
+        func check(_ sample: [String: Any], index: Int) {
+            guard let attached = sample["attachedWebViews"] as? Int,
                   let counters = sample["counters"] as? [String: Int],
                   let created = counters["markdown.webview.created"],
                   let invalidated = counters["markdown.webview.invalidated"] else {
                 XCTFail("real view-hierarchy and renderer ownership metrics must be captured")
                 return
             }
-            capturedCount = expectedCount
-            XCTAssertEqual(sample["index"] as? Int, capturedCount - 1)
+            XCTAssertEqual(sample["index"] as? Int, index)
             XCTAssertEqual(sample["messageCount"] as? Int, 1_001)
             // A generous fixture guard, not a production memory-budget claim:
             // 500 historical rich replies must not create 500 resident WebViews.
@@ -296,10 +331,6 @@ final class ChatScrollBounceUITests: XCTestCase {
             XCTAssertGreaterThan(counters["markdown.webview.first-render"] ?? 0, 0)
             XCTAssertGreaterThanOrEqual(created - invalidated, 0)
             XCTAssertLessThanOrEqual(created - invalidated, 16)
-            let attachment = XCTAttachment(data: data, uniformTypeIdentifier: "public.json")
-            attachment.name = "1,001-message renderer and app-footprint metrics"
-            attachment.lifetime = .keepAlways
-            add(attachment)
         }
 
         captureAndCheck()
@@ -312,6 +343,8 @@ final class ChatScrollBounceUITests: XCTestCase {
             XCTAssertTrue(waitUntilDrawn(bottomMarker))
             captureAndCheck()
         }
+        if pressedAgain { _ = newReport(after: counted, within: 30) }
+        assertNoLateAnswer()
         attachScreenshot("1,001-message conversation after revisiting history")
     }
 }
