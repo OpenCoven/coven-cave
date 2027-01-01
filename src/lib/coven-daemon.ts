@@ -787,6 +787,8 @@ function callDaemonTargetOnce<T = unknown>(
       clearTimeout(deadline);
       const errorClassification = value.ok
         ? null
+        : value.pipeRefusal
+          ? "pipe-refused"
         : value.status === 0
           ? "transport-error"
           : value.status === 401 || value.status === 403
