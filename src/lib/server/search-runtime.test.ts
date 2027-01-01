@@ -7,7 +7,6 @@ import {
   createServerSearchSetup,
   resetServerSearchIndexForTests,
 } from "./search-runtime.ts";
-import type { ConversationSummary } from "@/lib/cave-conversations-types";
 import { runSearch } from "@/lib/search-coordinator";
 import { broadenToGlobal, parseSearchQuery, searchQueryFromUrlParams, searchQueryToUrlParams } from "@/lib/search-query";
 import { SEARCH_QUERY_VERSION } from "@/lib/search-filters";
@@ -313,6 +312,7 @@ console.log("search-runtime.test.ts: ok");
 /* ---------------------------------------------------------------------- */
 
 await withTempIndex(async () => {
+  type ConversationSummary = import("@/lib/cave-conversations-types").ConversationSummary;
   const chat = (sessionId: string, runtime?: string, extra: Partial<ConversationSummary> = {}): ConversationSummary => ({
     sessionId, familiarId: "cody", title: `Chat ${sessionId}`, runtime, updatedAt: "2026-08-09T00:00:00Z", ...extra,
   });
