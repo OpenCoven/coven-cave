@@ -5,6 +5,9 @@ on:
     branches: [main]
     paths:
       - 'src-tauri/**'
+      - 'src/lib/coven-daemon.ts'
+      - 'src/lib/daemon-socket-occupancy.ts'
+      - 'src/lib/server/coven-pipe.ts'
       - 'scripts/sidecar-runtime-budget.json'
       - '.github/workflows/windows-startup.yml'
 
