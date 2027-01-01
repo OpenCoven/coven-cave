@@ -1714,6 +1714,7 @@ export const SUITES = {
     "src/components/auto-mode-feedback-modal.behavior.test.tsx",
     "src/components/ui/beautiful/ThinkingState.behavior.test.tsx",
     "src/components/workflow-builder/workflow-builder-canvas.behavior.test.tsx",
+    "src/components/chat-commit-sheet.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3398,6 +3399,7 @@ const VITEST_TESTS = new Set([
   "src/components/auto-mode-feedback-modal.behavior.test.tsx",
   "src/components/ui/beautiful/ThinkingState.behavior.test.tsx",
   "src/components/workflow-builder/workflow-builder-canvas.behavior.test.tsx",
+  "src/components/chat-commit-sheet.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
