@@ -30,7 +30,8 @@ test("leaves every other failure alone", () => {
   }
 });
 
-const fakeModule: PipeModule = { openOwnedPipe: () => 7 };
+const pipeServerProgram = () => "C:\\coven.exe";
+const fakeModule: PipeModule = { openOwnedPipe: () => 7, pipeServerProgram };
 
 test("the installed app loads only the module it ships", () => {
   const tried: string[] = [];
@@ -80,12 +81,12 @@ function ask(createConnection: Connector, options: http.RequestOptions = {}): Pr
   });
 }
 
-const refusing = (code: string): PipeModule => ({ openOwnedPipe: () => { throw coded(code); } });
+const refusing = (code: string): PipeModule => ({ openOwnedPipe: () => { throw coded(code); }, pipeServerProgram });
 
 test("a request uses the connection the check returned", async (t) => {
   const { requests, makeSocket } = await daemon(t);
   const opened: string[] = [];
-  const pipeModule = { openOwnedPipe: (name: string) => { opened.push(name); return 7; } };
+  const pipeModule = { openOwnedPipe: (name: string) => { opened.push(name); return 7; }, pipeServerProgram };
   const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => pipeModule, makeSocket });
   assert.equal(await ask(connector!), "hello");
   assert.deepEqual(opened, [PIPE]);
@@ -131,6 +132,7 @@ test("a development copy without the check says so once, and connects", () => {
 /** Busy for the first few tries, as a pipe is between two clients. */
 const busyFor = (tries: number): PipeModule & { asked: number } => ({
   asked: 0,
+  pipeServerProgram,
   openOwnedPipe() {
     this.asked += 1;
     if (this.asked <= tries) throw coded("EBUSY");
@@ -184,4 +186,30 @@ test("a connection that goes silent still times out", async (t) => {
   const late = setTimeout(() => assert.fail("no timeout"), 2_000);
   await assert.rejects(ask(connector!, { timeout: 50 }), { message: "timeout" });
   clearTimeout(late);
+});
+
+test("the program behind each connection is noted, by descriptor", async () => {
+  const asked: number[] = [];
+  const noted: (string | null)[] = [];
+  const connect = ownedPipeConnector("pipe", {
+    platform: "win32",
+    loadModule: () => ({ openOwnedPipe: () => 7, pipeServerProgram: (fd: number) => { asked.push(fd); return "C:\\coven.exe"; } }),
+    makeSocket: () => new net.Socket(),
+    noteProgram: async (program: string | null) => { noted.push(program); },
+  });
+  await new Promise((resolve) => connect?.({}, resolve));
+  assert.deepEqual(asked, [7]);
+  assert.deepEqual(noted, ["C:\\coven.exe"]);
+});
+
+test("trouble naming the program never costs the connection", async () => {
+  const socket = new net.Socket();
+  const connect = ownedPipeConnector("pipe", {
+    platform: "win32",
+    loadModule: () => ({ openOwnedPipe: () => 7, pipeServerProgram: () => { throw new Error("no"); } }),
+    makeSocket: () => socket,
+    noteProgram: async () => {},
+  });
+  const connected = await new Promise((resolve, reject) => connect?.({}, (error, made) => (error ? reject(error) : resolve(made))));
+  assert.equal(connected, socket);
 });
