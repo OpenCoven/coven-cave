@@ -5,7 +5,7 @@ import net from "node:net";
 import os from "node:os";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { CovenPipeError, loadPipeModule, ownedPipeConnector, pipeRefusal, type PipeModule } from "./coven-pipe.ts";
+import { CovenPipeError, loadOnce, loadPipeModule, ownedPipeConnector, pipeRefusal, type PipeModule } from "./coven-pipe.ts";
 
 const coded = (code: string) => Object.assign(new Error("native text"), { code });
 
@@ -86,7 +86,7 @@ test("a request uses the connection the check returned", async (t) => {
   const { requests, makeSocket } = await daemon(t);
   const opened: string[] = [];
   const pipeModule = { openOwnedPipe: (name: string) => { opened.push(name); return 7; } };
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => pipeModule, makeSocket });
   assert.equal(await ask(connector!), "hello");
   assert.deepEqual(opened, [PIPE]);
   assert.deepEqual(requests, ["GET /health"]);
@@ -94,26 +94,26 @@ test("a request uses the connection the check returned", async (t) => {
 
 test("a refused pipe is never sent the request", async (t) => {
   const { requests, makeSocket } = await daemon(t);
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: refusing("COVEN_PIPE_WRONG_OWNER"), makeSocket });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => refusing("COVEN_PIPE_WRONG_OWNER"), makeSocket });
   await assert.rejects(ask(connector!), { name: "CovenPipeError", code: "COVEN_PIPE_WRONG_OWNER" });
   assert.deepEqual(requests, []);
 });
 
 test("a pipe that isn't there stays an ordinary offline error", async (t) => {
   const { makeSocket } = await daemon(t);
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: refusing("ENOENT"), makeSocket });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => refusing("ENOENT"), makeSocket });
   await assert.rejects(ask(connector!), { code: "ENOENT" });
 });
 
 test("macOS and Linux connect as before", () => {
   for (const platform of ["darwin", "linux"] as const) {
-    assert.equal(ownedPipeConnector("/tmp/coven.sock", { platform, pipeModule: refusing("COVEN_PIPE_WRONG_OWNER") }), undefined);
+    assert.equal(ownedPipeConnector("/tmp/coven.sock", { platform, loadModule: () => refusing("COVEN_PIPE_WRONG_OWNER") }), undefined);
   }
 });
 
 test("the installed app refuses to connect without the check", async (t) => {
   const { requests, makeSocket } = await daemon(t);
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", packaged: true, pipeModule: null, makeSocket });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", packaged: true, loadModule: () => null, makeSocket });
   assert.ok(connector, "it must not fall back to an unchecked connection");
   await assert.rejects(ask(connector), { code: "COVEN_PIPE_NO_CHECK" });
   assert.deepEqual(requests, []);
@@ -121,7 +121,7 @@ test("the installed app refuses to connect without the check", async (t) => {
 
 test("a development copy without the check says so once, and connects", () => {
   const warnings: string[] = [];
-  const options = { platform: "win32", packaged: false, pipeModule: null, warn: (text: string) => warnings.push(text) } as const;
+  const options = { platform: "win32", packaged: false, loadModule: () => null, warn: (text: string) => warnings.push(text) } as const;
   assert.equal(ownedPipeConnector(PIPE, options), undefined);
   assert.equal(ownedPipeConnector(PIPE, options), undefined);
   assert.equal(warnings.length, 1);
@@ -141,14 +141,15 @@ const busyFor = (tries: number): PipeModule & { asked: number } => ({
 test("waits out a briefly busy pipe", async (t) => {
   const { makeSocket } = await daemon(t);
   const pipeModule = busyFor(3);
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => pipeModule, makeSocket });
   assert.equal(await ask(connector!), "hello");
   assert.equal(pipeModule.asked, 4);
 });
 
 test("gives up on a pipe that stays busy", async (t) => {
   const { makeSocket } = await daemon(t);
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule: busyFor(Infinity), makeSocket, busyMs: 60 });
+  const pipeModule = busyFor(Infinity);
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => pipeModule, makeSocket, busyMs: 60 });
   await assert.rejects(ask(connector!), { code: "EBUSY" });
 });
 
@@ -156,7 +157,7 @@ test("a cancelled request stops waiting", async (t) => {
   const { requests, makeSocket } = await daemon(t);
   const pipeModule = busyFor(Infinity);
   const cancel = new AbortController();
-  const connector = ownedPipeConnector(PIPE, { platform: "win32", pipeModule, makeSocket, signal: cancel.signal });
+  const connector = ownedPipeConnector(PIPE, { platform: "win32", loadModule: () => pipeModule, makeSocket, signal: cancel.signal });
   const asking = ask(connector!, { signal: cancel.signal });
   setTimeout(() => cancel.abort(), 40);
   await assert.rejects(asking, { name: "AbortError" });
@@ -164,4 +165,15 @@ test("a cancelled request stops waiting", async (t) => {
   await new Promise((resolve) => setTimeout(resolve, 80));
   assert.equal(pipeModule.asked, asked);
   assert.deepEqual(requests, []);
+});
+
+test("the module is loaded only on Windows, and once", () => {
+  let loads = 0;
+  const loadModule = () => { loads += 1; return fakeModule; };
+  ownedPipeConnector("/tmp/coven.sock", { platform: "darwin", loadModule });
+  assert.equal(loads, 0);
+  const once = loadOnce(loadModule);
+  ownedPipeConnector(PIPE, { platform: "win32", loadModule: once });
+  ownedPipeConnector(PIPE, { platform: "win32", loadModule: once });
+  assert.equal(loads, 1);
 });

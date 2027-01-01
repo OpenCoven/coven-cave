@@ -141,3 +141,5 @@ function warnUnchecked(warn: (text: string) => void): void {
 function fail(done: Parameters<Connector>[1], error: unknown): void {
   (done as (error: unknown) => void)(error);
 }
+
+export const loadOnce = <T>(load: () => T) => load;
