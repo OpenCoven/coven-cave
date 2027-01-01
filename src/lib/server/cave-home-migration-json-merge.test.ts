@@ -1,12 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { lstat, mkdir, mkdtemp, readFile, readdir, rename, rm, symlink, utimes, writeFile } from "node:fs/promises";
+import { lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { CaveState, CaveTravelQueueItem } from "../cave-config.ts";
 
 const roots: string[] = [];
-const { ensureCaveHomeReconciled, migrateCaveHome, withCaveHomeReconciledStore } = await import("./cave-home-migration.ts");
-const { reconcileCaveHome } = await import("./cave-home-reconciliation.ts");
+const { migrateCaveHome } = await import("./cave-home-migration.ts");
 const { caveHomeMigrationStatus } = await import("./cave-home-migration-status.ts");
 const { createDefaultPreferences } = await import("../preferences-schema.ts");
 
@@ -41,7 +40,17 @@ async function denySymlink() {
   throw error;
 }
 
-const baseState = () => ({
+async function migrationDetail(legacy: string) {
+  const detail = (await caveHomeMigrationStatus()).details.find((entry) => entry.legacy === legacy);
+  assert.ok(detail, `${legacy} has a migration detail`);
+  return detail;
+}
+
+// A state file from an older Cave can lack the maps added since.
+type SavedState = Partial<CaveState> & Required<Pick<CaveState,
+  "sessionFamiliar" | "sessionArchived" | "sessionFlow" | "sessionFlowCompleted" | "sessionFlowAmbiguous" | "travel">>;
+
+const baseState = (): SavedState => ({
   sessionFamiliar: {}, sessionTitles: {}, sessionArchived: {}, sessionSacrificed: {},
   sessionKeep: {}, sessionArchiveExtendedUntil: {}, sessionOwned: {}, mergedPrAutoArchived: {},
   sessionFlow: {}, sessionFlowCompleted: {}, sessionFlowAmbiguous: {},
@@ -67,8 +76,8 @@ try {
     const result = await migrateCaveHome({ createSymlink: denySymlink });
     assert.deepEqual(result.errors, []);
     const merged = await json(path.join(cave, "inbox.json"));
-    assert.deepEqual(merged.items.map((item) => item.id), ["shared"]);
-    assert.equal(merged.items.find((item) => item.id === "shared").title, "newer");
+    assert.deepEqual(merged.items.map((item: { id: string }) => item.id), ["shared"]);
+    assert.equal(merged.items.find((item: { id: string }) => item.id === "shared").title, "newer");
     assert.equal((await caveHomeMigrationStatus()).migrated, true);
   }
 
@@ -125,7 +134,7 @@ try {
     assert.deepEqual(merged.sessionFlow, { ...legacy.sessionFlow, ...canonical.sessionFlow });
     assert.deepEqual(merged.sessionFlowCompleted, { legacy: false, current: true });
     assert.deepEqual(merged.sessionFlowAmbiguous, { uncertain: true });
-    assert.deepEqual(merged.travel.offlineQueue.map((item) => item.id).sort(), ["current-work", "legacy-work"]);
+    assert.deepEqual(merged.travel.offlineQueue.map((item: { id: string }) => item.id).sort(), ["current-work", "legacy-work"]);
   }
 
   // Title revisions are monotonic counters rather than competing state.
@@ -166,6 +175,7 @@ try {
     const { coven, cave } = await home(`state-title-revision-${name}`);
     await mkdir(cave, { recursive: true });
     const legacy = baseState();
+    // @ts-expect-error a damaged or hand-edited state file can hold a revision of any type
     legacy.sessionTitleRevision = { invalid };
     const canonical = baseState();
     canonical.sessionTitleRevision = {};
@@ -175,7 +185,7 @@ try {
     assert.ok(result.skipped.includes("cave-state.json"));
     assert.deepEqual((await json(path.join(cave, "state.json"))).sessionTitleRevision, {});
     assert.match(
-      (await caveHomeMigrationStatus()).details.find((entry) => entry.legacy === "cave-state.json").summary,
+      (await migrationDetail("cave-state.json")).summary,
       /sessionTitleRevision.*malformed/,
     );
   }
@@ -191,6 +201,7 @@ try {
     const { coven, cave } = await home(`state-identical-title-revision-${name}`);
     await mkdir(cave, { recursive: true });
     const state = baseState();
+    // @ts-expect-error a damaged or hand-edited state file can hold a map of any shape
     state.sessionTitleRevision = sessionTitleRevision;
     const snapshot = JSON.stringify(state);
     await writeFile(path.join(coven, "cave-state.json"), snapshot);
@@ -208,15 +219,15 @@ try {
   // A larger revision cannot choose between genuinely conflicting titles or
   // ownership. Those conflicts must remain available for explicit review.
   for (const [name, mutateLegacy, expectedConflict] of [
-    ["title", (state) => {
+    ["title", (state: SavedState) => {
       state.sessionTitles = { shared: "Legacy title" };
       state.sessionTitleManual = { shared: true };
     }, "sessionTitles"],
-    ["ownership", (state) => {
+    ["ownership", (state: SavedState) => {
       state.sessionTitles = { shared: "Shared title" };
       state.sessionTitleManual = { shared: true };
     }, "sessionTitleManual"],
-  ]) {
+  ] as const) {
     const { coven, cave } = await home(`state-title-revision-conflicting-${name}`);
     await mkdir(cave, { recursive: true });
     const legacy = baseState();
@@ -232,7 +243,7 @@ try {
     assert.ok(result.skipped.includes("cave-state.json"));
     assert.deepEqual((await json(path.join(cave, "state.json"))).sessionTitleRevision, { shared: 2 });
     assert.match(
-      (await caveHomeMigrationStatus()).details.find((entry) => entry.legacy === "cave-state.json").summary,
+      (await migrationDetail("cave-state.json")).summary,
       new RegExp(expectedConflict),
     );
   }
@@ -260,7 +271,7 @@ try {
   {
     const { coven, cave } = await home("state-ambiguous-queue-status");
     await mkdir(cave, { recursive: true });
-    const item = { id: "shared-work", kind: "job", summary: "Shared", createdAt: "2026-01-01T00:00:00Z" };
+    const item = { id: "shared-work", kind: "job", summary: "Shared", createdAt: "2026-01-01T00:00:00Z" } as const;
     const legacy = baseState();
     legacy.travel.offlineQueue.push({ ...item, status: "failed", lastError: "old failure" });
     const canonical = baseState();
@@ -278,13 +289,11 @@ try {
   {
     const { coven, cave } = await home("state-duplicate-queue-id");
     await mkdir(cave, { recursive: true });
+    const item: CaveTravelQueueItem = { id: "duplicate", kind: "job", summary: "Duplicate", createdAt: "2026-01-01T00:00:00Z", status: "pending" };
     const legacy = baseState();
-    legacy.travel.offlineQueue.push(
-      { id: "duplicate", status: "pending" },
-      { id: "duplicate", status: "failed" },
-    );
+    legacy.travel.offlineQueue.push(item, { ...item, status: "failed" });
     const canonical = baseState();
-    canonical.travel.offlineQueue.push({ id: "duplicate", status: "pending" });
+    canonical.travel.offlineQueue.push(item);
     await writeFile(path.join(coven, "cave-state.json"), JSON.stringify(legacy));
     await writeFile(path.join(cave, "state.json"), JSON.stringify(canonical));
     const result = await migrateCaveHome({ createSymlink: denySymlink });
@@ -371,10 +380,11 @@ try {
     const result = await migrateCaveHome({ createSymlink: denySymlink });
     assert.deepEqual(result.errors, []);
     assert.ok(result.skipped.includes("cave-board.json"), "board conflict must not auto-resolve");
-    assert.deepEqual((await json(path.join(cave, "board.json"))).cards.map((card) => card.id), ["canonical-only"], "canonical copy untouched without an explicit choice");
+    assert.deepEqual((await json(path.join(cave, "board.json"))).cards.map((card: { id: string }) => card.id), ["canonical-only"], "canonical copy untouched without an explicit choice");
     const status = await caveHomeMigrationStatus();
     assert.equal(status.conflicts.includes("cave-board.json"), true);
     const detail = status.details.find((entry) => entry.legacy === "cave-board.json");
+    assert.ok(detail);
     assert.equal(detail.strategy, "board");
     assert.deepEqual(detail.actions, ["merge", "keep-canonical", "recover-legacy", "defer"], "the card-id merge is offered first among the resolutions");
     assert.match(detail.summary, /card-id merge/, "the conflict summary suggests the lossless merge");
@@ -385,7 +395,7 @@ try {
     assert.deepEqual(merged.errors, []);
     assert.ok(merged.resolved.includes("cave-board.json"));
     const board = await json(path.join(cave, "board.json"));
-    assert.deepEqual(board.cards.map((card) => card.id), ["canonical-only", "legacy-only"], "canonical order first, recovered legacy cards appended");
+    assert.deepEqual(board.cards.map((card: { id: string }) => card.id), ["canonical-only", "legacy-only"], "canonical order first, recovered legacy cards appended");
     assert.equal((await caveHomeMigrationStatus()).migrated, true);
   }
 
@@ -423,7 +433,7 @@ try {
     const result = await migrateCaveHome({ legacy: "cave-board.json", action: "merge", createSymlink: denySymlink });
     assert.ok(result.skipped.includes("cave-board.json"));
     assert.equal((await json(path.join(cave, "board.json"))).cards[0].title, "canonical words", "canonical copy untouched by the refused merge");
-    const detail = (await caveHomeMigrationStatus()).details.find((entry) => entry.legacy === "cave-board.json");
+    const detail = await migrationDetail("cave-board.json");
     assert.match(detail.summary, /without a usable updatedAt order/);
   }
 
@@ -440,7 +450,7 @@ try {
     const result = await migrateCaveHome({ legacy: "cave-board.json", action: "merge", createSymlink: denySymlink });
     assert.ok(result.skipped.includes("cave-board.json"));
     assert.match(
-      (await caveHomeMigrationStatus()).details.find((entry) => entry.legacy === "cave-board.json").summary,
+      (await migrationDetail("cave-board.json")).summary,
       /duplicate card ID/,
     );
   }
