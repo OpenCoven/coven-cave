@@ -1,15 +1,14 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
 import { baseState, createCaveHomeRecoveryFixture, denySymlink, json, kind, probeNativeFileSymlink } from "./cave-home-recovery-fixture.ts";
 
 const { ensureCaveHomeReconciled, migrateCaveHome, withCaveHomeReconciledStore } = await import("./cave-home-migration.ts");
-const { reconcileCaveHome } = await import("./cave-home-reconciliation.ts");
 const { caveHomeMigrationStatus } = await import("./cave-home-migration-status.ts");
 const { createDefaultPreferences } = await import("../preferences-schema.ts");
 
 const { home, dispose } = createCaveHomeRecoveryFixture();
+const forgetMigration = () => { globalThis.__caveHomeMigration = undefined; };
 const nativeFileSymlinkAvailable = await probeNativeFileSymlink();
 
 try {
@@ -50,10 +49,8 @@ try {
   {
     const { coven, cave } = await home("ambiguous");
     await mkdir(cave, { recursive: true });
-    const legacy = baseState();
-    const canonical = baseState();
-    legacy.sessionTitles.shared = "Legacy title";
-    canonical.sessionTitles.shared = "Canonical title";
+    const legacy = { ...baseState(), sessionTitles: { shared: "Legacy title" } };
+    const canonical = { ...baseState(), sessionTitles: { shared: "Canonical title" } };
     await writeFile(path.join(coven, "cave-state.json"), JSON.stringify(legacy));
     await writeFile(path.join(cave, "state.json"), JSON.stringify(canonical));
     const first = await migrateCaveHome({ createSymlink: denySymlink });
@@ -70,10 +67,8 @@ try {
   {
     const { coven, cave } = await home("recovery-canonical-race");
     await mkdir(cave, { recursive: true });
-    const legacy = baseState();
-    const canonical = baseState();
-    legacy.sessionTitles.shared = "Legacy title";
-    canonical.sessionTitles.shared = "Canonical title";
+    const legacy = { ...baseState(), sessionTitles: { shared: "Legacy title" } };
+    const canonical = { ...baseState(), sessionTitles: { shared: "Canonical title" } };
     await writeFile(path.join(coven, "cave-state.json"), JSON.stringify(legacy));
     await writeFile(path.join(cave, "state.json"), JSON.stringify(canonical));
     const result = await migrateCaveHome({
@@ -81,8 +76,7 @@ try {
       action: "recover-legacy",
       createSymlink: denySymlink,
       resolutionProbe: async (canonicalPath) => {
-        const late = baseState();
-        late.sessionTitles.shared = "Late canonical title";
+        const late = { ...baseState(), sessionTitles: { shared: "Late canonical title" } };
         await writeFile(canonicalPath, JSON.stringify(late));
       },
     });
@@ -298,7 +292,7 @@ try {
   // after the recoverable input is repaired instead of caching the failure.
   {
     const { coven, cave } = await home("reader-gate-retry");
-    globalThis.__caveHomeMigration = undefined;
+    forgetMigration();
     await writeFile(path.join(coven, "cave-inbox.json"), "not-json");
     await assert.rejects(ensureCaveHomeReconciled("cave-inbox.json"), /cave-inbox\.json/);
     await writeFile(path.join(coven, "cave-inbox.json"), JSON.stringify({ version: 1, items: [] }));
@@ -310,7 +304,7 @@ try {
   // offline or force a full reconciliation pass on every state read.
   if (nativeFileSymlinkAvailable) {
     const { coven, cave } = await home("reader-gate-scoped");
-    globalThis.__caveHomeMigration = undefined;
+    forgetMigration();
     await mkdir(cave, { recursive: true });
     await writeFile(path.join(cave, "state.json"), JSON.stringify(baseState()));
     await writeFile(path.join(cave, "backdrop.jpg"), "canonical");
