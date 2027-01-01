@@ -1673,6 +1673,7 @@ export const SUITES = {
     "src/components/ui/beautiful/use-timed-stages.test.ts",
     "src/components/perf/perf-overlay.behavior.test.tsx",
     "src/components/first-familiar-access.behavior.test.tsx",
+    "src/components/desktop-history-nav.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3316,6 +3317,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/beautiful/use-timed-stages.test.ts",
   "src/components/perf/perf-overlay.behavior.test.tsx",
   "src/components/first-familiar-access.behavior.test.tsx",
+  "src/components/desktop-history-nav.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
