@@ -1,4 +1,6 @@
 import { connect, type Socket } from "node:net";
+import type { Duplex } from "node:stream";
+import { ownedPipeConnector, pipeRefusal } from "./server/coven-pipe.ts";
 
 /**
  * Whether the local daemon's address is already bound.
@@ -30,6 +32,10 @@ function occupancyForConnectError(error: unknown): DaemonAddressOccupancy {
   // and neither is Cave's to delete — removing a socket file that a live owner
   // still holds is how two daemons end up believing they own the same home.
   if (code === "ECONNREFUSED" || code === "ENOENT") return "free";
+  // Something is listening, and it isn't this account's Coven. Another Coven
+  // could not take the name.
+  const refused = pipeRefusal(error)?.code;
+  if (refused === "COVEN_PIPE_WRONG_OWNER" || refused === "COVEN_PIPE_OPEN_TO_OTHERS") return "occupied";
   // EACCES, EPERM, and anything else describe our ability to ask, not the
   // address. Refusing a launch on those would strand a user whose socket is
   // merely unreadable, so they stay unknown and the launch proceeds.
@@ -48,12 +54,14 @@ export function inspectDaemonAddress(input: {
   socketPath: string;
   timeoutMs?: number;
   connectImpl?: (socketPath: string) => Socket;
+  /** The Windows pipe check; undefined where there is nothing to check. */
+  connectLocal?: typeof ownedPipeConnector;
 }): Promise<DaemonAddressOccupancy> {
   const timeoutMs = input.timeoutMs ?? 750;
   const connectImpl = input.connectImpl ?? ((socketPath: string) => connect({ path: socketPath }));
 
   return new Promise((resolve) => {
-    let socket: Socket | null = null;
+    let socket: Duplex | null = null;
     let settled = false;
     const settle = (occupancy: DaemonAddressOccupancy) => {
       if (settled) return;
@@ -71,6 +79,16 @@ export function inspectDaemonAddress(input: {
     // That is genuinely ambiguous, so it does not refuse a launch.
     const timer = setTimeout(() => settle("unknown"), timeoutMs);
     timer.unref?.();
+
+    const connector = input.connectImpl ? undefined : (input.connectLocal ?? ownedPipeConnector)(input.socketPath, { busyMs: timeoutMs });
+    if (connector) {
+      connector({}, (error, connected) => {
+        if (settled) return void connected?.destroy();
+        socket = connected ?? null;
+        settle(error ? occupancyForConnectError(error) : "occupied");
+      });
+      return;
+    }
 
     try {
       socket = connectImpl(input.socketPath);
