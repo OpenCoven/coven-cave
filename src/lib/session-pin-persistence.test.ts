@@ -1,21 +1,18 @@
-// @ts-nocheck
 // cave-ioswipe.6: pinning a chat must survive a refresh and reach other
 // clients, so it is server state (`sessionPinned`) rather than device-local
 // state. Mirrors `sessionKeep`: an ISO stamp when set, key absent when cleared.
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
-import { localConversationSessionRows, mergeSessionRows } from "./session-list-merge.ts";
+import { caveState } from "../../tests/fixtures/cave-state.ts";
+import {
+  localConversationSessionRows,
+  mergeSessionRows,
+  type LocalConversationSummary,
+} from "./session-list-merge.ts";
 
-const baseState = {
-  sessionFamiliar: {},
-  sessionTitles: {},
-  sessionArchived: {},
-  sessionSacrificed: {},
-  sessionKeep: {},
-  sessionPinned: {},
-};
+const baseState = caveState();
 
-const conv = {
+const conv: LocalConversationSummary = {
   sessionId: "local-1",
   familiarId: "nova",
   harness: "codex",
@@ -75,8 +72,10 @@ const mergedUnpinned = mergeSessionRows({
   includeArchived: false,
   isValidDaemonProjectRoot: () => true,
 });
+const unpinnedDaemonRow = mergedUnpinned.find((r) => r.id === "daemon-1");
+assert.ok(unpinnedDaemonRow, "the unpinned daemon session must be listed");
 assert.ok(
-  !("pinned" in mergedUnpinned.find((r) => r.id === "daemon-1")),
+  !("pinned" in unpinnedDaemonRow),
   "an unpinned daemon row must omit the key too",
 );
 
