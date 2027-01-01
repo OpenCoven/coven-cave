@@ -83,6 +83,25 @@ final class SettingsUITests: XCTestCase {
     }
 
     @MainActor
+    func testOpeningSettingsFromTheChatListLeavesNoRowBehind() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-design-closeout", "--ui-preview-chats-home"]
+        app.launch()
+        let window = app.windows.firstMatch.frame
+        func rowsInReach() -> [String] {
+            app.descendants(matching: .any).matching(NSPredicate(format: "identifier BEGINSWITH %@", "Chat row "))
+                .allElementsBoundByIndex.filter { $0.frame.intersects(window) }.map(\.identifier)
+        }
+        XCTAssertTrue(app.descendants(matching: .any)["Chat row local:ui-preview-lyra-chat"].waitForExistence(timeout: 15))
+        XCTAssertFalse(rowsInReach().isEmpty, "the list is on screen before Settings opens")
+        app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+        app.buttons["Profile and settings"].firstMatch.tap()
+        XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+        XCTAssertEqual(rowsInReach(), [], "these can still be reached behind Settings")
+    }
+
+    @MainActor
     func testThemeNamesAreReadableInLightMode() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-empty-chat", "--ui-tab", "settings", "-cave.appearance", "light"]
