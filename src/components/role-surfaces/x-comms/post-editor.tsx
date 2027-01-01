@@ -387,6 +387,8 @@ export function PostEditor({
                       className="x-comms-poll-option"
                       draggable={editable}
                       onDragStart={(event: DragEvent) => {
+                        // Otherwise the post around it is picked up as well.
+                        event.stopPropagation();
                         dragOption.current = key;
                         event.dataTransfer.effectAllowed = "move";
                       }}
@@ -395,10 +397,13 @@ export function PostEditor({
                       }}
                       onDrop={(event: DragEvent) => {
                         event.preventDefault();
-                        const from = dragOption.current
+                        const from = dragOption.current?.startsWith(`${index}:`)
                           ? Number(dragOption.current.split(":")[1])
                           : null;
                         if (from != null) actions.reorderPollOption(index, from, optionIndex);
+                        dragOption.current = null;
+                      }}
+                      onDragEnd={() => {
                         dragOption.current = null;
                       }}
                     >

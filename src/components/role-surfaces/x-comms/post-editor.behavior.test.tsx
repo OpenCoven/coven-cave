@@ -1,4 +1,4 @@
-import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { StandardSelect } from "@/components/ui/select";
 import type { XMedia, XPollDuration, XPostBody, XPostType } from "@/lib/x-comms-model";
@@ -147,4 +147,39 @@ test("the poll's length is changed for the post it belongs to", () => {
   const next: XPollDuration = "7d";
   act(() => renderer.root.findByType(StandardSelect).props.onChange(next));
   expect(actions.setPollDuration).toHaveBeenCalledExactlyOnceWith(1, "7d");
+});
+
+const poll = (...options: string[]) => post("Vote", { poll: { options, duration: "1d" } });
+/** Sends a drag event up from a poll option, the way the page does. */
+function drag(name: "onDragStart" | "onDrop" | "onDragEnd", from: ReactTestInstance) {
+  let stopped = false;
+  const event = { preventDefault() {}, stopPropagation() { stopped = true; }, dataTransfer: { effectAllowed: "" } };
+  act(() => {
+    for (let node: ReactTestInstance | null = from; node && !stopped; node = node.parent) {
+      if (typeof node.type === "string") node.props[name]?.(event);
+    }
+  });
+}
+const article = (index: number) => renderer.root.findAllByType("article")[index];
+const option = (index: number, place: number) => article(index).findAll((node) => node.type === "div" && node.props.onDragStart)[place];
+
+test("a poll option moves inside its own poll, and never moves a post or another poll", () => {
+  show([poll("Red", "Blue"), poll("Tea", "Coffee")]);
+  drag("onDragStart", option(0, 0));
+  drag("onDrop", option(0, 1));
+  expect(actions.reorderPollOption).toHaveBeenCalledExactlyOnceWith(0, 0, 1);
+  drag("onDragStart", option(0, 0));
+  drag("onDrop", option(1, 1));
+  expect(actions.reorderPollOption).toHaveBeenCalledOnce();
+  expect(actions.movePost).not.toHaveBeenCalled();
+});
+
+test("a post can still be dropped on another post's poll after an option was let go elsewhere", () => {
+  show([poll("Red", "Blue"), poll("Tea", "Coffee")]);
+  drag("onDragStart", option(1, 0));
+  drag("onDragEnd", option(1, 0));
+  drag("onDragStart", article(0));
+  drag("onDrop", option(1, 1));
+  expect(actions.movePost).toHaveBeenCalledExactlyOnceWith(0, 1);
+  expect(actions.reorderPollOption).not.toHaveBeenCalled();
 });
