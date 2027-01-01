@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { isOpenCodeLaunchSpawnable, openCodeAvailabilityProbe, openCodeCommand, openCodeLaunch, openCodeNeedsTmpRuntimeDir, preferOpenCodeLaunchPath } from "./opencode-bin.ts";
 import { evaluateRuntimeAvailability, missingRunnerMessage } from "./runtime-availability.ts";
@@ -13,7 +12,7 @@ assert.deepEqual(linuxLaunch, {
   args: ["run", "--format", "json", "safe & literal"],
 }, "POSIX launches OpenCode directly");
 
-const winEnv = { PATH: "C:\\npm", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
+const winEnv: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "C:\\npm", PATHEXT: ".COM;.EXE;.BAT;.CMD" };
 const npmShim = "C:\\npm\\opencode.cmd";
 const nativeTarget = "C:\\npm\\node_modules\\opencode-ai\\bin\\opencode.exe";
 const windowsLaunch = openCodeLaunch(
@@ -92,12 +91,12 @@ assert.equal(
   "a failed resolver cannot fall through to an accidental PATH launch",
 );
 
-assert.equal(openCodeNeedsTmpRuntimeDir("win32", {}), false, "Windows does not use XDG_RUNTIME_DIR");
-assert.equal(openCodeNeedsTmpRuntimeDir("linux", {}), true, "headless Linux receives OpenCode's /tmp fallback");
-assert.equal(openCodeNeedsTmpRuntimeDir("linux", { XDG_RUNTIME_DIR: "/run/user/1000" }), false, "native Linux preserves a valid runtime directory");
-assert.equal(openCodeNeedsTmpRuntimeDir("linux", { WSL_DISTRO_NAME: "Ubuntu", XDG_RUNTIME_DIR: "/run/user/1000" }), true, "WSL replaces a stale inherited runtime directory");
-assert.equal(openCodeNeedsTmpRuntimeDir("darwin", {}), true, "headless macOS receives OpenCode's /tmp fallback");
-assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { XDG_RUNTIME_DIR: "/var/folders/runtime" }), false, "native macOS preserves a valid runtime directory");
+assert.equal(openCodeNeedsTmpRuntimeDir("win32", { NODE_ENV: "test" }), false, "Windows does not use XDG_RUNTIME_DIR");
+assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test" }), true, "headless Linux receives OpenCode's /tmp fallback");
+assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test", XDG_RUNTIME_DIR: "/run/user/1000" }), false, "native Linux preserves a valid runtime directory");
+assert.equal(openCodeNeedsTmpRuntimeDir("linux", { NODE_ENV: "test", WSL_DISTRO_NAME: "Ubuntu", XDG_RUNTIME_DIR: "/run/user/1000" }), true, "WSL replaces a stale inherited runtime directory");
+assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { NODE_ENV: "test" }), true, "headless macOS receives OpenCode's /tmp fallback");
+assert.equal(openCodeNeedsTmpRuntimeDir("darwin", { NODE_ENV: "test", XDG_RUNTIME_DIR: "/var/folders/runtime" }), false, "native macOS preserves a valid runtime directory");
 
 
 assert.equal(
@@ -113,7 +112,14 @@ assert.equal(
 
 // --- openCodeAvailabilityProbe (#3862): preflight the exact resolved launch plan ---
 
-const probeFor = (args, platform, env, statFile, launchEnv = {}, launchOptions = {}) =>
+const probeFor = (
+  args: string[],
+  platform: NodeJS.Platform,
+  env: NodeJS.ProcessEnv,
+  statFile: (candidate: string) => boolean,
+  launchEnv: NodeJS.ProcessEnv = { NODE_ENV: "test" },
+  launchOptions: Parameters<typeof openCodeLaunch>[3] = {},
+) =>
   openCodeAvailabilityProbe(
     openCodeLaunch(args, platform, launchEnv, { statFile, ...launchOptions }),
     env,
@@ -123,7 +129,7 @@ const probeFor = (args, platform, env, statFile, launchEnv = {}, launchOptions =
 // POSIX: missing opencode is classified before any child exists, with the
 // same install/PATH remediation copy every surface shares.
 const posixMissing = evaluateRuntimeAvailability(
-  probeFor(["run", "hello"], "linux", { PATH: "/usr/bin:/opt/tools" }, () => false),
+  probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/usr/bin:/opt/tools" }, () => false),
 );
 assert.equal(posixMissing.state, "missing", "POSIX missing opencode is detected by the preflight");
 assert.equal(posixMissing.code, "runtime_missing");
@@ -136,7 +142,7 @@ assert.match(posixMissing.message, /npm install -g opencode-ai/, "remediation na
 
 // POSIX: a resolvable opencode is ready, at the exact path the spawn will use.
 const posixReady = evaluateRuntimeAvailability(
-  probeFor(["run", "hello"], "linux", { PATH: "/usr/bin" }, statOnly("/usr/bin/opencode")),
+  probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/usr/bin" }, statOnly("/usr/bin/opencode")),
 );
 assert.deepEqual(
   posixReady,
@@ -170,7 +176,7 @@ assert.deepEqual(
   { state: "ready", runner: "opencode", resolvedPath: nativeTarget },
   "Windows preflight validates the exact native command the route will spawn",
 );
-const posixProbe = probeFor(["run", "hello"], "linux", { PATH: "/usr/bin" }, () => true);
+const posixProbe = probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/usr/bin" }, () => true);
 assert.equal(
   posixProbe.requiredFiles,
   undefined,
@@ -217,7 +223,7 @@ assert.match(
 
 // A probe that cannot stat (EACCES) is probe_failed — never "not installed".
 const denied = evaluateRuntimeAvailability(
-  probeFor(["run", "hello"], "linux", { PATH: "/locked" }, () => {
+  probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/locked" }, () => {
     throw Object.assign(new Error("EACCES: permission denied, stat '/locked/opencode'"), {
       code: "EACCES",
     });
@@ -232,9 +238,9 @@ assert.doesNotMatch(denied.message, /\/locked/, "probe failures never leak local
 // metacharacter-laden prompt and a benign prompt on every platform.
 const hostileArgs = ["run", "review this; rm -rf ~ | $(evil) && echo \"%PATH%\" > pwned <'"];
 const benignArgs = ["run", "hello"];
-for (const platform of ["linux", "win32"]) {
-  const launchEnv = platform === "win32" ? winEnv : {};
-  const env = platform === "win32" ? winEnv : { PATH: "/usr/bin" };
+for (const platform of ["linux", "win32"] as const) {
+  const launchEnv: NodeJS.ProcessEnv = platform === "win32" ? winEnv : { NODE_ENV: "test" };
+  const env: NodeJS.ProcessEnv = platform === "win32" ? winEnv : { NODE_ENV: "test", PATH: "/usr/bin" };
   const sharedStat = statOnly();
   assert.deepEqual(
     probeFor(hostileArgs, platform, env, sharedStat, launchEnv),
@@ -254,14 +260,14 @@ assert.deepEqual(
 // fail a present CLI. The probe env is the exact spawn env object, so the
 // gate sees openCodeSpawnEnv()'s /tmp composition verbatim.
 const xdgPrepared = evaluateRuntimeAvailability(
-  probeFor(["run", "hello"], "linux", { PATH: "/usr/bin", XDG_RUNTIME_DIR: "/tmp" }, () => false),
+  probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/usr/bin", XDG_RUNTIME_DIR: "/tmp" }, () => false),
 );
 assert.equal(xdgPrepared.state, "missing", "a prepared XDG runtime dir cannot masquerade as an installed CLI");
 const xdgAbsent = evaluateRuntimeAvailability(
-  probeFor(["run", "hello"], "linux", { PATH: "/usr/bin" }, statOnly("/usr/bin/opencode")),
+  probeFor(["run", "hello"], "linux", { NODE_ENV: "test", PATH: "/usr/bin" }, statOnly("/usr/bin/opencode")),
 );
 assert.equal(xdgAbsent.state, "ready", "XDG runtime setup is not an availability input");
-const spawnEnvObject = { PATH: "/usr/bin", XDG_RUNTIME_DIR: "/tmp" };
+const spawnEnvObject: NodeJS.ProcessEnv = { NODE_ENV: "test", PATH: "/usr/bin", XDG_RUNTIME_DIR: "/tmp" };
 assert.equal(
   openCodeAvailabilityProbe(openCodeLaunch(["run", "hello"], "linux"), spawnEnvObject).env,
   spawnEnvObject,
