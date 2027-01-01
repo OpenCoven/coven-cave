@@ -1774,6 +1774,7 @@ export const SUITES = {
     "src/components/magic-triggers.behavior.test.tsx",
     "src/components/runtime-sign-in-notice.behavior.test.tsx",
     "src/components/ui/floating-notice.behavior.test.tsx",
+    "src/components/familiar-report-data.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
