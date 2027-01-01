@@ -40,7 +40,6 @@ const NON_TRANSCRIPT_IOS_FILES = new Set([
   "apps/ios/CovenCave/CovenCave/Views/PermissionsView.swift",
   "apps/ios/CovenCave/CovenCave/Views/QRScannerSheet.swift",
   "apps/ios/CovenCave/CovenCave/Views/ScheduledChatSheet.swift",
-  "apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift",
   "apps/ios/CovenCave/CovenCave/Views/FamiliarThreadsView.swift",
   "apps/ios/CovenCave/CovenCave/Views/LockScreenView.swift",
   "apps/ios/CovenCave/CovenCave/Views/CameraPicker.swift",

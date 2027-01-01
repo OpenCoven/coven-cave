@@ -2963,50 +2963,6 @@ final class AppModelProjectContextTests: XCTestCase {
     }
 
     @MainActor
-    func testFamiliarsListPresentationKeepsGlobalRosterWithoutImplyingAccess() {
-        let app = makeApp()
-        let alpha = makeProject("alpha", "Alpha")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectContext = .project(alpha)
-        app.familiars = [
-            makeFamiliar("nova", "Nova"),
-            makeFamiliar("sage", "Sage"),
-        ]
-        app.familiarsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = false
-        app.projectContextError = "Grant refresh failed"
-        app.familiarsError = "Grant refresh failed"
-
-        let presentation = FamiliarsListPresentation(app: app)
-
-        XCTAssertEqual(presentation.visibleFamiliars.map(\.id), ["nova", "sage"])
-        XCTAssertTrue(presentation.showsCachedAccessBanner)
-        XCTAssertEqual(presentation.mode, .list)
-        XCTAssertFalse(app.chatAccessIsCurrent)
-    }
-
-    @MainActor
-    func testFamiliarsListPresentationShowsLoadErrorWithoutAnAmbientScope() {
-        let app = makeApp()
-        app.projectContext = .unassigned
-        app.projectMembershipLoaded = true
-        app.familiarsError = "Grant refresh failed"
-
-        let presentation = FamiliarsListPresentation(app: app)
-
-        XCTAssertTrue(presentation.visibleFamiliars.isEmpty)
-        XCTAssertFalse(presentation.showsCachedAccessBanner)
-        XCTAssertEqual(
-            presentation.mode,
-            .firstLoadError("Grant refresh failed")
-        )
-    }
-
-    @MainActor
     func testFamiliarChatHistoryIgnoresLegacyTaskAnalyticsAndAmbientProject() {
         let app = makeApp()
         let alpha = makeProject("alpha", "Alpha")

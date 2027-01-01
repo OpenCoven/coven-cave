@@ -12,7 +12,6 @@ const chrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift")
 const home = await read("apps/ios/CovenCave/CovenCave/Views/ChatsHomeView.swift");
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
 const drawer = await read("apps/ios/CovenCave/CovenCave/Views/NavigationDrawer.swift");
-const familiars = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
 const modelControl = await read("apps/ios/CovenCave/CovenCave/Views/ChatModelControl.swift");
@@ -325,16 +324,10 @@ assert.match(
   /private var recentThreads: \[ChatThread\] \{[\s\S]*app\.chatThreads[\s\S]*guard index < 5[\s\S]*recent\.count > 5/,
   "drawer recents span conversations rather than a global project",
 );
-assert.match(familiars, /struct FamiliarDetailView: View/, "familiar rows open a real detail surface");
 assert.match(
   home,
   /NewChatView\(\s*fixedFamiliarId: fixedNewChatFamiliarId/,
   "contextual New chat preserves the familiar without an operational hub",
-);
-assert.match(
-  familiars,
-  /ModelPickerSheet\([\s\S]{0,400}application: \.familiarDefault/,
-  "the familiar default picker labels its real scope",
 );
 assert.match(
   modelControl,
@@ -397,56 +390,6 @@ assert.match(
   "a changed familiar/session masks prior inventory and selected-model controls",
 );
 assert.match(
-  familiars,
-  /presentedModelAllowsRuntimeDefault:[\s\S]{0,500}\(modelAllowsRuntimeDefault \|\| modelState != nil\)/,
-  "familiar defaults keep Runtime default actionable for explicit Cave-owned choices",
-);
-assert.match(
-  familiars,
-  /ModelPickerSheet\([\s\S]{0,320}provenance: presentedModelProvenance/,
-  "familiar defaults pass inventory provenance to the model picker",
-);
-assert.match(
-  familiars,
-  /photosPicker\([\s\S]{0,260}selection: \$avatarPhotoItem/,
-  "familiar details can choose a new avatar from the photo library",
-);
-assert.match(
-  familiars,
-  /uploadFamiliarAvatar\([\s\S]{0,220}applyFamiliarAvatarMutation/,
-  "avatar uploads update the visible familiar immediately",
-);
-assert.match(
-  familiars,
-  /deleteFamiliarAvatar\([\s\S]{0,220}applyFamiliarAvatarMutation/,
-  "familiar details can remove an existing avatar",
-);
-assert.match(
-  familiars,
-  /\.disabled\([\s\S]{0,180}presentedModelOptions\.isEmpty && !presentedModelAllowsRuntimeDefault[\s\S]{0,100}changingModel/,
-  "familiar defaults keep Runtime default actionable without explicit options",
-);
-assert.match(
-  familiars,
-  /modelPresentationScope\.beginLoading\(for: target\)[\s\S]{0,180}modelOptions = \[\][\s\S]{0,180}modelProvenance = nil/,
-  "familiar details mask options when their familiar scope changes",
-);
-assert.match(
-  familiars,
-  /\.task\(id: modelLoadTarget\)[\s\S]{0,12000}modelPresentationScope\.canApplyResponse\([\s\S]{0,180}currentTarget: modelRequestTarget/,
-  "familiar details reload for their full target and reject late responses",
-);
-assert.match(
-  familiars,
-  /private var modelLoadTarget:[\s\S]{0,480}runtimeIdentity: harness/,
-  "familiar details include their known harness identity in the presentation target",
-);
-assert.match(
-  familiars,
-  /modelPresentationScope\.rekeyForResponse\([\s\S]{0,220}bindingScope: response\.presentationBindingScope[\s\S]{0,160}modelBindingScope = response\.presentationBindingScope/,
-  "familiar details rekey responses across local, SSH, and explicit profile bindings",
-);
-assert.match(
   chat,
   /modelPresentationIsCurrent[\s\S]{0,160}modelPresentationScope\.isCurrent\(for: currentModelRequestTarget\)[\s\S]{0,260}presentedModelPickerOptions[\s\S]{0,120}modelPresentationIsCurrent \? modelPickerOptions : \[\]/,
   "chat rendering synchronously masks inventory before a changed-target task runs",
@@ -466,16 +409,6 @@ assert.match(
   /@State private var modelMutationQueue = ChatModelMutationQueue\(\)[\s\S]{0,7000}private func choose\([\s\S]{0,1300}modelMutationQueue\.enqueue[\s\S]{0,1100}client\.setChatModel/,
   "chat model PATCHes are serialized in selection order",
 );
-assert.match(
-  familiars,
-  /@State private var modelMutationQueue = ChatModelMutationQueue\(\)[\s\S]{0,18000}private func chooseModel\([\s\S]{0,900}modelMutationQueue\.enqueue[\s\S]{0,900}client\.setChatModel/,
-  "familiar-default model PATCHes are serialized in selection order",
-);
-assert.doesNotMatch(familiars, /FamiliarDetailStatsModel/,
-  "participant selection does not reconstruct an operational statistics hub");
-for (const section of ["Identity", "Defaults", "Access"]) {
-  assert.match(familiars, new RegExp(`Text\\("${section}"\\)`), `familiar detail includes ${section}`);
-}
 
 // Session controls are transported, persisted for offline replay, and truthful.
 assert.match(client, /var reasoningEffort: ChatThinkingEffort\?/, "send body keeps legacy reasoning effort optional");
@@ -684,20 +617,6 @@ assert.match(
   /private func loadFailure[\s\S]{0,500}Label\("Couldn’t load chats"[\s\S]{0,350}Button\("Retry"\)/,
   "Chats exposes a concrete recovery action after first-load failure",
 );
-assert.match(
-  familiars,
-  /guard app\.familiarsLoaded else \{[\s\S]{0,200}if let error = app\.familiarsError \{[\s\S]{0,120}mode = \.firstLoadError\(error\)/,
-  "the familiar roster renders first-load failure before empty state",
-);
-assert.match(familiars, /visibleFamiliars = app\.familiars/,
-  "participant selection does not inherit an ambient project filter");
-for (const [name, source] of [["familiars", familiars]]) {
-  assert.match(
-    source,
-    /Button\("Retry"[\s\S]{0,180}\.frame\(minWidth: 44, minHeight: 44\)/,
-    `${name} cached-state retry keeps a 44-point touch target`,
-  );
-}
 
 assert.doesNotMatch(chat, /PluginsPanel|prefillPlugin/,
   "chat no longer opens marketplace management");
@@ -751,11 +670,6 @@ assert.match(
   home,
   /private func familiarChat[\s\S]{0,260}app\.globalLandingDirectThread\(for: familiar\.id\)/,
   "familiar continuity finds existing history independently of an ambient project",
-);
-assert.match(
-  familiars,
-  /let profile: FamiliarDashboardProfile[\s\S]{0,180}let overview: FamiliarDashboardClientSection<FamiliarDashboardOverview>/,
-  "the Familiar Profile is driven by the coherent dashboard snapshot",
 );
 assert.match(root, /--ui-open-search/, "simulator validation can launch directly into global search");
 assert.doesNotMatch(root, /--ui-open-projects/, "a debug launch cannot resurrect project navigation");
