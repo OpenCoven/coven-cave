@@ -1784,6 +1784,7 @@ export const SUITES = {
     "src/components/github-card/meta-section.behavior.test.tsx",
     "src/components/chat-view/use-chat-mentions.test.ts",
     "src/components/role-surfaces/x-comms/dispatch-cards.behavior.test.tsx",
+    "src/components/ui/beautiful/PromptBar.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3536,6 +3537,7 @@ const VITEST_TESTS = new Set([
   "src/components/github-card/meta-section.behavior.test.tsx",
   "src/components/chat-view/use-chat-mentions.test.ts",
   "src/components/role-surfaces/x-comms/dispatch-cards.behavior.test.tsx",
+  "src/components/ui/beautiful/PromptBar.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
