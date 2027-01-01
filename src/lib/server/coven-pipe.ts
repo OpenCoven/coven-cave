@@ -39,3 +39,6 @@ export function pipeRefusal(error: unknown): CovenPipeError | null {
     ? new CovenPipeError(code as CovenPipeRefusalCode, { cause: error })
     : null;
 }
+
+export type PipeModule = { openOwnedPipe(path: string): number };
+export const loadPipeModule = (_options: object): PipeModule | null => null;

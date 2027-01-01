@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CovenPipeError, pipeRefusal } from "./coven-pipe.ts";
+import { CovenPipeError, loadPipeModule, pipeRefusal, type PipeModule } from "./coven-pipe.ts";
 
 const coded = (code: string) => Object.assign(new Error("native text"), { code });
 
@@ -23,4 +23,26 @@ test("leaves every other failure alone", () => {
   for (const error of [coded("ENOENT"), coded("EBUSY"), new Error("plain"), null, "text"]) {
     assert.equal(pipeRefusal(error), null);
   }
+});
+
+const fakeModule: PipeModule = { openOwnedPipe: () => 7 };
+
+test("the installed app loads only the module it ships", () => {
+  const tried: string[] = [];
+  const load = (file: string) => { tried.push(file); return fakeModule; };
+  assert.equal(loadPipeModule({ packaged: true, root: "/app", load }), fakeModule);
+  assert.deepEqual(tried, ["/app/native/coven-pipe.node"]);
+});
+
+test("a development copy loads the one Cargo built", () => {
+  const tried: string[] = [];
+  const load = (file: string) => { tried.push(file); return fakeModule; };
+  loadPipeModule({ packaged: false, root: "/repo", load });
+  assert.deepEqual(tried, ["/repo/src-tauri/coven-pipe/target/release/coven_pipe.dll"]);
+});
+
+test("a module that is missing or has no check counts as none", () => {
+  const missing = () => { throw new Error("no such file"); };
+  assert.equal(loadPipeModule({ packaged: true, root: "/app", load: missing }), null);
+  assert.equal(loadPipeModule({ packaged: true, root: "/app", load: () => ({}) }), null);
 });
