@@ -340,7 +340,7 @@ final class FilterRailUITests: XCTestCase {
     }
 
     @MainActor
-    func testPortraitKeyboardRetainsCompactDrawerAndDraft() {
+    func testPortraitKeyboardKeepsTheSameNavigationAndDraft() {
         XCUIDevice.shared.orientation = .portrait
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-empty-chat", "-cave.chat.draft.ui-preview-empty-chat", ""]
@@ -348,13 +348,16 @@ final class FilterRailUITests: XCTestCase {
         app.launch()
         let composer = app.descendants(matching: .any)["Message"].firstMatch
         XCTAssertTrue(composer.waitForExistence(timeout: 10))
+        // An iPad window is wide enough for the rail in portrait too.
+        let wide = app.windows.firstMatch.frame.width >= 600
+        XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide)
         composer.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap()
         composer.typeText("Portrait keyboard draft")
         XCTAssertTrue(app.keyboards.firstMatch.exists)
-        XCTAssertFalse(app.buttons["Navigation rail settings"].exists,
-                       "the keyboard must not turn a narrow portrait window into landscape navigation")
+        XCTAssertEqual(app.buttons["Navigation rail settings"].exists, wide,
+                       "the keyboard must not change which navigation this window has")
         XCTAssertTrue(app.buttons["Open navigation"].firstMatch.exists)
         XCTAssertTrue((composer.value as? String ?? "").contains("Portrait keyboard draft"))
-        attach("Portrait keyboard keeps compact navigation", app: app)
+        attach("Portrait keyboard keeps its navigation", app: app)
     }
 }
