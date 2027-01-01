@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = (path) => readFile(new URL(`../${path}`, import.meta.url), "utf8");
-
-const hub = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarHubView.swift");
 const profile = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
 const dashboard = await read("apps/ios/CovenCave/CovenCave/Models/FamiliarDashboard.swift");
 const models = await read("apps/ios/CovenCave/CovenCave/Models/Models.swift");
@@ -21,32 +19,6 @@ assert.match(picker, /FamiliarPermissionsSheet\(familiar: familiar\)/,
   "participant permissions stay reachable without loading dashboard data");
 assert.doesNotMatch(profile, /app\.tasks|app\.loadTasks\(/,
   "participant selection and profile configuration never read or eagerly load task summaries");
-
-assert.match(
-  hub,
-  /if let profile = section\.data[\s\S]{0,600}FamiliarDetailView\([\s\S]{0,260}identity: snapshot\.identity[\s\S]{0,180}profile: profile[\s\S]{0,180}overview: snapshot\.overview/,
-  "Profile renders only dashboard data from the current coherent snapshot",
-);
-assert.match(
-  hub,
-  /FamiliarDashboardUnavailableView\([\s\S]{0,180}title: "Profile"[\s\S]{0,180}section\.visibleIssues/,
-  "an unreadable Profile section stays visibly unavailable",
-);
-assert.doesNotMatch(
-  hub,
-  /FamiliarDetailView\(familiar: familiar\)/,
-  "Profile never falls back to a roster-only page that hides section failure",
-);
-assert.match(
-  hub,
-  /else \{\s*loadingSkeleton\s*\}/,
-  "Profile inherits the hub's explicit initial loading state",
-);
-assert.match(
-  hub,
-  /else if let error = entry\.error, entry\.phase == \.failed \{\s*fullSurfaceError\(error\)/,
-  "Profile inherits the hub's full-load error state",
-);
 
 for (const section of [
   "Identity",

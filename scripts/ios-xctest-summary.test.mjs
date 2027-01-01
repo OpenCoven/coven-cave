@@ -441,14 +441,11 @@ test("every shipped quarantine entry is well-formed, unexpired and unambiguous",
   assert.deepEqual(problems, [], `the shipped quarantine registry is inadmissible:\n${problems.join("\n")}`);
 });
 
-test("the ambiguity rule is load-bearing on this tree, not theoretical", () => {
+test("no deferred test shares its name with a test in another class", () => {
   const { byName } = countXCTestMethodsInDirectory(unitTestsDir, { readDir: readdirSync, readFile: readFileSync });
   const colliding = [...byName.entries()].filter(([, files]) => files.length > 1);
-  assert.ok(
-    colliding.length > 0,
-    "this tree used to declare two XCTest methods with the same name; if that is no longer true the " +
-      "ambiguity rule still guards the next collision, but update this case's premise",
-  );
+  // The tree has no such pair today. Invented ones above cover the scanner
+  // and the rule; this guards the next real collision.
   for (const [name] of colliding) {
     assert.ok(
       !QUARANTINED_FAILURES.has(name),
