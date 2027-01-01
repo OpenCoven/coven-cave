@@ -88,12 +88,17 @@ export function ownedPipeConnector(socketPath: string, {
   pipeModule = loadPipeModule(),
   makeSocket = socketFromDescriptor,
   warn = console.warn,
+  signal,
+  busyMs = 2_000,
 }: {
   platform?: NodeJS.Platform;
   packaged?: boolean;
   pipeModule?: PipeModule | null;
   makeSocket?: (fd: number) => Socket;
   warn?: (text: string) => void;
+  signal?: AbortSignal;
+  /** How long to keep asking a busy pipe. */
+  busyMs?: number;
 } = {}): Connector | undefined {
   if (platform !== "win32") return undefined;
   if (!pipeModule) {
@@ -103,14 +108,26 @@ export function ownedPipeConnector(socketPath: string, {
     return undefined;
   }
   return (_options, done) => {
-    try {
-      done(null, makeSocket(pipeModule.openOwnedPipe(socketPath)));
-    } catch (error) {
-      fail(done, pipeRefusal(error) ?? error);
-    }
+    const giveUpAt = Date.now() + busyMs;
+    const attempt = () => {
+      if (signal?.aborted) return fail(done, signal.reason);
+      try {
+        done(null, makeSocket(pipeModule.openOwnedPipe(socketPath)));
+      } catch (error) {
+        // The native call never waits, so the waiting happens here.
+        if ((error as { code?: unknown }).code === "EBUSY" && Date.now() < giveUpAt) {
+          setTimeout(attempt, BUSY_RETRY_MS);
+        } else {
+          fail(done, pipeRefusal(error) ?? error);
+        }
+      }
+    };
+    attempt();
     return undefined;
   };
 }
+
+const BUSY_RETRY_MS = 10;
 
 let warned = false;
 
