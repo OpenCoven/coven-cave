@@ -1,6 +1,7 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import { act, create } from "react-test-renderer";
+import type { ReactNode } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { textContent as text } from "../../tests/fixtures/react-rendered-text.ts";
 
 const mocks = vi.hoisted(() => ({
   fetchProjects: vi.fn(),
@@ -9,7 +10,7 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/ui/modal", () => ({
-  Modal: ({ title, children, footerActions }) => (
+  Modal: ({ title, children, footerActions }: { title: string; children: ReactNode; footerActions: ReactNode }) => (
     <div role="dialog" aria-label={title}>
       {children}
       <footer>{footerActions}</footer>
@@ -17,16 +18,18 @@ vi.mock("@/components/ui/modal", () => ({
   ),
 }));
 vi.mock("@/components/ui/select", () => ({
-  StandardSelect: ({ label, value, options, onChange, disabled }) => (
+  StandardSelect: ({ label, value, options, onChange, disabled }: {
+    label: string; value: string; options: { value: string; label: string }[]; onChange: (value: string) => void; disabled?: boolean;
+  }) => (
     <select aria-label={label} value={value} disabled={disabled} onChange={(event) => onChange(event.target.value)}>
       {options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
     </select>
   ),
 }));
 vi.mock("@/components/ui/disclosure", () => ({
-  Disclosure: ({ summary, preview, children }) => <section aria-label={summary} data-preview={preview}>{children}</section>,
-  DisclosureSection: ({ children }) => <div>{children}</div>,
-  disclosureCount: (count, noun) => `${count} ${noun}${count === 1 ? "" : "s"}`,
+  Disclosure: ({ summary, preview, children }: { summary: string; preview?: string; children: ReactNode }) => <section aria-label={summary} data-preview={preview}>{children}</section>,
+  DisclosureSection: ({ children }: { children: ReactNode }) => <div>{children}</div>,
+  disclosureCount: (count: number, noun: string) => `${count} ${noun}${count === 1 ? "" : "s"}`,
 }));
 vi.mock("@/lib/use-projects-cache", () => ({ fetchProjectsFromCache: mocks.fetchProjects }));
 vi.mock("@/lib/agents-new-chat", async (importOriginal) => ({
@@ -34,9 +37,10 @@ vi.mock("@/lib/agents-new-chat", async (importOriginal) => ({
   requestAgentsNewChat: mocks.requestAgentsNewChat,
 }));
 
-import { AGENTS_NEW_CHAT_RESULT_EVENT } from "@/lib/agents-new-chat";
+import { AGENTS_NEW_CHAT_RESULT_EVENT, type AgentsNewChatResult } from "@/lib/agents-new-chat";
+import type { CaveProject } from "@/lib/cave-projects-types";
 import { HANDOFF_DELIVERIES_KEY } from "@/lib/handoff-deliveries";
-import { HandoffSendDialog } from "./handoff-send-dialog";
+import { HandoffSendDialog, type HandoffSendDialogProps } from "./handoff-send-dialog";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -53,14 +57,15 @@ const context = {
   projectRoot: "/work/cave",
   canSend: true,
 };
-const projects = [
-  { id: "docs", name: "Docs", root: "/work/docs", access: "read" },
-  { id: "cave", name: "Cave", root: "/work/cave", access: "write" },
-  { id: "secret", name: "Secret", root: "/work/secret" },
+const savedAt = { createdAt: "2026-12-01T00:00:00.000Z", updatedAt: "2026-12-01T00:00:00.000Z" };
+const projects: CaveProject[] = [
+  { id: "docs", name: "Docs", root: "/work/docs", access: "read", ...savedAt },
+  { id: "cave", name: "Cave", root: "/work/cave", access: "write", ...savedAt },
+  { id: "secret", name: "Secret", root: "/work/secret", ...savedAt },
 ];
 
-let renderer;
-let store;
+let renderer: ReactTestRenderer | null = null;
+let store: Map<string, string>;
 
 beforeEach(() => {
   store = new Map();
@@ -69,11 +74,11 @@ beforeEach(() => {
     addEventListener: target.addEventListener.bind(target),
     removeEventListener: target.removeEventListener.bind(target),
     dispatchEvent: target.dispatchEvent.bind(target),
-    setTimeout: (fn, ms) => setTimeout(fn, ms),
-    clearTimeout: (id) => clearTimeout(id),
+    setTimeout: (fn: () => void, ms: number | undefined) => setTimeout(fn, ms),
+    clearTimeout: (id: string | number | NodeJS.Timeout | undefined) => clearTimeout(id),
     localStorage: {
-      getItem: (key) => (store.has(key) ? store.get(key) : null),
-      setItem: (key, value) => store.set(key, String(value)),
+      getItem: (key: string) => (store.has(key) ? store.get(key) : null),
+      setItem: (key: string, value: string) => store.set(key, String(value)),
     },
   });
   mocks.fetchProjects.mockReset();
@@ -88,7 +93,7 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-async function render(props = {}) {
+async function render(props: Partial<HandoffSendDialogProps> = {}) {
   const onClose = vi.fn();
   const onSent = vi.fn();
   await act(async () => {
@@ -108,12 +113,11 @@ async function render(props = {}) {
   return { onClose, onSent };
 }
 
-const select = (label) => renderer.root.find((node) => node.type === "select" && node.props["aria-label"] === label);
-const sendButton = () => renderer.root.findAll((node) => node.type === "button").find((node) => /Send|Starting/.test(text(node)));
-const text = (node) => (typeof node === "string" ? node : (node.children ?? []).map(text).join(""));
-const message = () => renderer.root.find((node) => node.type === "pre").props.children;
+const select = (label: string) => renderer!.root.find((node) => node.type === "select" && node.props["aria-label"] === label);
+const sendButton = () => renderer!.root.findAll((node) => node.type === "button").find((node) => /Send|Starting/.test(text(node)))!;
+const message = () => renderer!.root.find((node) => node.type === "pre").props.children;
 
-function settle(detail) {
+function settle(detail: AgentsNewChatResult) {
   window.dispatchEvent(Object.assign(new Event(AGENTS_NEW_CHAT_RESULT_EVENT), { detail }));
 }
 
@@ -152,7 +156,7 @@ test("the exact message is shown before sending and is what gets sent", async ()
   expect(onSent).toHaveBeenCalledWith(expect.objectContaining({
     familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave", projectName: "Cave",
   }));
-  const ledger = JSON.parse(store.get(HANDOFF_DELIVERIES_KEY));
+  const ledger = JSON.parse(store.get(HANDOFF_DELIVERIES_KEY)!);
   expect(ledger.d1).toHaveLength(1);
   expect(ledger.d1[0].familiarId).toBe("echo");
 });
@@ -164,7 +168,7 @@ test("a refused launch is reported in the dialog and never recorded as sent", as
   await act(async () => settle({ requestId, ok: false, error: "This familiar cannot access the fix thread's project." }));
   expect(onSent).not.toHaveBeenCalled();
   expect(store.has(HANDOFF_DELIVERIES_KEY)).toBe(false);
-  const alerts = renderer.root.findAll((node) => node.props.role === "alert").map(text);
+  const alerts = renderer!.root.findAll((node) => node.props.role === "alert").map(text);
   expect(alerts).toContain("This familiar cannot access the fix thread's project.");
   expect(sendButton().props.disabled).toBe(false);
 });
@@ -173,7 +177,7 @@ test("an immediate dispatch failure is shown and nothing is pending", async () =
   mocks.requestAgentsNewChat.mockReturnValue({ ok: false, error: "Chat is still loading. Try again." });
   await render();
   await act(async () => sendButton().props.onClick());
-  expect(renderer.root.findAll((node) => node.props.role === "alert").map(text)).toContain("Chat is still loading. Try again.");
+  expect(renderer!.root.findAll((node) => node.props.role === "alert").map(text)).toContain("Chat is still loading. Try again.");
   expect(text(sendButton())).toBe("Send to Echo");
 });
 
@@ -192,8 +196,8 @@ test("switching familiar reloads that familiar's projects", async () => {
 test("a familiar without project access cannot be sent to", async () => {
   mocks.fetchProjects.mockResolvedValue({ ok: true, projects: [{ id: "secret", name: "Secret", root: "/work/secret" }] });
   await render();
-  expect(renderer.root.findAll((node) => node.type === "select" && node.props["aria-label"] === "Project")).toHaveLength(0);
-  expect(renderer.root.findAll((node) => node.props.role === "status").map(text).join(" ")).toMatch(/can’t use any project yet/);
+  expect(renderer!.root.findAll((node) => node.type === "select" && node.props["aria-label"] === "Project")).toHaveLength(0);
+  expect(renderer!.root.findAll((node) => node.props.role === "status").map(text).join(" ")).toMatch(/can’t use any project yet/);
   expect(sendButton().props.disabled).toBe(true);
 });
 
@@ -202,19 +206,19 @@ test("a repeat send to the same familiar and project is called out", async () =>
     deliveries: [{ familiarId: "echo", familiarName: "Echo", projectRoot: "/work/cave", projectName: "Cave", sentAt: "2026-12-13T16:42:00.000Z" }],
   });
   expect(text(sendButton())).toBe("Send again to Echo");
-  expect(text(renderer.root)).toMatch(/Already sent to Echo in Cave on .+ Sending again starts a second chat\./);
+  expect(text(renderer!.root)).toMatch(/Already sent to Echo in Cave on .+ Sending again starts a second chat\./);
 });
 
 test("a handoff missing required sections can still be sent, with a note", async () => {
   await render({ markdown: "# Notes\n\nJust some context." });
-  expect(text(renderer.root)).toMatch(/no Current state or Next action section/);
+  expect(text(renderer!.root)).toMatch(/no Current state or Next action section/);
   expect(sendButton().props.disabled).toBe(false);
 });
 
 test("a message over the chat limit is blocked with the reason", async () => {
   await render({ markdown: `# Big\n\n## Current state\n${"x".repeat(70_000)}\n\n## Next action\nGo.` });
   expect(sendButton().props.disabled).toBe(true);
-  expect(renderer.root.findAll((node) => node.props.role === "alert").map(text).join(" ")).toMatch(/a chat message can hold 65,536/);
+  expect(renderer!.root.findAll((node) => node.props.role === "alert").map(text).join(" ")).toMatch(/a chat message can hold 65,536/);
 });
 
 test("an offline chat cannot send", async () => {
