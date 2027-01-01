@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * HTTP behaviour of GET /api/familiars/[id]/dashboard.
  *
@@ -10,12 +9,16 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { createFamiliarDashboardGetHandler, GET } from "./route.ts";
-import { FAMILIAR_DASHBOARD_LIMITS } from "@/lib/familiar-dashboard";
+import { FAMILIAR_DASHBOARD_LIMITS, type DashboardSection } from "@/lib/familiar-dashboard";
+import type { CaveConfig } from "@/lib/cave-config";
+import type { FamiliarDashboardDependencies } from "@/lib/server/familiar-dashboard-data";
+import { sessionRow } from "../../../../../../tests/fixtures/session-row.ts";
 
-const CONFIG = {
+const CONFIG: CaveConfig = {
   version: 1,
   defaults: { harness: "claude", model: "claude-sonnet" },
   familiars: { sage: { harness: "codex", model: "gpt-5.3" } },
+  inferenceRoutes: {},
   roles: [],
   marketplace: { installed: {} },
   multiHost: { mode: "local", hubUrl: "", executorUrls: [] },
@@ -32,8 +35,8 @@ const CONFIG = {
   remoteHosts: [],
 };
 
-function dependencies(overrides = {}, spy) {
-  const track = (name, fn) => async (...args) => {
+function dependencies(overrides: Partial<FamiliarDashboardDependencies> = {}, spy?: string[]): FamiliarDashboardDependencies {
+  const track = <Args extends unknown[], Result>(name: string, fn: (...args: Args) => Promise<Result>) => async (...args: Args) => {
     spy?.push(name);
     return fn(...args);
   };
@@ -41,7 +44,7 @@ function dependencies(overrides = {}, spy) {
     loadRoster: track("loadRoster", async () => ({
       ok: true,
       config: CONFIG,
-      target: {},
+      target: { mode: "local", label: "Local daemon", socketPath: "/tmp/coven.sock" },
       roster: [{ id: "sage", display_name: "Sage", role: "Researcher", status: "online" }],
     })),
     loadConfig: track("loadConfig", async () => CONFIG),
@@ -51,6 +54,8 @@ function dependencies(overrides = {}, spy) {
     loadReminders: track("loadReminders", async () => []),
     loadMemory: track("loadMemory", async () => []),
     loadContract: track("loadContract", async () => ({
+      specVersion: "1",
+      pass: true,
       properties: [{ property: "Named Identity", pass: true }],
       violations: [],
       warnings: [],
@@ -61,7 +66,9 @@ function dependencies(overrides = {}, spy) {
   };
 }
 
-function call(id, { query = "", overrides = {}, spy } = {}) {
+type CallOptions = { query?: string; overrides?: Partial<FamiliarDashboardDependencies>; spy?: string[] };
+
+function call(id: string, { query = "", overrides = {}, spy }: CallOptions = {}) {
   const handler = createFamiliarDashboardGetHandler(dependencies(overrides, spy));
   return handler(
     new Request(`http://127.0.0.1/api/familiars/${id}/dashboard${query}`, {
@@ -75,7 +82,7 @@ function call(id, { query = "", overrides = {}, spy } = {}) {
 
 test("an id that is not a valid familiar slug is refused 403 before anything is read", async () => {
   for (const bad of ["../../etc/passwd", "a/b", "..", "sage/../moss", "with space", ""]) {
-    const spy = [];
+    const spy: string[] = [];
     const response = await call(encodeURIComponent(bad), { spy });
     // `params` is what the handler actually reads, so pass the raw value there.
     const direct = await createFamiliarDashboardGetHandler(dependencies({}, spy))(
@@ -167,7 +174,7 @@ test("a known familiar returns 200 with identity and all three sections", async 
   assert.equal(body.familiarId, "sage");
   assert.equal(body.identity.displayName, "Sage");
   assert.deepEqual(Object.keys(body.sections).sort(), ["analytics", "overview", "profile"]);
-  for (const [name, section] of Object.entries(body.sections)) {
+  for (const [name, section] of Object.entries<DashboardSection<unknown>>(body.sections)) {
     assert.ok(
       ["fresh", "partial", "empty", "unavailable"].includes(section.state),
       `${name} reported the non-server state ${section.state}`,
@@ -198,7 +205,7 @@ test("a failing source still returns 200 — the section carries the bad news, n
   const body = await response.json();
   assert.equal(body.sections.overview.state, "partial");
   assert.ok(
-    body.sections.overview.issues.some((issue) => issue.code === "sessions_unavailable"),
+    body.sections.overview.issues.some((issue: { code: string }) => issue.code === "sessions_unavailable"),
   );
   assert.equal(
     JSON.stringify(body).includes("/var/run/coven.sock"),
@@ -211,7 +218,7 @@ test("an oversized source cannot push the response past the published budget", a
   const response = await call("sage", {
     overrides: {
       loadSessions: async () => ({
-        sessions: Array.from({ length: 8_000 }, (_, index) => ({
+        sessions: Array.from({ length: 8_000 }, (_, index) => sessionRow({
           id: `s${index}`,
           title: "T".repeat(2_000),
           status: "running",
