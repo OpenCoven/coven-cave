@@ -2396,6 +2396,7 @@ export const SUITES = {
     "src/lib/hub-url.test.ts",
     "src/lib/summon-events.test.ts",
     "src/lib/webgl-program.test.ts",
+    "src/lib/automations/history.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
