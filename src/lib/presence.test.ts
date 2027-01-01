@@ -30,6 +30,13 @@ test("a failure stops showing after an hour", () => {
   assert.equal(state({ sessions: [older, session("failed"), older] }), "failed");
 });
 
+test("a failure stops showing once a newer chat finishes", () => {
+  const failed = session("failed", "2026-03-10T11:20:00.000Z");
+  const finished = session("completed", "2026-03-10T11:50:00.000Z");
+  assert.equal(state({ sessions: [failed, finished] }), "idle");
+  assert.equal(state({ sessions: [finished, failed] }), "idle");
+});
+
 test("another familiar's work says nothing about this one", () => {
   const sessions = [session("running", undefined, "echo"), session("failed", undefined, "echo")];
   assert.equal(state({ sessions }), "idle");

@@ -73,14 +73,12 @@ function freshMinutes(raw?: string): number | null {
 export function computePresence({ familiar, sessions, needsReply, harnessInstalled, isRemoteHarness }: Args): Presence {
   const mine = sessions.filter((s) => s.familiarId === familiar.id);
   const running = mine.some((s) => s.status === "running");
-  const recentlyFailed = mine
-    .filter((s) => s.status === "failed")
-    .sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))[0];
+  const newest = [...mine].sort((a, b) => (a.updated_at < b.updated_at ? 1 : -1))[0];
 
   // Was the most recent session a failure in the last hour?
   const failedFresh =
-    recentlyFailed &&
-    Date.now() - new Date(recentlyFailed.updated_at).getTime() < 60 * 60 * 1000 &&
+    newest?.status === "failed" &&
+    Date.now() - new Date(newest.updated_at).getTime() < 60 * 60 * 1000 &&
     !running;
 
   const onlineByDaemon = familiar.status === "online";
