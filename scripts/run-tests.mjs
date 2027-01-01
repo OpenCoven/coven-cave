@@ -2424,6 +2424,7 @@ export const SUITES = {
     "src/lib/opencoven-submission-store.test.ts",
     "src/lib/omnigent/browser-run.test.ts",
     "src/lib/voice/pcm-playback.test.ts",
+    "src/lib/server/research-resource-restore-durability.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
