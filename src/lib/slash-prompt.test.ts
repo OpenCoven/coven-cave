@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { readChatViewSource } from "../components/chat-view/chat-view-source.ts";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
@@ -8,9 +7,10 @@ import {
   promptInsertion,
   formatPromptList,
 } from "./slash-prompt.ts";
+import type { PromptOption } from "./slash-prompt.ts";
 import { BUILTIN_PROMPTS } from "./prompt-defaults.ts";
 
-const PROMPTS = [
+const PROMPTS: PromptOption[] = [
   { id: "code-review", name: "Code review", description: "Audit the current change", body: "Review the current change.", source: "builtin" },
   { id: "implementation-plan", name: "Implementation plan", description: "Outline an approach", body: "Plan {{what to build}} first.", source: "builtin" },
   { id: "explain-this", name: "Explain this", description: "Walk through the code", body: "Explain how this works.", source: "user" },
@@ -23,10 +23,11 @@ assert.deepEqual(promptSlashOptions("/prompt ", PROMPTS), PROMPTS, "/prompt <spa
 assert.deepEqual(promptSlashOptions("/prompts", PROMPTS), PROMPTS, "/prompts → full list (show all)");
 assert.deepEqual(promptSlashOptions("/prompts ", PROMPTS), PROMPTS, "/prompts <space> → full list");
 const filtered = promptSlashOptions("/prompt review", PROMPTS);
+assert.ok(filtered);
 assert.equal(filtered.length, 1, "/prompt review filters to one");
 assert.equal(filtered[0].id, "code-review", "filter matches name/description");
-assert.equal(promptSlashOptions("/prompts explain", PROMPTS).length, 1, "/prompts also accepts a trailing filter");
-assert.equal(promptSlashOptions("/prompt nomatch", PROMPTS).length, 0, "no match → empty (not null)");
+assert.equal(promptSlashOptions("/prompts explain", PROMPTS)?.length, 1, "/prompts also accepts a trailing filter");
+assert.equal(promptSlashOptions("/prompt nomatch", PROMPTS)?.length, 0, "no match → empty (not null)");
 assert.equal(promptSlashOptions("/skill rev", PROMPTS), null, "a different command → null");
 
 // ── resolvePromptArg: exact then substring ───────────────────────────────────
@@ -52,9 +53,9 @@ assert.equal(
 );
 
 // Tags participate in the picker filter.
-const TAGGED = [...PROMPTS, { id: "retro", name: "Retro notes", body: "x", source: "user", tags: ["meeting", "team"] }];
-assert.equal(promptSlashOptions("/prompt meeting", TAGGED).length, 1, "a tag matches the /prompt filter");
-assert.equal(promptSlashOptions("/prompt meeting", TAGGED)[0].id, "retro", "the tag match is the tagged template");
+const TAGGED: PromptOption[] = [...PROMPTS, { id: "retro", name: "Retro notes", body: "x", source: "user", tags: ["meeting", "team"] }];
+assert.equal(promptSlashOptions("/prompt meeting", TAGGED)?.length, 1, "a tag matches the /prompt filter");
+assert.equal(promptSlashOptions("/prompt meeting", TAGGED)?.[0].id, "retro", "the tag match is the tagged template");
 
 // ── formatPromptList ─────────────────────────────────────────────────────────
 const list = formatPromptList(PROMPTS);
