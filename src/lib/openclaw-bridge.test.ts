@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
@@ -35,6 +34,7 @@ import {
   resolveOpenClawAgentIdFromSources,
   slugifyOpenClawAgentName,
   validateOpenClawBridgeSchemaHash,
+  type OpenClawBridgeNegotiation,
 } from "./openclaw-bridge.ts";
 
 assert.equal(readTomlString('id = "nova"', "id"), "nova");
@@ -288,8 +288,8 @@ assert.equal(
   "cave-handoff",
   "OpenClaw CLI fallback must honor a fresh handoff session key",
 );
-assert.equal(openClawCliExecutionMode({}), "gateway");
-assert.equal(openClawCliExecutionMode({ OPENCLAW_EMBEDDED_LOCAL: "true" }), "local");
+assert.equal(openClawCliExecutionMode({ NODE_ENV: "test" }), "gateway");
+assert.equal(openClawCliExecutionMode({ NODE_ENV: "test", OPENCLAW_EMBEDDED_LOCAL: "true" }), "local");
 assert.equal(
   isOpenClawGatewayCredentialFailure("GatewayCredentialsRequiredError: gateway agent requires credentials before opening a websocket"),
   true,
@@ -347,7 +347,7 @@ const gatewayBeta4Hello = JSON.parse(
 const gatewayBeta5Hello = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/gateway-beta5.json", import.meta.url), "utf8"),
 );
-const toolLifecycleV1 = JSON.parse(
+const toolLifecycleV1: { frames: { event: string; payload: unknown }[] } = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/tool-lifecycle-v1.json", import.meta.url), "utf8"),
 );
 const negotiationVersionFixtures = JSON.parse(
@@ -356,6 +356,10 @@ const negotiationVersionFixtures = JSON.parse(
 const unknownEventFixtures = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/bridge-negotiation-unknown-events.json", import.meta.url), "utf8"),
 );
+
+/** Why a negotiation fell back to plain chat; null when it did not. */
+const degradedDiagnostic = (negotiation: OpenClawBridgeNegotiation) =>
+  negotiation.outcome === "degraded" ? negotiation.diagnostic : null;
 
 const beta4Discovery = openClawDiscoveryFromHello(gatewayBeta4Hello);
 const beta5Discovery = openClawDiscoveryFromHello(gatewayBeta5Hello);
@@ -477,7 +481,7 @@ assert.deepEqual(
   "validated tool activity projects running/completed/error events with stable ids and inputs/outputs",
 );
 assert.equal(
-  new Set(happyProjected.map((event) => event.id)).size,
+  new Set(happyProjected.map((event) => event.kind === "tool_use" ? event.id : null)).size,
   2,
   "lifecycle frames keep one stable id per tool call",
 );
@@ -519,7 +523,7 @@ assert.deepEqual(
   "degraded negotiation disables streaming and tool events",
 );
 assert.match(
-  openClawBridgeNegotiationDiagnostic(beta4Negotiation),
+  openClawBridgeNegotiationDiagnostic(beta4Negotiation) ?? "",
   /gateway version 2026\.7\.2-beta\.4 has no validated compatibility profile; plain chat is retained\./,
   "the unsupported-version diagnostic names the version and the retained plain-chat mode",
 );
@@ -545,22 +549,22 @@ const futureNegotiation = negotiateOpenClawBridgeSession({
   discovery: futureDiscovery,
   ledger: negotiationLedger,
 });
-assert.equal(futureNegotiation.diagnostic, "unsupported-gateway-version", "a gateway ahead of every validated profile degrades");
+assert.equal(degradedDiagnostic(futureNegotiation), "unsupported-gateway-version", "a gateway ahead of every validated profile degrades");
 assert.equal(
-  negotiateOpenClawBridgeSession({
+  degradedDiagnostic(negotiateOpenClawBridgeSession({
     conversationId: "conv-happy",
     discovery: { ...beta5Discovery, protocol: 3 },
     ledger: negotiationLedger,
-  }).diagnostic,
+  })),
   "unsupported-wire-protocol",
   "a known version over an unvalidated wire protocol degrades with its own diagnostic",
 );
 assert.equal(
-  negotiateOpenClawBridgeSession({
+  degradedDiagnostic(negotiateOpenClawBridgeSession({
     conversationId: "conv-happy",
     discovery: { ...beta5Discovery, events: ["chat"] },
     ledger: negotiationLedger,
-  }).diagnostic,
+  })),
   "tool-events-not-offered",
   "a gateway that stops offering the tool-event contract degrades with its own diagnostic",
 );
@@ -585,7 +589,7 @@ assert.deepEqual(
   "a schema-hash mismatch degrades to plain chat",
 );
 assert.match(
-  openClawBridgeNegotiationDiagnostic(mismatchedNegotiation),
+  openClawBridgeNegotiationDiagnostic(mismatchedNegotiation) ?? "",
   new RegExp(`discovered event schema ${"f".repeat(64)} is not a validated compatibility schema; plain chat is retained\\.`),
   "the mismatch diagnostic names the unvalidated hash without payload content",
 );
@@ -650,6 +654,7 @@ assert.deepEqual(
 assert.equal(unknownOut[1].kind, "progress");
 assert.equal(unknownOut[1].id, "openclaw-tool-compatibility");
 assert.equal(unknownOut[1].status, "error");
+assert.ok(unknownOut[1].detail);
 assert.match(
   unknownOut[1].detail,
   /^unknown tool event \(fingerprint [0-9a-f]{16}\); plain chat retained$/,
@@ -761,12 +766,12 @@ assert.deepEqual(
   "the concurrent schema version projects validated tool activity under its own profile",
 );
 assert.equal(
-  negotiateOpenClawBridgeSession({
+  degradedDiagnostic(negotiateOpenClawBridgeSession({
     conversationId: "conv-c",
     discovery: { ...beta5Discovery, agentEventSchemaHash: "e".repeat(64) },
     profiles: refreshedProfiles,
     ledger: concurrentLedger,
-  }).diagnostic,
+  })),
   "schema-hash-unvalidated",
   "a refreshed profile set still refuses hashes no validated profile declares",
 );
