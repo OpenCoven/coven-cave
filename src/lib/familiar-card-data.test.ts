@@ -70,7 +70,12 @@ assert.match(formatRelTime(new Date(Date.now() - 5 * 60_000).toISOString()), /^5
 assert.match(formatRelTime(new Date(Date.now() - 3 * 3_600_000).toISOString()), /^3h ago$/);
 assert.match(formatRelTime(new Date(Date.now() - 2 * 86_400_000).toISOString()), /^2d ago$/);
 // Past a week, items show a real date (shared relativeTime), not an ever-growing "Nd ago".
-assert.match(formatRelTime(new Date(Date.now() - 30 * 86_400_000).toISOString()), /^[A-Z][a-z]{2} \d{1,2}$/);
+// In January that day is in last year, and the date says so.
+{
+  const then = new Date(Date.now() - 30 * 86_400_000);
+  const thisYear = then.getFullYear() === new Date().getFullYear();
+  assert.match(formatRelTime(then.toISOString()), thisYear ? /^[A-Z][a-z]{2} \d{1,2}$/ : /^[A-Z][a-z]{2} \d{1,2}, \d{4}$/);
+}
 
 // statusMeta: known status → label + non-empty color; unknown → neutral, no pulse
 const active = statusMeta("active");
