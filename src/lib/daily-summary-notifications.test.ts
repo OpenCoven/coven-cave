@@ -1,5 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { InboxItem } from "./cave-inbox.ts";
 import {
   buildDailySummaryContent,
   buildDailySummaryNotification,
@@ -10,7 +11,7 @@ import {
 
 const now = new Date("2026-06-18T21:15:00.000Z");
 
-const baseItem = {
+const baseItem: InboxItem = {
   id: "item-1",
   kind: "reminder",
   title: "Review release notes",
@@ -50,7 +51,7 @@ const draft = buildDailySummaryNotification({
     },
   ],
   sessions: [
-    {
+    sessionRow({
       id: "s1",
       title: "Fix board chat route",
       status: "completed",
@@ -63,8 +64,8 @@ const draft = buildDailySummaryNotification({
       archived_at: null,
       familiarId: "sage",
       diff: { additions: 12, deletions: 3 },
-    },
-    {
+    }),
+    sessionRow({
       id: "s2",
       title: "Archive old capture",
       status: "done",
@@ -76,7 +77,7 @@ const draft = buildDailySummaryNotification({
       exit_code: 0,
       archived_at: null,
       familiarId: "nova",
-    },
+    }),
   ],
 });
 
@@ -148,7 +149,7 @@ assert.ok(
 );
 assert.match(reportSessionTitle({ title: longTitle }), /…$/);
 
-const sessionAt = (id, title, hoursAgo) => ({
+const sessionAt = (id: string, title: string, hoursAgo: number) => sessionRow({
   id,
   title,
   status: "completed",
@@ -262,6 +263,7 @@ assert.ok(prOnly, "a PR-only day should still produce a report");
     items: [],
     sessions: [{ ...sessionAt("z1", "Quiet session", 1), diff: { additions: 0, deletions: 0 } }],
   });
+  assert.ok(zeroDiff);
   assert.doesNotMatch(zeroDiff.body, /\(\+0 -0\)/, "zero/zero diffs are noise, not signal");
 }
 
