@@ -1698,6 +1698,7 @@ export const SUITES = {
     "src/components/pending-chat-notice.behavior.test.tsx",
     "src/components/chat-terminal-footer.behavior.test.tsx",
     "src/components/ui/beautiful/RecommendationCard.behavior.test.tsx",
+    "src/components/role-surfaces/chart-room-chain.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3366,6 +3367,7 @@ const VITEST_TESTS = new Set([
   "src/components/pending-chat-notice.behavior.test.tsx",
   "src/components/chat-terminal-footer.behavior.test.tsx",
   "src/components/ui/beautiful/RecommendationCard.behavior.test.tsx",
+  "src/components/role-surfaces/chart-room-chain.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
