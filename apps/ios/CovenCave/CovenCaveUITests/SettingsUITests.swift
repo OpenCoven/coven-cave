@@ -68,6 +68,20 @@ final class SettingsUITests: XCTestCase {
         capture("Settings legal rows at the largest text")
     }
 
+    /// VoiceOver walks what is on screen. A list hosted by UIKit ignores
+    /// SwiftUI's accessibilityHidden, so the chats must be moved away.
+    @MainActor
+    func testNoChatIsLeftBehindSettings() {
+        let app = launchSettings()
+        let window = app.windows.firstMatch.frame
+        let words = ["Chat with Nyx", "Tap to start chatting", "Start a chat"]
+        let behind = words.flatMap { word in
+            app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", word)).allElementsBoundByIndex
+                .filter { $0.frame.intersects(window) }.map(\.label)
+        }
+        XCTAssertEqual(behind, [], "these can still be reached behind Settings")
+    }
+
     @MainActor
     func testThemeNamesAreReadableInLightMode() {
         let app = XCUIApplication()
