@@ -2428,6 +2428,7 @@ export const SUITES = {
     "src/lib/cave-config-normalize.test.ts",
     "src/lib/cave-conversations-search.test.ts",
     "src/lib/server/research-resource-store-ops.test.ts",
+    "src/lib/familiar-settings-full-storage.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",

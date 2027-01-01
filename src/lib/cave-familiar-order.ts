@@ -13,7 +13,7 @@
  * to render them.
  */
 
-import { readStoredStringArray } from "./local-json-storage.ts";
+import { readStoredStringArray, writeStoredValue } from "./local-json-storage.ts";
 import { useSyncExternalStore } from "react";
 
 const ORDER_KEY = "cave:familiar-order:v1";
@@ -36,9 +36,7 @@ function getOrder(): string[] {
 
 function writeOrder(next: string[]) {
   cachedOrder = next;
-  if (typeof window !== "undefined") {
-    window.localStorage.setItem(ORDER_KEY, JSON.stringify(next));
-  }
+  writeStoredValue(ORDER_KEY, JSON.stringify(next));
   notify();
 }
 
