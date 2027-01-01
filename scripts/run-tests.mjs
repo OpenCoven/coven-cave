@@ -1779,6 +1779,7 @@ export const SUITES = {
     "src/components/board-project-menu.behavior.test.tsx",
     "src/components/cron-prompt-bar.behavior.test.tsx",
     "src/components/dev-shell-recovery-overlay.behavior.test.tsx",
+    "src/components/github-card/merge-section.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3526,6 +3527,7 @@ const VITEST_TESTS = new Set([
   "src/components/board-project-menu.behavior.test.tsx",
   "src/components/cron-prompt-bar.behavior.test.tsx",
   "src/components/dev-shell-recovery-overlay.behavior.test.tsx",
+  "src/components/github-card/merge-section.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
