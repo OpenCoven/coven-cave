@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #6927 item 5: one fixture, one count, on every surface that reports calls.
 import assert from "node:assert/strict";
 import { test } from "node:test";
@@ -6,15 +5,18 @@ import { test } from "node:test";
 import { callCounts, callOutcomeNotes, callsLabel } from "./run-activity-counts.ts";
 import { chatContextDetails, chatRunTotals } from "./chat-session-context.ts";
 import { runRailModel } from "./chat-run-rail.ts";
+import type { InstrumentTurn } from "./chat-thread-instruments.ts";
 
 // The #6927 screenshots' run: three shell calls succeeded, one without a result.
-const TOOLS = [
+const TOOLS: NonNullable<InstrumentTurn["tools"]> = [
   { id: "a", name: "Bash", input: "ls", status: "ok", durationMs: 10_000 },
   { id: "b", name: "Bash", input: "pwd", status: "ok", durationMs: 20_000 },
   { id: "c", name: "Bash", input: "cat notes.md", status: "ok", durationMs: 26_000 },
   { id: "d", name: "Bash", input: "make", status: "unknown" },
 ];
-const TURNS = [{ id: "t1", role: "assistant", durationMs: 256_000, tools: TOOLS }];
+const TURNS: InstrumentTurn[] = [
+  { id: "t1", role: "assistant", text: "Done.", createdAt: "2026-10-18T11:55:00Z", durationMs: 256_000, tools: TOOLS },
+];
 
 test("the shared model counts every call and names each outcome once", () => {
   const counts = callCounts(TOOLS.map((tool) => tool.status));
