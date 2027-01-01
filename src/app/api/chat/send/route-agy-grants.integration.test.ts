@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, realpath, rm, writeFile } from "node:fs/promises";
@@ -81,7 +80,7 @@ try {
 
   const permissionsFile = path.join(process.env.COVEN_CAVE_HOME, "project-permissions.json");
   const at = "2026-12-10T00:00:00.000Z";
-  const setGroupGrants = async (projectGrants) => {
+  const setGroupGrants = async (projectGrants: Array<{ projectId: string; access: "read" | "write" }>) => {
     const file = JSON.parse(await readFile(permissionsFile, "utf8"));
     file.accessGroups = [{ id: "researchers", name: "Researchers", memberFamiliarIds: ["lyra"],
       projectGrants: projectGrants.map((grant) => ({ ...grant, grantedAt: at })), createdAt: at, updatedAt: at }];
@@ -107,6 +106,7 @@ try {
   const full = await readSse(await send({}));
   assert.ok(full.events.some((event) => event.kind === "done"), full.body);
   const fullArgs = (await argvCalls()).at(-1);
+  assert.ok(fullArgs, "AGY started");
   const fullDirs = addDirs(fullArgs);
   assert.ok(await includesDir(fullDirs, direct), "a direct Write grant becomes --add-dir");
   assert.ok(await includesDir(fullDirs, groupWrite), "a group Write grant becomes --add-dir");
@@ -118,6 +118,7 @@ try {
   // Read only: AGY's deny rules for every write and command.
   await readSse(await send({ permissionMode: "read" }));
   const readArgs = (await argvCalls()).at(-1);
+  assert.ok(readArgs, "AGY started");
   const settings = JSON.parse(readArgs[readArgs.indexOf("--settings") + 1]);
   assert.ok(JSON.stringify(settings).includes("write_file(*)") && JSON.stringify(settings).includes("command(*)"),
     "Read only denies every write and command");
@@ -161,7 +162,9 @@ try {
   ]);
   const narrowed = await readSse(await send({}));
   assert.ok(narrowed.events.some((event) => event.kind === "done"), narrowed.body);
-  assert.ok(!(await includesDir(addDirs((await argvCalls()).at(-1)), process.env.COVEN_CAVE_HOME)));
+  const narrowedArgs = (await argvCalls()).at(-1);
+  assert.ok(narrowedArgs, "AGY started");
+  assert.ok(!(await includesDir(addDirs(narrowedArgs), process.env.COVEN_CAVE_HOME)));
 
   console.log("route-agy grants integration tests passed");
 } finally {
