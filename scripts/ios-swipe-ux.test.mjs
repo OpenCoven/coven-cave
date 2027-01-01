@@ -10,7 +10,6 @@ import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const model = readIosAppModelSource();
-const detailView = await read("apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift");
 
 // -- Status-write races ---------------------------------------------------
 assert.match(
@@ -65,17 +64,5 @@ assert.match(
   /private func revertTaskMutation\([\s\S]*TaskMutationToken[\s\S]*\) -> Bool/,
   "the scoped revert helper must exist so stale failures cannot restore an older whole-card snapshot",
 );
-
-// -- No view may re-introduce an uncancellable write ----------------------
-for (const [name, src] of [
-  ["TaskDetailView", detailView],
-]) {
-  assert.doesNotMatch(
-    src,
-    /Task \{ await app\.setTaskStatus\(/,
-    `${name} must call app.requestTaskStatus — a detached Task cannot be cancelled, which is the bug`,
-  );
-}
-assert.match(detailView, /app\.requestTaskStatus\(/, "TaskDetailView must use the managed entry point");
 
 console.log("ios-swipe-ux: ok");

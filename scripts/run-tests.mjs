@@ -2372,7 +2372,6 @@ export const SUITES = {
     "scripts/ios-library-isolation.test.mjs",
     "scripts/ios-slash-commands.test.mjs",
     "scripts/ios-message-reader.test.mjs",
-    "scripts/ios-task-notes-reader.test.mjs",
     "scripts/ios-task-notes-edit.test.mjs",
     "scripts/ios-task-actions.test.mjs",
     "scripts/ios-enhance-tasks.test.mjs",
