@@ -1716,6 +1716,7 @@ export const SUITES = {
     "src/components/workflow-builder/workflow-builder-canvas.behavior.test.tsx",
     "src/components/chat-commit-sheet.behavior.test.tsx",
     "src/components/file-edit-draft-guard.behavior.test.tsx",
+    "src/components/role-surfaces/chart-room-claim-record.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3402,6 +3403,7 @@ const VITEST_TESTS = new Set([
   "src/components/workflow-builder/workflow-builder-canvas.behavior.test.tsx",
   "src/components/chat-commit-sheet.behavior.test.tsx",
   "src/components/file-edit-draft-guard.behavior.test.tsx",
+  "src/components/role-surfaces/chart-room-claim-record.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
