@@ -2412,6 +2412,7 @@ export const SUITES = {
     "src/lib/server/session-security-inputs.test.ts",
     "src/lib/prompt-sentinels.test.ts",
     "src/lib/server/research-resource-state.test.ts",
+    "src/lib/server/direct-transport-reasoning-gates.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
@@ -3101,6 +3102,7 @@ const ALIAS_LOADER = new Set([
   // #6359 alias (end),
   "src/lib/server/familiar-tombstones.test.ts",
   "src/lib/server/session-security-inputs.test.ts",
+  "src/lib/server/direct-transport-reasoning-gates.test.ts",
 ]);
 
 // These gates inspect physical source files. The CSS facade expander would
