@@ -1767,6 +1767,7 @@ export const SUITES = {
     "src/components/ui/beautiful/SidebarNav.behavior.test.tsx",
     "src/components/ui/beautiful/StreamingText.behavior.test.tsx",
     "src/components/chat-view/use-chat-find.test.ts",
+    "src/components/ui/beautiful/InsightCards.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3503,6 +3504,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/beautiful/SidebarNav.behavior.test.tsx",
   "src/components/ui/beautiful/StreamingText.behavior.test.tsx",
   "src/components/chat-view/use-chat-find.test.ts",
+  "src/components/ui/beautiful/InsightCards.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
