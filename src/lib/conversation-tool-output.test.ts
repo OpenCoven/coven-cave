@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,9 +6,10 @@ import {
   slimConversationToolOutputs,
 } from "./conversation-tool-output.ts";
 
-const big = (label) => `${label} `.repeat(400);
-const tool = (id, output, status = "ok") => ({ id, name: "Bash", status, output });
-const turn = (id, parentId, tools) => ({ id, parentId, role: "assistant", text: id, createdAt: `2026-09-26T00:00:${id.slice(1).padStart(2, "0")}Z`, tools });
+const big = (label: string) => `${label} `.repeat(400);
+type Tool = { id: string; name: string; status: string; output?: string; outputChars?: number };
+const tool = (id: string, output: string, status = "ok"): Tool => ({ id, name: "Bash", status, output });
+const turn = (id: string, parentId: string | null, tools: Tool[]) => ({ id, parentId, role: "assistant", text: id, createdAt: `2026-09-26T00:00:${id.slice(1).padStart(2, "0")}Z`, tools });
 
 test("older large outputs are omitted with their length; the last three finished stay", () => {
   const conversation = {
