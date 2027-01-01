@@ -176,12 +176,12 @@ assert.match(
 );
 assert.match(
   picker,
-  /else if projects\.isEmpty \{[\s\S]*if let onManageAccess \{[\s\S]*Button\("Project access", action: onManageAccess\)/,
+  /else if projects\.isEmpty \{[\s\S]*if let onManageAccess \{\s*Button\(action: onManageAccess\) \{ wideLabel\("Project access"\) \}/,
   "the empty project list must guard the Project access button behind a non-nil manage-access action",
 );
 assert.match(
   picker,
-  /else if projects\.isEmpty \{[\s\S]*Button\("Retry"\) \{ reloadToken \+= 1 \}[\s\S]*if let onManageAccess/,
+  /else if projects\.isEmpty \{[\s\S]*Button \{ reloadToken \+= 1 \} label: \{ wideLabel\("Retry"\) \}[\s\S]*if let onManageAccess/,
   "the empty project list must support an immediate retry before optional access repair",
 );
 assert.match(
@@ -243,13 +243,18 @@ assert.match(
 );
 assert.match(
   newChat,
-  /Section\("Chat access"\) \{[\s\S]*ChatProjectPicker\([\s\S]*requiresExplicitSelection: true/,
+  /Section\("Project"\) \{[\s\S]*ChatProjectPicker\([\s\S]*requiresExplicitSelection: true/,
   "New Chat must offer explicit chat-local project access",
 );
 assert.match(
   newChat,
-  /fixedFamiliarId == nil \|\| \$0\.id == fixedFamiliarId[\s\S]*\.disabled\(fixedFamiliarId != nil\)/,
+  /fixedFamiliarId == nil \|\| \$0\.id == fixedFamiliarId[\s\S]*if fixedFamiliarId == nil \{\s*Button \{ toggle\(familiar\.id\) \}/,
   "fixed familiar mode must preserve its immutable familiar roster",
+);
+assert.equal(
+  newChat.match(/toggle\(familiar\.id\)/g)?.length,
+  1,
+  "a fixed familiar has no control that could change it",
 );
 assert.doesNotMatch(
   newChat,
