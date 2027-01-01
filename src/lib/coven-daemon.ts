@@ -22,7 +22,7 @@ import {
   type DaemonDiagnosticContext,
 } from "./server/daemon-diagnostics.ts";
 import { covenHomePath } from "./coven-home.ts";
-import { ownedPipeConnector } from "./server/coven-pipe.ts";
+import { ownedPipeConnector, pipeRefusal, type CovenPipeRefusalCode } from "./server/coven-pipe.ts";
 import { isRemoteWindowsPath } from "./windows-local-path.ts";
 
 // Re-exported so the socket resolver's own callers and tests keep importing the
@@ -547,6 +547,8 @@ export type DaemonResponse<T = unknown> = {
   error?: string;
   /** The response's ETag, when the daemon sends one. */
   etag?: string;
+  /** Set when Cave chose not to connect to the Windows pipe (#7256). */
+  pipeRefusal?: CovenPipeRefusalCode;
 };
 
 export async function callDaemon<T = unknown>(
@@ -702,8 +704,8 @@ async function callDaemonTargetDecoded<T>(
   // reads unless the caller opts out — a briefly-busy daemon must not surface
   // a hard error for a GET (the /api/familiars 503 flake). Mutations never
   // retry: a timed-out POST may have been applied. HTTP-level errors (a real
-  // status) never retry.
-  if (!first.ok && first.status === 0 && method === "GET" && retryTransportFailure && !signal?.aborted) {
+  // status) never retry, and neither does a pipe Cave refused to use.
+  if (!first.ok && first.status === 0 && !first.pipeRefusal && method === "GET" && retryTransportFailure && !signal?.aborted) {
     await new Promise<void>((resolve) => {
       const finish = () => { clearTimeout(timer); signal?.removeEventListener("abort", finish); resolve(); };
       const timer = setTimeout(finish, GET_RETRY_DELAY_MS);
@@ -943,11 +945,13 @@ function callDaemonTargetOnce<T = unknown>(
         settle(cancelledDaemonResponse(), new Error("daemon request cancelled"));
         return;
       }
+      const refusal = pipeRefusal(err);
       settle({
         ok: false,
         status: 0,
         data: null,
         error: normalizeDaemonError(err),
+        ...(refusal ? { pipeRefusal: refusal.code } : {}),
       }, err);
     });
 
