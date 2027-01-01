@@ -73,6 +73,14 @@ export function loadPipeModule({
   }
 }
 
+/** Keeps the first answer, even when that answer is "no module". */
+export function loadOnce<T>(load: () => T): () => T {
+  let loaded: { value: T } | undefined;
+  return () => (loaded ??= { value: load() }).value;
+}
+
+const installedModule = loadOnce(() => loadPipeModule());
+
 type Connector = NonNullable<RequestOptions["createConnection"]>;
 
 /** Node owns the descriptor from here and closes it with the socket. */
@@ -85,7 +93,7 @@ const socketFromDescriptor = (fd: number): Socket => new Socket({ fd, readable: 
 export function ownedPipeConnector(socketPath: string, {
   platform = process.platform,
   packaged = process.env.COVEN_CAVE_BUNDLE === "1",
-  pipeModule = loadPipeModule(),
+  loadModule = installedModule,
   makeSocket = socketFromDescriptor,
   warn = console.warn,
   signal,
@@ -93,7 +101,7 @@ export function ownedPipeConnector(socketPath: string, {
 }: {
   platform?: NodeJS.Platform;
   packaged?: boolean;
-  pipeModule?: PipeModule | null;
+  loadModule?: () => PipeModule | null;
   makeSocket?: (fd: number) => Socket;
   warn?: (text: string) => void;
   signal?: AbortSignal;
@@ -101,6 +109,7 @@ export function ownedPipeConnector(socketPath: string, {
   busyMs?: number;
 } = {}): Connector | undefined {
   if (platform !== "win32") return undefined;
+  const pipeModule = loadModule();
   if (!pipeModule) {
     // A check that can be skipped protects nobody, so the app never skips it.
     if (packaged) return (_options, done) => { fail(done, new CovenPipeError("COVEN_PIPE_NO_CHECK")); return undefined; };
@@ -141,5 +150,3 @@ function warnUnchecked(warn: (text: string) => void): void {
 function fail(done: Parameters<Connector>[1], error: unknown): void {
   (done as (error: unknown) => void)(error);
 }
-
-export const loadOnce = <T>(load: () => T) => load;
