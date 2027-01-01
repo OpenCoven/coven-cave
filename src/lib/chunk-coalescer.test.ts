@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/chunk-coalescer.ts (cave-w50e): the buffer that collapses
  * per-token SSE frames into one state update per flush window.
@@ -18,14 +17,14 @@ import { createChunkCoalescer } from "./chunk-coalescer.ts";
 
 function makeTimers() {
   let nextId = 1;
-  const scheduled = new Map();
+  const scheduled = new Map<unknown, { fn: () => void; ms: number }>();
   return {
-    schedule: (fn, ms) => {
+    schedule: (fn: () => void, ms: number) => {
       const id = nextId++;
       scheduled.set(id, { fn, ms });
       return id;
     },
-    cancel: (id) => {
+    cancel: (id: unknown) => {
       scheduled.delete(id);
     },
     fire: () => {
@@ -40,7 +39,7 @@ function makeTimers() {
 // ── 1 + 2. accumulate, single timer, one concatenated apply ─────────────────
 {
   const timers = makeTimers();
-  const applied = [];
+  const applied: string[] = [];
   const c = createChunkCoalescer({
     flushMs: 40,
     apply: (text) => applied.push(text),
@@ -61,7 +60,7 @@ function makeTimers() {
 // ── 3. explicit flush applies now and cancels the timer ─────────────────────
 {
   const timers = makeTimers();
-  const applied = [];
+  const applied: string[] = [];
   const c = createChunkCoalescer({
     flushMs: 40,
     apply: (t) => applied.push(t),
@@ -109,7 +108,7 @@ function makeTimers() {
 // ── 6. subsequent windows schedule again ─────────────────────────────────────
 {
   const timers = makeTimers();
-  const applied = [];
+  const applied: string[] = [];
   const c = createChunkCoalescer({
     flushMs: 40,
     apply: (t) => applied.push(t),
@@ -126,7 +125,7 @@ function makeTimers() {
 
 // ── 7. real-timer smoke ──────────────────────────────────────────────────────
 {
-  const applied = [];
+  const applied: string[] = [];
   const c = createChunkCoalescer({ flushMs: 5, apply: (t) => applied.push(t) });
   c.push("re");
   c.push("al");
