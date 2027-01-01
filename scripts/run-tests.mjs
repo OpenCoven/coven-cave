@@ -1778,6 +1778,7 @@ export const SUITES = {
     "src/components/dashboard/ci-checks-bar.recharts.behavior.test.tsx",
     "src/components/board-project-menu.behavior.test.tsx",
     "src/components/cron-prompt-bar.behavior.test.tsx",
+    "src/components/dev-shell-recovery-overlay.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3524,6 +3525,7 @@ const VITEST_TESTS = new Set([
   "src/components/dashboard/ci-checks-bar.recharts.behavior.test.tsx",
   "src/components/board-project-menu.behavior.test.tsx",
   "src/components/cron-prompt-bar.behavior.test.tsx",
+  "src/components/dev-shell-recovery-overlay.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
