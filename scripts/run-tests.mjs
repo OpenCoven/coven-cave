@@ -1662,6 +1662,7 @@ export const SUITES = {
     "src/lib/use-slash-search-shortcut.test.ts",
     "src/lib/use-outside-press.test.ts",
     "src/lib/celebrations-pref.test.ts",
+    "src/lib/use-pinned-sessions.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3269,6 +3270,7 @@ const VITEST_TESTS = new Set([
   "src/lib/use-slash-search-shortcut.test.ts",
   "src/lib/use-outside-press.test.ts",
   "src/lib/celebrations-pref.test.ts",
+  "src/lib/use-pinned-sessions.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
