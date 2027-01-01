@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import {
@@ -165,38 +164,44 @@ for (const [alias, canonical] of [
   );
 }
 
+function knownCatalog(runtime: string) {
+  const catalog = catalogForRuntime(runtime);
+  assert.ok(catalog, `${runtime} should have a catalog entry`);
+  return catalog;
+}
+
 // Provider-backed runtimes expose a menu sourced from their provider.
-assert.equal(catalogForRuntime("codex").provider, "openai");
-assert.equal(catalogForRuntime("claude").provider, "anthropic");
-assert.ok(catalogForRuntime("claude").models.length > 0, "claude should seed a menu");
+assert.equal(knownCatalog("codex").provider, "openai");
+assert.equal(knownCatalog("claude").provider, "anthropic");
+assert.ok(knownCatalog("claude").models.length > 0, "claude should seed a menu");
 assert.ok(
-  catalogForRuntime("claude").models.some((m) => m.id === "anthropic/claude-opus-4-8"),
+  knownCatalog("claude").models.some((m) => m.id === "anthropic/claude-opus-4-8"),
   "claude catalog should seed Claude Opus 4.8",
 );
 assert.ok(
-  !catalogForRuntime("claude").models.some((m) => m.id === "anthropic/claude-opus-5"),
+  !knownCatalog("claude").models.some((m) => m.id === "anthropic/claude-opus-5"),
   "the static Claude seed must not advertise Opus 5 without a runtime capability probe",
 );
 assert.ok(
-  catalogForRuntime("claude").models.some((m) => m.id === "anthropic/claude-sonnet-5"),
+  knownCatalog("claude").models.some((m) => m.id === "anthropic/claude-sonnet-5"),
   "claude catalog should seed Claude Sonnet 5",
 );
 assert.ok(
-  catalogForRuntime("claude").models.some((m) => m.id === "anthropic/claude-fable-5-1"),
+  knownCatalog("claude").models.some((m) => m.id === "anthropic/claude-fable-5-1"),
   "claude catalog should offer Claude Fable 5.1",
 );
 assert.ok(
-  catalogForRuntime("claude").models.some((m) => m.id === "anthropic/claude-fable-5"),
+  knownCatalog("claude").models.some((m) => m.id === "anthropic/claude-fable-5"),
   "claude catalog should offer Claude Fable 5 (re-enabled: Coven Code ships full Fable support)",
 );
 assert.equal(
-  catalogForRuntime("claude").models[0].id,
+  knownCatalog("claude").models[0].id,
   "anthropic/claude-opus-4-8",
   "Opus 4.8 must stay first so it remains the claude default",
 );
-assert.ok(catalogForRuntime("codex").models.length > 1, "codex should seed a multi-model menu, not just the default");
+assert.ok(knownCatalog("codex").models.length > 1, "codex should seed a multi-model menu, not just the default");
 assert.deepEqual(
-  catalogForRuntime("codex").models.map((model) => model.id),
+  knownCatalog("codex").models.map((model) => model.id),
   [
     "openai/gpt-5.6-sol",
     "openai/gpt-6-astra",
@@ -210,71 +215,71 @@ assert.deepEqual(
   "codex catalog should match the current Codex model order",
 );
 assert.ok(
-  catalogForRuntime("codex").models.some((m) => m.id === "openai/gpt-5.4"),
+  knownCatalog("codex").models.some((m) => m.id === "openai/gpt-5.4"),
   "codex catalog should seed GPT-5.4",
 );
 assert.ok(
-  catalogForRuntime("codex").models.some((m) => m.id === "openai/gpt-5.4-mini"),
+  knownCatalog("codex").models.some((m) => m.id === "openai/gpt-5.4-mini"),
   "codex catalog should seed GPT-5.4 Mini",
 );
 assert.ok(
-  catalogForRuntime("codex").models.some((m) => m.id === "openai/gpt-5.3-codex-spark"),
+  knownCatalog("codex").models.some((m) => m.id === "openai/gpt-5.3-codex-spark"),
   "codex catalog should seed GPT-5.3 Codex Spark",
 );
 assert.ok(
-  !catalogForRuntime("codex").models.some((m) => m.id.includes("gpt-5.1")),
+  !knownCatalog("codex").models.some((m) => m.id.includes("gpt-5.1")),
   "the retired GPT-5.1 generation must not reappear in the codex menu",
 );
 assert.equal(
-  catalogForRuntime("codex").models[0].id,
+  knownCatalog("codex").models[0].id,
   "openai/gpt-5.6-sol",
   "GPT-5.6 Sol must stay first so it remains the codex default",
 );
 
 // Copilot serves multiple providers' models through one GitHub subscription.
-assert.equal(catalogForRuntime("copilot").provider, "github");
-assert.ok(catalogForRuntime("copilot").models.length > 1, "copilot should seed a multi-model menu");
+assert.equal(knownCatalog("copilot").provider, "github");
+assert.ok(knownCatalog("copilot").models.length > 1, "copilot should seed a multi-model menu");
 assert.equal(
-  catalogForRuntime("copilot").models[0].id,
+  knownCatalog("copilot").models[0].id,
   "github/auto",
   "Auto must stay first so Copilot's own default model selection remains the default",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/gpt-5.6-sol"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/gpt-5.6-sol"),
   "copilot catalog should seed GPT-5.6 Sol",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/gpt-6-astra"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/gpt-6-astra"),
   "copilot catalog should seed GPT-6 Astra",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/gpt-5.6-terra"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/gpt-5.6-terra"),
   "copilot catalog should seed GPT-5.6 Terra",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/gpt-5.6-luna"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/gpt-5.6-luna"),
   "copilot catalog should seed GPT-5.6 Luna",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/gpt-5.5"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/gpt-5.5"),
   "copilot catalog should seed GPT-5.5",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/claude-fable-5.1"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/claude-fable-5.1"),
   "copilot catalog should seed Claude Fable 5.1 (parity with the claude catalog)",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/claude-fable-5"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/claude-fable-5"),
   "copilot catalog should seed Claude Fable 5 (parity with the claude catalog)",
 );
 assert.ok(
-  catalogForRuntime("copilot").models.some((m) => m.id === "github/claude-sonnet-5"),
+  knownCatalog("copilot").models.some((m) => m.id === "github/claude-sonnet-5"),
   "copilot catalog should seed Claude Sonnet 5",
 );
-assert.equal(catalogForRuntime("copilot").allowCustom, true, "copilot accepts unlisted model ids");
+assert.equal(knownCatalog("copilot").allowCustom, true, "copilot accepts unlisted model ids");
 assert.equal(defaultModelForRuntime("copilot"), "");
 assert.ok(
-  !catalogForRuntime("copilot").models.some((m) => m.id === "github/claude-opus-5"),
+  !knownCatalog("copilot").models.some((m) => m.id === "github/claude-opus-5"),
   "the static Copilot seed must not bypass account rollout or administrator policy",
 );
 
@@ -403,7 +408,7 @@ for (const catalog of Object.values(RUNTIME_MODEL_CATALOG)) {
 
 // Hermes forwards authenticated Codex models through its adapter, so it has a
 // concrete menu while retaining Custom for an explicitly supplied model id.
-const hermes = catalogForRuntime("hermes");
+const hermes = knownCatalog("hermes");
 assert.equal(hermes.provider, "openai");
 assert.deepEqual(
   hermes.models.map((model) => model.id),
@@ -423,7 +428,7 @@ assert.deepEqual(
 assert.equal(hermes.allowCustom, true, "Hermes still accepts explicit user model ids");
 
 // null-provider runtimes are free-text only (no menu).
-const openclaw = catalogForRuntime("openclaw");
+const openclaw = knownCatalog("openclaw");
 assert.equal(openclaw.provider, null);
 assert.equal(openclaw.models.length, 0, "openclaw renders free-text only");
 assert.equal(openclaw.allowCustom, true, "free-text must stay allowed when there is no menu");
