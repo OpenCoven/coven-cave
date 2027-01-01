@@ -2422,6 +2422,7 @@ export const SUITES = {
     "src/lib/redact.test.ts",
     "src/lib/board-schedule.test.ts",
     "src/lib/opencoven-submission-store.test.ts",
+    "src/lib/omnigent/browser-run.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
