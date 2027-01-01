@@ -1,31 +1,34 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
-const storage = new Map();
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
+import type { AvatarRecord, AvatarStorageDriver } from "./avatar-idb.ts";
+
+const storage = new Map<string, string>();
 const legacyImage = {
   dataUrl: "data:image/png;base64," + "L".repeat(500),
   mime: "image/png",
   updatedAt: "2026-01-01T00:00:00.000Z",
 };
 storage.set("cave:familiar-images:v1", JSON.stringify({ legacyfam: legacyImage }));
-globalThis.window = {
-  localStorage: {
-    getItem: (key) => (storage.has(key) ? storage.get(key) : null),
-    setItem: (key, value) => storage.set(key, value),
-    removeItem: (key) => storage.delete(key),
+Object.assign(globalThis, {
+  window: {
+    localStorage: memoryStorage(storage),
+    addEventListener: () => {},
+    removeEventListener: () => {},
+    dispatchEvent: () => true,
   },
-  addEventListener: () => {},
-  removeEventListener: () => {},
-  dispatchEvent: () => true,
-};
+});
 
 const hostConflict = {
   dataUrl: "data:image/png;base64," + "H".repeat(500),
   mime: "image/png",
   updatedAt: "2026-01-02T00:00:00.000Z",
 };
-const idb = { familiarImages: new Map([["hostwins", hostConflict]]) };
-const fakeDriver = {
+const idb = {
+  familiarImages: new Map<string, AvatarRecord>([["hostwins", hostConflict]]),
+  projectAvatars: new Map<string, AvatarRecord>(),
+};
+const fakeDriver: AvatarStorageDriver = {
   async getAll(store) {
     return Object.fromEntries(idb[store]);
   },
@@ -37,7 +40,7 @@ const fakeDriver = {
   },
 };
 
-const requests = [];
+const requests: { url: string; method: string; body: RequestInit["body"] }[] = [];
 let failNextPost = false;
 let failNextDelete = false;
 globalThis.fetch = async (input, init = {}) => {
@@ -61,7 +64,7 @@ globalThis.fetch = async (input, init = {}) => {
       failNextPost = false;
       return Response.json({ ok: false, error: "Could not save avatar." }, { status: 500 });
     }
-    const id = decodeURIComponent(url.split("/").at(-2));
+    const id = decodeURIComponent(url.split("/").at(-2)!);
     return Response.json({
       ok: true,
       avatarUrl: `/api/familiars/${id}/avatar?v=22&format=png`,
