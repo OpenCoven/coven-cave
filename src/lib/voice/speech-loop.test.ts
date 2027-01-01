@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -6,8 +5,13 @@ import {
   createSentenceChunker,
   createWebSpeechEars,
   MIN_SPOKEN_SENTENCE_CHARS,
+  type resolveSpeechRecognition,
+  type SpeechBrain,
+  type SpeechEarsFactory,
+  type SpeechEarsHandlers,
+  type SpeechMouth,
 } from "./speech-loop.ts";
-import { VoiceConnectError } from "./types.ts";
+import { VoiceConnectError, type VoiceCallbacks, type VoiceEarsEngine, type VoiceMouthEngine } from "./types.ts";
 
 test("emits each completed sentence exactly once as text accumulates", () => {
   const chunker = createSentenceChunker(10);
@@ -60,36 +64,49 @@ test("question and ellipsis breaks with closing quotes are honored", () => {
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 
 function fakeEars() {
-  const log = [];
-  let handlers = null;
+  const log: string[] = [];
+  let handlers: SpeechEarsHandlers | null = null;
+  const factory: SpeechEarsFactory = (h) => {
+    handlers = h;
+    return {
+      listen: () => log.push("listen"),
+      hush: () => log.push("hush"),
+      close: () => log.push("close"),
+    };
+  };
   return {
     log,
-    get handlers() {
+    get handlers(): SpeechEarsHandlers {
+      assert.ok(handlers, "the loop has not built its ears yet");
       return handlers;
     },
-    factory: (h) => {
-      handlers = h;
-      return {
-        listen: () => log.push("listen"),
-        hush: () => log.push("hush"),
-        close: () => log.push("close"),
-      };
-    },
+    factory,
   };
 }
 
 function fakeMic() {
-  const stopped = [];
-  const track = { enabled: true, stop: () => stopped.push("mic") };
-  return { stopped, track, stream: { getAudioTracks: () => [track] } };
+  const stopped: string[] = [];
+  const track: MediaStreamTrack = Object.assign(new EventTarget(), {
+    enabled: true, stop: () => { stopped.push("mic"); },
+    contentHint: "", id: "microphone-track", kind: "audio", label: "Microphone", muted: false, readyState: "live" as const,
+    onended: null, onmute: null, onunmute: null,
+    applyConstraints: async () => {}, clone: () => track,
+    getCapabilities: () => ({}), getConstraints: () => ({}), getSettings: () => ({}),
+  });
+  const stream: MediaStream = Object.assign(new EventTarget(), {
+    active: true, id: "microphone", onaddtrack: null, onremovetrack: null,
+    addTrack() {}, removeTrack() {}, clone: () => stream, getTrackById: () => null,
+    getTracks: () => [track], getAudioTracks: () => [track], getVideoTracks: () => [],
+  });
+  return { stopped, track, stream };
 }
 
 function fakeMouth() {
-  const spoken = [];
+  const spoken: string[] = [];
   return {
     spoken,
     mouth: {
-      async speak(text) {
+      async speak(text: string) {
         spoken.push(text);
       },
       cancel() {
@@ -102,37 +119,52 @@ function fakeMouth() {
 /** A mouth that parks mid-utterance until interrupted or released — the shape
  *  barge-in actually has to work against. */
 function deferredMouth() {
-  const spoken = [];
-  let release = null;
+  const spoken: string[] = [];
+  let release: (() => void) | null = null;
+  const mouth: SpeechMouth = {
+    speak(text) {
+      spoken.push(text);
+      return new Promise<void>((resolve) => { release = resolve; });
+    },
+    cancel() {
+      spoken.push("<cancel>");
+      const r = release;
+      release = null;
+      r?.();
+    },
+    interrupt() {
+      spoken.push("<interrupt>");
+      const r = release;
+      release = null;
+      r?.();
+    },
+  };
   return {
     spoken,
     release: () => { const r = release; release = null; r?.(); },
-    mouth: {
-      speak(text) {
-        spoken.push(text);
-        return new Promise((resolve) => { release = resolve; });
-      },
-      cancel() {
-        spoken.push("<cancel>");
-        const r = release;
-        release = null;
-        r?.();
-      },
-      interrupt() {
-        spoken.push("<interrupt>");
-        const r = release;
-        release = null;
-        r?.();
-      },
-    },
+    mouth,
   };
 }
 
-function loopFixture({ brain, earsEngine, mouthEngine, mouth: injected, onError } = {}) {
+type LoopEvents = {
+  userFinals: string[];
+  assistantFinals: string[];
+  errors: Error[];
+  speaking: (string | null)[];
+  thinking: boolean[];
+};
+
+function loopFixture({ brain, earsEngine, mouthEngine, mouth: injected, onError }: {
+  brain?: SpeechBrain;
+  earsEngine?: VoiceEarsEngine;
+  mouthEngine?: VoiceMouthEngine;
+  mouth?: { mouth: SpeechMouth; spoken?: string[] };
+  onError?: (err: Error) => void;
+} = {}) {
   const ears = fakeEars();
   const mic = fakeMic();
   const mouth = injected ?? fakeMouth();
-  const events = { userFinals: [], assistantFinals: [], errors: [], speaking: [], thinking: [] };
+  const events: LoopEvents = { userFinals: [], assistantFinals: [], errors: [], speaking: [], thinking: [] };
   const session = connectSpeechLoop({
     mic: mic.stream,
     ears: ears.factory,
@@ -161,8 +193,8 @@ function loopFixture({ brain, earsEngine, mouthEngine, mouth: injected, onError 
 
 function preparableMouth() {
   const mouth = deferredMouth();
-  const prepared = [];
-  mouth.mouth.prepare = (text) => {
+  const prepared: { text: string; played: boolean; cancelled: boolean; }[] = [];
+  mouth.mouth.prepare = (text: string) => {
     const entry = { text, played: false, cancelled: false };
     prepared.push(entry);
     return {
@@ -202,7 +234,7 @@ test("prepares only the next utterance while speaking and plays prepared speech 
   } finally { await session.close(); }
 });
 
-for (const action of ["interrupt", "close"]) {
+for (const action of ["interrupt", "close"] as const) {
   test(`${action} cancels prepared speech and drops queued utterances`, async () => {
     const mouth = preparableMouth();
     const { ears, session } = loopFixture({ mouth, brain: async (_text, speak) => {
@@ -212,7 +244,7 @@ for (const action of ["interrupt", "close"]) {
     ears.handlers.onFinal("count");
     await tick();
     assert.equal(mouth.prepared.length, 1);
-    await session[action]();
+    await session[action]!();
     await tick();
     assert.equal(mouth.prepared[0].cancelled, true);
     assert.deepEqual(mouth.spoken.filter(text => !text.startsWith("<")), ["One."]);
@@ -222,10 +254,10 @@ for (const action of ["interrupt", "close"]) {
 
 test("a playback failure cancels the speculative request before continuing the queue", async () => {
   const mouth = preparableMouth();
-  let rejectFirst;
+  let rejectFirst!: (reason: Error) => void;
   const speak = mouth.mouth.speak;
   mouth.mouth.speak = text => text === "One."
-    ? new Promise((_resolve, reject) => { rejectFirst = reject; })
+    ? new Promise<void>((_resolve, reject) => { rejectFirst = reject; })
     : speak(text);
   const { ears, events, session } = loopFixture({ mouth, brain: async (_text, emit) => {
     emit("One."); emit("Two."); return "One. Two.";
@@ -243,14 +275,14 @@ test("a playback failure cancels the speculative request before continuing the q
 });
 
 test("late failure from interrupted playback does not report against the new turn", async () => {
-  let rejectFirst;
+  let rejectFirst!: (reason: Error) => void;
   const { ears, events, session } = loopFixture({ mouth: { mouth: {
-    speak: text => text === "first" ? new Promise((_resolve, reject) => { rejectFirst = reject; }) : Promise.resolve(),
+    speak: (text) => text === "first" ? new Promise<void>((_resolve, reject) => { rejectFirst = reject; }) : Promise.resolve(),
     cancel() {}, interrupt() {},
   } }, brain: async (text, speak) => { speak(text); return text; } });
   ears.handlers.onFinal("first");
   await tick();
-  session.sendText("second");
+  session.sendText!("second");
   rejectFirst(new VoiceConnectError("old_audio_failure"));
   await tick();
   assert.deepEqual(events.errors, []);
@@ -260,17 +292,17 @@ test("late failure from interrupted playback does not report against the new tur
 
 for (const error of [new VoiceConnectError("old_brain_failure"), new Error("late runtime failure")]) {
   test(`an interrupted brain's ${error.name} cannot fail the call or block the newer reply`, async () => {
-    let rejectFirst;
-    const calls = [];
+    let rejectFirst!: (reason: Error) => void;
+    const calls: string[] = [];
     const { events, session } = loopFixture({ brain: async (text, speak) => {
       calls.push(text);
-      if (text === "first") await new Promise((_resolve, reject) => { rejectFirst = reject; });
+      if (text === "first") await new Promise<void>((_resolve, reject) => { rejectFirst = reject; });
       speak(`heard: ${text}`);
       return `heard: ${text}`;
     } });
     try {
-      session.sendText("first");
-      session.sendText("second");
+      session.sendText!("first");
+      session.sendText!("second");
       assert.deepEqual(calls, ["first"], "the newer reply waits for the active brain turn");
       rejectFirst(error);
       await tick();
@@ -283,9 +315,9 @@ for (const error of [new VoiceConnectError("old_brain_failure"), new Error("late
 
 for (const error of [new VoiceConnectError("current_brain_failure"), new Error("runtime failure")]) {
   test(`a current brain's ${error.name} still reports and releases its queued user turn`, async () => {
-    let rejectFirst;
+    let rejectFirst!: (reason: Error) => void;
     const { ears, events, session } = loopFixture({ brain: async (text, speak) => {
-      if (text === "first") await new Promise((_resolve, reject) => { rejectFirst = reject; });
+      if (text === "first") await new Promise<void>((_resolve, reject) => { rejectFirst = reject; });
       speak(`heard: ${text}`);
       return `heard: ${text}`;
     } });
@@ -305,12 +337,12 @@ for (const error of [new VoiceConnectError("current_brain_failure"), new Error("
 
 test("closing on a current brain error stops active speech and discards prepared and queued speech", async () => {
   const mouth = preparableMouth();
-  let rejectBrain;
+  let rejectBrain!: (reason: Error) => void;
   const { ears, events, session } = loopFixture({ mouth,
     onError: () => { void session.close(); },
     brain: async (_text, speak) => {
       speak("Active."); speak("Prepared."); speak("Queued.");
-      await new Promise((_resolve, reject) => { rejectBrain = reject; });
+      await new Promise<void>((_resolve, reject) => { rejectBrain = reject; });
       return "";
     },
   });
@@ -328,8 +360,8 @@ test("loop transcript keys reconcile a typed interruption with the earlier strea
   const { applyPartial, applyFinal, emptyTranscript } = await import("./call-transcript.ts");
   let transcript = emptyTranscript;
   const ears = fakeEars();
-  let finish;
-  const callbacks = {
+  let finish!: () => void;
+  const callbacks: VoiceCallbacks = {
     onUserTranscriptFinal(text, key) { transcript = applyFinal(transcript, "user", text, key); },
     onAssistantTranscriptFinal(text, key) { transcript = applyFinal(transcript, "assistant", text, key); },
     onPartialTranscript(role, text, key) { transcript = applyPartial(transcript, role, text, key); },
@@ -340,14 +372,14 @@ test("loop transcript keys reconcile a typed interruption with the earlier strea
     mouth: { speak: async () => {}, cancel() {}, interrupt() {} },
     brain: async (text, _speak, key) => {
       callbacks.onPartialTranscript("assistant", `Answer ${text}`, key);
-      if (text === "first") await new Promise(resolve => { finish = resolve; });
+      if (text === "first") await new Promise<void>(resolve => { finish = resolve; });
       return `Answer ${text}.`;
     },
     brainErrorCode: "test", brainErrorHint: "test",
   });
   ears.handlers.onPartial("first");
   ears.handlers.onFinal("first");
-  session.sendText("second");
+  session.sendText!("second");
   finish();
   await tick();
   assert.deepEqual(transcript.turns.map(t => [t.role, t.text, t.final]), [
@@ -460,14 +492,16 @@ test("without injected ears and without a window engine the loop refuses with st
 
 // ── createWebSpeechEars over a stubbed window.SpeechRecognition ────────────
 
+type Recognition = InstanceType<NonNullable<ReturnType<typeof resolveSpeechRecognition>>>;
+
 class FakeRecognition {
-  static instances = [];
+  static instances: FakeRecognition[] = [];
+  started = 0;
+  stopped = 0;
+  onresult: Recognition["onresult"] = null;
+  onerror: Recognition["onerror"] = null;
+  onend: Recognition["onend"] = null;
   constructor() {
-    this.started = 0;
-    this.stopped = 0;
-    this.onresult = null;
-    this.onerror = null;
-    this.onend = null;
     FakeRecognition.instances.push(this);
   }
   start() {
@@ -478,20 +512,20 @@ class FakeRecognition {
   }
 }
 
-function withFakeWindow(fn) {
-  globalThis.window = { SpeechRecognition: FakeRecognition };
+function withFakeWindow(fn: () => void) {
+  Object.assign(globalThis, { window: { SpeechRecognition: FakeRecognition } });
   try {
-    return fn();
+    fn();
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
     FakeRecognition.instances = [];
   }
 }
 
 test("web ears restart after a silence self-stop, but never after hush or close", () => {
   withFakeWindow(() => {
-    const got = { finals: [], partials: [], errors: [] };
-    const ears = createWebSpeechEars()({
+    const got: { finals: string[]; partials: string[]; errors: string[] } = { finals: [], partials: [], errors: [] };
+    const ears = createWebSpeechEars()!({
       onPartial: (t) => got.partials.push(t),
       onFinal: (t) => got.finals.push(t),
       onError: (code) => got.errors.push(code),
@@ -501,7 +535,7 @@ test("web ears restart after a silence self-stop, but never after hush or close"
     ears.listen();
     assert.equal(recognition.started, 1);
     // The engine stopped itself after silence — ears keep listening.
-    recognition.onend();
+    recognition.onend!();
     assert.equal(recognition.started, 2);
 
     ears.hush();
@@ -518,8 +552,8 @@ test("web ears restart after a silence self-stop, but never after hush or close"
 
 test("web ears route finals, partials, and non-routine errors", () => {
   withFakeWindow(() => {
-    const got = { finals: [], partials: [], errors: [] };
-    const ears = createWebSpeechEars()({
+    const got: { finals: string[]; partials: string[]; errors: string[] } = { finals: [], partials: [], errors: [] };
+    const ears = createWebSpeechEars()!({
       onPartial: (t) => got.partials.push(t),
       onFinal: (t) => got.finals.push(t),
       onError: (code) => got.errors.push(code),
@@ -527,7 +561,7 @@ test("web ears route finals, partials, and non-routine errors", () => {
     ears.listen();
     const recognition = FakeRecognition.instances[0];
 
-    recognition.onresult({
+    recognition.onresult!({
       resultIndex: 0,
       results: [
         { isFinal: false, 0: { transcript: "light the " } },
@@ -538,10 +572,10 @@ test("web ears route finals, partials, and non-routine errors", () => {
     assert.deepEqual(got.finals, ["light the candles"]);
 
     // Routine pauses stay silent; real failures surface with an stt_ code.
-    recognition.onerror({ error: "no-speech" });
-    recognition.onerror({ error: "aborted" });
+    recognition.onerror!({ error: "no-speech" });
+    recognition.onerror!({ error: "aborted" });
     assert.deepEqual(got.errors, []);
-    recognition.onerror({ error: "audio-capture" });
+    recognition.onerror!({ error: "audio-capture" });
     assert.deepEqual(got.errors, ["stt_audio-capture"]);
   });
 });
@@ -550,7 +584,7 @@ test("web ears route finals, partials, and non-routine errors", () => {
 
 test("each queued utterance is announced as it starts and silence on drain", async () => {
   const { ears, events } = loopFixture({
-    brain: async (userText, speak) => {
+    brain: async (_userText, speak) => {
       speak("First sentence out loud.");
       speak("Second sentence out loud.");
       return "First sentence out loud. Second sentence out loud.";
@@ -587,7 +621,7 @@ test("a typed reply becomes a real turn and barges in on the synthesizer", async
   assert.deepEqual(mouth.spoken, ["heard: tell me a long story"]);
   assert.equal(events.speaking[events.speaking.length - 1], "heard: tell me a long story");
 
-  session.sendText("  actually, stop  ");
+  session.sendText!("  actually, stop  ");
   await tick();
   await tick();
   await tick();
@@ -609,7 +643,7 @@ test("a blank typed reply is not a turn", async () => {
   const { events, session } = loopFixture({
     brain: async () => { brainCalls += 1; return ""; },
   });
-  session.sendText("   ");
+  session.sendText!("   ");
   await tick();
   assert.equal(brainCalls, 0);
   assert.deepEqual(events.userFinals, []);
@@ -619,7 +653,7 @@ test("interrupt drops the queue behind the current utterance and hands the floor
   const mouth = deferredMouth();
   const { ears, events, session } = loopFixture({
     mouth,
-    brain: async (userText, speak) => {
+    brain: async (_userText, speak) => {
       speak("One.");
       speak("Two.");
       speak("Three.");
@@ -631,7 +665,7 @@ test("interrupt drops the queue behind the current utterance and hands the floor
   await tick();
   assert.deepEqual(mouth.spoken, ["One."]);
 
-  session.interrupt();
+  session.interrupt!();
   await tick();
   await tick();
 
@@ -645,7 +679,7 @@ test("interrupt drops the queue behind the current utterance and hands the floor
 test("a typed reply still works while the mic is muted", async () => {
   const { events, session } = loopFixture();
   session.setMuted(true);
-  session.sendText("typing instead");
+  session.sendText!("typing instead");
   await tick();
   await tick();
   assert.deepEqual(events.userFinals, ["typing instead"]);
@@ -655,20 +689,20 @@ test("a typed reply still works while the mic is muted", async () => {
 test("a closed session ignores typed replies", async () => {
   const { events, session } = loopFixture();
   await session.close();
-  session.sendText("too late");
+  session.sendText!("too late");
   await tick();
   assert.deepEqual(events.userFinals, []);
 });
 
 test("a barged-in brain cannot refill the queue it was cut off from", async () => {
   const mouth = deferredMouth();
-  let emit = null;
+  let emit!: () => void;
   const { ears, session } = loopFixture({
     mouth,
     // A streaming brain: it keeps producing sentences after the barge-in.
-    brain: async (userText, speak) => {
+    brain: async (_userText, speak) => {
       speak("Once upon a time.");
-      await new Promise((resolve) => { emit = () => { speak("And then more."); resolve(); }; });
+      await new Promise<void>((resolve) => { emit = () => { speak("And then more."); resolve(); }; });
       return "Once upon a time. And then more.";
     },
   });
@@ -677,7 +711,7 @@ test("a barged-in brain cannot refill the queue it was cut off from", async () =
   await tick();
   assert.deepEqual(mouth.spoken, ["Once upon a time."]);
 
-  session.interrupt();
+  session.interrupt!();
   await tick();
   emit();
   await tick();
@@ -694,10 +728,10 @@ test("a barged-in brain cannot refill the queue it was cut off from", async () =
 // #5856: a harness brain can take tens of seconds before its first sentence.
 // The call must say it is thinking, not "Listening", for that whole stretch.
 test("a brain turn is reported as thinking until it answers", async () => {
-  let answer;
+  let answer!: () => void;
   const { ears, events, mouth } = loopFixture({
     brain: async (_text, speak) => {
-      await new Promise((resolve) => { answer = resolve; });
+      await new Promise<void>((resolve) => { answer = resolve; });
       speak("Here I am.");
       return "Here I am.";
     },
@@ -715,7 +749,7 @@ test("a brain turn is reported as thinking until it answers", async () => {
 });
 
 test("a failed brain turn stops thinking before the error surfaces", async () => {
-  const order = [];
+  const order: string[] = [];
   const { ears, events } = loopFixture({
     onError: () => order.push(`error after thinking=${events.thinking.at(-1)}`),
     brain: async () => { throw new VoiceConnectError("familiar_brain_failed"); },
@@ -727,10 +761,10 @@ test("a failed brain turn stops thinking before the error surfaces", async () =>
 });
 
 test("each queued turn reports its own thinking span", async () => {
-  const answers = [];
+  const answers: (() => void)[] = [];
   const { ears, events } = loopFixture({
     brain: async (text, speak) => {
-      await new Promise((resolve) => answers.push(resolve));
+      await new Promise<void>((resolve) => answers.push(resolve));
       speak(`re: ${text}`);
       return `re: ${text}`;
     },
@@ -739,19 +773,19 @@ test("each queued turn reports its own thinking span", async () => {
   ears.handlers.onFinal("second");
   await tick();
   assert.deepEqual(events.thinking, [true], "the queued turn waits without a second span");
-  answers.shift()();
+  answers.shift()!();
   await tick(); await tick(); await tick();
   assert.deepEqual(events.thinking, [true, false, true]);
-  answers.shift()();
+  answers.shift()!();
   await tick(); await tick(); await tick();
   assert.deepEqual(events.thinking, [true, false, true, false]);
 });
 
 test("closing mid-turn does not report thinking after the call ends", async () => {
-  let answer;
+  let answer!: () => void;
   const { ears, events, session } = loopFixture({
     brain: async () => {
-      await new Promise((resolve) => { answer = resolve; });
+      await new Promise<void>((resolve) => { answer = resolve; });
       return "late";
     },
   });
