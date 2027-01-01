@@ -258,9 +258,13 @@ const SAFE_REFLECTION_FAILURES = new Set([
   "approval denied",
 ]);
 
+function unstyledReply(text: string) {
+  return text.replace(/\u001b\[[0-9;]*m/g, "").trim();
+}
+
 function startsReplyRecord(chunk: string) {
-  const first = chunk.split("\n", 1)[0].trim();
-  if (!first || first.startsWith("exit: ") || first.startsWith("\u001b[")) return true;
+  const first = unstyledReply(chunk.split("\n", 1)[0]);
+  if (!first || first.startsWith("exit: ")) return true;
   if (!first.startsWith("{")) return first.startsWith("failed: ") && first.endsWith("; nothing written");
   // An inner object at the start of a chunk may still be part of a larger event.
   try {
@@ -293,7 +297,7 @@ function reflectionFailure(log: readonly SessionPreview[]): JournalRunFailure | 
     }
     // A single PTY read may contain a reply and several terminal events.
     for (const raw of message.split("\n").reverse()) {
-      const text = raw.trim();
+      const text = unstyledReply(raw);
       if (!text) continue;
       if (text.startsWith("exit: {")) {
         const exit = JSON.parse(text.slice("exit: ".length));
@@ -313,7 +317,7 @@ function reflectionFailure(log: readonly SessionPreview[]): JournalRunFailure | 
         }
         if (typeof line !== "string") return null;
       }
-      line = line.replace(/\u001b\[[0-9;]*m/g, "").trim();
+      line = unstyledReply(line);
       if (!line.startsWith("failed: ") || !line.endsWith("; nothing written")) return null;
       const reason = line.slice("failed: ".length, -"; nothing written".length);
       if (!SAFE_REFLECTION_FAILURES.has(reason.toLowerCase())) return null;

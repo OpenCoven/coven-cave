@@ -651,7 +651,7 @@ test("only a final, safe reflection failure can explain a missing entry", async 
     const info = message => ({ level: "info", message });
     const event = JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reason } });
     const ending = info('exit: {"exitCode":0}');
-    for (const text of [reason, event, event + '\r\n{"type":"turn.completed"}\r\n']) {
+    for (const text of [reason, "\u001b[31m" + reason + "\u001b[0m\r\n", event, event + '\r\n{"type":"turn.completed"}\r\n']) {
       for (let split = 1; split < text.length; split++) {
         const fragments = [info(text.slice(0, split)), info(text.slice(split)), ending];
         assert.equal((await read(fragments)).body.lastRunFailure?.message, reason, "split at " + split);
