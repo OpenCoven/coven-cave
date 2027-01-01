@@ -1,7 +1,7 @@
 const PATTERNS: Array<{ name: string; re: RegExp }> = [
   { name: "openai", re: /sk-(?:proj-)?[A-Za-z0-9_\-]{20,}/g },
   { name: "anthropic", re: /sk-ant-[A-Za-z0-9_\-]{20,}/g },
-  { name: "github_pat", re: /gh[pousr]_[A-Za-z0-9]{30,}/g },
+  { name: "github_pat", re: /gh[pousr]_[A-Za-z0-9]{30,}|github_pat_[A-Za-z0-9_]{30,}/g },
   { name: "aws_access_key", re: /AKIA[0-9A-Z]{12,}/g },
   { name: "aws_secret", re: /(?<=aws_secret_access_key\s*[:=]\s*['"]?)[A-Za-z0-9/+=]{30,}/gi },
   { name: "google_api", re: /AIza[0-9A-Za-z_\-]{30,}/g },

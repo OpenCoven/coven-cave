@@ -24,6 +24,10 @@ test("known kinds of secret are hidden and the words around them stay", () => {
   }
 });
 
+test("a fine-grained GitHub token is hidden", () => {
+  assert.equal(redact(`Use github_pat_${filler}_${filler} to push`).text, "Use [REDACTED:github_pat] to push");
+});
+
 test("a private key is hidden through its last line", () => {
   const key = `-----BEGIN ${"OPENSSH"} PRIVATE KEY-----\n${filler}\n${filler}\n-----END ${"OPENSSH"} PRIVATE KEY-----`;
   assert.equal(redact(`key:\n${key}\ndone`).text, "key:\n[REDACTED:private_key_block]\ndone");
