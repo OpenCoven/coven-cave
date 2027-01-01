@@ -1,4 +1,3 @@
-// @ts-nocheck
 // #6451: a Write grant can't newly reach Cave's private state, by any path,
 // and a refused Full access turn says which folder and which grant.
 import assert from "node:assert/strict";
@@ -10,7 +9,8 @@ const tmp = await realpath(await mkdtemp(path.join(tmpdir(), "cave-private-state
 const covenHome = path.join(tmp, "coven");
 const caveHomeForTest = path.join(covenHome, "cave");
 process.env.COVEN_CAVE_HOME = caveHomeForTest;
-process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = path.join(tmp, "permissions.json");
+const permissionsPath = path.join(tmp, "permissions.json");
+process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE = permissionsPath;
 process.env.CAVE_PERMISSION_CONFIG_PATH_OVERRIDE = path.join(tmp, "permission-config.json");
 process.env.CAVE_PROJECTS_PATH_OVERRIDE = path.join(tmp, "projects.json");
 process.env.CAVE_SUPREME_FAMILIAR_ID = "supreme";
@@ -83,7 +83,7 @@ try {
     { id: "app", name: "App", root: path.join(tmp, "app"), createdAt: "now", updatedAt: "now" },
   ];
   await writeFile(process.env.CAVE_PROJECTS_PATH_OVERRIDE, JSON.stringify({ version: 1, projects }), "utf8");
-  const seed = (file) => writeFile(process.env.CAVE_PROJECT_PERMISSIONS_PATH_OVERRIDE, JSON.stringify({ version: 2, ...file }), "utf8");
+  const seed = (file: Partial<Awaited<ReturnType<typeof loadProjectPermissions>>>) => writeFile(permissionsPath, JSON.stringify({ version: 2, ...file }), "utf8");
   const at = "2026-08-20T00:00:00.000Z";
   await seed({
     projectGrants: [
@@ -105,7 +105,7 @@ try {
     }],
   });
   const logLength = async () => (await loadProjectPermissions()).grantAudit.length;
-  const refused = async (run, pattern, label) => {
+  const refused = async (run: () => Promise<unknown>, pattern: RegExp, label: string) => {
     const before = await logLength();
     await assert.rejects(run, (error) => {
       assert.ok(error instanceof CavePrivateStateGrantError, `${label}: a CavePrivateStateGrantError`);
@@ -136,7 +136,7 @@ try {
   await grantProjectToFamiliar({ familiarId: "echo", projectId: "missions", source: "human", access: "write", actor: "loopback" });
   await grantProjectToFamiliar({ familiarId: "echo", projectId: "app", source: "human", access: "write", actor: "loopback" });
   let grants = await listProjectGrants();
-  const level = (familiarId, projectId) => grants.find((g) => g.familiarId === familiarId && g.projectId === projectId)?.access;
+  const level = (familiarId: string, projectId: string) => grants.find((g) => g.familiarId === familiarId && g.projectId === projectId)?.access;
   assert.equal(level("echo", "home"), "read", "Read stays allowed");
   assert.equal(level("sage", "home"), "write", "an existing Write grant is left as it is, never changed by Cave");
   assert.equal(level("echo", "missions"), "write", "folders elsewhere in Cave's home stay grantable");
@@ -198,7 +198,9 @@ try {
     "a new group membership for an existing group writer",
   );
   // Unchanged membership saved before the rule remains editable.
-  legacy.accessGroups.find((group) => group.id === "coders").memberFamiliarIds.push("sage");
+  const legacyCoders = legacy.accessGroups.find((group) => group.id === "coders");
+  assert.ok(legacyCoders);
+  legacyCoders.memberFamiliarIds.push("sage");
   await seed(legacy);
   await updateAccessGroup({ groupId: "coders", name: "Builders", actor: "loopback" });
   await updateAccessGroup({
@@ -208,14 +210,15 @@ try {
   });
   let groups = (await loadProjectPermissions()).accessGroups;
   const coders = groups.find((group) => group.id === "coders");
+  assert.ok(coders);
   assert.equal(coders.name, "Builders", "a group holding such a grant can still be renamed");
   assert.deepEqual(coders.memberFamiliarIds, ["nova", "cody", "sage"]);
-  assert.equal(coders.projectGrants.find((g) => g.projectId === "home").access, "write", "unrelated edits keep the existing grant");
-  assert.equal(coders.projectGrants.find((g) => g.projectId === "missions").access, "write");
+  assert.equal(coders.projectGrants.find((g) => g.projectId === "home")?.access, "write", "unrelated edits keep the existing grant");
+  assert.equal(coders.projectGrants.find((g) => g.projectId === "missions")?.access, "write");
 
   // ── The refusal a Full access turn gets ────────────────────────────────
   const home = projects[0];
-  const describe = (familiarId, extra = {}) => describePrivateStateWriteOverlap({
+  const describe = (familiarId: string, extra: Partial<Parameters<typeof describePrivateStateWriteOverlap>[0]> = {}) => describePrivateStateWriteOverlap({
     familiarId,
     familiarName: familiarId[0].toUpperCase() + familiarId.slice(1),
     writableProjects: [projects[2], home],
@@ -224,6 +227,7 @@ try {
     ...extra,
   });
   const viaGroup = await describe("nova");
+  assert.ok(viaGroup);
   assert.equal(viaGroup.source, "project");
   assert.equal(viaGroup.projectId, "home");
   assert.equal(viaGroup.direct, false);
@@ -232,6 +236,7 @@ try {
   assert.match(viaGroup.message,
     /^Nova can write to Coven home \(.+\) through the Builders access group, and that folder contains Cave’s private state, so Cave won’t start a Full access turn\. In Projects, change Coven home to Read in Builders, then retry\. Read only turns still work\.$/);
   const both = await describe("sage");
+  assert.ok(both);
   assert.equal(both.direct, true);
   assert.match(both.message, /through its own grant and the Builders access group, .+ change Coven home to Read for Sage and in Builders, then retry/);
   await seed({
@@ -240,14 +245,17 @@ try {
     grantProposals: [],
   });
   const direct = await describe("astra");
+  assert.ok(direct);
   assert.deepEqual(direct.groups, []);
   assert.match(direct.message, /^Astra can write to Coven home \(.+\) through its own grant, .+ change Coven home to Read for Astra, then retry/);
   const workspace = await describe("juno", { writableProjects: [projects[2]], familiarWorkspace: covenHome });
+  assert.ok(workspace);
   assert.equal(workspace.source, "workspace");
   assert.match(workspace.message, /^Juno’s workspace \(.+\) contains Cave’s private state, so Cave won’t start a Full access turn\. Give Juno a workspace folder of its own, then retry\./);
   const chatFolder = await describe("juno", {
     writableProjects: [], primaryProjectId: null, primaryRoot: path.join(caveHomeForTest, "claude-authority", "turn"),
   });
+  assert.ok(chatFolder);
   assert.equal(chatFolder.source, "chat-folder");
   assert.equal(chatFolder.relation, "inside");
   assert.match(chatFolder.message, /^This chat’s folder \(.+\) is inside Cave’s private state, .+ Start the chat in another project, then retry\./);
@@ -257,7 +265,7 @@ try {
     findPrivateStateOverlap({
       writableProjects: [home, { ...home, id: "home-2", name: "Second" }],
       primaryProjectId: "home-2", primaryRoot: tmp,
-    }).projectId,
+    })?.projectId,
     "home-2",
     "the chat's own project is named first",
   );
