@@ -263,8 +263,8 @@ final class ChatScrollBounceUITests: XCTestCase {
             let expectedCount = capturedCount + 1
             // Opening 1,001 messages keeps the app busy laying out rows for a
             // while after the newest one is drawn, and a slow runner can take
-            // over 30 s to answer the tap. Every measurement is still required.
-            let deadline = Date().addingTimeInterval(120)
+            // over 30 s to answer the first tap. Later ones must be quicker.
+            let deadline = Date().addingTimeInterval(capturedCount == 0 ? 120 : 30)
             var capturedData: Data?
             var capturedSamples: [[String: Any]]?
             while Date() < deadline {
