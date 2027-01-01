@@ -265,7 +265,11 @@ final class FilterRailUITests: XCTestCase {
         XCTAssertTrue(reader.waitForExistence(timeout: 10))
         reader.tap()
         XCTAssertTrue(app.buttons["Reading options"].waitForExistence(timeout: 10))
-        app.buttons["Navigation rail new chat"].tap()
+        if showsRail(app.navigationBars.containing(.button, identifier: "Reading options").firstMatch, in: app) {
+            app.buttons["Navigation rail new chat"].tap()
+        } else {
+            chooseInDrawer("New chat", in: app)
+        }
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Reading options"].exists)
         app.buttons["Cancel"].tap()
