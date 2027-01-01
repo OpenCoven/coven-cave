@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -17,16 +16,16 @@ try {
   const { saveConversation, loadConversation } = await import("@/lib/cave-conversations");
   const { PATCH } = await import("./route.ts");
   await saveConfig({ familiars: { opal: { harness: "codex", model: "" } } });
-  const patch = (body) => PATCH(new Request("http://localhost/api/chat/model-state", {
+  const patch = (body: Record<string, unknown>) => PATCH(new Request("http://localhost/api/chat/model-state", {
     method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
   }));
   // The composer's runtime pick sends exactly these fields and no model
   // (chat-view.tsx): the handoff resets the chat to the target runtime's
   // default, so there is no model to send.
-  const handoff = (sessionId, extra = {}) => patch({
+  const handoff = (sessionId: string | undefined, extra = {}) => patch({
     familiarId: "opal", sessionId, scope: "runtime-handoff", runtime: "codex", ...extra,
   });
-  const seed = async (sessionId, familiarId = "opal") => {
+  const seed = async (sessionId: string, familiarId = "opal") => {
     const now = new Date().toISOString();
     await saveConversation({ sessionId, familiarId, harness: "claude", harnessSessionId: "old-native-session",
       modelIntent: { model: "claude-opus-4-6", source: "session", applicationState: "saved" },
@@ -41,9 +40,9 @@ try {
     const { state } = await response.json();
     assert.equal(state.harness, "codex");
     const saved = await loadConversation("persisted-chat");
-    assert.equal(saved.pendingRuntimeHandoff.toHarness, "codex");
-    assert.equal(saved.pendingRuntimeHandoff.fromHarness, "claude");
-    assert.equal(saved.modelIntent.model, "");
+    assert.equal(saved?.pendingRuntimeHandoff?.toHarness, "codex");
+    assert.equal(saved?.pendingRuntimeHandoff?.fromHarness, "claude");
+    assert.equal(saved?.modelIntent?.model, "");
   });
 
   await test("daemon-only handoff without a model creates a fresh-session boundary", async () => {
@@ -51,16 +50,16 @@ try {
     const response = await handoff("daemon-chat");
     assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
     const saved = await loadConversation("daemon-chat");
-    assert.equal(saved.familiarId, "opal");
-    assert.equal(saved.pendingRuntimeHandoff.toHarness, "codex");
-    assert.equal(saved.modelIntent.model, "");
+    assert.equal(saved?.familiarId, "opal");
+    assert.equal(saved?.pendingRuntimeHandoff?.toHarness, "codex");
+    assert.equal(saved?.modelIntent?.model, "");
   });
 
   await test("a handoff ignores any model it carries: the target runtime's default is the whole point", async () => {
     await seed("model-carrying-chat");
     const response = await handoff("model-carrying-chat", { model: "claude-opus-4-6" });
     assert.equal(response.status, 200, JSON.stringify(await response.clone().json()));
-    assert.equal((await loadConversation("model-carrying-chat")).modelIntent.model, "");
+    assert.equal((await loadConversation("model-carrying-chat"))?.modelIntent?.model, "");
   });
 
   await test("handoffs cannot claim another familiar's persisted or daemon-only chat", async () => {
@@ -69,7 +68,9 @@ try {
     for (const sessionId of ["foreign-chat", "foreign-daemon"]) {
       assert.equal((await handoff(sessionId)).status, 404);
     }
-    assert.equal((await loadConversation("foreign-chat")).pendingRuntimeHandoff, undefined);
+    const foreign = await loadConversation("foreign-chat");
+    assert.ok(foreign);
+    assert.equal(foreign.pendingRuntimeHandoff, undefined);
     assert.equal(await loadConversation("foreign-daemon"), null);
   });
 
