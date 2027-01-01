@@ -24,7 +24,7 @@ async function daemon(t: TestContext) {
   return { address, requests };
 }
 
-const local = (socketPath: string): DaemonTarget => ({ mode: "local", label: "This computer", socketPath });
+const local = (socketPath: string): DaemonTarget => ({ mode: "local", label: "Local daemon", socketPath });
 const PIPE = "\\\\.\\pipe\\coven-test";
 
 test("a request to this computer's Coven uses the checked connection", async (t) => {
