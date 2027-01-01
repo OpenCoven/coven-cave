@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Discard guard (cave-5ax2, cave-foc2): a keep-canonical/recover-legacy
 // resolution that would replace a dramatically larger copy with a much
 // smaller one must be blocked until the caller confirms — for files AND
@@ -74,6 +73,7 @@ try {
     const status = await caveHomeMigrationStatus();
     assert.equal(status.conflicts.includes("cave-board.json"), true);
     const detail = status.details.find((entry) => entry.legacy === "cave-board.json");
+    assert.ok(detail);
     assert.match(detail.summary, /Blocked without confirmation/);
     assert.equal(typeof detail.legacySize, "number", "status reports the legacy size for review");
     assert.equal(typeof detail.canonicalSize, "number", "status reports the canonical size for review");
@@ -176,6 +176,7 @@ try {
 
     const status = await caveHomeMigrationStatus();
     const detail = status.details.find((entry) => entry.legacy === "cave-conversations");
+    assert.ok(detail?.canonicalSize);
     assert.ok(detail.canonicalSize >= 4096, "status reports recursive directory content size for review");
 
     const confirmed = await migrateCaveHome({ legacy: "cave-conversations", action: "recover-legacy", confirmDiscard: guard.discardToken });
