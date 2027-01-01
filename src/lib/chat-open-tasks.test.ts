@@ -1,29 +1,31 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { Card } from "./cave-board-types.ts";
 import { deriveOpenTaskCards, deriveOpenTaskRail, deriveContinueThreads } from "./chat-open-tasks.ts";
+import type { SessionRow } from "./types.ts";
 
 const T0 = new Date(2026, 6, 6, 12, 0, 0).getTime(); // Jul 6 2026, 12:00 local
-const hoursAgoIso = (hours) => new Date(T0 - hours * 3_600_000).toISOString();
+const hoursAgoIso = (hours: number) => new Date(T0 - hours * 3_600_000).toISOString();
 
-function card(id, overrides = {}) {
+function card(id: string, overrides: Partial<Card> = {}): Card {
   return {
     id, title: id, notes: "", status: "inbox", priority: "medium",
     familiarId: "sage", sessionId: null, cwd: null, projectId: null,
-    links: [], github: [], labels: [], createdAt: hoursAgoIso(48),
+    links: [], github: [], asana: [], labels: [], createdAt: hoursAgoIso(48),
     updatedAt: hoursAgoIso(1), lifecycle: "queued", lifecycleAt: hoursAgoIso(1),
     retryCount: 0, maxRetries: 2, steps: [],
     ...overrides,
   };
 }
 
-function session(id, overrides = {}) {
-  return {
+function session(id: string, overrides: Partial<SessionRow> = {}): SessionRow {
+  return sessionRow({
     id, title: id, status: "completed", origin: "chat", project_root: "/repo",
     harness: "claude", exit_code: null, archived_at: null,
     created_at: hoursAgoIso(4), updated_at: hoursAgoIso(2), familiarId: "sage",
     ...overrides,
-  };
+  });
 }
 
 test("open cards: only this familiar's active statuses; backlog and done are out", () => {
