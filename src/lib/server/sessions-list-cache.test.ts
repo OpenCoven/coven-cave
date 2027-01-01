@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * Tests for src/lib/server/sessions-list-cache.ts (cave-53yx): the shared
  * SWR cache behind /api/sessions/list and its mutation invalidation hook.
@@ -17,13 +16,14 @@ import { readFileSync } from "node:fs";
 import {
   invalidateSessionsListCache,
   sessionsListCache,
+  type SessionsListResult,
 } from "./sessions-list-cache.ts";
 
 // ── behavior: invalidation forces a recompute ────────────────────────────────
 {
-  const result = (tag) => ({ payload: { ok: true, sessions: [], error: tag } });
+  const result = (tag: string): SessionsListResult => ({ payload: { ok: true, sessions: [], error: tag } });
   let computes = 0;
-  const compute = (tag) => async () => {
+  const compute = (tag: string) => async () => {
     computes++;
     return result(tag);
   };
@@ -50,10 +50,10 @@ import {
 }
 
 // ── wiring pins ──────────────────────────────────────────────────────────────
-const read = (path) => readFileSync(new URL(path, import.meta.url), "utf8");
+const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 
 /** Source of a top-level function up to its closing brace. */
-function fnBlock(source, name) {
+function fnBlock(source: string, name: string) {
   const match = new RegExp(`^(?:export )?(?:async )?function ${name}\\b[\\s\\S]*?^}`, "m").exec(source);
   assert.ok(match, `found function ${name}`);
   return match[0];
