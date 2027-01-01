@@ -39,6 +39,15 @@ test("a removed familiar is hidden until it is restored, and restores only once"
   assert.deepEqual(await removedFamiliarIds(), new Set(["nova"]));
 });
 
+test("two familiars removed at the same moment can both be restored", async () => {
+  await Promise.all([addTombstone(removed("sage")), addTombstone(removed("nova"))]);
+  assert.deepEqual(await removedFamiliarIds(), new Set(["nova", "sage"]));
+
+  const restored = await Promise.all([takeTombstone("sage"), takeTombstone("nova")]);
+  assert.deepEqual(restored, [removed("sage"), removed("nova")]);
+  assert.deepEqual(await readTombstones(), []);
+});
+
 test("removing a familiar again keeps only its latest settings", async () => {
   await addTombstone(removed("sage", 2));
   const latest = { ...removed("sage"), displayName: "Sage the Second" };
