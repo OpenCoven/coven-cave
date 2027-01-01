@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { createCodexKeyLauncher, codexKeyConfigArgs } from "./codex-key-launcher.ts";
 import { claudeApiKeyEnvironment } from "./claude-api-key-environment.ts";
-import { normalizeInferenceRoute } from "../inference-routes.ts";
+import { normalizeInferenceRoute, type InferenceRoute } from "../inference-routes.ts";
 import { resolveInferenceLaunchPlan } from "./inference-launch-plan.ts";
 
 const gateway = normalizeInferenceRoute({
@@ -125,33 +124,39 @@ assert.deepEqual(invalid, {
 for (const [harness, provider, protocol, endpoint] of [
   ["claude", "anthropic", "anthropic-messages", "https://api.anthropic.com"],
   ["codex", "openai", "openai-responses", "https://api.openai.com/v1"],
-]) {
-  const route = { id: "selected", label: "Selected key", harness, provider, protocol, endpoint,
+] as const) {
+  const route: InferenceRoute = { id: "selected", label: "Selected key", harness, provider, protocol, endpoint,
     supportTier: "native-byok", credentialRef: "vault:chat-key", enabled: true };
-  const plan = (overrides) => resolveInferenceLaunchPlan({
+  const plan = (overrides: Partial<InferenceRoute>) => resolveInferenceLaunchPlan({
     routes: { selected: { ...route, ...overrides } },
     binding: { harness, inferenceRouteId: "selected" }, requestedModel: null,
   });
   assert.equal(plan({}).ok, true);
-  for (const overrides of [{ endpoint: "https://example.org" }, { provider: "other" },
-    { protocol: "runtime-managed" }, { credentialRef: undefined }, { runtimeProfile: "other" }]) {
-    assert.equal(plan(overrides).code, "invalid-key-route");
+  const mismatches: Partial<InferenceRoute>[] = [{ endpoint: "https://example.org" }, { provider: "other" },
+    { protocol: "runtime-managed" }, { credentialRef: undefined }, { runtimeProfile: "other" }];
+  for (const overrides of mismatches) {
+    const refused = plan(overrides);
+    assert.equal(refused.ok, false);
+    assert.equal(refused.code, "invalid-key-route");
   }
 }
 
 for (const [harness, ref] of [["codex", "vault:OPENAI_API_KEY"], ["claude", "vault:ANTHROPIC_API_KEY"]]) {
   const binding = { harness, inferenceRouteId: `chat-key:${harness}` };
   const first = resolveInferenceLaunchPlan({ routes: {}, binding, requestedModel: null });
+  assert.equal(first.ok, true);
   assert.equal(first.plan.route.credentialRef, ref);
   const resumed = resolveInferenceLaunchPlan({
     routes: {}, binding, requestedModel: null,
     existingConversation: { ...binding, inferenceRouteFingerprint: first.plan.fingerprint },
   });
+  assert.equal(resumed.ok, true);
   assert.equal(resumed.plan.resumeSafe, true);
 }
 
 const accountBinding = { harness: "codex", inferenceRouteId: "native:pinned:codex" };
 const accountPlan = resolveInferenceLaunchPlan({ routes: {}, binding: accountBinding, requestedModel: null });
+assert.equal(accountPlan.ok, true);
 assert.equal(accountPlan.plan.route.supportTier, "native-account");
 assert.equal(accountPlan.plan.route.id, accountBinding.inferenceRouteId);
 
@@ -171,7 +176,8 @@ if (process.platform === "darwin") {
   assert.equal(existsSync(launcher.directory), false);
 }
 
-const inherited = {
+const inherited: NodeJS.ProcessEnv = {
+  NODE_ENV: "test",
   PATH: "/fixture",
   ANTHROPIC_AUTH_TOKEN: "fixture-token",
   ANTHROPIC_CUSTOM_HEADERS: "fixture-headers",
@@ -180,6 +186,7 @@ const inherited = {
   ANTHROPIC_BASE_URL: "http://localhost",
 };
 assert.deepEqual(claudeApiKeyEnvironment(inherited, "fixture-selected"), {
+  NODE_ENV: "test",
   PATH: "/fixture",
   ANTHROPIC_BASE_URL: "https://api.anthropic.com",
   ANTHROPIC_API_KEY: "fixture-selected",
