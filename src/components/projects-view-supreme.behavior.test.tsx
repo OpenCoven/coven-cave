@@ -1,9 +1,9 @@
-// @ts-nocheck
+import type { ReactNode } from "react";
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 
-import { effectiveProjectAccess } from "@/lib/project-permissions";
+import { effectiveProjectAccess, type ProjectGrant } from "@/lib/project-permissions";
 import { ProjectSetupModal } from "./project-setup-modal";
 import { ProjectsView } from "./projects-view";
 
@@ -46,15 +46,15 @@ vi.mock("@/components/ui/live-region", () => ({
   }),
 }));
 vi.mock("@/components/ui/button", () => ({
-  Button: ({ children, ...props }: { children: unknown }) => <button {...props}>{children}</button>,
+  Button: ({ children, ...props }: { children: ReactNode }) => <button {...props}>{children}</button>,
 }));
 vi.mock("@/components/ui/empty-state", () => ({ EmptyState: () => <div /> }));
-vi.mock("@/components/ui/error-state", () => ({ ErrorState: ({ headline, actions }) => <div>{headline}{actions}</div> }));
+vi.mock("@/components/ui/error-state", () => ({ ErrorState: ({ headline, actions }: { headline: ReactNode; actions: ReactNode }) => <div>{headline}{actions}</div> }));
 vi.mock("@/components/ui/skeleton", () => ({ SkeletonRows: () => <div /> }));
 vi.mock("@/components/ui/select", () => ({
   StandardSelect: (props: Record<string, unknown>) => <select {...props} />,
 }));
-vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, footerActions }) => <div>{children}{footerActions}</div> }));
+vi.mock("@/components/ui/modal", () => ({ Modal: ({ children, footerActions }: { children: ReactNode; footerActions: ReactNode }) => <div>{children}{footerActions}</div> }));
 vi.mock("@/components/ui/popover", () => ({ Popover: () => null, PopoverBody: () => null }));
 vi.mock("@/components/project-settings-modal", () => ({
   ProjectSettingsModal: () => null,
@@ -83,7 +83,9 @@ function accessPill(renderer: ReactTestRenderer, projectName: string) {
 }
 
 const posts: unknown[] = [];
-let grants: Array<{ familiarId: string; projectId: string; access: "read" | "write" }> = [];
+let grants: ProjectGrant[] = [];
+const grant = (access: ProjectGrant["access"]): ProjectGrant =>
+  ({ familiarId: "nova", projectId: "alpha", access, source: "human", grantedAt: "2026-01-01T00:00:00.000Z" });
 
 beforeEach(() => {
   posts.length = 0;
@@ -112,7 +114,7 @@ beforeEach(() => {
       if (init?.method === "POST") {
         const body = JSON.parse(String(init.body));
         posts.push(body);
-        grants = [{ familiarId: body.targetFamiliarId, projectId: body.projectId, access: body.access }];
+        grants = [{ ...grant(body.access), familiarId: body.targetFamiliarId, projectId: body.projectId }];
         return response({ ok: true });
       }
       return response({ grants, accessGroups: [], supremeFamiliarId: "nova", privateStateProjectIds: [] });
@@ -154,11 +156,11 @@ test("a supreme familiar with no grant reads as the server enforces it, and can 
 
 
 test("failed and malformed reads suppress the matrix until a valid retry", async () => {
-  grants = [{ familiarId: "nova", projectId: "alpha", access: "read" }];
+  grants = [grant("read")];
   vi.mocked(fetch).mockResolvedValueOnce(response({}, 503)).mockResolvedValueOnce(response({}));
   let renderer: ReactTestRenderer;
   await act(async () => {
-    renderer = create(<ProjectsView familiars={[{ id: "nova" }]} activeFamiliarId="nova" />);
+    renderer = create(<ProjectsView familiars={[{ id: "nova", display_name: "Nova", role: "supreme" }]} activeFamiliarId="nova" />);
   });
   for (let attempt = 0; attempt < 2; attempt++) {
     expect(textContent(renderer!.toJSON())).toContain("Couldn’t load project access");
@@ -178,7 +180,7 @@ test("retrying the setup form with No access removes the earlier direct Write", 
     if (url.startsWith("/api/changes")) return response({});
     if (url === "/api/access-groups/crew") return response({ error: "Group unavailable" }, 503);
     expect(url).toBe("/api/project-grants");
-    if (init?.method === "POST") grants = [{ familiarId: "nova", projectId: "alpha", access: "write" }];
+    if (init?.method === "POST") grants = [grant("write")];
     if (init?.method === "DELETE") grants = [];
     return response({ grants, accessGroups: [group] });
   }));
@@ -189,8 +191,8 @@ test("retrying the setup form with No access removes the earlier direct Write", 
     renderer = create(<ProjectSetupModal root="/work/alpha" familiar={{ id: "nova", name: "Nova" }}
       createProject={createProject} onClose={vi.fn()} onCreated={onCreated} />);
   });
-  const select = label => renderer!.root.findAllByType("select").find(node => node.props.label === label);
-  const submit = () => renderer!.root.findAllByType("button").find(node => textContent(node) === "Create project").props.onClick();
+  const select = (label: string) => renderer!.root.findAllByType("select").find(node => node.props.label === label)!;
+  const submit = () => renderer!.root.findAllByType("button").find(node => textContent(node) === "Create project")!.props.onClick();
   await act(async () => { select("Crew group access").props.onChange("write"); });
   await act(async () => { submit(); });
   expect(grants[0]?.access).toBe("write");
