@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -123,7 +122,7 @@ try {
   const project = await createProject({ name: "Preflight fixture", root: familiarWorkspace });
   await grantProjectToFamiliar({ familiarId: "opal", projectId: project.id, source: "human", access: "write" });
 
-  const send = (prompt, extra = {}) => POST(new Request("http://localhost/api/chat/send", {
+  const send = (prompt: string, extra = {}) => POST(new Request("http://localhost/api/chat/send", {
     method: "POST",
     headers: { "content-type": "application/json" },
     body: JSON.stringify({ familiarId: "opal", prompt, projectRoot: familiarWorkspace, ...extra }),
@@ -225,11 +224,13 @@ try {
     assert.equal(events.find((event) => event.kind === "response_metadata").responseMetadata.runtimeIdentity.activity.tools, "supported",
       "later quarantine must not mutate the initial retained capability report");
     const saved = await loadConversation(done.sessionId);
+    assert.ok(saved);
     const turn = saved.turns.at(-1);
+    assert.ok(turn);
     assert.equal(saved.harnessSessionId, "native_outcome_session");
-    assert.deepEqual(saved.turns.at(-1).responseMetadata.runtimeIdentity.activity, done.responseMetadata.runtimeIdentity.activity);
+    assert.deepEqual(turn.responseMetadata?.runtimeIdentity?.activity, done.responseMetadata.runtimeIdentity.activity);
     assert.equal(turn.text, "Answer remains available.");
-    assert.deepEqual(turn.tools.map((tool) => tool.status), ["ok", "unknown"]);
+    assert.deepEqual(turn.tools?.map((tool) => tool.status), ["ok", "unknown"]);
     assert.doesNotMatch(JSON.stringify(turn), /PRIVATE_|forged_native_session/);
     const replay = subscribeRunStream("opencode-outcome-run", 0, () => {}, () => {});
     assert.ok(replay?.done);
