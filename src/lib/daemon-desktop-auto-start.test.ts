@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   createDaemonDesktopAutoStartCoordinator,
@@ -6,14 +5,18 @@ import {
   daemonDesktopAutoStartDecision,
   runWorkspaceDaemonStart,
   DAEMON_RESTART_BACKOFF_MS,
+  type DaemonDesktopAutoStartDecision,
+  type WorkspaceDaemonStartOutcome,
 } from "./daemon-desktop-auto-start.ts";
+import type { DaemonStatusPollResult } from "./daemon-status-classification.ts";
+import type { TauriPlatform } from "./tauri-platform.ts";
 
-const localOffline = { kind: "offline", targetMode: "local" };
-const running = { kind: "running" };
-const authExpired = { kind: "auth-expired" };
-const unavailable = { kind: "unavailable", reason: "daemon timeout" };
+const localOffline: DaemonStatusPollResult = { kind: "offline", targetMode: "local" };
+const running: DaemonStatusPollResult = { kind: "running", targetMode: "local" };
+const authExpired: DaemonStatusPollResult = { kind: "auth-expired" };
+const unavailable: DaemonStatusPollResult = { kind: "unavailable", reason: "daemon timeout" };
 
-for (const [name, platform, status, expected] of [
+const decisions: [string, TauriPlatform, DaemonStatusPollResult | null, DaemonDesktopAutoStartDecision][] = [
   ["desktop local offline", "desktop", localOffline, "start"],
   ["platform still resolving", "unknown", localOffline, "wait"],
   ["status still resolving", "desktop", null, "wait"],
@@ -24,9 +27,11 @@ for (const [name, platform, status, expected] of [
   ["plain browser", "browser", localOffline, "skip"],
   ["native iOS", "ios", localOffline, "skip"],
   ["native Android", "android", localOffline, "skip"],
+  // @ts-expect-error a later classifier could report a hub as offline; that must not start a local daemon
   ["defensive non-local offline", "desktop", { kind: "offline", targetMode: "hub" }, "skip"],
   ["server already starting the daemon", "desktop", { kind: "transitioning", state: "starting", targetMode: "local" }, "skip"],
-]) {
+];
+for (const [name, platform, status, expected] of decisions) {
   assert.equal(
     daemonDesktopAutoStartDecision({ platform, firstStatus: status }),
     expected,
@@ -47,8 +52,7 @@ for (const [name, platform, status, expected] of [
 
 {
   let starts = 0;
-  let coordinator;
-  coordinator = createDaemonDesktopAutoStartCoordinator(() => {
+  const coordinator = createDaemonDesktopAutoStartCoordinator(() => {
     starts += 1;
     coordinator.observeStatus(localOffline);
     coordinator.observePlatform("desktop");
@@ -68,12 +72,13 @@ for (const [name, platform, status, expected] of [
   assert.equal(starts, 0, "a healthy first decision prevents auto-restart after a later crash");
 }
 
-for (const [name, platform, status] of [
+const launchSkips: [string, TauriPlatform, DaemonStatusPollResult][] = [
   ["browser", "browser", localOffline],
   ["iOS", "ios", localOffline],
   ["Android", "android", localOffline],
   ["auth", "desktop", authExpired],
-]) {
+];
+for (const [name, platform, status] of launchSkips) {
   let starts = 0;
   const coordinator = createDaemonDesktopAutoStartCoordinator(() => { starts += 1; });
   coordinator.observePlatform(platform);
@@ -114,23 +119,26 @@ for (const [name, platform, status] of [
   assert.equal(gate.isLatest(trustedPostStart), true, "the trusted post-start result remains authoritative");
 }
 
-function response(ok, payload) {
-  return { ok, json: async () => payload };
+type StartInput = Parameters<typeof runWorkspaceDaemonStart>[0];
+type RefreshOptions = Parameters<StartInput["refreshStatus"]>[0];
+
+function response(ok: boolean, payload: { ok: boolean; error?: string; code?: string; }) {
+  return Response.json(payload, { status: ok ? 200 : 503 });
 }
 
 {
-  const requests = [];
-  const refreshes = [];
+  const requests: Parameters<typeof fetch>[] = [];
+  const refreshes: RefreshOptions[] = [];
   let dismissed = 0;
-  const errors = [];
+  const errors: string[] = [];
   const outcome = await runWorkspaceDaemonStart({
-    fetchImpl: async function (...args) {
+    fetchImpl: async function (this: unknown, ...args: Parameters<typeof fetch>) {
       assert.equal(this, undefined, "WebView fetch must not receive the dependency object as its receiver");
       requests.push(args);
       return response(true, { ok: true });
     },
     dismissError: () => { dismissed += 1; },
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async (opts) => { refreshes.push(opts); },
   });
   assert.equal(outcome, "started");
@@ -141,16 +149,16 @@ function response(ok, payload) {
 }
 
 {
-  const refreshes = [];
-  const errors = [];
+  const refreshes: RefreshOptions[] = [];
+  const errors: string[] = [];
   let requests = 0;
-  const deps = {
+  const deps: StartInput = {
     fetchImpl: async () => {
       requests += 1;
       return response(false, { ok: false, error: "Coven CLI missing" });
     },
     dismissError: () => assert.fail("failure must not dismiss its diagnostic"),
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async (opts) => { refreshes.push(opts); },
   };
   assert.equal(await runWorkspaceDaemonStart(deps), "failed");
@@ -161,11 +169,11 @@ function response(ok, payload) {
 }
 
 {
-  const errors = [];
+  const errors: string[] = [];
   const outcome = await runWorkspaceDaemonStart({
     fetchImpl: async () => response(false, { ok: false, code: "readiness_timeout", error: "not ready" }),
     dismissError: () => assert.fail("a timeout must not dismiss its diagnostic"),
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async () => {},
   });
   assert.equal(outcome, "failed");
@@ -173,12 +181,12 @@ function response(ok, payload) {
 }
 
 {
-  const requests = [];
-  const refreshes = [];
-  const errors = [];
+  const requests: Parameters<typeof fetch>[] = [];
+  const refreshes: RefreshOptions[] = [];
+  const errors: string[] = [];
   const outcome = await runWorkspaceDaemonStart({
     automatic: true,
-    fetchImpl: async (...args) => {
+    fetchImpl: async (...args: Parameters<typeof fetch>) => {
       requests.push(args);
       return response(false, {
         ok: false,
@@ -187,7 +195,7 @@ function response(ok, payload) {
       });
     },
     dismissError: () => assert.fail("deferred recovery has no prior error to dismiss"),
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async (opts) => { refreshes.push(opts); },
   });
 
@@ -202,8 +210,8 @@ function response(ok, payload) {
 }
 
 {
-  const errors = [];
-  const refreshes = [];
+  const errors: string[] = [];
+  const refreshes: RefreshOptions[] = [];
   const outcome = await runWorkspaceDaemonStart({
     automatic: true,
     fetchImpl: async () => response(false, {
@@ -212,7 +220,7 @@ function response(ok, payload) {
       error: "Another process is already using the local Coven daemon address.",
     }),
     dismissError: () => assert.fail("deferred recovery has no prior error to dismiss"),
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async (opts) => { refreshes.push(opts); },
   });
 
@@ -224,13 +232,13 @@ function response(ok, payload) {
 for (const code of ["mutation_in_flight", "duplicate_after_timeout"]) {
   // The mutation owner refused because a mutation is running or just timed
   // out (#6298). Automatic recovery waits for it; it is not a failure to show.
-  const errors = [];
-  const refreshes = [];
+  const errors: string[] = [];
+  const refreshes: RefreshOptions[] = [];
   const outcome = await runWorkspaceDaemonStart({
     automatic: true,
     fetchImpl: async () => response(false, { ok: false, code, error: "wait" }),
     dismissError: () => assert.fail("deferred recovery has no prior error to dismiss"),
-    reportError: (message) => errors.push(message),
+    reportError: (message) => { errors.push(message); },
     refreshStatus: async (opts) => { refreshes.push(opts); },
   });
   assert.equal(outcome, "deferred", `${code} defers automatic recovery`);
@@ -245,21 +253,21 @@ for (const code of ["mutation_in_flight", "duplicate_after_timeout"]) {
 // stays dead. These pin the second half — and, just as importantly, pin that
 // it stays OFF unless the user asked for it.
 
-const OFFLINE = { kind: "offline", targetMode: "local" };
-const RUNNING = { kind: "running", targetMode: "local" };
+const OFFLINE: DaemonStatusPollResult = { kind: "offline", targetMode: "local" };
+const RUNNING: DaemonStatusPollResult = { kind: "running", targetMode: "local" };
 
 function restartHarness({ enabled = true, startClock = 0 } = {}) {
   let clock = startClock;
-  const starts = [];
+  const starts: number[] = [];
   const coordinator = createDaemonDesktopAutoStartCoordinator(
-    () => starts.push(clock),
+    () => { starts.push(clock); },
     { autoRestartEnabled: () => enabled, now: () => clock },
   );
   return {
     starts,
     coordinator,
-    setEnabled(next) { enabled = next; },
-    advance(ms) { clock += ms; },
+    setEnabled(next: boolean) { enabled = next; },
+    advance(ms: number) { clock += ms; },
   };
 }
 
@@ -368,7 +376,7 @@ function restartHarness({ enabled = true, startClock = 0 } = {}) {
   // Scope guards: never on mobile, never for a hub target, and never a second
   // start on the same observation that boot already acted on.
   const mobile = restartHarness();
-  mobile.coordinator.observePlatform("mobile");
+  mobile.coordinator.observePlatform("ios");
   mobile.coordinator.observeStatus(OFFLINE);
   mobile.advance(600_000);
   mobile.coordinator.observeStatus(OFFLINE);
@@ -383,9 +391,9 @@ function restartHarness({ enabled = true, startClock = 0 } = {}) {
 // On a slow launch the ownership check can time out, and the server then defers
 // the start. That start never ran, so the boot promise is kept on later polls,
 // with the restart preference off.
-function bootHarness(outcomes) {
+function bootHarness(outcomes: WorkspaceDaemonStartOutcome[]) {
   let clock = 0;
-  const starts = [];
+  const starts: number[] = [];
   const coordinator = createDaemonDesktopAutoStartCoordinator(
     async () => {
       starts.push(clock);
@@ -396,7 +404,7 @@ function bootHarness(outcomes) {
   coordinator.observePlatform("desktop");
   return {
     starts,
-    async poll(status, ms = 5_000) {
+    async poll(status: DaemonStatusPollResult, ms = 5_000) {
       clock += ms;
       coordinator.observeStatus(status);
       await new Promise((resolve) => setImmediate(resolve));
@@ -420,8 +428,8 @@ function bootHarness(outcomes) {
   // On a slow computer the first start can run out of time before Coven answers
   // and is then cleaned up. Cave tries again once the computer catches up.
   let clock = 0;
-  const starts = [];
-  const errors = [];
+  const starts: number[] = [];
+  const errors: string[] = [];
   const coordinator = createDaemonDesktopAutoStartCoordinator(
     () => runWorkspaceDaemonStart({
       automatic: true,
@@ -432,7 +440,7 @@ function bootHarness(outcomes) {
           : response(true, { ok: true });
       },
       dismissError: () => {},
-      reportError: (message) => errors.push(message),
+      reportError: (message) => { errors.push(message); },
       refreshStatus: async () => {},
     }),
     { autoRestartEnabled: () => false, now: () => clock },
@@ -457,11 +465,11 @@ function bootHarness(outcomes) {
 {
   // The status refresh inside a start can see Coven running before the
   // start's own outcome arrives.
-  let settle;
+  const { promise: outcome, resolve: settle } = Promise.withResolvers<WorkspaceDaemonStartOutcome>();
   let starts = 0;
   let clock = 0;
   const coordinator = createDaemonDesktopAutoStartCoordinator(
-    () => { starts += 1; return new Promise((resolve) => { settle = resolve; }); },
+    () => { starts += 1; return outcome; },
     { autoRestartEnabled: () => false, now: () => clock },
   );
   coordinator.observePlatform("desktop");
@@ -475,8 +483,8 @@ function bootHarness(outcomes) {
 }
 {
   // No options → the old one-shot coordinator, byte for byte in behaviour.
-  const starts = [];
-  const coordinator = createDaemonDesktopAutoStartCoordinator(() => starts.push(1));
+  const starts: number[] = [];
+  const coordinator = createDaemonDesktopAutoStartCoordinator(() => { starts.push(1); });
   coordinator.observePlatform("desktop");
   coordinator.observeStatus(RUNNING);
   for (let i = 0; i < 5; i += 1) coordinator.observeStatus(OFFLINE);
