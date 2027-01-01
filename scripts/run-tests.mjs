@@ -1765,6 +1765,7 @@ export const SUITES = {
     "src/components/device-pairing.behavior.test.tsx",
     "src/components/familiar-signal-charts.behavior.test.tsx",
     "src/components/ui/beautiful/SidebarNav.behavior.test.tsx",
+    "src/components/ui/beautiful/StreamingText.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3499,6 +3500,7 @@ const VITEST_TESTS = new Set([
   "src/components/device-pairing.behavior.test.tsx",
   "src/components/familiar-signal-charts.behavior.test.tsx",
   "src/components/ui/beautiful/SidebarNav.behavior.test.tsx",
+  "src/components/ui/beautiful/StreamingText.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
