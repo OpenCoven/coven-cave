@@ -171,7 +171,8 @@ assert.equal(isCodeShortcutTarget(el("DIV", { closest: (s: string) => (s === ".x
 {
   const before = defaultCodeKeymap();
   const snapshot = { ...before };
-  bindCodeShortcut(before, "help", "Mod+K");
+  const bound = bindCodeShortcut(before, "help", "Mod+Shift+H");
+  assert.equal(bound.help, "Mod+Shift+H", "the key is free, so the rebind goes through");
   assert.deepEqual(before, snapshot);
 }
 // Unbinding takes the key from nobody else.
