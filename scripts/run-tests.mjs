@@ -2375,6 +2375,7 @@ export const SUITES = {
     "src/lib/runtime-speeds.test.ts",
     "src/lib/local-json-storage.test.ts",
     "src/lib/server/familiar-execution-analytics-source.test.ts",
+    "src/lib/presence.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
