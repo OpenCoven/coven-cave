@@ -1,5 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { Card } from "./cave-board-types.ts";
+import type { HandoffTurn } from "./chat-task-handoff.ts";
 
 const {
   handoffTurns,
@@ -9,7 +10,9 @@ const {
   createTaskFromChat,
 } = await import("./chat-task-handoff.ts");
 
-const t = (id, role, text, extra = {}) => ({ id, role, text, ...extra });
+const t = (id: string, role: HandoffTurn["role"], text: string, extra: Partial<HandoffTurn> = {}): HandoffTurn => ({ id, role, text, ...extra });
+
+type PostedCard = Pick<Card, "title" | "notes" | "status" | "sessionId" | "familiarId" | "projectId" | "labels">;
 
 // ── handoffTurns filtering ───────────────────────────────────────────────────
 {
@@ -96,10 +99,10 @@ assert.equal(buildChatExcerpt([]), "", "no usable turns → empty excerpt");
 
 // ── createTaskFromChat ───────────────────────────────────────────────────────
 {
-  let captured = null;
+  let captured!: { url: RequestInfo | URL; body: PostedCard };
   globalThis.fetch = async (url, init) => {
-    captured = { url, body: JSON.parse(init.body) };
-    return { ok: true, json: async () => ({ ok: true, card: { id: "card-1", title: captured.body.title } }) };
+    captured = { url, body: JSON.parse(String(init?.body)) };
+    return Response.json({ ok: true, card: { id: "card-1", title: captured.body.title } });
   };
   const res = await createTaskFromChat({
     sessionId: "sess-9",
@@ -110,7 +113,7 @@ assert.equal(buildChatExcerpt([]), "", "no usable turns → empty excerpt");
     },
   });
   assert.equal(res.ok, true, "create succeeds");
-  assert.equal(res.card.id, "card-1", "the created card is returned");
+  assert.equal(res.card?.id, "card-1", "the created card is returned");
   assert.equal(captured.url, "/api/board", "posts to the board API");
   assert.equal(captured.body.status, "inbox", "new card lands in inbox");
   assert.equal(captured.body.sessionId, "sess-9", "card is linked to the source chat");
@@ -121,10 +124,10 @@ assert.equal(buildChatExcerpt([]), "", "no usable turns → empty excerpt");
   assert.match(captured.body.notes, /Source: chat session sess-9/, "notes carry the audit block");
 }
 {
-  let captured = null;
+  let captured!: PostedCard;
   globalThis.fetch = async (_url, init) => {
-    captured = JSON.parse(init.body);
-    return { ok: true, json: async () => ({ ok: true, card: { id: "c" } }) };
+    captured = JSON.parse(String(init?.body));
+    return Response.json({ ok: true, card: { id: "c" } });
   };
   await createTaskFromChat({
     sessionId: "s",
@@ -135,7 +138,7 @@ assert.equal(buildChatExcerpt([]), "", "no usable turns → empty excerpt");
   assert.equal(captured.familiarId, null, "familiar defaults to null");
 }
 {
-  globalThis.fetch = async () => ({ ok: false, status: 400, json: async () => ({ ok: false, error: "title required" }) });
+  globalThis.fetch = async () => Response.json({ ok: false, error: "title required" }, { status: 400 });
   const res = await createTaskFromChat({ sessionId: "s", context: { turns: [] } });
   assert.deepEqual(res, { ok: false, error: "title required" }, "API errors surface");
 }
