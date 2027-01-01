@@ -1,21 +1,20 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { toggleCodeBlockCollapse, CODE_COLLAPSED_CLASS } = await import("./code-block-collapse.ts");
 
 function makeWrap() {
-  const set = new Set();
+  const set = new Set<string>();
   return {
     classList: {
-      toggle(t) { if (set.has(t)) { set.delete(t); return false; } set.add(t); return true; },
-      contains: (t) => set.has(t),
+      toggle(t: string) { if (set.has(t)) { set.delete(t); return false; } set.add(t); return true; },
+      contains: (t: string) => set.has(t),
     },
-    has: (t) => set.has(t),
+    has: (t: string) => set.has(t),
   };
 }
 function makeBtn() {
-  const attrs = {};
-  return { setAttribute: (k, v) => { attrs[k] = v; }, attrs };
+  const attrs: Record<string, string> = {};
+  return { setAttribute: (k: string, v: string) => { attrs[k] = v; }, attrs };
 }
 
 // First click collapses; aria reflects collapsed (expanded=false, "Expand code").
@@ -43,13 +42,13 @@ function makeBtn() {
 
 // A labelled block keeps its name through the toggle (#5781).
 {
-  const classes = new Set();
+  const classes = new Set<string>();
   const wrap = {
-    classList: { toggle: (token) => (classes.has(token) ? (classes.delete(token), false) : (classes.add(token), true)) },
-    getAttribute: (name) => (name === "data-code-label" ? "src/flux.ts" : null),
+    classList: { toggle: (token: string) => (classes.has(token) ? (classes.delete(token), false) : (classes.add(token), true)) },
+    getAttribute: (name: string) => (name === "data-code-label" ? "src/flux.ts" : null),
   };
-  const attrs = {};
-  const btn = { setAttribute: (name, value) => { attrs[name] = value; } };
+  const attrs: Record<string, string> = {};
+  const btn = { setAttribute: (name: string, value: string) => { attrs[name] = value; } };
   toggleCodeBlockCollapse(wrap, btn);
   assert.equal(attrs["aria-label"], "Expand src/flux.ts");
   toggleCodeBlockCollapse(wrap, btn);
