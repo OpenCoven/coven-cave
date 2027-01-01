@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   evaluateFamiliarContract,
@@ -216,9 +215,9 @@ blocks = ["everything"]
   assert.equal(report.pass, true, "missing MEMORY.md still passes (warning only)");
   assert.equal(report.warnings.length, 1, "exactly one warning for the missing MEMORY.md");
   const memProp = report.properties.find((p) => p.property === "Persistent Memory");
-  assert.equal(memProp.pass, false, "Persistent Memory coverage is unmet without MEMORY.md");
+  assert.equal(memProp?.pass, false, "Persistent Memory coverage is unmet without MEMORY.md");
   const namedProp = report.properties.find((p) => p.property === "Named Identity");
-  assert.equal(namedProp.pass, true, "other properties still pass");
+  assert.equal(namedProp?.pass, true, "other properties still pass");
 }
 
 // ── Property isolation: a SOUL purpose gap fails only Defined Purpose ─────────────
@@ -231,9 +230,9 @@ blocks = ["everything"]
   const report = evaluateFamiliarContract(compliantFiles({ soul: soulNoPurpose }));
   assert.equal(report.pass, false);
   const defined = report.properties.find((p) => p.property === "Defined Purpose");
-  assert.equal(defined.pass, false, "Defined Purpose fails when purpose/core-work/what-i-am-not are absent");
+  assert.equal(defined?.pass, false, "Defined Purpose fails when purpose/core-work/what-i-am-not are absent");
   const belonging = report.properties.find((p) => p.property === "Human Belonging");
-  assert.equal(belonging.pass, true, "Human Belonging unaffected by a SOUL purpose gap");
+  assert.equal(belonging?.pass, true, "Human Belonging unaffected by a SOUL purpose gap");
 }
 
 // ── ward person/invariant gaps fail Human Belonging ──────────────────────────────
@@ -242,7 +241,7 @@ blocks = ["everything"]
   const wardNoPerson = COMPLIANT_WARD.replace('person = "val"', "");
   const report = evaluateFamiliarContract(compliantFiles({ ward: wardNoPerson }));
   const belonging = report.properties.find((p) => p.property === "Human Belonging");
-  assert.equal(belonging.pass, false, "Human Belonging fails without a person binding");
+  assert.equal(belonging?.pass, false, "Human Belonging fails without a person binding");
   assert.ok(report.violations.some((v) => v.field === "meta.person"));
 }
 
