@@ -44,7 +44,8 @@ export function pipeProgramRecorder({
     last = program;
     if (program === null) return record("pipe-program-unknown");
     try {
-      const [actual, known] = await Promise.all([realpath(program), expected().then(realpath)]);
+      const actual = await realpath(program);
+      const known = await realpath(await expected());
       // Windows paths ignore case.
       if (actual.toLowerCase() !== known.toLowerCase()) record("pipe-program-different");
     } catch {
