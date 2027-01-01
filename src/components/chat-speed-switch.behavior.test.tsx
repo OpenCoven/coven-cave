@@ -1,16 +1,15 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { Button } from "@/components/ui/button";
 import { LiveRegionProvider } from "@/components/ui/live-region";
-import { SPEED_COST_NOTE } from "@/lib/chat-speed";
+import { SPEED_COST_NOTE, type ChatSpeed } from "@/lib/chat-speed";
 import { useChatSpeed } from "@/lib/use-chat-speed";
 import { ChatSpeedSwitch } from "./chat-speed-switch";
 
 (globalThis as { IS_REACT_ACT_ENVIRONMENT?: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
 
-const SPEED = {
+const SPEED: ChatSpeed = {
   label: "Speed", defaultValue: "standard",
   values: [
     { value: "standard", label: "Standard" },
@@ -18,14 +17,14 @@ const SPEED = {
   ],
 };
 
-let renderer;
+let renderer: ReactTestRenderer | null = null;
 let stored: Map<string, string>;
 beforeEach(() => {
   stored = new Map();
   const storage = {
-    getItem: (key) => stored.get(key) ?? null,
-    setItem: (key, value) => void stored.set(key, value),
-    removeItem: (key) => void stored.delete(key),
+    getItem: (key: string) => stored.get(key) ?? null,
+    setItem: (key: string, value: string) => void stored.set(key, value),
+    removeItem: (key: string) => void stored.delete(key),
   };
   vi.stubGlobal("window", Object.assign(new EventTarget(), { localStorage: storage }));
   vi.stubGlobal("requestAnimationFrame", () => 0);
@@ -37,13 +36,13 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-function renderSwitch(value = null) {
+function renderSwitch(value: string | null = null) {
   const change = vi.fn();
   act(() => { renderer = create(<LiveRegionProvider><ChatSpeedSwitch speed={SPEED} value={value} onChange={change} /></LiveRegionProvider>); });
-  const group = () => renderer.root.findByType(SegmentedRadioGroup);
-  const button = (name) => renderer.root.findAllByType(Button).find((node) => [node.props.children].flat().join("") === name);
-  const text = () => JSON.stringify(renderer.toJSON());
-  return { change, group, button, text, pick: (next) => act(() => group().props.onValueChange(next)) };
+  const group = () => renderer!.root.findByType(SegmentedRadioGroup);
+  const button = (name: string) => renderer!.root.findAllByType(Button).find((node) => [node.props.children].flat().join("") === name);
+  const text = () => JSON.stringify(renderer!.toJSON());
+  return { change, group, button, text, pick: (next: string) => act(() => group().props.onValueChange(next)) };
 }
 
 test("the first use of a speed that can cost more shows its cost and waits for a yes", () => {
@@ -57,12 +56,12 @@ test("the first use of a speed that can cost more shows its cost and waits for a
   expect(text()).toContain("Codex describes Fast as “2x speed, increased usage”.");
   expect(text()).toContain(SPEED_COST_NOTE);
 
-  act(() => button("Keep Standard").props.onClick());
+  act(() => button("Keep Standard")!.props.onClick());
   expect(change).not.toHaveBeenCalled();
   expect(button("Use Fast")).toBeUndefined();
 
   pick("priority");
-  act(() => button("Use Fast").props.onClick());
+  act(() => button("Use Fast")!.props.onClick());
   expect(change).toHaveBeenCalledTimes(1);
   expect(change).toHaveBeenLastCalledWith("priority");
 });
@@ -72,7 +71,7 @@ test("after that yes, the speed is one press, and its cost stays in view while i
   const first = renderSwitch();
   first.pick("priority");
   expect(first.change).toHaveBeenLastCalledWith("priority");
-  act(() => renderer.unmount());
+  act(() => renderer!.unmount());
 
   const on = renderSwitch("priority");
   expect(on.text()).toContain(SPEED_COST_NOTE);
@@ -80,14 +79,14 @@ test("after that yes, the speed is one press, and its cost stays in view while i
   expect(on.change).toHaveBeenLastCalledWith(null);
 });
 
-function renderHook(familiarId, sessionId) {
-  let state;
-  function Probe(props) { state = useChatSpeed(props.familiarId, props.sessionId); return null; }
+function renderHook(familiarId: string, sessionId: string | null) {
+  let state!: ReturnType<typeof useChatSpeed>;
+  function Probe(props: { familiarId: string | null; sessionId: string | null; }) { state = useChatSpeed(props.familiarId, props.sessionId); return null; }
   act(() => { renderer = create(<Probe familiarId={familiarId} sessionId={sessionId} />); });
   return {
     get state() { return state; },
-    open: (nextFamiliar, nextSession) => act(() => renderer.update(<Probe familiarId={nextFamiliar} sessionId={nextSession} />)),
-    run: (use) => act(() => use(state)),
+    open: (nextFamiliar: string | null, nextSession: string | null) => act(() => renderer!.update(<Probe familiarId={nextFamiliar} sessionId={nextSession} />)),
+    run: (use: (speed: ReturnType<typeof useChatSpeed>) => void) => act(() => use(state)),
   };
 }
 
