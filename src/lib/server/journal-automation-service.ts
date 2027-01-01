@@ -97,7 +97,7 @@ export type JournalAutomationDeps = {
   /** The Cave board the prompt reads cards from; null leaves it out. */
   boardPath?: string | null;
   /** Reads a session's log lines; defaults to the daemon's /api/v1/sessions/<id>/log. */
-  readSessionLog?: (sessionId: string) => Promise<SessionPreview[]>;
+  readSessionLog?: (sessionId: string) => Promise<Array<{ message?: unknown }>>;
 };
 
 export type JournalAutomationPut = {
