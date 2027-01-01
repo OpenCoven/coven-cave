@@ -179,7 +179,7 @@ export function refusalFixes(refusal: TurnRefusal, input: { buildRunnable: boole
 export function continueWithoutPrompt(refusal: TurnRefusal): string {
   const [first] = refusal.actions;
   const place = first.projectName ? ` in ${first.projectName}` : first.reason === "private-folder" ? " in Cave’s private folder" : "";
-  return `Continue without ${GERUND[first.operation]}${place}. Don’t try that again; tell me what you couldn’t do.`;
+  return `Please carry on without ${GERUND[first.operation]}${place}, and let me know what you had to skip.`;
 }
 
 /** Read a refusal from a stream event or a saved turn. Anything malformed is dropped. */

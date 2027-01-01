@@ -113,11 +113,11 @@ test("the grant comes from the first action that a grant can clear", () => {
 test("continuing without it asks the familiar to carry on and say what it couldn't do", () => {
   assert.equal(
     continueWithoutPrompt(refusal(readOnly)),
-    "Continue without changing files in Coven Cave. Don’t try that again; tell me what you couldn’t do.",
+    "Please carry on without changing files in Coven Cave, and let me know what you had to skip.",
   );
   assert.equal(
     continueWithoutPrompt({ runtime: "Antigravity CLI", actions: [{ operation: "command", reason: "no-commands" }], ended: true }),
-    "Continue without running commands. Don’t try that again; tell me what you couldn’t do.",
+    "Please carry on without running commands, and let me know what you had to skip.",
   );
 });
 

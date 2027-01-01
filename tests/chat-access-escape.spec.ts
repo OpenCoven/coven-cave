@@ -726,7 +726,7 @@ test("when no grant can help, Continue without it sends one follow-up instead of
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await chat.getByRole("button", { name: "Continue without it" }).click();
   await expect.poll(() => sends.length).toBe(2);
-  expect(sends[1].prompt).toBe("Continue without changing files in Coven Cave. Don’t try that again; tell me what you couldn’t do.");
+  expect(sends[1].prompt).toBe("Please carry on without changing files in Coven Cave, and let me know what you had to skip.");
   expect(grantWrites).toEqual([]);
 });
 
@@ -793,7 +793,7 @@ test("a command Antigravity never runs offers only a way on without it (#7104)",
   await expect(strip.getByRole("button", { name: /access|Build|Explore|Retry/ })).toHaveCount(0);
   await strip.getByRole("button", { name: "Continue without it" }).click();
   await expect.poll(() => sends.length).toBe(2);
-  expect(sends[1].prompt).toBe("Continue without running commands. Don’t try that again; tell me what you couldn’t do.");
+  expect(sends[1].prompt).toBe("Please carry on without running commands, and let me know what you had to skip.");
 });
 
 test("Codex's own sandbox names the setting, opens its guide, and offers no grant (#6824)", async ({ page }) => {
