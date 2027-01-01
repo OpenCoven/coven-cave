@@ -88,10 +88,11 @@ struct CaveNavigationDrawer: View {
                                     .font(.caption2.weight(.semibold))
                                     .rotationEffect(.degrees(recentsExpanded ? 0 : -90))
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(chrome.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.top, 18)
                             .padding(.bottom, 6)
+                            .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)

@@ -251,10 +251,18 @@ private struct AccentGlow: ViewModifier {
 
 /// A square control (e.g. the circular compose button) whose side grows with the
 /// user's Dynamic Type setting, so icons never stay pinned at a fixed point size.
+/// Growth stops at half again the base: a control has no words to fit, and an
+/// uncapped one takes the row's room from the text beside it (#7362).
 struct ScaledControlFrame: ViewModifier {
-    @ScaledMetric private var side: CGFloat
+    static let maximumGrowth: CGFloat = 1.5
+    private let base: CGFloat
+    @ScaledMetric private var scaled: CGFloat
+    private var side: CGFloat { min(scaled, base * Self.maximumGrowth) }
 
-    init(_ base: CGFloat) { _side = ScaledMetric(wrappedValue: base, relativeTo: .title3) }
+    init(_ base: CGFloat) {
+        self.base = base
+        _scaled = ScaledMetric(wrappedValue: base, relativeTo: .title3)
+    }
 
     func body(content: Content) -> some View {
         content.frame(width: side, height: side)

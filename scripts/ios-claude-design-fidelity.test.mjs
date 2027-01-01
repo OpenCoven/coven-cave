@@ -63,7 +63,7 @@ assert.match(
   /private var emptyState:[\s\S]*?VStack\(spacing: 18\)/,
   "the empty-session composition stays together as one centered stack",
 );
-assert.match(chat, /Image\(systemName: "arrow\.up"\)/, "the canonical composer keeps its send arrow visible");
+assert.match(chat, /CircularIcon\(systemImage: "arrow\.up"/, "the canonical composer keeps its send arrow visible");
 assert.match(chat, /\.disabled\(!canSend\)/, "the empty send arrow is present but inert");
 assert.match(
   chrome,

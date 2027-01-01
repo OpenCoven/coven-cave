@@ -112,8 +112,8 @@ assert.match(
 // ── 4. Bubbles: neutral palette elevations and readable themed text ─────────
 assert.match(
   theme,
-  /var accentForeground: Color \{[\s\S]{0,400}?0\.299 \* r \+ 0\.587 \* g \+ 0\.114 \* b/,
-  "ChromePalette.accentForeground should pick black/white text from accent brightness",
+  /var accentForeground: Color \{[\s\S]{0,400}?return onBlack > onWhite \? nearBlack : \.white/,
+  "ChromePalette.accentForeground should pick black or white by measured contrast",
 );
 assert.match(
   theme,

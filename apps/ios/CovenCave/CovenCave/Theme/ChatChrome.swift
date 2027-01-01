@@ -121,6 +121,23 @@ extension ButtonStyle where Self == GlassPressStyle {
     static var glassPress: GlassPressStyle { GlassPressStyle() }
 }
 
+// MARK: - CircularIcon
+
+/// The drawing inside every round chat control. The symbol grows with its
+/// circle, so controls that share a row stay the same size as each other.
+struct CircularIcon: View {
+    let systemImage: String
+    var size: CGFloat = ChatChrome.control
+    var weight: Font.Weight = .semibold
+    @ScaledMetric(relativeTo: .title3) private var growth: CGFloat = 1
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.44 * min(growth, ScaledControlFrame.maximumGrowth), weight: weight))
+            .scaledControlFrame(size)
+    }
+}
+
 // MARK: - CircularIconButton
 
 /// A neutral round button with a labelled, 44-point target. Active controls
@@ -135,10 +152,8 @@ struct CircularIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size * 0.44, weight: .semibold))
+            CircularIcon(systemImage: systemImage, size: size)
                 .foregroundStyle(active ? chrome.textPrimary : chrome.textSecondary)
-                .scaledControlFrame(size)
                 .chatSurface(.control, in: Circle(), active: active)
         }
         .frame(minWidth: 44, minHeight: 44)
