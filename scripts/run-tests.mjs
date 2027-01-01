@@ -2419,6 +2419,7 @@ export const SUITES = {
     "src/lib/server/research-resource-store-manifests.test.ts",
     "src/lib/group-chat-ids.test.ts",
     "src/lib/command-palette-grouping.test.ts",
+    "src/lib/redact.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
