@@ -58,7 +58,7 @@ assert.deepEqual(
   ];
   const map = disambiguateSessionTitles(rows);
   assert.notEqual(map.get("a"), "New chat", "colliding title gets a suffix");
-  assert.notEqual(map.get("b"), "New chat", "the other colliding title gets a suffix");
+  assert.match(map.get("b") ?? "", /^New chat · /, "the other colliding title gets a suffix");
   assert.notEqual(map.get("a"), map.get("b"), "the two collisions are now distinct");
   assert.match(map.get("a") ?? "", /^New chat · /, "suffix is appended after the title");
   assert.equal(map.get("c"), "Fix the parser bug", "a unique title is unchanged");
@@ -1431,8 +1431,9 @@ assert.equal(
   assert.equal(chatOpeningTitle("please fix the parser"), "Fix the parser", "short openings are cleaned the same way");
   assert.equal(chatOpeningTitle(""), null);
   assert.equal(chatOpeningTitle(null), null);
-  assert.ok(
-    !chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today")?.includes("abcdefghij"),
+  assert.equal(
+    chatOpeningTitle("Use key sk-proj-abcdefghijklmnopqrstuvwxyz0123456789 for the deploy script today"),
+    "Use key for the deploy script today",
     "secrets stay redacted",
   );
   const long = chatOpeningTitle(`Review ${"the very long opening message ".repeat(20)}`);
