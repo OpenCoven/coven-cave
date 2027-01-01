@@ -7,6 +7,9 @@
   min-block-size: 0;
   max-block-size: 70%;
   overflow-y: auto;
+  /* With no room left the transcript's padding still paints here, so the card
+     draws above it and keeps its presses (#7205). */
+  position: relative;
   /* The composer dock's own inset, so the two edges line up. */
   padding: var(--space-2) clamp(16px, 3vw, 34px);
   container: chat-error / inline-size;
