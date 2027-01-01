@@ -143,3 +143,24 @@ test("Stage all leaves out files that can't be staged from here", async () => {
   await press("Stage all");
   expect(writes[0].paths).toEqual(["a.ts", "b.ts"]);
 });
+
+test("a list that can be read again drops the failed read, but not what a hook said", async () => {
+  const listeners = new Map<string, () => void>();
+  vi.stubGlobal("window", { addEventListener: (name: string, listener: () => void) => listeners.set(name, listener), removeEventListener() {}, dispatchEvent: () => true });
+  const focus = () => act(async () => { listeners.get("focus")?.(); });
+  const read = globalThis.fetch;
+  vi.stubGlobal("fetch", async () => { throw new TypeError("offline"); });
+  await show();
+  expect(shown()).toContain("Cave couldn't read this repository's changes.");
+  vi.stubGlobal("fetch", read);
+  await focus();
+  expect(shown()).toContain("app.ts");
+  expect(shown()).not.toContain("Cave couldn't read this repository's changes.");
+
+  answerWrite = () => Response.json({ ok: false, error: "A hook stopped this commit.", code: "hook" }, { status: 409 });
+  write("Fix login");
+  await press("Review commit");
+  await press("Commit 1 file");
+  await focus();
+  expect(shown()).toContain("A hook stopped this commit.");
+});

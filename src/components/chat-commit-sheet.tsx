@@ -273,6 +273,7 @@ export function ChatCommitSheet({ open, onClose, projectRoot, familiarId, return
   const bodyRef = useRef<HTMLDivElement | null>(null);
   const focusRow = useRef<{ side: Side; index: number } | null>(null);
   const latestRead = useRef(0);
+  const readFailure = useRef<StagedChangesError | null>(null);
   const working = useRef(false);
 
   const setMessage = useCallback((next: string) => {
@@ -289,10 +290,13 @@ export function ChatCommitSheet({ open, onClose, projectRoot, familiarId, return
       if (read !== latestRead.current) return;
       setView(next);
       setVersion((n) => n + 1);
+      // Only what the failed read said is out of date; a hook's refusal is not.
+      setFailure((shown) => (shown === readFailure.current ? null : shown));
     } catch (error) {
       if (read !== latestRead.current) return;
       setView(null);
-      setFailure(error as StagedChangesError);
+      readFailure.current = error as StagedChangesError;
+      setFailure(readFailure.current);
     }
   }, [familiarId, projectRoot]);
 
