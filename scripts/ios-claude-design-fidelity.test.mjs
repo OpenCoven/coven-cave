@@ -266,7 +266,7 @@ assert.doesNotMatch(
   /private var homeSearchBar[\s\S]*?glassChrome\(\.bottom\)/,
   "the Chats footer no longer paints an edge-to-edge chrome bar",
 );
-assert.match(home, /private var emptyState[\s\S]*?Button\("New chat"\)/,
+assert.match(home, /private var emptyState[\s\S]*?actionTitle: "New chat"/,
   "empty Chats offers a truthful conversation action");
 assert.match(home, /ViewThatFits\(in: \.horizontal\)/,
   "familiar rows protect name and timestamp hierarchy at large text sizes");
@@ -709,7 +709,7 @@ assert.match(
 );
 assert.match(
   home,
-  /private func loadFailure[\s\S]{0,500}Label\("Couldn’t load chats"[\s\S]{0,350}Button\("Retry"\)/,
+  /private func loadFailure[\s\S]{0,120}ChatStateView\.failed\("Couldn’t load chats", detail: error\)/,
   "Chats exposes a concrete recovery action after first-load failure",
 );
 assert.match(

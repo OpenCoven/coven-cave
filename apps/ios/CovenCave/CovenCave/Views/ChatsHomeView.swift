@@ -373,8 +373,7 @@ struct ChatsHomeView: View {
                     .navigationTransition(.zoom(sourceID: thread.id, in: zoomNamespace))
             }
         case .projectCatalogUnavailable?:
-            ProgressView("Loading project context…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatStateView.loading("Loading chat…")
         case .invalidProjectMetadata?:
             ThreadOpenRecoveryView(
                 actionTitle: recoveryAction == nil ? nil : "View chat list",
@@ -400,13 +399,9 @@ struct ChatsHomeView: View {
                 recoveryAction: { detailPath = [.familiar(familiar)] }
             )
         } else {
-            ContentUnavailableView {
-                Label("No chats with \(familiar.displayName)", systemImage: "bubble.left.and.bubble.right")
-            } description: {
-                Text("Choose this familiar and its chat access to begin.")
-            } actions: {
-                Button("New chat") { startNewChat(with: familiar) }
-            }
+            ChatStateView.empty("No chats with \(familiar.displayName)", symbol: "bubble.left.and.bubble.right",
+                                detail: "Choose a project to start one.",
+                                actionTitle: "New chat") { startNewChat(with: familiar) }
         }
     }
 
@@ -1126,7 +1121,7 @@ struct ChatsHomeView: View {
             do {
                 exportArchive = ExportArchive(url: try app.exportThreadsZip([thread]))
             } catch {
-                app.showToast("Could not export chat: \(error.localizedDescription)",
+                app.showToast("Couldn’t export the chat: \(error.localizedDescription)",
                               systemImage: "exclamationmark.triangle", style: .warning)
             }
         } label: {
@@ -1188,14 +1183,9 @@ struct ChatsHomeView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("Start a conversation", systemImage: "bubble.left.and.bubble.right")
-        } description: {
-            Text("Choose a familiar for a new chat. Your conversations will stay here.")
-        } actions: {
-            Button("New chat") { presentGeneralNewChat() }
-                .buttonStyle(.borderedProminent)
-        }
+        ChatStateView.empty("No chats yet", symbol: "bubble.left.and.bubble.right",
+                            detail: "Choose a familiar to start one. Your chats will stay here.",
+                            actionTitle: "New chat") { presentGeneralNewChat() }
     }
 
     #if DEBUG
@@ -1215,18 +1205,11 @@ struct ChatsHomeView: View {
     #endif
 
     private func loadFailure(_ error: String) -> some View {
-        ContentUnavailableView {
-            Label("Couldn’t load chats", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(error)
-        } actions: {
-            Button("Retry") {
-                Task {
-                    await app.loadFamiliars()
-                    await app.loadSessions()
-                }
+        ChatStateView.failed("Couldn’t load chats", detail: error) {
+            Task {
+                await app.loadFamiliars()
+                await app.loadSessions()
             }
-            .buttonStyle(.borderedProminent)
         }
     }
 }
@@ -1247,8 +1230,7 @@ private struct FamiliarServerLandingView: View {
                     ChatView(thread: thread)
                         .id(thread.id)
                 case .projectCatalogUnavailable?:
-                    ProgressView("Loading project context…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ChatStateView.loading("Loading chat…")
                 case .invalidProjectMetadata?:
                     ThreadOpenRecoveryView(
                         actionTitle: recoveryAction == nil ? nil : "View chat list",
@@ -1256,8 +1238,7 @@ private struct FamiliarServerLandingView: View {
                     )
                 }
             } else {
-                ProgressView("Opening chat…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ChatStateView.loading("Opening chat…")
                     .onAppear {
                         guard thread == nil else { return }
                         thread = app.openServerSession(session, familiarId: familiar.id)
@@ -1273,10 +1254,10 @@ private struct ThreadOpenRecoveryView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("This chat needs recovery", systemImage: "folder.badge.questionmark")
+            Label("This chat can’t be opened", systemImage: "folder.badge.questionmark")
         } description: {
             Text(
-                "Its project metadata could not be resolved. It stays in your chat list so you can export or delete it, but sending is unavailable."
+                "Cave can’t tell which project it belongs to, so you can’t send here. It stays in your chat list to export or delete."
             )
         } actions: {
             if let actionTitle, let action {

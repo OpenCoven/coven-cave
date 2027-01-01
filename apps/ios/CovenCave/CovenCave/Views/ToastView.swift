@@ -75,7 +75,7 @@ private struct ToastModifier: ViewModifier {
         dismissTask = Task {
             try? await Task.sleep(for: .seconds(2.6))
             guard !Task.isCancelled, message?.id == id else { return }
-            withAnimation(.snappy) { message = nil }
+            withAnimation(reduceMotion ? nil : .snappy) { message = nil }
         }
     }
 }

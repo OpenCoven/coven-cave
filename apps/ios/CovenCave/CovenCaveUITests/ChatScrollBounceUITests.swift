@@ -165,9 +165,13 @@ final class ChatScrollBounceUITests: XCTestCase {
     func testHorizontalDragOnLatestRichReplyQuotesIt() {
         let (app, transcript) = openRich("--ui-preview-rich-chat-scroll",
                                          thread: "ui-preview-rich-chat-scroll", needle: bottomMarker)
-        let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.55))
-        let end = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.55))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        // Drag across the reply's own text: on a wide screen the chat's scroll
+        // area continues under the chat list, so a share of it can miss.
+        let paragraph = transcript.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "This paragraph"))
+            .allElementsBoundByIndex.last { $0.isHittable }
+        guard let paragraph else { return XCTFail("no paragraph of the latest reply is on screen") }
+        paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
         let cancelReply = app.buttons["Cancel reply"]
         XCTAssertTrue(cancelReply.waitForExistence(timeout: 5))
         cancelReply.tap()

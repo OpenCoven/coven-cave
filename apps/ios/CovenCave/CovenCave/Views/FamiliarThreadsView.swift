@@ -457,14 +457,9 @@ struct FamiliarThreadsView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("No chats with \(familiar.displayName)", systemImage: "bubble.left")
-        } description: {
-            Text("Start a separate conversation with this familiar. Choose its access in New chat.")
-        } actions: {
-            Button("New chat", action: startNewChat)
-                .buttonStyle(.borderedProminent)
-        }
+        ChatStateView.empty("No chats with \(familiar.displayName)", symbol: "bubble.left.and.bubble.right",
+                            detail: "Choose a project to start one.",
+                            actionTitle: "New chat", action: startNewChat)
     }
 }
 

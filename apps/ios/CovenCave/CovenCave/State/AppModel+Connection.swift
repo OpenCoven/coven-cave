@@ -490,7 +490,7 @@ extension AppModel {
                 break
             }
         }
-        return error.localizedDescription
+        return error.plainReason
     }
 
     /// A chat stream exhausted live resume and transcript resync. Surface

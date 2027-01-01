@@ -141,9 +141,9 @@ struct MessageBubble: View {
     private var replySwipe: ReplyPanGesture {
         ReplyPanGesture(enabled: canReply) { distance in
             replyDrag = min(max(distance, 0), 64)
-        } onEnd: { completed in
-            if completed && replyDrag > 48 { Haptics.tap(); fireReply() }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { replyDrag = 0 }
+        } onEnd: { distance in
+            if let distance, distance > 48 { Haptics.tap(); fireReply() }
+            withAnimation(ChatMotion.quickNow) { replyDrag = 0 }
         }
     }
 
@@ -603,19 +603,18 @@ struct TypingIndicator: View {
 /// real affordance of this app. Italic serif per the design; rotation pauses
 /// under Reduce Motion (a single static hint instead).
 struct GrimoireHintCard: View {
+    let chrome: ChromePalette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = Int.random(in: 0..<GrimoireHintCard.hints.count)
     @State private var visible = true
 
+    /// Each one is true on this phone today, in every kind of chat.
     static let hints: [String] = [
-        "Type / for commands — /model swaps the mind mid-chat.",
-        "@-mention a familiar to pull them into the circle.",
-        "Swipe right on any reply to quote it back.",
-        "Long-press a bubble for copy, forward, and retry.",
-        "/image conjures pictures; /skill runs a ritual.",
-        "Pin a chat from the list to keep it on top.",
-        "The ☰ menu keeps projects, familiars, tasks, and settings close.",
-        "/clear tidies the transcript; /new starts fresh.",
+        "Type / to see what you can ask for.",
+        "Swipe right on a reply to quote it.",
+        "Touch and hold a message to copy or forward it.",
+        "Swipe right on a chat in the list to pin it.",
+        "You can leave this chat. The reply keeps going.",
     ]
 
     var body: some View {
@@ -625,9 +624,8 @@ struct GrimoireHintCard: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 2)
             Text(Self.hints[index])
-                .font(.system(size: 13.5, design: .serif))
-                .italic()
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(chrome.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -809,7 +807,9 @@ private struct ReasoningSummaryView: View {
 private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     var enabled: Bool
     var onChange: (CGFloat) -> Void
-    var onEnd: (Bool) -> Void
+    /// How far the finger had moved when it lifted, or nil for a cancelled
+    /// drag. A busy phone can deliver a quick swipe with no change in between.
+    var onEnd: (CGFloat?) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -836,8 +836,8 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
         case .began, .changed: onChange(pan.translation(in: pan.view).x)
-        case .ended: onEnd(true)
-        case .cancelled, .failed: onEnd(false)
+        case .ended: onEnd(pan.translation(in: pan.view).x)
+        case .cancelled, .failed: onEnd(nil)
         default: break
         }
     }
