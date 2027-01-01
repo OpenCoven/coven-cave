@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 
@@ -7,19 +6,19 @@ const css = readFileSync(new URL("../styles/backdrop.css", import.meta.url), "ut
 // ── Chat landing glass ───────────────────────────────────────────────────────
 assert.match(
   css,
-  /html\[data-backdrop-on\] \.cave-chat-empty-shell \{[^}]*backdrop-filter: blur\(var\(--glass-blur\)\)/s,
+  /html\[data-backdrop-on\] \.cave-chat-empty-shell \{[^}]*backdrop-filter: blur\(var\(--glass-blur\)\)/,
   "the chat landing cluster earns the same glass ground as the live transcript",
 );
 
 // ── Familiar tab glass ───────────────────────────────────────────────────────
 assert.match(
   css,
-  /html\[data-backdrop-on\] \.familiar-tab \{[^}]*backdrop-filter: blur\(50px\)/s,
+  /html\[data-backdrop-on\] \.familiar-tab \{[^}]*backdrop-filter: blur\(50px\)/,
   "the Familiar tab earns a deep-blur glass column over the image",
 );
 assert.match(
   css,
-  /html\[data-backdrop-on\] \.familiar-tab \{[^}]*--text-muted: var\(--text-secondary\)/s,
+  /html\[data-backdrop-on\] \.familiar-tab \{[^}]*--text-muted: var\(--text-secondary\)/,
   "muted text reads at secondary strength on the Familiar tab over the image",
 );
 
@@ -31,12 +30,12 @@ assert.match(
 );
 assert.match(
   css,
-  /prefers-reduced-transparency: reduce[\s\S]*\.cave-chat-empty-shell \{[^}]*background: transparent/s,
+  /prefers-reduced-transparency: reduce[\s\S]*\.cave-chat-empty-shell \{[^}]*background: transparent/,
   "reduced transparency drops the landing glass with the image",
 );
 assert.match(
   css,
-  /prefers-reduced-transparency: reduce[\s\S]*\.familiar-tab \{[^}]*background: transparent/s,
+  /prefers-reduced-transparency: reduce[\s\S]*\.familiar-tab \{[^}]*background: transparent/,
   "reduced transparency drops the Familiar-tab glass with the image",
 );
 
@@ -116,7 +115,7 @@ assert.match(
 // familiar image → app image → accent. (Reuses `layer`, read above.)
 assert.match(
   css,
-  /html\[data-backdrop\] \.cave-backdrop-layer\[data-backdrop-style="accent"\] \{[^}]*radial-gradient\(/s,
+  /html\[data-backdrop\] \.cave-backdrop-layer\[data-backdrop-style="accent"\] \{[^}]*radial-gradient\(/,
   "the accent style paints a gradient wash rather than a flat tint",
 );
 assert.match(
