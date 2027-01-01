@@ -1,7 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { Card } from "./cave-board-types.ts";
 import {
   automationActivityItems,
   boardTaskActivityItems,
@@ -11,8 +12,9 @@ import {
   sessionActivityItems,
   workflowActivityItems,
 } from "./running-activity.ts";
+import type { SessionRow } from "./types.ts";
 
-const SESSION = (over = {}) => ({
+const SESSION = (over: Partial<SessionRow> = {}) => sessionRow({
   id: "s1",
   project_root: "/repo/a",
   harness: "claude",
@@ -26,13 +28,26 @@ const SESSION = (over = {}) => ({
   ...over,
 });
 
-const CARD = (over = {}) => ({
+const CARD = (over: Partial<Card> = {}): Card => ({
   id: "c1",
   title: "Wire the release pipeline",
+  notes: "",
   status: "running",
+  priority: "medium",
   familiarId: null,
   sessionId: null,
+  cwd: null,
+  links: [],
+  github: [],
+  asana: [],
+  labels: [],
+  createdAt: "2026-08-23T09:00:00.000Z",
   updatedAt: "2026-08-23T10:00:00.000Z",
+  lifecycle: "running",
+  lifecycleAt: "2026-08-23T09:30:00.000Z",
+  retryCount: 0,
+  maxRetries: 2,
+  steps: [],
   runningSince: "2026-08-23T09:30:00.000Z",
   ...over,
 });
@@ -77,7 +92,7 @@ test("automationActivityItems keeps running and queued runs with a title fallbac
     { id: "r1", automationId: "a1", automationName: "Morning sweep", status: "running", startedAt: "2026-08-23T08:00:00.000Z" },
     { id: "r2", automationId: "a2", automationName: "Nightly", status: "queued", startedAt: "2026-08-23T08:01:00.000Z" },
     { id: "r3", automationId: "a3", automationName: "Done", status: "succeeded", startedAt: "2026-08-23T08:02:00.000Z" },
-    { id: "r4", automationId: "a4", status: "running", startedAt: "2026-08-23T08:03:00.000Z" },
+    { id: "r4", automationId: "a4", automationName: "", status: "running", startedAt: "2026-08-23T08:03:00.000Z" },
   ]);
   assert.deepEqual(items.map((i) => i.id), ["automation:r1", "automation:r2", "automation:r4"]);
   assert.equal(items[1].status, "queued");
@@ -86,9 +101,9 @@ test("automationActivityItems keeps running and queued runs with a title fallbac
 
 test("flowActivityItems keeps running/queued runs and carries the executor session", () => {
   const items = flowActivityItems([
-    { id: "r1", flowId: "f1", flowName: "Deploy", status: "running", startedAt: "2026-08-23T08:00:00.000Z", sessionId: "sess" },
-    { id: "r2", flowId: "f2", status: "queued", startedAt: "2026-08-23T08:01:00.000Z" },
-    { id: "r3", flowId: "f3", status: "succeeded", startedAt: "2026-08-23T08:02:00.000Z" },
+    { id: "r1", flowId: "f1", flowName: "Deploy", status: "running", startedAt: "2026-08-23T08:00:00.000Z", sessionId: "sess", steps: [], source: "cave" },
+    { id: "r2", flowId: "f2", status: "queued", startedAt: "2026-08-23T08:01:00.000Z", steps: [], source: "cave" },
+    { id: "r3", flowId: "f3", status: "succeeded", startedAt: "2026-08-23T08:02:00.000Z", steps: [], source: "cave" },
   ]);
   assert.deepEqual(items.map((i) => i.id), ["flow:r1", "flow:r2"]);
   assert.equal(items[0].sessionId, "sess");
@@ -98,9 +113,9 @@ test("flowActivityItems keeps running/queued runs and carries the executor sessi
 
 test("workflowActivityItems keeps running/queued runs keyed by workflow id", () => {
   const items = workflowActivityItems([
-    { id: "r1", workflowId: "wf1", status: "running", startedAt: "2026-08-23T08:00:00.000Z", sessionId: "sess" },
-    { id: "r2", workflowId: "wf2", status: "queued", startedAt: "2026-08-23T08:01:00.000Z" },
-    { id: "r3", workflowId: "wf3", status: "blocked", startedAt: "2026-08-23T08:02:00.000Z" },
+    { id: "r1", workflowId: "wf1", kind: "execution", status: "running", startedAt: "2026-08-23T08:00:00.000Z", sessionId: "sess", steps: [], source: "cave" },
+    { id: "r2", workflowId: "wf2", kind: "execution", status: "queued", startedAt: "2026-08-23T08:01:00.000Z", steps: [], source: "cave" },
+    { id: "r3", workflowId: "wf3", kind: "execution", status: "blocked", startedAt: "2026-08-23T08:02:00.000Z", steps: [], source: "cave" },
   ]);
   assert.deepEqual(items.map((i) => i.id), ["workflow:r1", "workflow:r2"]);
   assert.equal(items[0].targetId, "wf1");
@@ -131,7 +146,7 @@ test("buildRunningActivityPayload deduplicates task-backed sessions only", () =>
   const sessions = sessionActivityItems([SESSION({ id: "s1" }), SESSION({ id: "s2" })]);
   const board = boardTaskActivityItems([CARD({ sessionId: "s1" })]);
   const flows = flowActivityItems([
-    { id: "fr", flowId: "f1", status: "running", startedAt: "2026-08-23T09:00:00.000Z", sessionId: "s2" },
+    { id: "fr", flowId: "f1", status: "running", startedAt: "2026-08-23T09:00:00.000Z", sessionId: "s2", steps: [], source: "cave" },
   ]);
   const payload = buildRunningActivityPayload({
     sessions: { ok: true, items: sessions },
@@ -174,8 +189,8 @@ test("buildRunningActivityPayload sorts newest-first and counts post-dedup", () 
   assert.equal(payload.total, 3);
 });
 
-function fetchJson(payload, ok = true) {
-  return async () => ({ ok, json: async () => payload });
+function fetchJson(payload: unknown) {
+  return async () => Response.json(payload);
 }
 
 function completePayload() {
