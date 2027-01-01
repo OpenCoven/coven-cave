@@ -37,6 +37,15 @@ final class DisplayFoldTests: XCTestCase {
         XCTAssertNil(FoldLayout.splitColumnWidth(container: window, fold: nil))
     }
 
+    func testSplitColumnStillEndsOnTheHingeBesideTheRail() {
+        // The column starts after the 64pt rail, so it must be that much
+        // narrower or the list crosses the hinge (#7362).
+        XCTAssertEqual(FoldLayout.splitColumnWidth(window: window, railWidth: 64, fold: bookFold()), 412)
+        XCTAssertEqual(FoldLayout.splitColumnWidth(window: window, railWidth: 0, fold: bookFold()), 476)
+        // Turned the other way, the 84pt status column is before the rail.
+        XCTAssertEqual(FoldLayout.splitColumnWidth(window: window, railWidth: 84 + 64, fold: bookFold()), 328)
+    }
+
     func testSplitColumnIgnoresAHingeOutsideTheWindow() {
         // Split View on the inner display: this app holds only the left half.
         let leftHalf = CGRect(x: 0, y: 0, width: 470, height: 669)

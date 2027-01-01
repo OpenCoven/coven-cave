@@ -231,7 +231,7 @@ assert.doesNotMatch(root, /TerminalView|PtyTerminal|case \.terminal/,
   "the connected shell cannot mount the retired iOS terminal");
 assert.match(
   home,
-  /EditorialSurfaceTitle\(\s*title: "Chats",\s*detail: visibleConversationLabel\(snapshot\.entries\.count\),\s*large: true/,
+  /EditorialSurfaceTitle\(\s*title: "Chats",\s*detail: visibleConversationLabel\(snapshot\),\s*large: true/,
   "the Chats title uses the restrained editorial hierarchy",
 );
 assert.match(
