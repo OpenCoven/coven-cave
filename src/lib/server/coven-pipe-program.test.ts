@@ -44,3 +44,14 @@ test("not being able to tell is recorded as that, and never throws", async () =>
   await pipeProgramRecorder({ expected: () => Promise.reject(new Error("no Coven")), realpath: same })(OTHER);
   assert.deepEqual(recorded(), ["pipe-program-unknown", "pipe-program-unknown"]);
 });
+
+test("a program Cave can't read doesn't start a search for its own", async () => {
+  let searched = false;
+  const check = pipeProgramRecorder({
+    expected: async () => { searched = true; return COVEN; },
+    realpath: () => Promise.reject(new Error("unreadable")),
+  });
+  await check(OTHER);
+  assert.equal(searched, false);
+  assert.deepEqual(recorded(), ["pipe-program-unknown"]);
+});
