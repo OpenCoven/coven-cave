@@ -118,7 +118,7 @@ function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, 
       exitCode: null, logJson: null, outputCommit: null, finishedAt: null, receiptId: null, attempts: [], ...run }));
     return { ok: true, status: 200, data: Buffer.from(JSON.stringify({ ok: true, accepted: true, action, status: "completed", event: { kind: "automations.changed", action, payload } })) };
   };
-  return { transport, readTransport, calls, store };
+  return { transport, readTransport, calls, store, readSessionLog: async () => [] };
 }
 
 const astraId = journalRoutineId("astra");
@@ -578,4 +578,163 @@ test("journal retry keeps its prepared prompt when the familiar workspace change
   await service.saveJournalAutomation(input, deps);
   assert.equal(commands.length, 2);
   assert.deepEqual(commands[1], commands[0], "the exact command, including derived prompt, must survive retry");
+});
+
+test("a completed reflection needs yesterday's entry, including a day already written", async () => {
+  const { buildJournalRoutinePrompt } = await import("../journal-automation.ts");
+  const prompt = buildJournalRoutinePrompt({ familiarId: "astra", journalDir: "/j/astra" });
+  const routines = [{ id: astraId, status: "ACTIVE", rrule: "FREQ=DAILY;BYHOUR=8", tags: [], prompt }];
+  const run = { id: "r1", automationId: astraId, runtime: "coven-code", status: "succeeded", startedAt: "2026-10-07T13:00:00Z", sessionId: "s-1" };
+  const requests = [];
+  const reason = "failed: context script needs approval; nothing written";
+  const read = (readEntry) => service.readJournalAutomation("astra", {
+    ...fakeDaemon({ routines, runs: { [astraId]: [run] } }),
+    readEntry,
+    readSessionLog: async (id) => {
+      requests.push(id);
+      return [{ message: "Earlier network error" }, { message: reason }, { message: 'exit: {"exitCode":0}' }];
+    },
+  });
+  const skipped = await read(async () => ({ exists: true, source: "familiar", modified: "2026-10-06T12:00:00Z" }));
+  assert.equal(skipped.body.lastRun.status, "succeeded");
+  assert.equal(skipped.body.lastRunFailure, null);
+  const unknown = await read(async () => { throw new Error("storage unavailable"); });
+  assert.equal(unknown.body.lastRunEntry, null);
+  assert.equal(unknown.body.lastRun.status, "succeeded");
+  assert.deepEqual(requests, []);
+  const missing = await read(async () => ({ exists: false, source: null, modified: null }));
+  assert.equal(missing.body.lastRun.status, "failed");
+  assert.equal(missing.body.lastRunFailure.message, reason);
+  assert.deepEqual(requests, ["s-1"]);
+  const unrelated = await service.readJournalAutomation("astra", {
+    ...fakeDaemon({ routines, runs: { [astraId]: [run] } }),
+    readEntry: async () => ({ exists: false }),
+    readSessionLog: async () => [{ message: "ordinary tool output" }],
+  });
+  assert.equal(unrelated.body.lastRun.status, "failed");
+  assert.equal(unrelated.body.lastRunFailure, null);
+  assert.equal(run.status, "succeeded", "preserve the daemon's original record");
+});
+
+test("only a final, safe reflection failure can explain a missing entry", async () => {
+  const routines = [{ id: astraId, status: "ACTIVE", rrule: "FREQ=DAILY;BYHOUR=8", tags: [] }];
+  const reason = "failed: the journal-context.sh command needed approval and did not run; nothing written";
+  for (const runtime of ["claude", "codex", "coven-code"]) {
+    const read = (log, status = "succeeded") => service.readJournalAutomation("astra", {
+      ...fakeDaemon({ routines, runs: { [astraId]: [{ id: "r2", automationId: astraId, sessionId: "s2", runtime, status, startedAt: "2026-11-01T06:59:59Z" }] } }),
+      readEntry: async (_date, familiar) => {
+        assert.equal(familiar, "astra");
+        return { exists: false };
+      },
+      readSessionLog: async () => { if (!log) throw new Error("unavailable"); return log; },
+    });
+    for (const log of [null, [], [null, {}], [{ message: reason }, { message: "wrote another entry" }],
+      [{ message: "failed: token=secret; nothing written" }], [{ message: "failed: /Users/private/key; nothing written" }],
+      [{ message: "failed: first\nsecond; nothing written" }], [{ message: "tool failed" }]]) {
+      const view = await read(log);
+      assert.equal(view.status, 200);
+      assert.equal(view.body.lastRun.status, "failed");
+      assert.equal(view.body.lastRunFailure, null);
+    }
+    assert.equal((await read([{ message: reason + "\n" }])).body.lastRunFailure.message, reason);
+    for (const messages of [
+      [JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reason } }), JSON.stringify({ type: "turn.completed" })],
+      [JSON.stringify({ type: "result", subtype: "success", result: reason })],
+      ["progress\r\n\u001b[31m" + reason + "\u001b[0m\r\n"],
+    ]) {
+      const view = await read(messages.map(message => ({ message })));
+      assert.equal(view.body.lastRunFailure?.message, reason);
+    }
+    for (const terminal of [
+      "exit: {malformed",
+      'exit: {"exitCode":0}\nnewer text',
+      JSON.stringify({ type: "item.completed", item: { type: "command_execution", text: reason } }),
+      JSON.stringify({ type: "result", subtype: "success", result: "other reply" }),
+      JSON.stringify({ type: "result", result: reason, subtype: "error" }),
+      JSON.stringify({ type: "item.completed", item: null }),
+    ]) {
+      assert.equal((await read([{ message: reason }, { message: terminal }])).body.lastRunFailure, null);
+    }
+    for (const status of ["running", "cancelled"]) {
+      const view = await read([{ message: reason }], status);
+      assert.equal(view.body.lastRun.status, status);
+      assert.equal(view.body.lastRunEntry, null);
+      assert.equal(view.body.lastRunFailure, null);
+    }
+  }
+});
+
+test("v3 and v4 reflect yesterday across local midnight and preserve a human entry", async () => {
+  for (const version of [3, 4]) {
+    const routines = [{ id: astraId, status: "ACTIVE", rrule: "FREQ=DAILY;BYHOUR=8", tags: [], prompt: "(journal-reflection instructions v" + version + ")" }];
+    for (const [startedAt, yesterday] of [["2026-03-09T00:15:00", "2026-03-08"], ["2026-11-02T00:15:00", "2026-11-01"], ["2027-01-01T00:01:00", "2026-12-31"]]) {
+      const entry = { exists: true, source: "familiar", modified: "2026-01-01T00:00:00Z" };
+      const view = await service.readJournalAutomation("astra", {
+        ...fakeDaemon({ routines, runs: { [astraId]: [{ id: "r1", automationId: astraId, runtime: "claude", status: "succeeded", startedAt, sessionId: "s1" }] } }),
+        readEntry: async () => Object.freeze(entry),
+      });
+      assert.deepEqual(view.body.lastRunEntry, { date: yesterday, written: true });
+      assert.equal(view.body.lastRun.status, "succeeded");
+    }
+  }
+});
+
+test("late visibility and duplicate history are re-evaluated without changing the ledger", async () => {
+  const routine = { id: astraId, prompt: "(journal-reflection instructions v3)" };
+  const run = { id: "latest", automationId: astraId, status: "succeeded", startedAt: "2026-12-31T02:00:00Z", exitCode: 0 };
+  const earlier = { ...run, id: "prior", startedAt: "2026-12-31T01:00:00Z", status: "failed" };
+  let visible = false;
+  // The SDK rejects repeated IDs. Never infer a successful entry from
+  // an ambiguous ledger, even when both records say succeeded.
+  const duplicate = await service.readJournalAutomation("astra", {
+    ...fakeDaemon({ routines: [routine], runs: { [astraId]: [run, run] } }),
+  });
+  assert.equal(duplicate.body.lastRunUnavailable, true);
+  assert.equal(duplicate.body.lastRun, null);
+  const daemon = fakeDaemon({ routines: [routine], runs: { [astraId]: [earlier, run] } });
+  const read = () => service.readJournalAutomation("astra", {
+    ...daemon, readEntry: async () => ({ exists: visible, source: visible ? "familiar" : null, modified: null }),
+  });
+  const missing = JSON.parse(JSON.stringify((await read()).body));
+  assert.equal(missing.lastRun.id, run.id);
+  assert.equal(missing.lastRun.status, "failed");
+  assert.equal(missing.lastRun.exitCode, 0);
+  visible = true;
+  assert.equal((await read()).body.lastRun.status, "succeeded");
+  assert.equal(run.status, "succeeded");
+});
+
+test("an invalid run date or missing legacy modification time cannot prove a missing entry", async () => {
+  for (const startedAt of ["invalid", "2026-12-31T02:00:00Z"]) {
+    const run = { id: "r", automationId: astraId, status: "succeeded", startedAt };
+    const { body } = await service.readJournalAutomation("astra", {
+      ...fakeDaemon({ routines: [{ id: astraId }], runs: { [astraId]: [run] } }),
+      readEntry: async () => ({ exists: true, source: "familiar", modified: null }),
+    });
+    assert.equal(body.lastRunEntry, null);
+    if (startedAt === "invalid") assert.equal(body.lastRunUnavailable, true);
+    else assert.equal(body.lastRun.status, "succeeded");
+  }
+});
+
+test("real journal files preserve an earlier day while a delayed entry resolves a missing result", async () => {
+  const store = await import("./journal-store.ts");
+  assert.equal(store.familiarJournalDir("astra"), path.join(root, "journal", "familiars", "astra"));
+  const routine = { id: astraId, prompt: "(journal-reflection instructions v3)" };
+  const reason = "failed: approval denied; nothing written";
+  const run = { id: "pending", automationId: astraId, status: "succeeded", startedAt: "2026-03-09T00:01:00", exitCode: 0,
+    logJson: JSON.stringify({ type: "result", subtype: "success", result: reason }) };
+  const daemon = fakeDaemon({ routines: [routine], runs: { [astraId]: [run] } });
+  const entry = { reflectedBy: "astra", reflection: "Earlier day", generatedAt: null };
+  await store.writeJournalEntry("2026-03-07", entry);
+  const first = await service.readJournalAutomation("astra", daemon);
+  assert.equal(first.body.lastRun.status, "failed");
+  assert.equal(first.body.lastRunFailure?.message, reason);
+  assert.equal(JSON.stringify(first.body).includes("logJson"), false);
+  const saved = await store.writeJournalEntry("2026-03-08", { ...entry, reflection: "Human entry" });
+  const second = await service.readJournalAutomation("astra", daemon);
+  assert.equal(second.body.lastRun.status, "succeeded");
+  assert.equal(second.body.lastRunFailure, null);
+  assert.deepEqual(await store.readJournalEntry("2026-03-08", "astra"), saved);
+  assert.equal((await store.readJournalEntry("2026-03-07", "astra")).entry.reflection, entry.reflection);
 });

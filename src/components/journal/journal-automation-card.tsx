@@ -115,7 +115,7 @@ export function JournalAutomationCard({
   // While a Run now is in flight, poll for its outcome (bounded, and paused
   // while the tab is hidden) so the new entry can be shown when it lands.
   const [watchingRun, setWatchingRun] = useState(false);
-  const watchRef = useRef<{ startedAfter: string; tries: number } | null>(null);
+  const watchRef = useRef<{ startedAfter: number; tries: number; runId?: string; previousId?: string } | null>(null);
   const mountedRef = useRef(true);
   const familiarGeneration = useRef(0);
   const reqRef = useRef(0);
@@ -187,6 +187,8 @@ export function JournalAutomationCard({
     setBusy(null);
     setActionError(null);
     setRunNote(null);
+    watchRef.current = null;
+    setWatchingRun(false);
     void load();
   }, [load]);
 
@@ -304,9 +306,14 @@ export function JournalAutomationCard({
     const next = await load(true);
     if (!mountedRef.current || !next || watchRef.current !== watch) return;
     const run = next.kind === "ready" ? next.lastRun : null;
-    if (run && run.startedAt >= watch.startedAfter && run.status !== "running") {
+    const matches = run && (watch.runId ? run.id === watch.runId
+      : run.id !== watch.previousId && Date.parse(run.startedAt) >= watch.startedAfter);
+    if (matches && run.status !== "running") {
       stopWatching();
-      announce(`Reflection run ${RUN_STATUS_LABEL[run.status].toLowerCase()}.`);
+      const verified = next.kind === "ready" && next.lastRunEntry?.written;
+      announce(run.status === "succeeded" && !verified
+        ? "The run finished. The journal entry could not be verified."
+        : `Reflection run ${RUN_STATUS_LABEL[run.status].toLowerCase()}.`);
       onRunFinishedRef.current?.(next.kind === "ready" ? next.lastRunEntry : null);
       return;
     }
@@ -318,7 +325,10 @@ export function JournalAutomationCard({
     setBusy("run");
     setActionError(null);
     // Compare against the server's run stamps with a little slack for clock skew.
-    const startedAfter = new Date(Date.now() - 60_000).toISOString();
+    const startedAfter = Date.now() - 60_000;
+    const generation = familiarGeneration.current;
+    const current = () => mountedRef.current && generation === familiarGeneration.current;
+    const previousId = state.kind === "ready" ? state.lastRun?.id : undefined;
     try {
       const res = await fetch("/api/journal/automation", {
         method: "POST",
@@ -326,7 +336,7 @@ export function JournalAutomationCard({
         body: JSON.stringify({ familiar: familiarId, action: "run" }),
       });
       const json = await res.json().catch(() => ({}));
-      if (!mountedRef.current) return;
+      if (!current()) return;
       if (json.available === false || res.status === 503) {
         setState({ kind: "unavailable", error: json.error ?? `HTTP ${res.status}` });
         return;
@@ -335,14 +345,14 @@ export function JournalAutomationCard({
       setRunNote(`${familiarName} is reflecting on yesterday — the entry appears in the journal when the run finishes.`);
       announce("Reflection run started.");
       void load(true);
-      watchRef.current = { startedAfter, tries: 0 };
+      watchRef.current = { startedAfter, previousId, runId: json.run?.runId, tries: 0 };
       setWatchingRun(true);
     } catch (err) {
-      if (mountedRef.current) setActionError(err instanceof Error ? err.message : "The reflection run didn't start.");
+      if (current()) setActionError(err instanceof Error ? err.message : "The reflection run didn't start.");
     } finally {
-      if (mountedRef.current) setBusy(null);
+      if (current()) setBusy(null);
     }
-  }, [familiarId, familiarName, load, announce]);
+  }, [familiarId, familiarName, load, announce, state]);
 
   const routine = state.kind === "ready" ? state.routine : null;
   const enabled = routine?.status === "ACTIVE";
@@ -365,6 +375,8 @@ export function JournalAutomationCard({
   // The daemon says "succeeded" whenever the harness exits 0 — including a
   // signed-out harness that only printed "Login expired". Trust the file.
   const wroteNothing = lastRun?.status === "succeeded" && lastRunEntry !== null && !lastRunEntry.written;
+
+  const unverified = lastRun?.status === "succeeded" && !lastRunEntry;
 
   return (
     <section className="journal-auto" aria-labelledby="journal-auto-heading">
@@ -444,7 +456,7 @@ export function JournalAutomationCard({
               variant="ghost"
               leadingIcon="ph:play"
               className="journal-auto__run"
-              disabled={!routine || busy !== null}
+              disabled={!routine || busy !== null || watchingRun || lastRun?.status === "running"}
               loading={busy === "run"}
               title={routine ? undefined : "Turn on the daily reflection first"}
               onClick={() => { void runNow(); }}
@@ -466,13 +478,19 @@ export function JournalAutomationCard({
             <p className="journal-auto__line journal-auto__line--muted">
               {lastRun ? (
                 <>
-                  Last run: <span data-run-status={wroteNothing ? "empty" : lastRun.status}>{wroteNothing ? "Finished, no entry written" : RUN_STATUS_LABEL[lastRun.status]}</span>
+                  Last run: <span data-run-status={unverified ? "unverified" : wroteNothing ? "failed" : lastRun.status}>{unverified ? "Entry not verified" : wroteNothing ? "Failed" : RUN_STATUS_LABEL[lastRun.status]}</span>
                   {` · ${relativeTime(lastRun.finishedAt ?? lastRun.startedAt)}`}
                 </>
               ) : (
                 state.kind === "ready" && state.lastRunUnavailable ? "Recent runs could not be read. Refresh to check again." : "No runs yet."
               )}
             </p>
+          ) : null}
+          {!watchingRun && (unverified || runFailed || wroteNothing || lastRun?.status === "running" || state.lastRunUnavailable) ? (
+            <Button size="xs" variant="ghost" leadingIcon="ph:arrow-clockwise" disabled={busy !== null}
+              onClick={() => { void load(true); }}>
+              Refresh run status
+            </Button>
           ) : null}
           {wroteNothing ? (
             <div className="journal-auto__degraded" role="status">
@@ -513,9 +531,7 @@ export function JournalAutomationCard({
             <div className="journal-auto__degraded" role="status" data-failure-kind={lastRunFailure?.kind ?? "unknown"}>
               <p className="journal-auto__line">
                 <Icon name="ph:warning" width={12} aria-hidden />
-                {lastRunFailure
-                  ? `The last run failed: ${lastRunFailure.message}`
-                  : `The last run failed before writing ${familiarName}'s entry.`}
+                {lastRunFailure?.message ?? `The last run failed before writing ${familiarName}'s entry.`}
               </p>
               <p className="journal-auto__line journal-auto__line--muted">
                 {lastRunFailure?.hint ?? "Open the session for the full log, or Run now to try again."}

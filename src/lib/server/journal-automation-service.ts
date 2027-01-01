@@ -56,7 +56,8 @@ export type JournalAutomationBody = {
    * Whether the last SUCCEEDED run actually wrote the familiar's entry for its
    * day. A harness that is signed out still exits 0, so the daemon records
    * "succeeded" with nothing written; this is the check that tells them
-   * apart. Null while running, after a failure, or with no run.
+   * apart. Null while running, after a daemon failure, or with no run.
+   * A confirmed missing entry changes the displayed status to failed.
    */
   lastRunEntry?: { date: string; written: boolean } | null;
   /**
@@ -89,7 +90,7 @@ export type JournalAutomationDeps = {
   /** Creates the routine cwd; defaults to the journal store's helper. */
   ensureJournalDir?: (familiarId: string) => Promise<string>;
   /** Reads the familiar's entry for a day; defaults to the journal store. */
-  readEntry?: (date: string, familiarId: string) => Promise<{ exists: boolean; source?: string | null; modified: string | null }>;
+  readEntry?: (date: string, familiarId: string) => Promise<{ exists: boolean; source?: string | null; modified: string | null; entry?: { reflection: string } }>;
   /** The Cave board the prompt reads cards from; null leaves it out. */
   boardPath?: string | null;
   /** Reads a session's log lines; defaults to the daemon's /api/v1/sessions/<id>/log. */
@@ -180,10 +181,16 @@ async function findRoutine(familiarId: string, transport?: AutomationReadTranspo
 async function latestRun(id: string, transport?: AutomationReadTransport): Promise<{ run: RoutineRun | null; unavailable: boolean }> {
   try {
     const runs = await listRoutineRuns(id, RUN_LOOKBACK, transport);
+    if (runs.some(run => run.automationId !== id || !Number.isFinite(Date.parse(run.startedAt)))) {
+      return { run: null, unavailable: true };
+    }
     const run = runs.reduce<RoutineRun | null>(
-      (best, run) => (!best || run.startedAt > best.startedAt ? run : best),
+      (best, run) => (!best || Date.parse(run.startedAt) > Date.parse(best.startedAt) ? run : best),
       null,
     );
+    if (run && runs.some(other => other !== run && Date.parse(other.startedAt) === Date.parse(run.startedAt))) {
+      return { run: null, unavailable: true };
+    }
     return { run, unavailable: false };
   } catch {
     return { run: null, unavailable: true };
@@ -215,10 +222,11 @@ async function lastRunEntry(
   const date = dateSlug(day);
   try {
     const record = await (deps.readEntry ?? readJournalEntry)(date, familiar);
-    if (!record.exists || record.source === "legacy") return { date, written: false };
+    if (typeof record.exists !== "boolean") return null;
+    if (!record.exists || record.source === "legacy" || (record.entry && !record.entry.reflection.trim())) return { date, written: false };
     if (reflectsPreviousDay) return { date, written: true };
     const modified = record.modified ? Date.parse(record.modified) : NaN;
-    return { date, written: Number.isFinite(modified) && modified >= started - ENTRY_SKEW_MS };
+    return Number.isFinite(modified) ? { date, written: modified >= started - ENTRY_SKEW_MS } : null;
   } catch {
     return null;
   }
@@ -233,11 +241,75 @@ async function daemonSessionLog(sessionId: string): Promise<Array<{ message?: un
   return res.data;
 }
 
+// These are public diagnostics. An unrecognized reply keeps the card’s
+// generic missing-entry guidance and its link to the original session.
+const SAFE_REFLECTION_FAILURES = new Set([
+  "the journal-context.sh command needed approval and did not run",
+  "journal-context.sh needed approval",
+  "context script needs approval",
+  "permission denied",
+  "command failed",
+  "not signed in",
+  "login expired",
+  "approval required",
+  "approval denied",
+]);
+
+// Inspect only the terminal reply. Unexpected or malformed events stop the
+// search so a previous turn cannot supply this run's reason.
+function reflectionFailure(log: readonly { message?: unknown }[]): JournalRunFailure | null {
+  for (let index = log.length - 1; index >= 0; index--) {
+    const message = log[index]?.message;
+    if (typeof message !== "string") return null;
+    const text = message.trim();
+    if (!text) continue;
+    if (text.startsWith("exit: {")) {
+      const exit = JSON.parse(text.slice("exit: ".length));
+      if (exit?.exitCode !== 0) return null;
+      continue;
+    }
+    // PTYs may group progress and the final reply into one chunk.
+    let line = text.slice(text.lastIndexOf("\n") + 1).trim();
+    if (line.startsWith("{")) {
+      const event = JSON.parse(line);
+      if (event.type === "turn.completed") continue;
+      if (event.type === "item.completed" && event.item?.type === "agent_message") {
+        line = event.item.text;
+      } else if (event.type === "result" && event.subtype === "success") {
+        line = event.result;
+      } else {
+        return null;
+      }
+      if (typeof line !== "string") return null;
+    }
+    line = line.replace(/\u001b\[[0-9;]*m/g, "").trim();
+    if (!line.startsWith("failed: ") || !line.endsWith("; nothing written")) return null;
+    const reason = line.slice("failed: ".length, -"; nothing written".length);
+    if (!SAFE_REFLECTION_FAILURES.has(reason.toLowerCase())) return null;
+    if (reason.toLowerCase().includes("approval")) {
+      return { kind: "other", message: line, hint: "Review the approval request in the session before choosing Run now." };
+    }
+    return diagnoseJournalRunFailure([{ message: line }]);
+  }
+  return null;
+}
+
 /** Why the last run failed, when it did and its log says. Never throws. */
-async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDeps): Promise<JournalRunFailure | null> {
-  if (!run || run.status !== "failed" || !run.sessionId) return null;
+async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDeps, missingEntry: boolean): Promise<JournalRunFailure | null> {
+  if (!run || run.status !== "failed") return null;
+  if (missingEntry && run.logJson) {
+    try {
+      const reason = reflectionFailure([{ message: run.logJson }]);
+      if (reason) return reason;
+    } catch {
+      // A malformed summary cannot establish why the entry is missing.
+    }
+  }
+  if (!run.sessionId) return null;
   try {
-    return diagnoseJournalRunFailure(await (deps.readSessionLog ?? daemonSessionLog)(run.sessionId));
+    const log = await (deps.readSessionLog ?? daemonSessionLog)(run.sessionId);
+    if (missingEntry) return reflectionFailure(log);
+    return diagnoseJournalRunFailure(log);
   } catch {
     return null;
   }
@@ -252,15 +324,27 @@ export async function readJournalAutomation(
   try {
     const routine = await findRoutine(familiar, deps.readTransport);
     const history = routine ? await latestRun(routine.id, deps.readTransport) : { run: null, unavailable: false };
-    const lastRun = history.run;
-    const [entry, failureReason] = await Promise.all([lastRunEntry(familiar, lastRun, Boolean(routine && isJournalRoutinePromptCurrent(routine.prompt)), deps), lastRunFailure(lastRun, deps)]);
+    // A prompt refresh and a change in the reflected day are independent.
+    // v3 remains a yesterday routine when the v4 context script lands.
+    const prompt = routine?.prompt;
+    const yesterday = typeof prompt === "string" && (
+      prompt.includes("(journal-reflection instructions v3)") ||
+      prompt.includes("(journal-reflection instructions v4)")
+    );
+    const entry = await lastRunEntry(familiar, history.run, yesterday, deps);
+    // The daemon reports process status. Project the entry outcome only in
+    // this response. A failed read gives no evidence that the entry is absent.
+    const missingEntry = entry?.written === false;
+    const lastRun = missingEntry && history.run ? { ...history.run, status: "failed" as const } : history.run;
+    const failureReason = await lastRunFailure(lastRun, deps, missingEntry);
     return {
       status: 200,
       body: {
         ok: true,
         available: true,
         routine: routine ? view(routine) : null,
-        lastRun,
+        // Raw harness logs are diagnostic input, never card content.
+        lastRun: lastRun ? { ...lastRun, logJson: undefined } : null,
         ...(history.unavailable ? { lastRunUnavailable: true } : {}),
         lastRunEntry: entry,
         lastRunFailure: failureReason,

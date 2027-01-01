@@ -95,3 +95,18 @@ test("changing familiar while activation confirmation is open prevents dispatch"
   await act(async () => decide(true));
   expect(fetcher.mock.calls.filter(([, options]) => options?.method === "POST")).toHaveLength(0);
 });
+
+test("a confirmed missing entry announces the reflection failure and keeps retry available", async () => {
+  const message = "failed: context script needs approval; nothing written";
+  vi.stubGlobal("fetch", vi.fn(async () => response({
+    ...body({ ...paused, status: "ACTIVE" }),
+    lastRun: { status: "failed", startedAt: "2026-10-07T13:00:00Z" },
+    lastRunEntry: { date: "2026-10-06", written: false },
+    lastRunFailure: { kind: "other", message },
+  })));
+  await mount();
+  expect(renderer!.root.findAllByProps({ role: "status" }).some((item: ReactTestRenderer) =>
+    item.props["data-failure-kind"] === "other")).toBe(true);
+  expect(JSON.stringify(renderer!.toJSON())).toContain(message);
+  expect(JSON.stringify(renderer!.toJSON())).toContain("Run now");
+});
