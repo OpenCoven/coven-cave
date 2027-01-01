@@ -1,46 +1,49 @@
-// @ts-nocheck
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
-import { ChatApproveCard } from "./chat-approve-card";
+import type { ApproveRequestDescriptor } from "@/lib/approve-blocks";
+import { ChatApproveCard, type ApproveSubmissionResult, type ChatApproveCardProps } from "./chat-approve-card";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 const announce = vi.hoisted(() => vi.fn());
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce }) }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-vi.stubGlobal("requestAnimationFrame", (callback) => { callback(); return 0; });
+vi.stubGlobal("requestAnimationFrame", (callback: () => void) => { callback(); return 0; });
 
-const request = {
+type OnSubmit = ChatApproveCardProps["onSubmit"];
+const request: ApproveRequestDescriptor = {
   kind: "questions",
   questions: [
     { id: "auth", prompt: "Which auth?", options: ["Cookies", "JWT"], allowOther: true },
     { id: "store", prompt: "Which store?", options: ["SQLite", "Postgres"], allowOther: false },
   ],
 };
-const renderers = [];
+const renderers: ReactTestRenderer[] = [];
 afterEach(async () => {
   for (const renderer of renderers.splice(0)) await act(async () => renderer.unmount());
   vi.clearAllMocks();
   vi.useRealTimers();
 });
 
-async function mount(props = {}) {
-  const onSubmit = vi.fn(async () => ({ ok: true }));
-  let renderer;
+async function mount(props: Partial<ChatApproveCardProps> = {}) {
+  const onSubmit = vi.fn<OnSubmit>(async () => ({ ok: true }));
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(<ChatApproveCard request={request} onSubmit={onSubmit} {...props} />);
   });
   renderers.push(renderer);
   return { renderer, onSubmit };
 }
-function radios(renderer) {
+function radios(renderer: ReactTestRenderer) {
   return renderer.root.findAllByType("input").filter((node) => node.props.type === "radio");
 }
-function formSubmit(renderer) {
+function formSubmit(renderer: ReactTestRenderer) {
   renderer.root.findByType("form").props.onSubmit({ preventDefault() {} });
 }
-function button(renderer, label) {
-  return renderer.root.findAllByType("button").find((node) => node.props.children.includes(label));
+function button(renderer: ReactTestRenderer, label: string) {
+  const found = renderer.root.findAllByType("button").find((node) => node.props.children.includes(label));
+  if (!found) throw new Error(`no button says ${label}`);
+  return found;
 }
 
 test("mounting, choosing, and elapsed time never send; explicit submit sends ordered answers", async () => {
@@ -65,7 +68,7 @@ test("Other clears the old option and preserves internal spaces while typing", a
   const { renderer, onSubmit } = await mount();
   await act(async () => radios(renderer)[0].props.onChange());
   await act(async () => radios(renderer)[2].props.onChange());
-  const input = () => renderer.root.findAllByType("input").find((node) => node.props.type === "text");
+  const input = () => renderer.root.findAllByType("input").find((node) => node.props.type === "text")!;
   await act(async () => input().props.onChange({ target: { value: "OAuth " } }));
   expect(input().props.value).toBe("OAuth ");
   await act(async () => input().props.onChange({ target: { value: "OAuth only " } }));
@@ -84,8 +87,8 @@ test("no answers cannot send, and Skip never invokes the host", async () => {
 });
 
 test("submission is single-flight and never reports sent before acknowledgement", async () => {
-  let resolve;
-  const onSubmit = vi.fn(() => new Promise((done) => { resolve = done; }));
+  const { promise, resolve } = Promise.withResolvers<ApproveSubmissionResult>();
+  const onSubmit = vi.fn<OnSubmit>(() => promise);
   const { renderer } = await mount({ onSubmit });
   await act(async () => radios(renderer)[0].props.onChange());
   await act(async () => { formSubmit(renderer); formSubmit(renderer); });
@@ -104,7 +107,7 @@ test.each([
   const { renderer, onSubmit } = await mount(props);
   expect(renderer.root.findAllByType("fieldset").every((node) => node.props.disabled)).toBe(true);
   const description = button(renderer, "Send answers").props["aria-describedby"]
-    .split(/\s+/).map((id) => renderer.root.findByProps({ id }).children.join("")).join(" ");
+    .split(/\s+/).map((id: string) => renderer.root.findByProps({ id }).children.join("")).join(" ");
   expect(description).toContain(props.disabledReason);
 
   await act(async () => formSubmit(renderer));
@@ -112,8 +115,8 @@ test.each([
 });
 
 test.each([
-  vi.fn(async () => ({ ok: false, error: "Request rejected. Choose a project." })),
-  vi.fn(async () => { throw new Error("Network failed. Try again."); }),
+  vi.fn<OnSubmit>(async () => ({ ok: false, error: "Request rejected. Choose a project." })),
+  vi.fn<OnSubmit>(async () => { throw new Error("Network failed. Try again."); }),
 ])("failed submission keeps answers and surfaces the error", async (onSubmit) => {
   const { renderer } = await mount({ onSubmit });
   await act(async () => radios(renderer)[1].props.onChange());
