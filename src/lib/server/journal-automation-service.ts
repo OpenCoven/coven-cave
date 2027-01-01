@@ -83,6 +83,8 @@ export type JournalAutomationBody = {
 
 export type JournalAutomationResult = { status: number; body: JournalAutomationBody };
 
+type SessionPreview = { message?: unknown; level?: unknown };
+
 export type JournalAutomationDeps = {
   transport?: AutomationTransport;
   readTransport?: AutomationReadTransport;
@@ -95,7 +97,7 @@ export type JournalAutomationDeps = {
   /** The Cave board the prompt reads cards from; null leaves it out. */
   boardPath?: string | null;
   /** Reads a session's log lines; defaults to the daemon's /api/v1/sessions/<id>/log. */
-  readSessionLog?: (sessionId: string) => Promise<Array<{ message?: unknown }>>;
+  readSessionLog?: (sessionId: string) => Promise<SessionPreview[]>;
 };
 
 export type JournalAutomationPut = {
@@ -233,8 +235,8 @@ async function lastRunEntry(
   }
 }
 
-async function daemonSessionLog(sessionId: string): Promise<Array<{ message?: unknown }>> {
-  const res = await callDaemon<Array<{ message?: unknown }>>({
+async function daemonSessionLog(sessionId: string): Promise<SessionPreview[]> {
+  const res = await callDaemon<SessionPreview[]>({
     path: `/api/v1/sessions/${encodeURIComponent(sessionId)}/log`,
     timeoutMs: 3_000,
   });
@@ -256,12 +258,39 @@ const SAFE_REFLECTION_FAILURES = new Set([
   "approval denied",
 ]);
 
+function startsReplyRecord(chunk: string) {
+  const first = chunk.split("\n", 1)[0].trim();
+  if (!first || first.startsWith("exit: ") || first.startsWith("\u001b[")) return true;
+  if (!first.startsWith("{")) return first.startsWith("failed: ") && first.endsWith("; nothing written");
+  // An inner object at the start of a chunk may still be part of a larger event.
+  try {
+    JSON.parse(first);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 // Inspect only the terminal reply. Unexpected or malformed events stop the
 // search so a previous turn cannot supply this run's reason.
-function reflectionFailure(log: readonly { message?: unknown }[]): JournalRunFailure | null {
+function reflectionFailure(log: readonly SessionPreview[]): JournalRunFailure | null {
   for (let index = log.length - 1; index >= 0; index--) {
-    const message = log[index]?.message;
-    if (typeof message !== "string") return null;
+    const preview = log[index];
+    if (preview?.level !== undefined && preview.level !== "info") return null;
+    if (typeof preview?.message !== "string") return null;
+    let message = preview.message;
+    // The daemon previews each PTY read separately. Join a split terminal
+    // line only across contiguous info chunks, never across a tool or error.
+    if (preview.level === "info") {
+      while (index > 0 && !startsReplyRecord(message)) {
+        const previous = log[index - 1];
+        if (previous?.level !== "info" || typeof previous.message !== "string" ||
+            !previous.message || previous.message.endsWith("\n") || previous.message.endsWith("...") ||
+            previous.message.length + message.length > 1_024) break;
+        message = previous.message + message;
+        index--;
+      }
+    }
     // A single PTY read may contain a reply and several terminal events.
     for (const raw of message.split("\n").reverse()) {
       const text = raw.trim();

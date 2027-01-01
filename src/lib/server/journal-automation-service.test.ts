@@ -648,6 +648,24 @@ test("only a final, safe reflection failure can explain a missing entry", async 
       const view = await read(messages.map(message => ({ message })));
       assert.equal(view.body.lastRunFailure?.message, reason);
     }
+    const info = message => ({ level: "info", message });
+    const event = JSON.stringify({ type: "item.completed", item: { type: "agent_message", text: reason } });
+    const ending = info('exit: {"exitCode":0}');
+    for (const text of [reason, event, event + '\r\n{"type":"turn.completed"}\r\n']) {
+      for (let split = 1; split < text.length; split++) {
+        const fragments = [info(text.slice(0, split)), info(text.slice(split)), ending];
+        assert.equal((await read(fragments)).body.lastRunFailure?.message, reason, "split at " + split);
+      }
+    }
+    for (const log of [
+      [{ level: "tool", message: reason }, ending],
+      [{ level: "error", message: reason }, ending],
+      [info("failed: approval "), { level: "tool", message: "denied; nothing written" }, ending],
+      [info(reason), info("truncated..."), ending],
+      [info(reason), info("new reply"), ending],
+    ]) {
+      assert.equal((await read(log)).body.lastRunFailure, null);
+    }
     for (const terminal of [
       "exit: {malformed",
       'exit: {"exitCode":0}\nnewer text',
