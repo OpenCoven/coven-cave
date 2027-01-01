@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rename, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import type { MessageFeedbackInput } from "./message-feedback-store.ts";
 
 // Local feedback store — isolated to a temp COVEN_HOME so it never touches the
 // real ~/.coven/cave/message-feedback.json.
@@ -18,6 +18,13 @@ assert.ok(
   `refusing: MESSAGE_FEEDBACK_PATH ${fb.MESSAGE_FEEDBACK_PATH} not under temp home`,
 );
 
+/** Sanitize input that must be accepted. */
+const sanitized = (input: MessageFeedbackInput, at = "t") => {
+  const entry = fb.sanitizeMessageFeedback(input, at);
+  assert.ok(entry, `accepted: ${JSON.stringify(input)}`);
+  return entry;
+};
+
 // sanitizeMessageFeedback: whitelist only; drops arbitrary keys; stamps `at`.
 {
   const dirty = {
@@ -30,7 +37,7 @@ assert.ok(
     content: "the raw prompt text",
     secretToken: "abc",
   };
-  const clean = fb.sanitizeMessageFeedback(dirty, "2026-07-03T00:00:00Z");
+  const clean = sanitized(dirty, "2026-07-03T00:00:00Z");
   assert.equal(clean.messageId, "turn-42", "trims the message id");
   assert.equal(clean.vote, "up");
   assert.equal(clean.cleared, false);
@@ -45,20 +52,21 @@ assert.ok(
 }
 // sessionId: the voted message's thread, kept only when it is a well-formed id.
 {
-  const kept = fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", sessionId: " 31f28910-d951-4ae7-af6b-8b4847a5489a " }, "t");
+  const kept = sanitized({ messageId: "m", vote: "down", sessionId: " 31f28910-d951-4ae7-af6b-8b4847a5489a " });
   assert.equal(kept.sessionId, "31f28910-d951-4ae7-af6b-8b4847a5489a", "thread id survives (outcome calibration)");
-  assert.equal(fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", sessionId: "a".repeat(200) }, "t").sessionId, "a".repeat(200));
+  assert.equal(sanitized({ messageId: "m", vote: "down", sessionId: "a".repeat(200) }).sessionId, "a".repeat(200));
   for (const bad of ["[redacted]", "../etc", "a b", "", 42, "a".repeat(201), `${"a".repeat(200)}/../etc`]) {
-    const dropped = fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", sessionId: bad }, "t");
+    // @ts-expect-error a posted JSON body can carry a number here
+    const dropped = sanitized({ messageId: "m", vote: "down", sessionId: bad });
     assert.equal(dropped.sessionId, undefined, `malformed thread id dropped: ${JSON.stringify(bad)}`);
   }
 }
 // reason: a fixed one-tap category, kept only on an active thumbs-down.
 {
-  assert.equal(fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", reason: "misunderstood" }, "t").reason, "misunderstood");
-  assert.equal(fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", reason: "the model was rude" }, "t").reason, undefined, "free text dropped");
-  assert.equal(fb.sanitizeMessageFeedback({ messageId: "m", vote: "up", reason: "incorrect" }, "t").reason, undefined, "no reason on a thumbs-up");
-  assert.equal(fb.sanitizeMessageFeedback({ messageId: "m", vote: "down", cleared: true, reason: "incorrect" }, "t").reason, undefined, "no reason on a cleared vote");
+  assert.equal(sanitized({ messageId: "m", vote: "down", reason: "misunderstood" }).reason, "misunderstood");
+  assert.equal(sanitized({ messageId: "m", vote: "down", reason: "the model was rude" }).reason, undefined, "free text dropped");
+  assert.equal(sanitized({ messageId: "m", vote: "up", reason: "incorrect" }).reason, undefined, "no reason on a thumbs-up");
+  assert.equal(sanitized({ messageId: "m", vote: "down", cleared: true, reason: "incorrect" }).reason, undefined, "no reason on a cleared vote");
 }
 assert.equal(fb.sanitizeMessageFeedback({ messageId: "x" }, "t"), null, "no vote → rejected");
 assert.equal(fb.sanitizeMessageFeedback({ vote: "up" }, "t"), null, "no messageId → rejected");
@@ -66,9 +74,11 @@ assert.equal(fb.sanitizeMessageFeedback({ messageId: "x", vote: "sideways" }, "t
 
 // recordMessageFeedback persists; familiarId only when provided; cleared flag survives.
 const a = await fb.recordMessageFeedback({ messageId: "m1", vote: "down", familiarId: "sage" });
+assert.ok(a);
 assert.equal(a.vote, "down");
 assert.equal(a.familiarId, "sage");
 const b = await fb.recordMessageFeedback({ messageId: "m2", vote: "up", cleared: true });
+assert.ok(b);
 assert.equal(b.cleared, true, "toggle-off is recorded");
 assert.equal(b.familiarId, undefined, "no familiarId unless supplied");
 assert.equal(b.model, undefined, "no model unless supplied");
