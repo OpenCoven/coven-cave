@@ -1,4 +1,3 @@
-// @ts-nocheck
 /**
  * The changes route at its boundaries (#5795): the paired phone, a .env
  * file's contents, the environment repository hooks and `gh` receive, where
@@ -27,7 +26,7 @@ mkdirSync(workspace);
 // can be counted.
 const tools = path.join(scratch, "tools");
 mkdirSync(tools);
-const which = (name) => {
+const which = (name: string) => {
   try {
     return execFileSync("/bin/sh", ["-c", `command -v ${name}`], { encoding: "utf8" }).trim() || null;
   } catch {
@@ -108,7 +107,8 @@ writeFileSync(
   `[user]\n\tname = Test\n\temail = test@example.com\n\tsigningkey = ${signingKey}\n[gpg]\n\tformat = ssh\n[commit]\n\tgpgsign = false\n[http]\n\tproxy = http://127.0.0.1:9\n`,
 );
 // A fake daemon for folders outside the workspace, on a socket of its own.
-process.env.COVEN_SOCKET = path.join(scratch, "d.sock");
+const daemonSocket = path.join(scratch, "d.sock");
+process.env.COVEN_SOCKET = daemonSocket;
 
 const { GET, POST } = await import("./route.ts");
 const { NextRequest } = await import("next/server");
@@ -117,7 +117,7 @@ const { readQueueList } = await import("../../../lib/server/github-queue-cache.t
 const { withRepositoryMutation } = await import("../../../lib/server/keyed-transaction-lock.ts");
 
 const PHONE = { "x-coven-cave-mobile-access": "1" };
-const post = async (body, headers = {}) => {
+const post = async (body: Record<string, unknown>, headers = {}) => {
   const res = await POST(new NextRequest("http://127.0.0.1/api/changes", {
     method: "POST",
     headers: { "content-type": "application/json", ...headers },
@@ -125,7 +125,7 @@ const post = async (body, headers = {}) => {
   }));
   return { status: res.status, json: await res.json() };
 };
-const get = async (params, headers = {}) => {
+const get = async (params: Record<string, string>, headers = {}) => {
   const res = await GET(new NextRequest(`http://127.0.0.1/api/changes?${new URLSearchParams(params)}`, { headers }));
   return { status: res.status, json: await res.json() };
 };
@@ -134,7 +134,7 @@ let count = 0;
 function repo() {
   const dir = path.join(workspace, `repo-${count++}`);
   mkdirSync(dir);
-  const git = (...args) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
+  const git = (...args: string[]) => execFileSync("git", args, { cwd: dir, encoding: "utf8", stdio: ["pipe", "pipe", "pipe"] });
   git("init", "-q", "-b", "main");
   writeFileSync(path.join(dir, "f.txt"), "base\n");
   git("add", "-A");
@@ -153,17 +153,17 @@ function withRemote({ url = "https://github.com/acme/widget.git" } = {}) {
   git("remote", "set-head", "origin", "-a");
   git("remote", "set-url", "origin", url);
   git("remote", "set-url", "--push", "origin", bare);
-  const remoteTip = (branch) => execFileSync("git", ["--git-dir", bare, "rev-parse", `refs/heads/${branch}`], { encoding: "utf8" }).trim();
+  const remoteTip = (branch: string) => execFileSync("git", ["--git-dir", bare, "rev-parse", `refs/heads/${branch}`], { encoding: "utf8" }).trim();
   return { dir, git, bare, remoteTip };
 }
-const read = (dir, rel) => (existsSync(path.join(dir, rel)) ? readFileSync(path.join(dir, rel), "utf8") : null);
-const reviewed = async (dir) =>
-  (await get({ projectRoot: dir })).json.files.map((file) => ({ path: file.path, changeVersion: file.changeVersion }));
-const hook = (dir, name, body) => {
+const read = (dir: string, rel: string) => (existsSync(path.join(dir, rel)) ? readFileSync(path.join(dir, rel), "utf8") : null);
+const reviewed = async (dir: string) =>
+  (await get({ projectRoot: dir })).json.files.map((file: { path: string; changeVersion: string }) => ({ path: file.path, changeVersion: file.changeVersion }));
+const hook = (dir: string, name: string, body: string) => {
   writeFileSync(path.join(dir, ".git", "hooks", name), `#!/bin/sh\n${body}\n`, { mode: 0o755 });
 };
 /** Commit what's changed through the desk, then open its PR. */
-async function commitAndOpenPr(dir, message = "Desk change") {
+async function commitAndOpenPr(dir: string, message = "Desk change") {
   const commit = await post({ projectRoot: dir, action: "commit", message, expectedChanges: await reviewed(dir) });
   assert.equal(commit.status, 200, JSON.stringify(commit.json));
   const pr = await post({
@@ -197,7 +197,7 @@ async function commitAndOpenPr(dir, message = "Desk change") {
   }
   const list = await get({ projectRoot: dir }, PHONE);
   assert.equal(list.status, 200, "reading stays open to the phone");
-  assert.deepEqual(list.json.files.map((file) => file.path), ["new.txt"]);
+  assert.deepEqual(list.json.files.map((file: { path: string }) => file.path), ["new.txt"]);
 
   writeFileSync(permissionConfig, JSON.stringify({ version: 1, allowMobileFileWrites: true }));
   const allowed = await post({ projectRoot: dir, path: "new.txt", confirmUntracked: true }, PHONE);
@@ -369,11 +369,13 @@ async function commitAndOpenPr(dir, message = "Desk change") {
   writeFileSync(path.join(dir, "f.txt"), "edited\n");
 
   const realpath = fs.promises.realpath;
-  const resolved = [];
-  fs.promises.realpath = (target, ...rest) => {
-    resolved.push(String(target));
-    return realpath(target, ...rest);
-  };
+  const resolved: string[] = [];
+  Object.assign(fs.promises, {
+    realpath: (target: fs.PathLike, options?: fs.ObjectEncodingOptions) => {
+      resolved.push(String(target));
+      return realpath(target, options);
+    },
+  });
   writeFileSync(gitLog, "");
   let polls;
   try {
@@ -395,25 +397,25 @@ async function commitAndOpenPr(dir, message = "Desk change") {
 
   // Kept for a moment: a change made outside Cave shows on a later poll.
   writeFileSync(path.join(dir, "outside.txt"), "an agent's write\n");
-  assert.ok(!(await get({ projectRoot: dir })).json.files.some((file) => file.path === "outside.txt"), "the kept list answers");
+  assert.ok(!(await get({ projectRoot: dir })).json.files.some((file: { path: string }) => file.path === "outside.txt"), "the kept list answers");
   await new Promise((resolve) => setTimeout(resolve, 2_100));
-  assert.ok((await get({ projectRoot: dir })).json.files.some((file) => file.path === "outside.txt"), "and then a fresh one");
+  assert.ok((await get({ projectRoot: dir })).json.files.some((file: { path: string }) => file.path === "outside.txt"), "and then a fresh one");
 
   // A write drops it at once: the refresh after a revert or a commit is new.
   const revert = await post({ projectRoot: dir, path: "f.txt" });
   assert.equal(revert.status, 200, JSON.stringify(revert.json));
-  assert.ok(!(await get({ projectRoot: dir })).json.files.some((file) => file.path === "f.txt"), "the reverted file is gone from the list");
+  assert.ok(!(await get({ projectRoot: dir })).json.files.some((file: { path: string }) => file.path === "f.txt"), "the reverted file is gone from the list");
   const commit = await post({ projectRoot: dir, action: "commit", message: "everything", expectedChanges: await reviewed(dir) });
   assert.equal(commit.status, 200, JSON.stringify(commit.json));
   assert.deepEqual((await get({ projectRoot: dir })).json.files, [], "nothing is left after the commit");
 }
 
-const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
-const setGhMode = (mode) => writeFileSync(ghMode, mode);
-const remoteBranches = (bare) =>
+const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const setGhMode = (mode: string) => writeFileSync(ghMode, mode);
+const remoteBranches = (bare: string) =>
   execFileSync("git", ["--git-dir", bare, "for-each-ref", "--format=%(refname)", "refs/heads"], { encoding: "utf8" }).trim().split("\n");
 /** A commit on a feature branch of a fresh withRemote() repository. */
-function featureCommit(options) {
+function featureCommit(options?: { url: string }) {
   const remote = withRemote(options);
   remote.git("checkout", "-q", "-b", "feature/x");
   writeFileSync(path.join(remote.dir, "f.txt"), "feature work\n");
@@ -425,7 +427,7 @@ function featureCommit(options) {
 // The panel offered Create PR for a GitLab, a bare or no remote.
 {
   setGhMode("");
-  const summary = async (dir) => (await get({ projectRoot: dir })).json.githubOrigin;
+  const summary = async (dir: string) => (await get({ projectRoot: dir })).json.githubOrigin;
   assert.equal(await summary(repo().dir), false, "no origin");
   const folder = withRemote();
   folder.git("remote", "set-url", "origin", folder.bare);
@@ -440,7 +442,7 @@ function featureCommit(options) {
 // "gh auth login" advice misled.
 {
   setGhMode("");
-  const refused = async (remote, status, pattern) => {
+  const refused = async (remote: { dir: string; bare: string }, status: number, pattern: RegExp) => {
     writeFileSync(ghLog, "");
     const pr = await post({ projectRoot: remote.dir, action: "create-pr", title: "Refused" });
     assert.equal(pr.status, status, JSON.stringify(pr.json));
@@ -593,7 +595,7 @@ function featureCommit(options) {
   };
   const before = index();
   const list = await get({ projectRoot: dir });
-  assert.deepEqual(list.json.files.map((file) => [file.path, file.insertions]), [["f.txt", 1]]);
+  assert.deepEqual(list.json.files.map((file: { path: string; insertions: number }) => [file.path, file.insertions]), [["f.txt", 1]]);
   assert.match((await get({ projectRoot: dir, path: "f.txt" })).json.diff, /^\+edited$/m);
   assert.equal(index(), before, "the index was neither rewritten nor locked");
 }
@@ -606,9 +608,9 @@ function featureCommit(options) {
   writeFileSync(path.join(dir, "f.txt"), "checkpointed\n");
   const name = path.basename((await post({ projectRoot: dir, action: "checkpoint" })).json.checkpointPath);
   writeFileSync(path.join(dir, "f.txt"), "edited since\n");
-  const held = async (during) => {
-    let release;
-    const holding = withRepositoryMutation(dir, () => new Promise((resolve) => (release = resolve)));
+  const held = async (during: () => Promise<ReturnType<typeof post>[]>) => {
+    const { promise: released, resolve: release } = Promise.withResolvers<void>();
+    const holding = withRepositoryMutation(dir, () => released);
     const answers = await during();
     release();
     await holding;
@@ -655,7 +657,7 @@ function featureCommit(options) {
   const { createServer } = await import("node:http");
   const outsideRoot = path.join(scratch, "outside");
   mkdirSync(outsideRoot);
-  const outsideRepo = (name) => {
+  const outsideRepo = (name: string) => {
     const dir = path.join(outsideRoot, name);
     mkdirSync(dir);
     execFileSync("git", ["init", "-q", "-b", "main"], { cwd: dir });
@@ -666,7 +668,7 @@ function featureCommit(options) {
   const second = outsideRepo("second");
   let sessions = [{ project_root: first }, ...Array.from({ length: 500 }, (_, i) => ({ project_root: path.join(outsideRoot, `old-${i}`) }))];
   let version = 1;
-  const served = [];
+  const served: number[] = [];
   const daemon = createServer((req, res) => {
     const etag = `"v${version}"`;
     if (req.headers["if-none-match"] === etag) {
@@ -678,7 +680,7 @@ function featureCommit(options) {
     res.writeHead(200, { "content-type": "application/json", etag });
     res.end(JSON.stringify(sessions));
   });
-  await new Promise((resolve) => daemon.listen(process.env.COVEN_SOCKET, resolve));
+  await new Promise<void>((resolve) => daemon.listen(daemonSocket, resolve));
   try {
     for (let i = 0; i < 4; i++) {
       const poll = await get({ projectRoot: first });
