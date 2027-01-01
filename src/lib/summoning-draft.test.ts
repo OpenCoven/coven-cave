@@ -1,4 +1,3 @@
-// @ts-nocheck
 // cave-fy1q phase 2 — the summoning circle's per-window draft: Escape closes
 // the rite (unmount resets state by design) but reopening seeds right back.
 // Pure tests exercise coercion/clamping; source pins hold the circle wiring.
@@ -11,12 +10,12 @@ import {
   clearSummoningDraft,
 } from "./summoning-draft.ts";
 
-function fakeStore(seed = {}) {
-  const m = new Map(Object.entries(seed));
+function fakeStore(seed: Record<string, string> = {}) {
+  const m = new Map<string, string>(Object.entries(seed));
   return {
-    getItem: (k) => (m.has(k) ? m.get(k) : null),
-    setItem: (k, v) => void m.set(k, String(v)),
-    removeItem: (k) => void m.delete(k),
+    getItem: (k: string) => m.get(k) ?? null,
+    setItem: (k: string, v: string) => void m.set(k, String(v)),
+    removeItem: (k: string) => void m.delete(k),
     map: m,
   };
 }
@@ -61,11 +60,11 @@ const full = {
     }),
   });
   const d = readSummoningDraft(s);
-  assert.equal(d.stage, 3, "stage clamps to the last rite stage");
-  assert.equal(d.maxVisited, 3, "maxVisited never trails the restored stage");
-  assert.equal(d.vessel, null, "non-string vessel drops to null");
-  assert.equal(d.name, "", "non-string text fields drop to empty");
-  assert.equal(d.glyph, "", "null glyph reads as empty (caller falls back to the default)");
+  assert.equal(d?.stage, 3, "stage clamps to the last rite stage");
+  assert.equal(d?.maxVisited, 3, "maxVisited never trails the restored stage");
+  assert.equal(d?.vessel, null, "non-string vessel drops to null");
+  assert.equal(d?.name, "", "non-string text fields drop to empty");
+  assert.equal(d?.glyph, "", "null glyph reads as empty (caller falls back to the default)");
 }
 assert.equal(readSummoningDraft(fakeStore({ [SUMMONING_DRAFT_KEY]: "{not json" })), null, "junk JSON → null");
 assert.equal(readSummoningDraft(fakeStore({ [SUMMONING_DRAFT_KEY]: "null" })), null, "JSON null → null");
