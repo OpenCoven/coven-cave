@@ -24,6 +24,31 @@ final class FilterRailUITests: XCTestCase {
         add(attachment)
     }
 
+    /// Whether the screen that `bar` heads has the navigation rail. Each one
+    /// decides from its own width: 600pt or more shows the rail, so a phone's
+    /// landscape sheet has it and an iPad's narrower sheet does not.
+    @MainActor
+    private func showsRail(_ bar: XCUIElement, in app: XCUIApplication) -> Bool {
+        let rail = app.buttons.matching(identifier: "Navigation rail settings")
+        let shown = rail.firstMatch.exists
+        let width = bar.frame.width + (shown ? 64 : 0)
+        XCTAssertEqual(shown, width >= 600, "a \(width)pt wide screen has the wrong navigation")
+        XCTAssertLessThanOrEqual(rail.count, 1, "only the screen in front exposes navigation")
+        if shown {
+            XCTAssertEqual(rail.firstMatch.frame.midX + 32, bar.frame.minX, accuracy: 2,
+                           "the rail belongs to this screen, not the one behind it")
+        }
+        return shown
+    }
+
+    /// Open the drawer in the screen in front and use one of its buttons.
+    @MainActor
+    private func chooseInDrawer(_ label: String, in app: XCUIApplication) {
+        app.buttons["Open navigation"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+        app.buttons[label].firstMatch.tap()
+    }
+
     @MainActor
     func testFiltersShareOneRowAndCombineWithoutChangingConversationBinding() {
         let app = XCUIApplication()
@@ -148,12 +173,13 @@ final class FilterRailUITests: XCTestCase {
         add(hierarchy)
         attach("Reader content before navigation", app: app)
         XCTAssertTrue(responseVisible, "the reader must render its actual response before navigation acceptance")
-        let settings = app.buttons["Navigation rail settings"].firstMatch
-        XCTAssertTrue(settings.exists)
-        XCTAssertEqual(app.buttons.matching(identifier: "Navigation rail settings").count, 1,
-                       "the reader alone exposes navigation; the background rail is hidden")
-        attach("Landscape response reader rail", app: app)
-        settings.tap()
+        if showsRail(app.navigationBars.containing(.button, identifier: "Reading options").firstMatch, in: app) {
+            attach("Landscape response reader rail", app: app)
+            app.buttons["Navigation rail settings"].firstMatch.tap()
+        } else {
+            attach("Landscape response reader drawer", app: app)
+            chooseInDrawer("Profile and settings", in: app)
+        }
         XCTAssertTrue(app.buttons["Reading options"].waitForNonExistence(timeout: 5))
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.buttons["Navigation rail chats"].tap()
