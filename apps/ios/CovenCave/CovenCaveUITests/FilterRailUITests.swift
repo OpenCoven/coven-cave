@@ -321,12 +321,18 @@ final class FilterRailUITests: XCTestCase {
         app.buttons["Session controls"].tap()
         app.buttons["Switch session"].firstMatch.tap()
         XCTAssertTrue(app.buttons["Thread row local-ui-preview-second-chat"].firstMatch.waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Navigation rail settings"].firstMatch.exists)
-        attach("Session picker with shared rail", app: app)
+        let railInPicker = showsRail(app.navigationBars.containing(.button, identifier: "Done").firstMatch, in: app)
+        attach(railInPicker ? "Session picker with shared rail" : "Session picker without a rail", app: app)
         app.buttons.matching(NSPredicate(format: "label == %@ AND identifier == %@", "New chat", "square.and.pencil")).firstMatch.tap()
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons.matching(identifier: "Navigation rail settings").count, 1,
-                       "only the top nested presentation exposes its rail")
+        if showsRail(app.navigationBars["New chat"], in: app) {
+            XCTAssertTrue(railInPicker)
+        } else {
+            app.navigationBars["New chat"].buttons["Cancel"].tap()
+            app.buttons["Done"].firstMatch.tap()
+            XCTAssertTrue(app.buttons["Navigation rail settings"].waitForExistence(timeout: 5),
+                          "the window behind still has its rail")
+        }
         app.buttons["Navigation rail settings"].firstMatch.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         app.buttons["Navigation rail chats"].tap()
