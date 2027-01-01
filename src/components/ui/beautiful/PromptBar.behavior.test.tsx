@@ -115,3 +115,13 @@ test("dictation adds to what is written, and stopping it early adds nothing", ()
   expect(field().props.value).toBe("First Compare pistachio weekends to last summer");
   expect(shown("Start dictation")).toBe(true);
 });
+
+test("a source added with the plus button is kept apart from the word before it", () => {
+  takeOver();
+  for (const written of ["Check", "Check "]) {
+    type(written);
+    press("Add attachments and sources");
+    press("Slack");
+    expect(field().props.value).toBe("Check @Slack ");
+  }
+});
