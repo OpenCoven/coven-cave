@@ -1722,6 +1722,7 @@ export const SUITES = {
     "src/components/board-gate-review.behavior.test.tsx",
     "src/components/perf/web-vitals-reporter.behavior.test.tsx",
     "src/components/role-surfaces/chart-room-handoff.behavior.test.tsx",
+    "src/components/palette-task-assignment.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3414,6 +3415,7 @@ const VITEST_TESTS = new Set([
   "src/components/board-gate-review.behavior.test.tsx",
   "src/components/perf/web-vitals-reporter.behavior.test.tsx",
   "src/components/role-surfaces/chart-room-handoff.behavior.test.tsx",
+  "src/components/palette-task-assignment.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
