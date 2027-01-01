@@ -1,4 +1,3 @@
-// @ts-nocheck
 // Pure derivations for the Home dashboard's Open-work board (launcher 3a).
 import assert from "node:assert/strict";
 import { runningTimeoutBadge } from "../../lib/board-running-timeout.ts";
@@ -10,10 +9,12 @@ import {
   openWorkRows,
   OPEN_WORK_FILTERS,
 } from "./dashboard-open-work.ts";
+import type { DashboardCard } from "./use-dashboard-board.ts";
 
-const card = (over = {}) => ({
+const card = (over: Partial<DashboardCard> = {}): DashboardCard => ({
   id: "c1",
   title: "A card",
+  familiarId: null,
   status: "inbox",
   priority: "medium",
   lifecycle: "queued",
