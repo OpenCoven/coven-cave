@@ -215,12 +215,12 @@ struct CovenCaveApp: App {
                 .alert("Couldn't confirm it's you", isPresented: $pairingApprovalFailed) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text("Authentication failed or was cancelled, so your desktop pairing was not changed.")
+                    Text("That failed or was cancelled, so nothing was changed.")
                 }
-                .alert("Device authentication unavailable", isPresented: $pairingAuthenticationUnavailable) {
+                .alert("Passcode needed", isPresented: $pairingAuthenticationUnavailable) {
                     Button("OK", role: .cancel) {}
                 } message: {
-                    Text("Your pairing remains queued. Turn on a device passcode to approve it.")
+                    Text("Your pairing is waiting. Turn on a passcode for this device to approve it.")
                 }
         }
     }
@@ -263,7 +263,7 @@ struct CovenCaveApp: App {
         }
 
         let outcome = await appLock.requestApproval(
-            reason: "Confirm it's you to replace your desktop pairing"
+            reason: PairingApprovalPolicy.reason
         )
         switch outcome {
         case .authorized:

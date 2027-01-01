@@ -171,6 +171,9 @@ struct PairingIntent: Equatable {
 }
 
 enum PairingApprovalPolicy {
+    /// True for a different computer and for pairing the same one again.
+    static let reason = "Confirm it's you to change how this device is paired"
+
     static func requiresApproval(hasExistingPairing: Bool) -> Bool {
         hasExistingPairing
     }

@@ -1,10 +1,10 @@
+import AVFoundation
 import SwiftUI
 import UIKit
 
-/// The pairing front door, redesigned (design handoff 2026-07-22, screen 1e +
-/// QR-first variant): a calm, centered hero — glowing Cave glyph, "Connect to
-/// Cave", one prominent Scan QR Code action — with manual address entry folded
-/// behind an "Enter address manually" link. All the existing plumbing (invite
+/// The pairing front door: where to find the code, one prominent "Scan the code"
+/// action, and the link or address folded behind one line (#7362). A camera that
+/// is off, or a device without a scanner, says so and offers the way round. All the existing plumbing (invite
 /// parsing, debounced live reachability preview, recovery callouts, quiet
 /// re-probe) is preserved; only the hierarchy changed.
 struct ConnectionView: View {
@@ -13,6 +13,8 @@ struct ConnectionView: View {
     @Environment(\.chrome) private var chrome
     @Environment(\.scenePhase) private var scenePhase
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+    @Environment(\.openURL) private var openURL
     @State private var host: String = ""
     /// The window's full height, safe areas included. Keeps the centred
     /// composition on tall phones without fighting small ones — the
@@ -25,6 +27,7 @@ struct ConnectionView: View {
     /// "pasted from" banner just for showing the button.
     @State private var canPaste = false
     @State private var showScanner = false
+    @State private var scanAccess = QRScannerSheet.Access.current
     /// Manual entry starts folded behind the "Enter address manually" link —
     /// the QR from the desktop is the one-tap path. Auto-expands when an
     /// address already exists (returning user) or no camera is available.
@@ -66,16 +69,19 @@ struct ConnectionView: View {
         NavigationStack {
             ScrollView {
                 VStack(spacing: 0) {
-                    Spacer(minLength: 36)
+                    Spacer(minLength: dynamicTypeSize.isAccessibilitySize ? 8 : 36)
                     hero
-                    Spacer(minLength: 28)
+                    Spacer(minLength: dynamicTypeSize.isAccessibilitySize ? 16 : 28)
 
                     VStack(spacing: 14) {
-                        if scannerAvailable {
-                            scanHeroButton
+                        switch scanAccess {
+                        case .ready: scanHeroButton
+                        case .cameraOff: cameraOffNote
+                        case .cameraRestricted: linkNote("The camera is restricted on this device. Copy the link shown with the code, then paste it here.")
+                        case .unsupported: linkNote("This device can’t scan codes. Copy the link shown with the code, then paste it here.")
                         }
 
-                        if manualEntry || !scannerAvailable {
+                        if manualEntry || scanAccess.needsLink {
                             manualSection
                                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .move(edge: .top)))
                         } else {
@@ -94,14 +100,14 @@ struct ConnectionView: View {
                                 connectionRecoveryCallout(
                                     title: "Pairing needed",
                                     message: message,
-                                    guidance: "Open Cave on your desktop and scan the latest QR code.",
+                                    guidance: "In Cave on your computer, choose “Open on phone” and scan the code it shows now.",
                                     systemImage: "qrcode.viewfinder"
                                 )
                             } else {
                                 connectionRecoveryCallout(
                                     title: "Pairing needed",
                                     message: message,
-                                    guidance: "Request access below and approve this device on the desktop.",
+                                    guidance: "Request access below, then allow this device on your computer.",
                                     systemImage: "desktopcomputer"
                                 )
                             }
@@ -149,7 +155,10 @@ struct ConnectionView: View {
             // The user may copy the address from the desktop, then return — keep
             // the Paste affordance in step with the clipboard.
             .onChange(of: scenePhase) { _, phase in
-                if phase == .active { canPaste = UIPasteboard.general.hasStrings }
+                if phase == .active {
+                    canPaste = UIPasteboard.general.hasStrings
+                    scanAccess = .current
+                }
             }
             .onChange(of: host) { _, updatedHost in
                 let origin = CaveConnection(host: updatedHost).baseURL.flatMap(CaveConnection.credentialOrigin)
@@ -166,10 +175,15 @@ struct ConnectionView: View {
                 }
             }
             .sheet(isPresented: $showScanner) {
-                QRScannerSheet { payload in
+                QRScannerSheet(onScan: { payload in
                     showScanner = false
                     apply(payload)
-                }
+                }, onUnavailable: {
+                    showScanner = false
+                    manualEntry = true
+                    app.showToast("The camera isn’t available. Paste the link instead.",
+                                  systemImage: "camera", style: .warning)
+                })
                 .ignoresSafeArea()
             }
             // Debounced live reachability preview: every edit re-keys this
@@ -196,17 +210,15 @@ struct ConnectionView: View {
             .alert("Couldn't confirm it's you", isPresented: $approvalFailed) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Authentication failed or was cancelled, so your desktop pairing was not changed.")
+                Text("That failed or was cancelled, so nothing was changed.")
             }
-            .alert("Device authentication unavailable", isPresented: $approvalUnavailable) {
+            .alert("Passcode needed", isPresented: $approvalUnavailable) {
                 Button("OK", role: .cancel) {}
             } message: {
-                Text("Turn on a device passcode before replacing your desktop pairing.")
+                Text("Turn on a passcode for this device before you change how it’s paired.")
             }
         }
     }
-
-    private var scannerAvailable: Bool { QRScannerSheet.isSupported }
 
     /// A quiet violet wash behind the hero so the glyph's glow reads as part
     /// of the page, not a sticker.
@@ -226,21 +238,25 @@ struct ConnectionView: View {
 
     private var hero: some View {
         VStack(spacing: 20) {
-            glyph
+            // At the largest sizes the words and the button need the room.
+            if !dynamicTypeSize.isAccessibilitySize { glyph }
             VStack(spacing: 8) {
                 Text("Connect to Cave")
-                    .font(.system(size: 30, weight: .bold))
-                    .kerning(-0.6)
+                    .font((dynamicTypeSize.isAccessibilitySize ? Font.headline : .title).weight(.bold))
                     .foregroundStyle(chrome.textPrimary)
-                Text("Pair this iPhone with Cave on your desktop.")
-                    .font(.callout)
+                    .multilineTextAlignment(.center)
+                    .accessibilityAddTraits(.isHeader)
+                // The computer shows a phone icon there, not these words.
+                Text(dynamicTypeSize.isAccessibilitySize
+                     ? "In Cave on your computer, choose the phone icon at the top."
+                     : "In Cave on your computer, choose the phone icon at the top (Open on phone). It shows a code.")
+                    .font(dynamicTypeSize.isAccessibilitySize ? .footnote : .callout)
                     .foregroundStyle(chrome.textSecondary)
                     .multilineTextAlignment(.center)
                     .fixedSize(horizontal: false, vertical: true)
             }
         }
         .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
     }
 
     /// Glowing Cave glyph — the app icon's hooded-nib mark stands in via the
@@ -283,22 +299,61 @@ struct ConnectionView: View {
 
     // MARK: - Actions
 
+    private var scanIsOff: Bool { busy || devicePairing.isRunning || appLock.isAuthenticating }
+
     /// The one-tap path: the desktop's QR carries host and credential.
     private var scanHeroButton: some View {
         Button {
-            showScanner = true
+            Task {
+                // Ask here, where the reason is on screen. A "no" shows how to
+                // change it instead of an empty camera sheet.
+                let allowed = await AVCaptureDevice.requestAccess(for: .video)
+                scanAccess = allowed ? .ready : .current
+                if allowed { showScanner = true }
+            }
         } label: {
-            Label("Scan QR Code", systemImage: "qrcode.viewfinder")
+            Label("Scan the code", systemImage: "qrcode.viewfinder")
                 .font(.body.weight(.semibold))
                 .frame(maxWidth: .infinity)
                 .padding(.vertical, 6)
         }
         .buttonStyle(.borderedProminent)
         .controlSize(.large)
-        .tint(.white)
-        .foregroundStyle(Color(white: 0.08))
-        .disabled(busy || devicePairing.isRunning || appLock.isAuthenticating)
-        .accessibilityHint("Opens the camera to scan the QR code shown in Cave on your desktop")
+        .tint(chrome.textPrimary)
+        // Off, the button turns pale grey, so its words need to be dark again.
+        .foregroundStyle(scanIsOff ? chrome.textSecondary : chrome.bgBase)
+        .disabled(scanIsOff)
+        .accessibilityHint("Opens the camera to scan the code on your computer")
+    }
+
+    private var cameraOffNote: some View {
+        VStack(spacing: 12) {
+            Text("Cave can’t use the camera, so it can’t scan the code.")
+                .font(.footnote)
+                .foregroundStyle(chrome.textSecondary)
+                .multilineTextAlignment(.center)
+                .fixedSize(horizontal: false, vertical: true)
+            Button {
+                if let settings = URL(string: UIApplication.openSettingsURLString) { openURL(settings) }
+            } label: {
+                Label("Allow the camera in Settings", systemImage: "camera")
+                    .font(.body.weight(.semibold))
+                    .frame(maxWidth: .infinity)
+                    .padding(.vertical, 6)
+            }
+            .buttonStyle(.borderedProminent)
+            .controlSize(.large)
+            .tint(chrome.textPrimary)
+            .foregroundStyle(chrome.bgBase)
+        }
+    }
+
+    private func linkNote(_ text: String) -> some View {
+        Text(text)
+            .font(.footnote)
+            .foregroundStyle(chrome.textSecondary)
+            .multilineTextAlignment(.center)
+            .fixedSize(horizontal: false, vertical: true)
     }
 
     private var manualEntryLink: some View {
@@ -306,38 +361,46 @@ struct ConnectionView: View {
             manualEntry = true
             focused = true
         } label: {
-            Text("Enter address manually")
+            Text("Paste a link or type an address")
                 .font(.subheadline.weight(.medium))
-                .foregroundStyle(chrome.accent)
+                .foregroundStyle(chrome.textPrimary)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .padding(.top, 2)
-        .accessibilityHint("Shows a field for the desktop's Tailscale address")
+        .accessibilityHint("Shows a field for your computer’s address")
     }
 
     /// Manual path: address field + advisory live check + explicit Connect.
     private var manualSection: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
-                Text("MagicDNS name or address")
-                    .font(.caption.weight(.semibold))
-                    .textCase(.uppercase)
-                    .kerning(0.6)
-                    .foregroundStyle(chrome.textMuted)
-                Spacer()
+            let heading = dynamicTypeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: 4))
+                : AnyLayout(HStackLayout(alignment: .center))
+            heading {
+                Text("Link or computer address")
+                    .font(.subheadline.weight(.semibold))
+                    .foregroundStyle(chrome.textPrimary)
+                if !dynamicTypeSize.isAccessibilitySize { Spacer() }
                 if canPaste {
                     Button(action: pasteHost) {
                         Label("Paste", systemImage: "doc.on.clipboard")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.borderless)
-                    .accessibilityHint("Pastes the desktop address from the clipboard")
+                    .accessibilityHint("Pastes the link or address you copied")
                 }
             }
             HStack(spacing: 10) {
-                Image(systemName: "desktopcomputer")
-                    .foregroundStyle(chrome.textMuted)
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "desktopcomputer")
+                        .foregroundStyle(chrome.textMuted)
+                        .accessibilityHidden(true)
+                }
                 TextField("my-mac.example.ts.net", text: $host)
+                    .accessibilityLabel("Link or computer address")
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .keyboardType(.URL)
@@ -351,24 +414,25 @@ struct ConnectionView: View {
                     } label: {
                         Image(systemName: "xmark.circle.fill")
                             .foregroundStyle(chrome.textMuted)
+                            .frame(minWidth: 44, minHeight: 44)
+                            .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityLabel("Clear address")
                 }
             }
-            .padding(.vertical, 14)
-            .padding(.horizontal, 14)
+            .frame(minHeight: 50)
+            .padding(.leading, 14)
+            .padding(.trailing, hostPresent ? 4 : 14)
             .glass(.control, cornerRadius: 16)
             .accentGlow(active: focused)
 
             if let hostHint {
-                Label(hostHint, systemImage: "exclamationmark.circle")
-                    .font(.caption)
-                    .foregroundStyle(.orange)
+                addressNote(hostHint, symbol: "exclamationmark.circle", tint: .orange)
             } else if liveCheck != .idle && hostPresent && !busy {
                 liveCheckRow
             } else {
-                Text("Find it in Cave on the desktop under “Open on phone”.")
+                Text("Both are in Cave on your computer, under “Open on phone”.")
                     .font(.footnote)
                     .foregroundStyle(chrome.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
@@ -384,9 +448,9 @@ struct ConnectionView: View {
                             .font(.callout.monospaced())
                             .foregroundStyle(chrome.textPrimary)
                             .textSelection(.enabled)
-                        Text("Match this code in the desktop's access request.")
-                            .font(.caption)
-                            .foregroundStyle(chrome.textMuted)
+                        Text("Check that your computer shows the same code before you allow it.")
+                            .font(.footnote)
+                            .foregroundStyle(chrome.textSecondary)
                     }
                 }
                 .accessibilityElement(children: .combine)
@@ -395,7 +459,7 @@ struct ConnectionView: View {
             if devicePairing.isRunning {
                 HStack {
                     ProgressView()
-                    Text("Awaiting desktop approval…")
+                    Text("Waiting for your computer…")
                         .font(.callout)
                     Spacer()
                     Button("Cancel", role: .cancel) { accessOperation = nil }
@@ -442,41 +506,35 @@ struct ConnectionView: View {
             HStack(spacing: 8) {
                 ProgressView()
                     .controlSize(.mini)
-                Text("Checking address…")
-                    .font(.caption)
-                    .foregroundStyle(chrome.textMuted)
+                Text("Checking the address…")
+                    .font(.footnote)
+                    .foregroundStyle(chrome.textSecondary)
             }
         case .found(let port):
-            Label(
-                port.map { "Desktop found · responding on :\($0)" } ?? "Desktop found.",
-                systemImage: "checkmark.circle.fill"
-            )
-            .font(.caption.weight(.medium))
-            .foregroundStyle(Color.green)
+            addressNote(port.map { "Found your computer (port \($0))." } ?? "Found your computer.",
+                        symbol: "checkmark.circle.fill", tint: .green)
         case .pairingRequired:
-            Label(
-                canRequestAccess
-                    ? "Desktop found — request access and approve this device on the desktop."
-                    : "Desktop found — pairing needed. Connect will walk you through it.",
-                systemImage: "qrcode.viewfinder"
-            )
-            .font(.caption.weight(.medium))
-            .foregroundStyle(chrome.accent)
+            addressNote(canRequestAccess
+                ? "Found your computer. Request access, then allow this device there."
+                : "Found your computer. It needs to be paired: scan its code or paste its link.",
+                symbol: "qrcode.viewfinder", tint: chrome.accent)
         case .credentialBlocked(let message):
-            Label(
-                message,
-                systemImage: "lock.trianglebadge.exclamationmark"
-            )
-            .font(.caption)
-            .foregroundStyle(.orange)
+            addressNote(message, symbol: "lock.trianglebadge.exclamationmark", tint: .orange)
         case .failed(let failure):
-            Label(
-                failure.map(\.previewLine) ?? "Couldn’t reach that address yet.",
-                systemImage: "exclamationmark.circle"
-            )
-            .font(.caption)
-            .foregroundStyle(.orange)
+            addressNote((failure ?? .transport).previewLine, symbol: "exclamationmark.circle", tint: .orange)
         }
+    }
+
+    /// The symbol carries the colour; the words stay readable in light mode.
+    private func addressNote(_ text: String, symbol: String, tint: Color) -> some View {
+        Label {
+            Text(text)
+                .foregroundStyle(chrome.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: symbol).foregroundStyle(tint)
+        }
+        .font(.footnote)
     }
 
     /// Debounced, single-flight, credential-free preview probe of the field
@@ -548,7 +606,7 @@ struct ConnectionView: View {
         handleApprovalOutcome(result.outcome)
         if app.connectionState == .connected, result.lease != nil {
             Haptics.success()
-            UIAccessibility.post(notification: .announcement, argument: "Desktop access allowed.")
+            UIAccessibility.post(notification: .announcement, argument: DeviceAccessStatus.allowed.message)
         }
     }
 
@@ -562,7 +620,8 @@ struct ConnectionView: View {
             Image(systemName: systemImage)
                 .font(.title3.weight(.semibold))
                 .foregroundStyle(.orange)
-                .frame(width: 28)
+                .frame(minWidth: 28)
+                .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(title)
                     .font(.subheadline.weight(.semibold))
@@ -572,8 +631,9 @@ struct ConnectionView: View {
                     .foregroundStyle(chrome.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(guidance)
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(.orange)
+                    .font(.footnote.weight(.medium))
+                    .foregroundStyle(chrome.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             Spacer(minLength: 0)
         }
@@ -587,7 +647,7 @@ struct ConnectionView: View {
             .font(.footnote.weight(.medium))
             .foregroundStyle(chrome.textMuted)
             .padding(.bottom, 6)
-            .accessibilityLabel("Private and encrypted. Traffic stays on your Tailscale network between this phone and your desktop.")
+            .accessibilityLabel("Private and encrypted. Traffic stays on your Tailscale network between this device and your computer.")
     }
 
     private func connect() {
@@ -685,7 +745,7 @@ struct ConnectionView: View {
             return (.authorized, lease)
         }
         let outcome = await appLock.requestApproval(
-            reason: "Confirm it's you to replace your desktop pairing"
+            reason: PairingApprovalPolicy.reason
         )
         guard outcome == .authorized, !Task.isCancelled else { return (outcome, nil) }
         let lease = await app.configure(host: intent.host, token: intent.token)
