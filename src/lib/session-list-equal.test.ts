@@ -1,9 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 import { sameSessionList } from "./session-list-equal.ts";
+import type { SessionRow } from "./types.ts";
 
-const row = (over = {}) => ({
+const row = (over: Partial<SessionRow> = {}) => sessionRow({
   id: "s1", title: "Chat", status: "completed", origin: "chat",
   project_root: "/repo", harness: "codex", familiarId: "nova",
   exit_code: null, archived_at: null, created_at: "t", updated_at: "t",
