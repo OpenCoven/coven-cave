@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -49,6 +48,7 @@ assert.equal(img.type, "image/png", "the lightweight `type` is retained so the i
 const reloaded = await board.loadBoard();
 const stored = reloaded.cards.find((c) => c.id === card.id);
 assert.ok(stored, "created card is found after reload");
+assert.ok(stored.attachments, "the reloaded card still has attachments");
 assert.equal(stored.attachments.length, 2, "attachments persist across reload");
 assert.equal(stored.attachments[1].dataUrl, undefined, "stored image stays lean after reload");
 
@@ -66,6 +66,7 @@ const added = await board.updateCard(bare.id, {
   ],
 });
 assert.ok(added, "updateCard returns the updated card");
+assert.ok(added.attachments, "the updated card has attachments");
 assert.equal(added.attachments.length, 2, "updateCard stores added attachments");
 assert.equal(added.attachments[0].text, "hi", "added text attachment keeps its content");
 assert.equal(added.attachments[1].dataUrl, undefined, "updateCard strips the added image dataUrl lean");
@@ -74,15 +75,18 @@ assert.equal(added.attachments[1].dataUrl, undefined, "updateCard strips the add
 const removed = await board.updateCard(bare.id, {
   attachments: added.attachments.filter((a) => a.name !== "diagram.png"),
 });
+assert.ok(removed?.attachments, "the card keeps its remaining attachment");
 assert.equal(removed.attachments.length, 1, "updateCard removes an attachment");
 assert.equal(removed.attachments[0].name, "later.txt", "the surviving attachment is the right one");
 
 // A patch that does NOT mention attachments leaves them untouched.
 const untouched = await board.updateCard(bare.id, { title: "Renamed" });
+assert.ok(untouched?.attachments, "the renamed card still has attachments");
 assert.equal(untouched.attachments.length, 1, "an unrelated patch preserves attachments");
 
 // Clearing to an empty array drops the field entirely.
 const cleared = await board.updateCard(bare.id, { attachments: [] });
+assert.ok(cleared, "updateCard returns the cleared card");
 assert.equal(cleared.attachments, undefined, "clearing to [] removes the attachments field");
 
 await rm(tmpHome, { recursive: true, force: true });
