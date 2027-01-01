@@ -164,7 +164,7 @@ phone, even though the system reports a regular width there.
 The hinge arrives as an iOS 27.1 *division* reserved region.
 `Theme/DisplayFold.swift` reads it once at the root and publishes
 `\.displayFold`. When the device is folded in book pose, the split views
-keep the list before the hinge and the conversation or task after it
+keep the list before the hinge and the conversation after it
 (`sidebarColumn`/`splitDetailColumn`). The lock, connecting, and connect
 screens move as a unit into one pane (`foldAvoiding`). Scrolling content
 stays where it is. The reader compiles only against the 27.1 SDK

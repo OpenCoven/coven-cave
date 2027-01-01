@@ -145,6 +145,13 @@ selection is local to the new conversation, never the shell:
 - the roster uses exact familiar IDs, independently of a legacy global filter;
 - the access choice contains only registered projects currently available to
   every selected participant; changing participants revalidates that choice;
+- "Start again with" offers up to three familiar-and-project pairs from past
+  chats, newest first. Tapping one is the explicit choice. No project is ever
+  selected beforehand; a familiar is, only when it is the only one. A pair is
+  offered only if the familiar is present, the project is registered at that
+  exact root and membership is loaded and grants it. Rows keep their place while
+  access refreshes, and the start runs the same fresh access check as every
+  other launch.
 - Markdown import captures the local project ID/root and explicit participant
   roster before presenting the document picker, then revalidates the same
   binding and current grants on callback; revoked access or changed selections

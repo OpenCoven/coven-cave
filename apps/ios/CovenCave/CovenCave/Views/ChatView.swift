@@ -25,6 +25,7 @@ private struct EmptyChatSuggestion: Identifiable {
 }
 
 struct ChatView: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     @Environment(\.colorScheme) private var colorScheme
@@ -213,10 +214,18 @@ struct ChatView: View {
     /// The composer placeholder says how to reach the menus, and mentions
     /// `@` only where it opens one.
     private var composerPlaceholder: String {
-        if thread.isGroup { return "Write a message… / for commands, @ to mention" }
-        return fileMentionRoot == nil
-            ? "Write a message… / for commands"
-            : "Write a message… / for commands, @ for files"
+        // Large text leaves room for one word before the hint is cut (#7362).
+        if dynamicTypeSize.isAccessibilitySize { return "Message…" }
+        if thread.isGroup { return "Message the group…" }
+        // A long name would be cut, and the header already shows it in full.
+        return headerIdentity.count > 20 ? "Message…" : "Message \(headerIdentity)…"
+    }
+
+    /// What `/` and `@` open, kept out of the placeholder so it never has to be
+    /// cut. The Commands row in the attach menu is the same choice by touch.
+    private var composerHint: String {
+        if thread.isGroup { return "Type / for commands or @ to mention someone" }
+        return fileMentionRoot == nil ? "Type / for commands" : "Type / for commands or @ for files"
     }
 
     // A voice call targets a single familiar, so the call button only appears
@@ -658,14 +667,11 @@ struct ChatView: View {
                                         currentThreadId: thread.id)
                 }
             } else {
-                // Group threads and any thread whose familiar no longer
-                // resolves have no per-familiar session list to show. Say so
+                // Groups never open this picker, so the familiar is gone. Say so
                 // rather than presenting an empty sheet.
-                ContentUnavailableView {
-                    Label("No sessions to pick", systemImage: "bubble.left.and.bubble.right")
-                } description: {
-                    Text("This conversation isn't scoped to a single familiar.")
-                }
+                ChatStateView.empty("No other chats to pick", symbol: "bubble.left.and.bubble.right",
+                                    detail: "This familiar is no longer available. Choose another chat from Chats.",
+                                    actionTitle: "Done") { showSessionPicker = false }
             }
         }
     }
@@ -823,7 +829,7 @@ struct ChatView: View {
                 .font(.headline)
             Text("To continue the conversation, use Discuss in Chat from this Flow on desktop.")
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(.horizontal, 16)
@@ -840,7 +846,7 @@ struct ChatView: View {
             .font(.headline)
             Text(recoveryOnlyCopy)
                 .font(.footnote)
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
 
             Button("Start replacement chat", action: startReplacementChat)
                 .buttonStyle(.borderedProminent)
@@ -880,10 +886,20 @@ struct ChatView: View {
             return pendingModelOverride
         }
         guard let state = presentedSessionModelState else {
-            return thread.isGroup ? "Per familiar" : "Loading…"
+            if thread.isGroup { return "Per familiar" }
+            // A read that failed says so instead of loading for ever (#7362).
+            return presentedModelPickerProvenance == "unavailable" ? "Model not loaded" : "Loading…"
         }
         if state.effectiveModel.isEmpty { return "Runtime default (not reported yet)" }
         return state.effectiveModel
+    }
+
+    /// The message box names the model alone; the provider in front of it is in
+    /// the details card and in what VoiceOver reads.
+    private var composerModelLabel: String {
+        let label = sessionModelLabel
+        if label.hasPrefix("Runtime default") { return "Default model" }
+        return label.split(separator: "/").last.map(String.init) ?? label
     }
 
     private var chatPresence: (color: Color, label: String) {
@@ -1199,7 +1215,7 @@ struct ChatView: View {
                     .buttonStyle(.glassPress)
                     .padding(.trailing, 14)
                     .padding(.bottom, 10)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(ChatMotion.swap(reduceMotion: reduceMotion))
                     .accessibilityLabel("Scroll to latest")
                 }
             }
@@ -1397,42 +1413,29 @@ struct ChatView: View {
     private var emptyState: some View {
         ScrollView {
             VStack(spacing: 18) {
-                Image(systemName: "bubble.left.and.bubble.right")
-                    .font(.title2)
-                    .foregroundStyle(chrome.textMuted)
-                    .accessibilityHidden(true)
+                // Decoration goes first when the words need the room (#7362).
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: "bubble.left.and.bubble.right")
+                        .font(.title2)
+                        .foregroundStyle(chrome.textMuted)
+                        .accessibilityHidden(true)
+                }
                 VStack(spacing: 8) {
-                    Text("Start a chat")
-                        .font(.system(size: 26, weight: .medium, design: .serif))
+                    Text(canWriteHere ? "Start a chat" : "No messages yet")
+                        .font(.system(.title, design: .serif).weight(.medium))
                         .italic()
                         .foregroundStyle(.primary)
-                    Button {
-                        if thread.isGroup {
-                            showPermissionFamiliarPicker = true
-                            return
-                        }
-                        guard let familiar = permissionsTarget else { return }
-                        permissionsFamiliar = familiar
-                    } label: {
-                        (
-                            Text("Write a message or choose a suggestion below. Your familiar works from the desktop. Project access follows \(wardScope) active ")
-                                .foregroundStyle(chrome.textPrimary)
-                            + Text("ward.")
-                                .foregroundStyle(chrome.accent)
-                                .underline()
-                        )
-                        .font(.footnote)
-                        .multilineTextAlignment(.center)
-                        .lineSpacing(3)
-                        .frame(maxWidth: 270)
-                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityAddTraits(.isHeader)
+                    if canWriteHere {
+                        Text("Write a message or choose a suggestion below.")
+                            .font(.footnote)
+                            .foregroundStyle(chrome.textSecondary)
+                            .multilineTextAlignment(.center)
+                            .fixedSize(horizontal: false, vertical: true)
                     }
-                    .buttonStyle(.plain)
-                    .disabled(!canInspectWard)
-                    .accessibilityHint("Opens project and tool permissions")
                 }
                 VStack(alignment: .leading, spacing: 4) {
-                    ForEach(emptySuggestions) { suggestion in
+                    ForEach(canWriteHere ? emptySuggestions : []) { suggestion in
                         EmptyChatSuggestionRow(systemImage: suggestion.icon,
                                                label: suggestion.label,
                                                hint: suggestion.hint) {
@@ -1441,14 +1444,56 @@ struct ChatView: View {
                         }
                     }
                 }
+                if canInspectWard { accessBoundary }
             }
             .padding(.horizontal, 24)
-            .padding(.vertical, 12)
+            .padding(.vertical, dynamicTypeSize.isAccessibilitySize ? 3 : 12)
         }
         .scrollIndicators(.hidden)
         .scrollBounceBehavior(.basedOnSize)
         .defaultScrollAnchor(.bottom, for: .alignment)
     }
+
+    /// Where the familiar runs and what it may open, after the choices a person
+    /// came for. The words are the button: they open that familiar's permissions.
+    private var accessBoundary: some View {
+        Button {
+            if thread.isGroup {
+                showPermissionFamiliarPicker = true
+                return
+            }
+            guard let familiar = permissionsTarget else { return }
+            permissionsFamiliar = familiar
+        } label: {
+            HStack(spacing: 6) {
+                Text(accessBoundaryText)
+                    .multilineTextAlignment(.center)
+                    .fixedSize(horizontal: false, vertical: true)
+                Image(systemName: "chevron.forward")
+                    .imageScale(.small)
+                    .accessibilityHidden(true)
+            }
+            .font(.footnote)
+            .foregroundStyle(chrome.textSecondary)
+            .padding(.horizontal, 10)
+            .frame(minHeight: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.glassPress)
+        .accessibilityIdentifier("Chat access")
+        .accessibilityHint("Opens project and tool permissions")
+    }
+
+    private var accessBoundaryText: String {
+        // A chat that cannot send says only what can be looked up.
+        guard canWriteHere else { return thread.isGroup ? "See what each familiar can open" : "See what \(headerIdentity) can open" }
+        return thread.isGroup
+            ? "Your familiars work through your computer, each with its own access"
+            : "\(headerIdentity) works through your computer, with the access you gave it"
+    }
+
+    /// Recovered and automated chats show their history but take no message.
+    private var canWriteHere: Bool { !thread.isFlowRun && !isRecoveryOnlyThread }
 
     private var emptySuggestions: [EmptyChatSuggestion] {
         [
@@ -1479,10 +1524,6 @@ struct ChatView: View {
         return permissionsTarget != nil
     }
 
-    private var wardScope: String {
-        thread.isGroup ? "each familiar’s" : "the familiar’s"
-    }
-
     // MARK: - Composer
 
     private var composer: some View {
@@ -1510,7 +1551,8 @@ struct ChatView: View {
                     FloatingActionMenu(actions: composerActions) { showActionMenu = false }
                         .frame(maxWidth: .infinity, alignment: .leading)
                         .padding(.horizontal, 12)
-                        .transition(.scale(scale: 0.94, anchor: .bottomLeading).combined(with: .opacity))
+                        .transition(reduceMotion ? .opacity
+                            : .scale(scale: 0.94, anchor: .bottomLeading).combined(with: .opacity))
                 }
                 if let suggestionList {
                     SuggestionMenu(list: suggestionList,
@@ -1519,7 +1561,7 @@ struct ChatView: View {
                         pickSuggestion(item)
                     }
                     .padding(.horizontal, 12)
-                    .transition(.move(edge: .bottom).combined(with: .opacity))
+                    .transition(ChatMotion.arrival(from: .bottom, reduceMotion: reduceMotion))
                 }
                 composerBar
             }
@@ -1609,9 +1651,21 @@ struct ChatView: View {
             FloatingAction(id: "files", systemImage: "folder", label: "Files") { showFileImporter = true },
             FloatingAction(id: "dictation", systemImage: "mic.fill", label: "Dictate") { startDictation() },
             FloatingAction(id: "commands", systemImage: "command", label: "Commands") { showCommands = true },
+        ] + mentionAction + [
             FloatingAction(id: "connectors", systemImage: "link", label: "Connectors") { showConnectors = true },
             FloatingAction(id: "send-later", systemImage: "clock", label: "Send later") { openSendLater() },
         ]
+    }
+
+    /// `@` by touch, where it opens something: it types the mark, which opens
+    /// the same menu a keyboard would.
+    private var mentionAction: [FloatingAction] {
+        guard thread.isGroup || fileMentionRoot != nil else { return [] }
+        return [FloatingAction(id: "mention", systemImage: "at",
+                               label: thread.isGroup ? "Mention someone" : "Project file") {
+            draft += draft.isEmpty || draft.last?.isWhitespace == true ? "@" : " @"
+            composerFocused = true
+        }]
     }
 
     /// The connectors on for this chat (#5845), as chips above the composer.
@@ -1751,6 +1805,30 @@ struct ChatView: View {
         Haptics.tap()
     }
 
+    private var composerModelButton: some View {
+        Button(action: toggleSessionDetails) {
+            HStack(spacing: 5) {
+                Image(systemName: "slider.horizontal.3")
+                Text(composerModelLabel)
+                    .lineLimit(1)
+                    .truncationMode(.middle)
+                Image(systemName: "chevron.down")
+                    .font(.caption2)
+            }
+            .font(.caption.weight(.medium))
+            // A secondary line: it grows, but leaves the message the most room.
+            .dynamicTypeSize(...DynamicTypeSize.accessibility2)
+            .foregroundStyle(chrome.textSecondary)
+            .padding(.horizontal, 8)
+            .frame(minHeight: 44)
+            .contentShape(Capsule())
+        }
+        .buttonStyle(.glassPress)
+        .accessibilityIdentifier("Composer session controls")
+        .accessibilityLabel("Model and session controls")
+        .accessibilityValue(sessionModelLabel)
+    }
+
     private var composerBar: some View {
         VStack(alignment: .leading, spacing: 8) {
             if !pendingImages.isEmpty {
@@ -1764,6 +1842,7 @@ struct ChatView: View {
             }
             TextField(composerPlaceholder, text: $draft, axis: .vertical)
                 .accessibilityLabel("Message")
+                .accessibilityHint(composerHint)
                 .font(.body)
                 .lineLimit(1...6)
                 .padding(.vertical, 8)
@@ -1806,6 +1885,11 @@ struct ChatView: View {
                     return .handled
                 }
 
+            // One row while the words fit. At accessibility sizes the model gets
+            // its own line, so its name is read instead of squeezed out.
+            if dynamicTypeSize.isAccessibilitySize {
+                composerModelButton
+            }
             HStack(spacing: 8) {
                 CircularIconButton(systemImage: showActionMenu ? "xmark" : "plus",
                                    active: showActionMenu,
@@ -1814,50 +1898,31 @@ struct ChatView: View {
                     showActionMenu.toggle()
                 }
 
-                Button(action: toggleSessionDetails) {
-                    HStack(spacing: 5) {
-                        Image(systemName: "slider.horizontal.3")
-                        Text(sessionModelLabel)
-                            .lineLimit(1)
-                        Image(systemName: "chevron.down")
-                            .font(.caption2)
-                    }
-                    .font(.caption.weight(.medium))
-                    .foregroundStyle(chrome.textPrimary)
-                    .padding(.horizontal, 8)
-                    .frame(minHeight: 44)
-                    .contentShape(Capsule())
+                if !dynamicTypeSize.isAccessibilitySize {
+                    composerModelButton
                 }
-                .buttonStyle(.glassPress)
-                .accessibilityIdentifier("Composer session controls")
-                .accessibilityLabel("Model and session controls")
-                .accessibilityValue(sessionModelLabel)
 
                 Spacer(minLength: 0)
 
                 if dictation.isRecording {
                     Button { dictation.stop() } label: {
-                        Image(systemName: "stop.fill")
-                            .font(.system(size: 14, weight: .bold))
+                        CircularIcon(systemImage: "stop.fill", weight: .bold)
                             .foregroundStyle(chrome.textPrimary)
-                            .frame(width: ChatChrome.control, height: ChatChrome.control)
                             .background(chrome.dangerSoft, in: Circle())
                             .symbolEffect(.pulse, isActive: !reduceMotion)
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
                     }
                     .buttonStyle(.glassPress)
-                    .transition(.scale.combined(with: .opacity))
+                    .transition(ChatMotion.swap(reduceMotion: reduceMotion))
                     .accessibilityLabel("Stop dictation")
                 } else {
                     CircularIconButton(systemImage: "mic", label: "Dictate") {
                         startDictation()
                     }
                     Button(action: send) {
-                        Image(systemName: "arrow.up")
-                            .font(.system(size: 16, weight: .bold))
-                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted)
-                            .frame(width: ChatChrome.control, height: ChatChrome.control)
+                        CircularIcon(systemImage: "arrow.up", weight: .bold)
+                            .foregroundStyle(canSend ? chrome.accentForeground : chrome.textMuted.opacity(0.5))
                             .background(canSend ? chrome.accent : chrome.bgRaised, in: Circle())
                             .frame(minWidth: 44, minHeight: 44)
                             .contentShape(Rectangle())
@@ -2560,6 +2625,8 @@ struct ChatView: View {
             return (.failed, nil)
         }
         guard let request = modelRequests.beginLoad(for: target) else { return (.superseded, nil) }
+        // Trying again: the last failure no longer describes what is happening.
+        if sessionModelState == nil { modelPickerProvenance = nil }
         do {
             let response = try await fetchModelState(
                 client: client,
@@ -2784,17 +2851,20 @@ struct ChatView: View {
             VStack(alignment: .leading, spacing: 1) {
                 Text("Replying to \(replyAuthor(message))")
                     .font(.caption2.weight(.semibold))
-                    .foregroundStyle(chrome.accent)
+                    .foregroundStyle(chrome.textPrimary)
                 Text(message.text.trimmingCharacters(in: .whitespacesAndNewlines))
                     .font(.caption)
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     .lineLimit(1)
             }
             Spacer(minLength: 4)
             Button {
-                withAnimation(.snappy(duration: 0.18)) { replyingTo = nil }
+                withAnimation(ChatMotion.quick(reduceMotion: reduceMotion)) { replyingTo = nil }
             } label: {
-                Image(systemName: "xmark.circle.fill").foregroundStyle(.tertiary)
+                Image(systemName: "xmark.circle.fill")
+                    .foregroundStyle(chrome.textSecondary)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
             }
             .accessibilityLabel("Cancel reply")
         }
@@ -3044,6 +3114,7 @@ final class ScrollCoalescer {
 /// A centered date divider between messages from different days — "Today",
 /// "Yesterday", a weekday name within the last week, else an abbreviated date.
 private struct DaySeparator: View {
+    @Environment(\.chrome) private var chrome
     let date: Date
 
     static func label(for date: Date) -> String {
@@ -3060,7 +3131,7 @@ private struct DaySeparator: View {
     var body: some View {
         Text(Self.label(for: date))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .glass(.control, in: Capsule())
             .frame(maxWidth: .infinity)
@@ -3072,12 +3143,13 @@ private struct DaySeparator: View {
 /// it scrolls — same label rules as `DaySeparator`, lifted with a shadow so
 /// it reads as chrome above the messages rather than a row among them.
 private struct DayChip: View {
+    @Environment(\.chrome) private var chrome
     let date: Date
 
     var body: some View {
         Text(DaySeparator.label(for: date))
             .font(.caption2.weight(.semibold))
-            .foregroundStyle(.secondary)
+            .foregroundStyle(chrome.textSecondary)
             .padding(.horizontal, 12).padding(.vertical, 4)
             .glassFill(.control, in: Capsule())
             .shadow(color: .black.opacity(0.12), radius: 5, y: 2)
@@ -3203,6 +3275,7 @@ struct ResponseReaderView: View {
 
 /// A lightweight familiar chooser for `/familiar` with no argument.
 struct FamiliarPickerSheet: View {
+    @Environment(\.chrome) private var chrome
     @Environment(AppModel.self) private var app
     @Environment(\.dismiss) private var dismiss
     let title: String
@@ -3229,7 +3302,7 @@ struct FamiliarPickerSheet: View {
             List {
                 if familiars.isEmpty {
                     Text("No familiars are available. Return to Chats and refresh, or check your connection.")
-                        .font(.footnote).foregroundStyle(.secondary)
+                        .font(.footnote).foregroundStyle(chrome.textSecondary)
                 }
                 ForEach(familiars) { familiar in
                     Button { onPick(familiar) } label: {
@@ -3240,13 +3313,15 @@ struct FamiliarPickerSheet: View {
                             VStack(alignment: .leading, spacing: 2) {
                                 Text(familiar.displayName).font(.body).foregroundStyle(.primary)
                                 if let role = familiar.role, !role.isEmpty {
-                                    Text(role).font(.caption).foregroundStyle(.secondary)
+                                    Text(role).font(.caption).foregroundStyle(chrome.textSecondary)
                                 }
                             }
                             Spacer()
                             Image(systemName: "arrow.up.left")
-                                .font(.caption).foregroundStyle(.tertiary)
+                                .font(.caption).foregroundStyle(chrome.textMuted)
                         }
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                 }

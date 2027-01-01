@@ -121,6 +121,23 @@ extension ButtonStyle where Self == GlassPressStyle {
     static var glassPress: GlassPressStyle { GlassPressStyle() }
 }
 
+// MARK: - CircularIcon
+
+/// The drawing inside every round chat control. The symbol grows with its
+/// circle, so controls that share a row stay the same size as each other.
+struct CircularIcon: View {
+    let systemImage: String
+    var size: CGFloat = ChatChrome.control
+    var weight: Font.Weight = .semibold
+    @ScaledMetric(relativeTo: .title3) private var growth: CGFloat = 1
+
+    var body: some View {
+        Image(systemName: systemImage)
+            .font(.system(size: size * 0.44 * min(growth, ScaledControlFrame.maximumGrowth), weight: weight))
+            .scaledControlFrame(size)
+    }
+}
+
 // MARK: - CircularIconButton
 
 /// A neutral round button with a labelled, 44-point target. Active controls
@@ -135,10 +152,8 @@ struct CircularIconButton: View {
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: size * 0.44, weight: .semibold))
+            CircularIcon(systemImage: systemImage, size: size)
                 .foregroundStyle(active ? chrome.textPrimary : chrome.textSecondary)
-                .scaledControlFrame(size)
                 .chatSurface(.control, in: Circle(), active: active)
         }
         .frame(minWidth: 44, minHeight: 44)
@@ -258,6 +273,7 @@ struct FloatingActionMenu: View {
 /// the composer so the user can tweak before sending.
 struct EmptyChatSuggestionRow: View {
     @Environment(\.chrome) private var chrome
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let systemImage: String
     let label: String
     /// Optional muted second line (design's suggestion-card hint).
@@ -267,22 +283,25 @@ struct EmptyChatSuggestionRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Image(systemName: systemImage)
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(chrome.textSecondary)
-                    .frame(width: 34, height: 34)
+                // The words keep the width at accessibility sizes.
+                if !dynamicTypeSize.isAccessibilitySize {
+                    Image(systemName: systemImage)
+                        .font(.system(size: 14, weight: .medium))
+                        .foregroundStyle(chrome.textSecondary)
+                        .frame(width: 34, height: 34)
+                }
                 VStack(alignment: .leading, spacing: 1) {
                     Text(label)
                         .font(.subheadline.weight(.medium))
                         .foregroundStyle(chrome.textPrimary)
                         .multilineTextAlignment(.leading)
-                        .lineLimit(2)
                         .fixedSize(horizontal: false, vertical: true)
-                    if let hint {
+                    // A second line only where it does not push the next choice away.
+                    if let hint, !dynamicTypeSize.isAccessibilitySize {
                         Text(hint)
                             .font(.caption)
-                            .foregroundStyle(chrome.textPrimary)
-                            .lineLimit(1)
+                            .foregroundStyle(chrome.textSecondary)
+                            .multilineTextAlignment(.leading)
                             .fixedSize(horizontal: false, vertical: true)
                     }
                 }

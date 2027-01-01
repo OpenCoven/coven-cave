@@ -8,7 +8,6 @@ const iosRoot = "apps/ios/CovenCave/CovenCave";
 
 const client = await read(`${iosRoot}/Networking/CaveClient.swift`);
 const model = readIosAppModelSource();
-const detail = await read(`${iosRoot}/Views/TaskDetailView.swift`);
 
 // Client can PATCH notes.
 assert.match(
@@ -54,19 +53,5 @@ assert.match(
   /catch \{[\s\S]*guard revertTaskMutation\(mutation\) else \{ return \}/,
   "performTaskNotesMutation should revert only its own optimistic fields when the PATCH fails",
 );
-
-// Detail view edits notes via a sheet, with edit + add affordances.
-assert.match(
-  detail,
-  /\.sheet\(isPresented: \$editingNotes\) \{[\s\S]*NotesEditorView\(initialText: live\.notes \?\? ""\) \{ text in[\s\S]*app\.requestTaskNotes\(live, text\)/,
-  "detail view should present a notes editor wired to requestTaskNotes",
-);
-assert.match(detail, /private var notesSection: some View/, "notes section should branch on presence");
-assert.match(detail, /Label\("Add notes", systemImage: "square\.and\.pencil"\)/, "empty notes should show an Add notes action");
-assert.match(detail, /Label\(hasNotes \? "Edit notes" : "Add notes"/, "actions menu should offer edit/add notes");
-
-// The editor itself guards Save until the text changes.
-assert.match(detail, /struct NotesEditorView: View/, "a NotesEditorView should exist");
-assert.match(detail, /Button\("Save"\) \{ onSave\(text\); dismiss\(\) \}\s*\.disabled\(text == initialText\)/, "Save should be disabled until edited");
 
 console.log("ios-task-notes-edit.test.mjs: ok");

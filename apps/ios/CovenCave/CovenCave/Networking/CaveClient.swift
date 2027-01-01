@@ -616,57 +616,6 @@ struct CaveClient {
         return decoded.deleted
     }
 
-    // MARK: - Marketplace
-
-    func marketplacePlugins() async throws -> [MarketplacePlugin] {
-        let req = try request("api/marketplace")
-        let (data, resp) = try await data(for: req)
-        try Self.check(resp)
-        do {
-            return try JSONDecoder().decode(MarketplaceResponse.self, from: data).plugins
-        } catch {
-            throw CaveError.decoding(String(describing: error))
-        }
-    }
-
-    func marketplaceLogoSource(for plugin: MarketplacePlugin) -> CaveImageSource? {
-        guard let path = plugin.logo?.assetPath,
-              let base = connection.baseURL,
-              let resolved = URL(string: path, relativeTo: base)?.absoluteURL
-        else { return nil }
-        do {
-            if let token = try CaveConnection.credentialForRequest(to: resolved) {
-                return .authenticatedRemoteURL(resolved, bearerToken: token)
-            }
-            return .remoteURL(resolved)
-        } catch {
-            return nil
-        }
-    }
-
-    func installMarketplacePlugin(id: String) async throws {
-        try await mutateMarketplacePlugin(path: "api/marketplace/install", id: id)
-    }
-
-    func uninstallMarketplacePlugin(id: String) async throws {
-        try await mutateMarketplacePlugin(path: "api/marketplace/uninstall", id: id)
-    }
-
-    private func mutateMarketplacePlugin(path: String, id: String) async throws {
-        struct Body: Encodable { let id: String }
-        struct Response: Decodable { let ok: Bool; let error: String? }
-        let payload = try JSONEncoder().encode(Body(id: id))
-        let req = try request(path, method: "POST", body: payload)
-        let (data, resp) = try await data(for: req)
-        let decoded = try? JSONDecoder().decode(Response.self, from: data)
-        guard let http = resp as? HTTPURLResponse, (200..<300).contains(http.statusCode) else {
-            throw CaveError.transport(decoded?.error ?? "The plugin change was not accepted.")
-        }
-        guard decoded?.ok == true else {
-            throw CaveError.transport(decoded?.error ?? "The plugin change was not accepted.")
-        }
-    }
-
     // MARK: - Operator profile
 
     /// The human operator's profile (name + avatar metadata) from

@@ -29,11 +29,14 @@ assert.match(
   "reader action should be exposed from the message context menu",
 );
 
+// #7362: the reader action sits in the reply's one footer row, so the prose
+// keeps the whole width and does not narrow when a reply finishes.
 assert.match(
-  messageProse,
-  /\.accessibilityLabel\("Open response in reader"\)/,
-  "reader expand button should be directly accessible from the assistant bubble",
+  messageBubble,
+  /if canOpenReader\(projection\) \{\s*ReplyActionButton\([^)]*?label: "Open response in reader",\s*identifier: "Message bubble \\\(message\.id\)"\) \{\s*onOpenReader\?\(projection\.visible\)/,
+  "the reader button should be directly accessible under every finished reply",
 );
+assert.doesNotMatch(messageProse, /onOpenReader|canOpenReader/, "the prose does not reserve room for a reader button");
 
 assert.match(
   messageBubble,
@@ -41,8 +44,8 @@ assert.match(
   "settled control-only responses should not render an empty text bubble",
 );
 
-assert.match(messageBubble, /open\(parsed\.visible\)/, "a segmented reader action still opens the full answer");
-assert.match(messageBubble, /onOpenReader: message\.streaming \? nil : onOpenReader\.map/, "earlier spans do not offer a reader action before the response settles");
+assert.match(messageBubble, /ResponseRunDetailsView\(message: message, sentAt: timestampText\) \{\s*if !message\.streaming \{ replyActions\(projection\) \}/,
+  "a segmented reply offers one reader action for the full answer, once it settles");
 // Repeat steps fold first (#5881); rows still key off stable entry ids.
 assert.match(messageBubble, /let display = ChatActivityTimeline\.collapsingRepeats\(timeline\)\s*ForEach\(display\)/,
   "timeline entries keep stable identities and mounted geometry");

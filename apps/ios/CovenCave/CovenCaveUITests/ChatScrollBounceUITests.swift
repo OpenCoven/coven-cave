@@ -59,8 +59,15 @@ final class ChatScrollBounceUITests: XCTestCase {
             .lowercased()
     }
 
+    /// Text recognition mixes up q, g and 9, which differ by a pixel or two.
+    /// The marker's last letter tells the newest line from older ones, and it
+    /// is still compared exactly.
+    private func lookalikesMerged(_ text: String) -> String {
+        String(text.map { "g9".contains($0) ? "q" : $0 })
+    }
+
     private func isDrawn(_ needle: String) -> Bool {
-        drawnText().contains(needle)
+        lookalikesMerged(drawnText()).contains(lookalikesMerged(needle))
     }
 
     private func waitUntilDrawn(_ needle: String, timeout: TimeInterval = 30) -> Bool {
@@ -158,9 +165,13 @@ final class ChatScrollBounceUITests: XCTestCase {
     func testHorizontalDragOnLatestRichReplyQuotesIt() {
         let (app, transcript) = openRich("--ui-preview-rich-chat-scroll",
                                          thread: "ui-preview-rich-chat-scroll", needle: bottomMarker)
-        let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.30, dy: 0.55))
-        let end = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.70, dy: 0.55))
-        start.press(forDuration: 0.05, thenDragTo: end)
+        // Drag across the reply's own text: on a wide screen the chat's scroll
+        // area continues under the chat list, so a share of it can miss.
+        let paragraph = transcript.staticTexts.matching(NSPredicate(format: "label BEGINSWITH %@", "This paragraph"))
+            .allElementsBoundByIndex.last { $0.isHittable }
+        guard let paragraph else { return XCTFail("no paragraph of the latest reply is on screen") }
+        paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.15, dy: 0.5))
+            .press(forDuration: 0.05, thenDragTo: paragraph.coordinate(withNormalizedOffset: CGVector(dx: 0.75, dy: 0.5)))
         let cancelReply = app.buttons["Cancel reply"]
         XCTAssertTrue(cancelReply.waitForExistence(timeout: 5))
         cancelReply.tap()
@@ -208,8 +219,8 @@ final class ChatScrollBounceUITests: XCTestCase {
         }
     }
 
-    /// Finishing a stream introduces the reader control and narrows the prose.
-    /// The last line must remain drawn after that width-only layout change.
+    /// Finishing a stream adds the footer and its reader control under the prose.
+    /// The last line must remain drawn after that layout change.
     @MainActor
     func testStreamingCompletionKeepsTheReflowedTailVisible() {
         let (app, _) = openRich("--ui-preview-rich-completing-chat-scroll",
@@ -243,7 +254,9 @@ final class ChatScrollBounceUITests: XCTestCase {
         func captureAndCheck() {
             capture.tap()
             let expectedCount = capturedCount + 1
-            let deadline = Date().addingTimeInterval(5)
+            // A cold, loaded runner can need more than a few seconds to answer
+            // the tap. Every measurement below is still required.
+            let deadline = Date().addingTimeInterval(30)
             var capturedData: Data?
             var capturedSamples: [[String: Any]]?
             while Date() < deadline {

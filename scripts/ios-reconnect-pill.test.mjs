@@ -6,13 +6,11 @@ import { readIosAppModelSource } from "./lib/read-ios-app-model.mjs";
 // a connection drop must NOT tear the tab tree down to the Connect screen.
 // The tabs stay mounted (cached data usable, offline compose keeps queueing)
 // with a "Reconnecting… · last seen Xm" pill narrating recovery. Full-screen
-// Connect is reserved for unconfigured / needsAuth / never-connected; an
-// initial project-context bootstrap failure gets its own retryable gate.
+// Connect is reserved for unconfigured / needsAuth / never-connected.
 
 const read = (p) => readFile(new URL(`../${p}`, import.meta.url), "utf8");
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
 const model = readIosAppModelSource();
-const gate = await read("apps/ios/CovenCave/CovenCave/Views/ProjectSwitcherView.swift");
 
 // --- RootView: teardown only when there's nothing worth keeping -------------
 assert.match(
@@ -32,26 +30,6 @@ assert.match(
 );
 assert.doesNotMatch(root, /ProjectContextGateView\(\)/,
   "access-catalog failures must not replace readable chat and Settings with a global gate");
-assert.match(
-  gate,
-  /struct ProjectContextGateView: View[\s\S]*?Button\("Retry"\)/,
-  "the project-context gate should keep a visible retry action",
-);
-assert.match(
-  gate,
-  /struct ProjectContextGateView: View[\s\S]*?Button\("Settings"\)/,
-  "the project-context gate should expose a settings escape hatch",
-);
-assert.match(
-  gate,
-  /if app\.hasLoadedSurfaces \{\s*app\.selectedTab = \.settings\s*\} else \{\s*showingSettings = true\s*\}/,
-  "a warm gate routes into shell settings, while a cold gate opens modal recovery",
-);
-assert.match(
-  gate,
-  /\.sheet\(isPresented: \$showingSettings\) \{\s*SettingsView\(presentedModally: true\)\s*\}/,
-  "cold gate recovery opens settings without mounting the primary shell",
-);
 
 // --- The pill: shown over mounted tabs during a drop, tap = retry now --------
 assert.match(

@@ -18,18 +18,24 @@ const newChat = await read("apps/ios/CovenCave/CovenCave/Views/NewChatView.swift
 const bubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubble.swift");
 
 // Copy uses the live design-language contract, not the prototype's terminology.
-assert.match(chatView, /Text\("Start a chat"\)/);
+assert.match(chatView, /Text\(canWriteHere \? "Start a chat" : "No messages yet"\)/);
 assert.match(chatView, /Write a message or choose a suggestion below\./);
 assert.match(chatView, /"Help me explore an idea"/);
 assert.match(chatView, /"Explain something to me"/);
 assert.doesNotMatch(chatView, /"What tasks need attention\?"|"Work on the next priority"|app\.tasks/,
   "conversation starters do not depend on task dashboards");
 assert.doesNotMatch(chatView, /"Board unavailable"|"Load the live board"|"New Messages"/);
-// The placeholder also says how to reach the menus (#5879), and names `@`
-// only where it opens one: familiars in a group, files in a project chat (#6104).
+// The placeholder names who hears the message and falls back to one word
+// when a long name or large text would cut it (#7362). What `/` and `@` open is the field's hint (#5879), and `@` is
+// named only where it opens something: familiars in a group, files in a project
+// chat (#6104).
 assert.match(
   chatView,
-  /if thread\.isGroup \{ return "Write a message… \/ for commands, @ to mention" \}\s*return fileMentionRoot == nil\s*\? "Write a message… \/ for commands"\s*: "Write a message… \/ for commands, @ for files"/,
+  /if dynamicTypeSize\.isAccessibilitySize \{ return "Message…" \}\s*if thread\.isGroup \{ return "Message the group…" \}[\s\S]{0,120}return headerIdentity\.count > 20 \? "Message…" : "Message \\\(headerIdentity\)…"/,
+);
+assert.match(
+  chatView,
+  /if thread\.isGroup \{ return "Type \/ for commands or @ to mention someone" \}\s*return fileMentionRoot == nil \? "Type \/ for commands" : "Type \/ for commands or @ for files"/,
 );
 assert.match(chatView, /TextField\(composerPlaceholder, text: \$draft, axis: \.vertical\)[\s\S]{0,60}\.accessibilityLabel\("Message"\)/);
 assert.match(newChat, /Button\(isGroup \? "Create group" : "Start chat"\)/);

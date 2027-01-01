@@ -30,7 +30,7 @@ struct ConnectorStatus: Decodable, Identifiable, Equatable, Sendable {
         if case CaveError.badResponse(404) = error {
             return "This desktop doesn’t report connectors. Update Coven Cave on your desktop, then try again."
         }
-        return error.localizedDescription
+        return error.plainReason
     }
 }
 
