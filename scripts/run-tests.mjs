@@ -1653,6 +1653,7 @@ export const SUITES = {
     "src/lib/onboarding-status-probes.test.ts",
     "src/components/settings-multihost.test.ts",
     "src/lib/use-signal-sweep-access.test.ts",
+    "src/lib/use-multi-select.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3230,6 +3231,7 @@ const VITEST_TESTS = new Set([
   // drives the inline slash menu's keydown path through react-test-renderer
   "src/lib/use-inline-slash-menus-behavior.test.tsx",
   "src/lib/use-signal-sweep-access.test.ts",
+  "src/lib/use-multi-select.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
