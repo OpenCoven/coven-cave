@@ -614,7 +614,7 @@ export function SignInButtons({
   return (
     <>
       {failure.kind === "configuration" && authFamiliarId ? (
-        <HarnessAuthVaultButton familiarId={authFamiliarId} className={primaryClassName} />
+        <HarnessAuthVaultButton familiarId={authFamiliarId} />
       ) : null}
       {failure.loginCommand ? (
         <>
