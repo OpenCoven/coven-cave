@@ -1741,6 +1741,7 @@ export const SUITES = {
     "src/components/ui/beautiful/ChatComposer.behavior.test.tsx",
     "src/components/github-subscriptions-modal.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/article-editor.behavior.test.tsx",
+    "src/components/chat-view/use-chat-project-context.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3452,6 +3453,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/beautiful/ChatComposer.behavior.test.tsx",
   "src/components/github-subscriptions-modal.behavior.test.tsx",
   "src/components/role-surfaces/x-comms/article-editor.behavior.test.tsx",
+  "src/components/chat-view/use-chat-project-context.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
