@@ -460,6 +460,18 @@ async function main() {
   // passes --kokoro-data-dir=<dir-of-executable>/espeak-ng-data.
   await access(path.join(path.dirname(bundledKokoro), "espeak-ng-data", "phontab"));
 
+  if (process.platform === "win32") {
+    // The installed app won't connect to Coven without this (#7256).
+    const pipeCheck = spawnSync(
+      bundledNode,
+      ["-e", `const native = { exports: {} };
+        process.dlopen(native, require("node:path").resolve("native/coven-pipe.node"));
+        try { native.exports.openOwnedPipe("\\\\\\\\.\\\\pipe\\\\coven-smoke-nobody-listens"); } catch (error) { console.log(error.code); }`],
+      { cwd: sidecarRoot, encoding: "utf8" },
+    );
+    assert.equal(pipeCheck.stdout.trim(), "ENOENT", `packaged pipe check must load: ${pipeCheck.stderr || pipeCheck.error}`);
+  }
+
   const nativeModules = spawnSync(
     bundledNode,
     ["-e", "require('sharp'); require('node-pty')"],
