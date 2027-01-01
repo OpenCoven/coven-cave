@@ -2366,7 +2366,8 @@ export const SUITES = {
     "src/lib/server/managed-node-toolchain.upstream-anomalies.test.ts",
     "src/lib/server/upstream-answer.test.ts",
     "src/lib/server/upstream-fetch.test.ts",
-    // #6359 (end)
+    // #6359 (end),
+    "src/lib/string-literals.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
