@@ -1683,6 +1683,7 @@ export const SUITES = {
     "scripts/port-contract.test.mjs",
     "scripts/heap-limits.test.mjs",
     "scripts/build-folder-confirmation.test.mjs",
+    "scripts/build-pipe-check.test.mjs",
     "scripts/sync-runtimes.test.mjs",
     "scripts/surface-claim-guard.test.mjs",
     "scripts/bounded-log.test.mjs",
