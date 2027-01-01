@@ -1689,6 +1689,7 @@ export const SUITES = {
     "src/components/role-surfaces/chart-room-handoff-reference.behavior.test.tsx",
     "src/components/update-release-notes.behavior.test.tsx",
     "src/components/home/home-destinations.test.ts",
+    "src/components/composer-mode-tabs.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3348,6 +3349,7 @@ const VITEST_TESTS = new Set([
   "src/components/chat-link-context.behavior.test.tsx",
   "src/components/role-surfaces/chart-room-handoff-reference.behavior.test.tsx",
   "src/components/update-release-notes.behavior.test.tsx",
+  "src/components/composer-mode-tabs.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
