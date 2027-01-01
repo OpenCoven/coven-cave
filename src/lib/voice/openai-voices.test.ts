@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
@@ -30,8 +29,10 @@ test("every voice carries the traits the picker surfaces", () => {
 
 test("detail line reads Gender · Accent · vibe", () => {
   const ballad = findOpenAiVoice("ballad");
+  assert.ok(ballad);
   assert.equal(openAiVoiceDetail(ballad), "Masculine · British · gentle, melodic");
   const sage = findOpenAiVoice("sage");
+  assert.ok(sage);
   assert.equal(openAiVoiceDetail(sage), "Feminine · American · calm, soothing");
 });
 
@@ -50,6 +51,7 @@ test("id lookup helpers agree with the catalog", () => {
 
 test("preview text is stable per voice and names the voice", () => {
   const marin = findOpenAiVoice("marin");
+  assert.ok(marin);
   assert.equal(openAiVoicePreviewText(marin), openAiVoicePreviewText(marin));
   assert.match(openAiVoicePreviewText(marin), /Marin/);
 });
