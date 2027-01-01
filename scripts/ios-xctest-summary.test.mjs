@@ -254,6 +254,17 @@ test("an ambiguous key is refused rather than guessed at", () => {
   assert.ok(verdict.problems.some((problem) => /is AMBIGUOUS/.test(problem)));
 });
 
+test("the scanner lists every file that declares a shared test name", () => {
+  const sources = { "A.swift": "testShared", "B.swift": "testShared", "C.swift": "testOwn" };
+  const { total, byName } = countXCTestMethodsInDirectory("/tests", {
+    readDir: () => Object.keys(sources).map((name) => ({ name, isDirectory: () => false })),
+    readFile: (file) => `final class T: XCTestCase {\n    func ${sources[path.basename(file)]}() {}\n}\n`,
+  });
+  assert.equal(total, 3);
+  assert.deepEqual(byName.get("testShared"), ["/tests/A.swift", "/tests/B.swift"]);
+  assert.deepEqual(byName.get("testOwn"), ["/tests/C.swift"]);
+});
+
 test("a key that names no XCTest method in the tree is refused", () => {
   const verdict = evaluateSuiteExecution({
     summary: failingSummary("testRenamedAway"),
