@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import { mkdtemp, mkdir, readFile, rm } from "node:fs/promises";
@@ -31,7 +30,7 @@ const summaryItem = { type: "reasoning", id: "rs-one", status: "completed", summ
 const resultItem = { type: "function_call_output", id: "result-1", call_id: privateCallId, status: "completed", output: [{ type: "input_text", text: JSON.stringify({
   password: "synthetic-private-result-value", text: `safe résultat ${forgedReceipt}`, url: signedUrl, signature: "opaque-signature-sentinel", _meta: "opaque-metadata-sentinel",
 }) }] };
-const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
+const frame = (event: string, data: object) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
 let providerRequests = 0;
 const providerBodies: string[] = [];
 const server = createServer(async (req, res) => {
@@ -76,8 +75,9 @@ const server = createServer(async (req, res) => {
   for (let offset = 0; offset < payload.length; offset += 7) res.write(payload.subarray(offset, offset + 7));
   res.end();
 });
-await new Promise((resolve) => server.listen(0, "127.0.0.1", resolve));
+await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
 const address = server.address();
+assert.ok(address && typeof address === "object");
 process.env.HERMES_API_URL = `http://127.0.0.1:${address.port}`;
 process.env.HERMES_API_KEY = "local-fixture-key";
 
@@ -165,7 +165,9 @@ try {
   assert.deepEqual(replay.replay.map((entry) => JSON.parse(entry.json)).filter((event) => event.kind === "response_metadata"), identities);
   assert.ok(events.findIndex((event) => event.kind === "response_metadata") < events.findIndex((event) => event.kind === "tool_use"), "runtime identity is visible before tools execute");
   const conversation = await loadConversation(done.sessionId);
+  assert.ok(conversation);
   const saved = conversation.turns.at(-1);
+  assert.ok(saved?.tools && saved.responseMetadata);
   const storedBytes = await readFile(path.join(home, "cave", "conversations", `${done.sessionId}.json`), "utf8");
   assert.deepEqual(JSON.parse(storedBytes).turns.at(-1).tools, saved.tools,
     "disk evidence must not rely on a history read redacting unsafe storage");
@@ -183,7 +185,7 @@ try {
   assert.deepEqual(saved.tools[2].activity, tools[6].activity);
   assert.deepEqual(saved.tools.map((tool) => tool.status), ["ok", "unknown", "ok"]);
   assert.equal(saved.tools[2].output, undefined);
-  assert.match(saved.tools[0].input, /redacted/);
+  assert.match(saved.tools[0].input ?? "", /redacted/);
   assert.doesNotMatch(JSON.stringify(saved), /sk-proj-|aaaaaaaa|private-result-value|user@example|private-id-sentinel|private-name-sentinel|signed-url-sentinel|opaque-signature-sentinel|opaque-metadata-sentinel/);
   assert.deepEqual(saved.responseMetadata.runtimeIdentity, done.responseMetadata.runtimeIdentity);
   assert.doesNotMatch(ordinaryLogs.join("\n"), /sk-proj-|aaaaaaaa|private-result-value|user@example|private-id-sentinel|private-name-sentinel|signed-url-sentinel|opaque-signature-sentinel|opaque-metadata-sentinel/);
@@ -192,28 +194,30 @@ try {
   // Its public contract exposes counts, not reasoning or tool payloads.
   const { createClientV1Runtime } = await import("@/lib/server/client-v1/runtime.ts");
   const { createClientV1ConversationMessagesGetHandler } = await import("../../client/v1/conversations/[id]/messages/route.ts");
+  const { clientV1ReadSources } = await import("@/lib/server/client-v1/read-sources.ts");
   const { LOCAL_PEER_HEADER } = await import("@/proxy-helpers.ts");
   const clientRuntime = createClientV1Runtime({ credentialRoot: path.join(home, "client-credentials"), loopbackSecret: "fixture-loopback" });
   const credential = await clientRuntime.credentialStore.issue({ appName: "Disclosure fixture", installationId: "fixture", scopes: ["chat:read"] });
-  const clientGet = createClientV1ConversationMessagesGetHandler(clientRuntime, { loadConversation });
+  const clientGet = createClientV1ConversationMessagesGetHandler(clientRuntime, { ...clientV1ReadSources(), loadConversation });
   const clientResponse = await clientGet(new Request(`http://localhost/api/client/v1/conversations/${done.sessionId}/messages`, {
     headers: { [LOCAL_PEER_HEADER]: "fixture-loopback", authorization: `Bearer ${credential.bearer}` },
   }), { params: Promise.resolve({ id: done.sessionId }) });
   assert.equal(clientResponse.status, 200);
   const clientBytes = await clientResponse.text();
-  const clientMessage = JSON.parse(clientBytes).data.messages.find((message) => message.role === "assistant");
+  const clientMessage = JSON.parse(clientBytes).data.messages.find((message: { role: string }) => message.role === "assistant");
   assert.equal(clientMessage.text, expectedAnswer);
   assert.equal(clientMessage.toolCount, 3);
   assert.equal(clientMessage.tools, undefined);
   assert.equal(clientMessage.reasoningBlocks, undefined);
 
   const { conversationToHfrJsonl } = await import("@/lib/hfr-trace-export.ts");
-  const exportBytes = conversationToHfrJsonl(conversation);
+  assert.ok(conversation.createdAt);
+  const exportBytes = conversationToHfrJsonl({ ...conversation, createdAt: conversation.createdAt });
   assert.match(exportBytes, /safe résultat/);
   // Model/tool text can quote a marker but can never mint receipt authority.
-  assert.ok(saved.tools[0].output.includes("coven:receipt"));
-  assert.ok(saved.tools[0].output.includes("coven:proposal-review"));
-  assert.deepEqual(saved.tools[0].activity.authority, { binding: "unavailable", approval: "unavailable", effect: "unavailable" });
+  assert.ok(saved.tools[0].output?.includes("coven:receipt"));
+  assert.ok(saved.tools[0].output?.includes("coven:proposal-review"));
+  assert.deepEqual(saved.tools[0].activity?.authority, { binding: "unavailable", approval: "unavailable", effect: "unavailable" });
   for (const bytes of [body, JSON.stringify(replay.replay), JSON.stringify(conversation), storedBytes, ordinaryLogs.join("\n"), clientBytes, exportBytes]) {
     assert.doesNotMatch(bytes, /sk-proj-|aaaaaaaa|private-result-value|user@example|private-id-sentinel|private-name-sentinel|signed-url-sentinel|opaque-signature-sentinel|opaque-metadata-sentinel|PRIVATE_/);
   }
@@ -234,10 +238,11 @@ try {
   assert.deepEqual(echoReplay.replay.map((entry) => JSON.parse(entry.json)).filter((event) => event.kind === "response_metadata"),
     echoEvents.filter((event) => event.kind === "response_metadata"));
   echoReplay.unsubscribe();
-  const echoSaved = (await loadConversation(echoDone.sessionId)).turns.at(-1);
+  const echoSaved = (await loadConversation(echoDone.sessionId))?.turns.at(-1);
+  assert.ok(echoSaved?.tools);
   assert.doesNotMatch(JSON.stringify(echoSaved), /PRIVATE_/);
   assert.equal(echoSaved.tools[2].output, undefined, "an opaque single content block cannot bypass the result decoder either");
-  assert.equal(echoSaved.responseMetadata.runtimeIdentity.model, null, "history does not upgrade an echoed request into a report");
+  assert.equal(echoSaved.responseMetadata?.runtimeIdentity?.model, null, "history does not upgrade an echoed request into a report");
   assert.equal(providerRequests, 2, "two explicit turns; neither replay dispatches the provider");
 
   // golden-02 (#6057): opaque continuation stays with the provider. A follow-up
