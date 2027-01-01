@@ -2388,6 +2388,7 @@ export const SUITES = {
     "src/lib/queue-project-selection.test.ts",
     "src/lib/group-chat-shared.test.ts",
     "src/lib/server/research-automations.test.ts",
+    "src/lib/familiar-surface-navigation.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
