@@ -297,6 +297,7 @@ export const SUITES = {
     "src-tauri/coven-pipe/handover.test.mjs",
     "src-tauri/coven-pipe/cave-request.test.mjs",
     "src/lib/server/coven-pipe.test.ts",
+    "src/lib/server/coven-pipe-program.test.ts",
     "src/lib/coven-daemon-pipe.test.ts",
     "scripts/react-compiler-config.test.mjs",
     "scripts/turbopack-dev-cache.test.mjs",
