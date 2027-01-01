@@ -1,9 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import type { GatewayClientOptions, GatewayClientRequestOptions } from "@openclaw/gateway-client";
+import type { HelloOk } from "@openclaw/gateway-protocol";
 import {
   dispatchOpenClawGatewayTurn,
   normalizeOpenClawGatewayChatEvent,
+  type OpenClawGatewayEvent,
   openClawGatewayPairedDeviceAuthStatus,
   textFromOpenClawGatewayMessage,
 } from "./openclaw-gateway.ts";
@@ -11,18 +13,40 @@ import {
   loadOpenClawCompatibility,
   openClawDiscoveryFromHello,
   redactedOpenClawToolFingerprint,
+  type OpenClawCompatibilitySource,
 } from "./openclaw-compatibility.ts";
-import { createOpenClawDeviceCredentialStore } from "./server/openclaw-device-credentials.ts";
+import {
+  createOpenClawDeviceCredentialStore,
+  type OpenClawDeviceCredentialStore,
+} from "./server/openclaw-device-credentials.ts";
 
-const gatewayBeta4 = JSON.parse(
+const gatewayBeta4: HelloOk = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/gateway-beta4.json", import.meta.url), "utf8"),
 );
-const gatewayBeta5 = JSON.parse(
+const gatewayBeta5: HelloOk = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/gateway-beta5.json", import.meta.url), "utf8"),
 );
 const toolLifecycleV1 = JSON.parse(
   readFileSync(new URL("./openclaw-fixtures/tool-lifecycle-v1.json", import.meta.url), "utf8"),
 );
+
+type GatewayClientPort = ReturnType<
+  NonNullable<Parameters<typeof dispatchOpenClawGatewayTurn>[0]["clientFactory"]>
+>;
+
+/** The real client lets each caller name the answer's type, so a stand-in's answer arrives unchecked. */
+function gatewayClient(client: {
+  start(): void;
+  stop(): void;
+  request(method: string, params?: unknown, options?: GatewayClientRequestOptions): Promise<unknown>;
+}): GatewayClientPort {
+  return {
+    start: client.start,
+    stop: client.stop,
+    request: <T>(method: string, params?: unknown, options?: GatewayClientRequestOptions) =>
+      client.request(method, params, options) as Promise<T>,
+  };
+}
 
 const expected = {
   runId: "run-accepted",
@@ -114,6 +138,7 @@ const missingRequestId = await dispatchOpenClawGatewayTurn({
   message: "hello",
   idempotencyKey: "",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
@@ -132,6 +157,7 @@ const unpairedDispatch = await dispatchOpenClawGatewayTurn({
   message: "hello",
   idempotencyKey: "cave-request-unpaired",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
     OPENCLAW_GATEWAY_TOKEN: "must-not-activate-direct-dispatch",
@@ -155,7 +181,7 @@ const startupFailure = await dispatchOpenClawGatewayTurn({
   agentId: expected.agentId,
   message: "hello",
   idempotencyKey: "cave-request-startup-failure",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: () => assert.fail("a Gateway that fails to start must not emit events"),
   clientFactory: () => ({
     start() {
@@ -180,16 +206,17 @@ assert.equal(stoppedAfterStartupFailure, true, "a partially started Gateway clie
 // contract that production uses: it discovers without capabilities, reconnects
 // with the selected profile, subscribes before send, binds the acknowledged
 // run id, and ignores a foreign run with the same session.
-const createdOptions = [];
-const gatewayRequests = [];
-const gatewayLifecycle = [];
-const emitted = [];
+const createdOptions: GatewayClientOptions[] = [];
+const gatewayRequests: { clientIndex: number; method: string; params: unknown }[] = [];
+const gatewayLifecycle: (string | number)[][] = [];
+const emitted: OpenClawGatewayEvent[] = [];
 const dispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "hello",
   idempotencyKey: "cave-request-123",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
     OPENCLAW_GATEWAY_TOKEN: "must-not-reach-the-client",
@@ -206,7 +233,7 @@ const dispatch = await dispatchOpenClawGatewayTurn({
       { NODE_ENV: process.env.NODE_ENV ?? "production" },
       "Gateway auth must not inherit Cave's process environment",
     );
-    return {
+    return gatewayClient({
       start() {
         gatewayLifecycle.push(["start", clientIndex]);
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
@@ -218,7 +245,7 @@ const dispatch = await dispatchOpenClawGatewayTurn({
         gatewayRequests.push({ clientIndex, method, params });
         gatewayLifecycle.push(["request", clientIndex, method]);
         if (method === "chat.send") {
-          assert.equal(params.idempotencyKey, "cave-request-123", "Gateway receives Cave's stable request id");
+          assert.equal((params as { idempotencyKey?: unknown }).idempotencyKey, "cave-request-123", "Gateway receives Cave's stable request id");
           requestOptions?.onSent?.();
           queueMicrotask(() => {
             options.onEvent?.({
@@ -248,7 +275,7 @@ const dispatch = await dispatchOpenClawGatewayTurn({
         }
         return { subscribed: true, key: expected.sessionKey };
       },
-    };
+    });
   },
 });
 
@@ -296,21 +323,26 @@ async function assertNegotiationUnavailable({
   hellos,
   compatibilitySource,
   expectedReason,
+}: {
+  id: string;
+  hellos: HelloOk[];
+  compatibilitySource?: OpenClawCompatibilitySource;
+  expectedReason?: string;
 }) {
-  const options = [];
-  const requests = [];
-  const stopped = [];
+  const options: GatewayClientOptions[] = [];
+  const requests: { clientIndex: number; method: string; params: unknown }[] = [];
+  const stopped: number[] = [];
   const result = await dispatchOpenClawGatewayTurn({
     sessionKey: expected.sessionKey,
     agentId: expected.agentId,
     message: id,
     idempotencyKey: `cave-request-${id}`,
-    env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+    env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
     onEvent: () => assert.fail(`${id} must fail before Gateway event projection`),
     compatibilitySource,
     clientFactory: (clientOptions) => {
       const clientIndex = options.push(clientOptions) - 1;
-      return {
+      return gatewayClient({
         start() {
           const hello = hellos[clientIndex] ?? hellos.at(-1);
           queueMicrotask(() => clientOptions.onHelloOk?.(structuredClone(hello)));
@@ -326,7 +358,7 @@ async function assertNegotiationUnavailable({
           }
           return { subscribed: true };
         },
-      };
+      });
     },
   });
   assert.equal(result.kind, "unavailable", `${id} must retain the CLI fallback`);
@@ -395,7 +427,7 @@ for (const [id, secondHello] of [
     ...helloOk(),
     features: { ...helloOk().features, capabilities: [] },
   }],
-]) {
+] satisfies [string, HelloOk][]) {
   const missing = await assertNegotiationUnavailable({
     id: `missing-${id}`,
     hellos: [helloOk(), secondHello],
@@ -424,13 +456,16 @@ const negotiationCredentialFailure = await dispatchOpenClawGatewayTurn({
   agentId: expected.agentId,
   message: "credential failure",
   idempotencyKey: "cave-request-negotiation-credential-failure",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: () => assert.fail("a credential-store failure must not emit events"),
   credentialStore: {
     status: () => ({ available: true }),
     loadOrCreateDeviceIdentity: () => {
       throw new Error("OpenClaw credential-store failure");
     },
+    loadDeviceAuthToken: () => assert.fail("a credential-store failure must not read a device token"),
+    storeDeviceAuthToken: () => assert.fail("a credential-store failure must not save a device token"),
+    clearDeviceAuthToken: () => assert.fail("a credential-store failure must not clear a device token"),
   },
   clientFactory: () => {
     credentialFailureClients += 1;
@@ -448,7 +483,7 @@ const missingRoutingCapability = await dispatchOpenClawGatewayTurn({
   agentId: expected.agentId,
   message: "capability check",
   idempotencyKey: "cave-request-missing-routing-capability",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: () => assert.fail("an incompatible Gateway must not emit events"),
   clientFactory: (options) => ({
     start() {
@@ -475,15 +510,15 @@ assert.deepEqual(
   "agent and session routing must not be trusted without the published routing capability",
 );
 
-const gappedEvents = [];
+const gappedEvents: OpenClawGatewayEvent[] = [];
 const gappedDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "gap",
   idempotencyKey: "cave-request-gap",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: (event) => gappedEvents.push(event),
-  clientFactory: (options) => ({
+  clientFactory: (options) => gatewayClient({
     start() { queueMicrotask(() => options.onHelloOk?.(helloOk())); },
     stop() {},
     async request(method, _params, requestOptions) {
@@ -511,17 +546,17 @@ assert.deepEqual(gappedEvents, [{ kind: "error", message: "Gateway event sequenc
 
 let preAckGapClientCount = 0;
 let preAckGapStops = 0;
-const preAckGapEvents = [];
+const preAckGapEvents: OpenClawGatewayEvent[] = [];
 const preAckGapDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "gap after send before acknowledgement",
   idempotencyKey: "cave-request-pre-ack-gap",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: (event) => preAckGapEvents.push(event),
   clientFactory: (options) => {
     const clientIndex = preAckGapClientCount++;
-    return {
+    return gatewayClient({
       start() { queueMicrotask(() => options.onHelloOk?.(helloOk())); },
       stop() {
         if (clientIndex === 1) preAckGapStops += 1;
@@ -546,7 +581,7 @@ const preAckGapDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 assert.deepEqual(
@@ -563,17 +598,17 @@ assert.ok(preAckGapStops > 0, "a pre-acknowledgement gap stops the dispatch stre
 
 let preSendGapClientCount = 0;
 let preSendGapChatSends = 0;
-const preSendGapEvents = [];
+const preSendGapEvents: OpenClawGatewayEvent[] = [];
 const preSendGapDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "gap before send",
   idempotencyKey: "cave-request-pre-send-gap",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: (event) => preSendGapEvents.push(event),
   clientFactory: (options) => {
     const clientIndex = preSendGapClientCount++;
-    return {
+    return gatewayClient({
       start() { queueMicrotask(() => options.onHelloOk?.(helloOk())); },
       stop() {},
       async request(method) {
@@ -585,7 +620,7 @@ const preSendGapDispatch = await dispatchOpenClawGatewayTurn({
         if (method === "chat.send") preSendGapChatSends += 1;
         return { runId: expected.runId };
       },
-    };
+    });
   },
 });
 assert.deepEqual(
@@ -600,24 +635,25 @@ assert.deepEqual(preSendGapEvents, [], "a pre-send transport gap does not projec
 // session subscription returns. A callback delivered while the old socket is
 // closed has no transport-generation provenance, so it is dropped rather
 // than being replayed after the next subscription succeeds.
-let reconnectOptions;
-let releaseFirstResubscribe;
-let releaseSecondResubscribe;
+let reconnectOptions!: GatewayClientOptions;
+let releaseFirstResubscribe!: () => void;
+let releaseSecondResubscribe!: () => void;
 let subscriptionCalls = 0;
-const reconnectEvents = [];
+const reconnectEvents: OpenClawGatewayEvent[] = [];
 const reconnectDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "hello again",
   idempotencyKey: "cave-request-reconnect",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
   onEvent: (event) => reconnectEvents.push(event),
   clientFactory: (options) => {
     reconnectOptions = options;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -637,11 +673,11 @@ const reconnectDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 
-function helloOk() {
+function helloOk(): HelloOk {
   return structuredClone(gatewayBeta5);
 }
 
@@ -696,15 +732,16 @@ if (reconnectDispatch.kind === "accepted") {
   assert.deepEqual(await reconnectDispatch.done, { state: "final" });
 }
 
-let settledLifecycleOptions;
+let settledLifecycleOptions!: GatewayClientOptions;
 let settledLifecycleClientCount = 0;
-const settledLifecycleEvents = [];
+const settledLifecycleEvents: OpenClawGatewayEvent[] = [];
 const settledLifecycleDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "ignore lifecycle callbacks after final",
   idempotencyKey: "cave-request-settled-lifecycle",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
@@ -712,7 +749,7 @@ const settledLifecycleDispatch = await dispatchOpenClawGatewayTurn({
   clientFactory: (options) => {
     const clientIndex = settledLifecycleClientCount++;
     if (clientIndex === 1) settledLifecycleOptions = options;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -725,7 +762,7 @@ const settledLifecycleDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 
@@ -749,8 +786,9 @@ if (settledLifecycleDispatch.kind === "accepted") {
     ...helloOk(),
     server: { ...helloOk().server, version: "2026.7.2-beta.6" },
   });
+  // @ts-expect-error the hello comes off the wire, so a broken Gateway can send an empty one
   settledLifecycleOptions.onHelloOk?.({});
-  settledLifecycleOptions.onReconnectPaused?.({ attempts: 1, elapsedMs: 1 });
+  settledLifecycleOptions.onReconnectPaused?.({ code: 1006, reason: "late pause", detailCode: null });
   await Promise.resolve();
   assert.deepEqual(
     settledLifecycleEvents,
@@ -764,20 +802,18 @@ if (settledLifecycleDispatch.kind === "accepted") {
   );
 }
 
-let pendingAckOptions;
-let resolvePendingAckSend;
-let markPendingAckSendStarted;
+let pendingAckOptions!: GatewayClientOptions;
+let resolvePendingAckSend!: (answer: { runId: string }) => void;
 let pendingAckClientCount = 0;
-const pendingAckEvents = [];
-const pendingAckSendStarted = new Promise((resolve) => {
-  markPendingAckSendStarted = resolve;
-});
+const pendingAckEvents: OpenClawGatewayEvent[] = [];
+const { promise: pendingAckSendStarted, resolve: markPendingAckSendStarted } = Promise.withResolvers<void>();
 const pendingAckDispatchPromise = dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "pending acknowledgement reconnect",
   idempotencyKey: "cave-request-pending-ack-reconnect",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
@@ -785,7 +821,7 @@ const pendingAckDispatchPromise = dispatchOpenClawGatewayTurn({
   clientFactory: (options) => {
     const clientIndex = pendingAckClientCount++;
     if (clientIndex === 1) pendingAckOptions = options;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -795,13 +831,13 @@ const pendingAckDispatchPromise = dispatchOpenClawGatewayTurn({
         if (method === "chat.send") {
           requestOptions?.onSent?.();
           markPendingAckSendStarted();
-          return new Promise((resolve) => {
+          return new Promise<{ runId: string }>((resolve) => {
             resolvePendingAckSend = resolve;
           });
         }
         return {};
       },
-    };
+    });
   },
 });
 
@@ -845,20 +881,21 @@ if (pendingAckDispatch.kind === "accepted") {
 
 let overflowClientCount = 0;
 let overflowDispatchStops = 0;
-const overflowEvents = [];
+const overflowEvents: OpenClawGatewayEvent[] = [];
 const overflowDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "overflow pre-acknowledgement queue",
   idempotencyKey: "cave-request-pre-ack-overflow",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
   onEvent: (event) => overflowEvents.push(event),
   clientFactory: (options) => {
     const clientIndex = overflowClientCount++;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -888,7 +925,7 @@ const overflowDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 
@@ -913,20 +950,21 @@ assert.ok(overflowDispatchStops > 0, "pre-acknowledgement overflow stops the dis
 
 let abortClientCount = 0;
 let abortDispatchStops = 0;
-const abortEvents = [];
+const abortEvents: OpenClawGatewayEvent[] = [];
 const abortRejectingDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "abort rejection",
   idempotencyKey: "cave-request-abort-rejection",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
   onEvent: (event) => abortEvents.push(event),
   clientFactory: (options) => {
     const clientIndex = abortClientCount++;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -942,7 +980,7 @@ const abortRejectingDispatch = await dispatchOpenClawGatewayTurn({
         if (method === "chat.abort") throw new Error("Gateway abort transport failed");
         return {};
       },
-    };
+    });
   },
 });
 
@@ -979,7 +1017,7 @@ for (const [driftId, driftHello] of [
       methods: helloOk().features.methods.filter((method) => method !== "chat.abort"),
     },
   }],
-]) {
+] satisfies [string, HelloOk][]) {
   const { dispatch: driftDispatch, dispatchOptions, events: driftEvents, subscriptionCalls, stopCalls } =
     await createGatewayHarness(`reconnect-${driftId}-drift`, `reconnect ${driftId} drift`);
   const subscriptionsBeforeDrift = subscriptionCalls();
@@ -1013,13 +1051,14 @@ const preSendDrift = await dispatchOpenClawGatewayTurn({
   message: "pre-send reconnect drift",
   idempotencyKey: "cave-request-pre-send-reconnect-drift",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
   onEvent: () => assert.fail("a pre-send compatibility drift retains fallback without emitting"),
   clientFactory: (options) => {
     const clientIndex = preSendDriftClientCount++;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -1037,7 +1076,7 @@ const preSendDrift = await dispatchOpenClawGatewayTurn({
         if (method === "chat.send") preSendDriftChatSends += 1;
         return { runId: expected.runId };
       },
-    };
+    });
   },
 });
 assert.deepEqual(
@@ -1052,20 +1091,21 @@ let preSendInvalidClientCount = 0;
 let preSendInvalidSubscriptions = 0;
 let preSendInvalidChatSends = 0;
 let preSendInvalidStops = 0;
-const preSendInvalidEvents = [];
+const preSendInvalidEvents: OpenClawGatewayEvent[] = [];
 const preSendInvalid = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "pre-send invalid reauthenticated hello",
   idempotencyKey: "cave-request-pre-send-invalid-hello",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
   onEvent: (event) => preSendInvalidEvents.push(event),
   clientFactory: (options) => {
     const clientIndex = preSendInvalidClientCount++;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -1076,6 +1116,7 @@ const preSendInvalid = await dispatchOpenClawGatewayTurn({
         if (method === "sessions.messages.subscribe") {
           preSendInvalidSubscriptions += 1;
           if (preSendInvalidSubscriptions === 1) {
+            // @ts-expect-error the hello comes off the wire, so a broken Gateway can send an empty one
             options.onHelloOk?.({});
             return { subscribed: true };
           }
@@ -1084,7 +1125,7 @@ const preSendInvalid = await dispatchOpenClawGatewayTurn({
         if (method === "chat.send") preSendInvalidChatSends += 1;
         return { runId: expected.runId };
       },
-    };
+    });
   },
 });
 assert.deepEqual(
@@ -1097,18 +1138,19 @@ assert.equal(preSendInvalidChatSends, 0, "an invalid pre-send hello never calls 
 assert.deepEqual(preSendInvalidEvents, [], "an invalid pre-send hello retains fallback without emitting");
 assert.ok(preSendInvalidStops > 0, "an invalid pre-send hello stops the dispatch client");
 
-async function createGatewayHarness(id, message = id) {
-  let dispatchOptions;
+async function createGatewayHarness(id: string, message = id) {
+  let dispatchOptions!: GatewayClientOptions;
   let clientCount = 0;
   let subscriptionCalls = 0;
   let stopCalls = 0;
-  const events = [];
+  const events: OpenClawGatewayEvent[] = [];
   const dispatch = await dispatchOpenClawGatewayTurn({
     sessionKey: expected.sessionKey,
     agentId: expected.agentId,
     message,
     idempotencyKey: `cave-request-${id}`,
     env: {
+      NODE_ENV: "test",
       OPENCLAW_GATEWAY_DISPATCH: "1",
       OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
     },
@@ -1116,7 +1158,7 @@ async function createGatewayHarness(id, message = id) {
     clientFactory: (options) => {
       const clientIndex = clientCount++;
       if (clientIndex === 1) dispatchOptions = options;
-      return {
+      return gatewayClient({
         start() {
           queueMicrotask(() => options.onHelloOk?.(helloOk()));
         },
@@ -1134,7 +1176,7 @@ async function createGatewayHarness(id, message = id) {
           }
           return {};
         },
-      };
+      });
     },
   });
   assert.equal(dispatch.kind, "accepted", `${id} must accept the Gateway run`);
@@ -1148,7 +1190,10 @@ async function createGatewayHarness(id, message = id) {
   };
 }
 
-function toolPayload(frameIndex, overrides = {}) {
+function toolPayload(
+  frameIndex: number,
+  overrides: { data?: Record<string, unknown>; [field: string]: unknown } = {},
+) {
   const fixture = structuredClone(toolLifecycleV1.frames[frameIndex].payload);
   return {
     ...fixture,
@@ -1158,7 +1203,7 @@ function toolPayload(frameIndex, overrides = {}) {
   };
 }
 
-function emitGatewayEvent(options, event, payload) {
+function emitGatewayEvent(options: GatewayClientOptions, event: string, payload: unknown) {
   options.onEvent?.({ type: "event", event, payload });
 }
 
@@ -1347,15 +1392,16 @@ if (correlatedTools.dispatch.kind === "accepted") {
   assert.deepEqual(await correlatedTools.dispatch.done, { state: "final" });
 }
 
-let preAckToolOptions;
+let preAckToolOptions!: GatewayClientOptions;
 let preAckToolClientCount = 0;
-const preAckToolEvents = [];
+const preAckToolEvents: OpenClawGatewayEvent[] = [];
 const preAckToolDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "pre-ack tool correlation",
   idempotencyKey: "cave-request-pre-ack-tool-correlation",
   env: {
+    NODE_ENV: "test",
     OPENCLAW_GATEWAY_DISPATCH: "1",
     OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
   },
@@ -1363,7 +1409,7 @@ const preAckToolDispatch = await dispatchOpenClawGatewayTurn({
   clientFactory: (options) => {
     const clientIndex = preAckToolClientCount++;
     if (clientIndex === 1) preAckToolOptions = options;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -1378,7 +1424,7 @@ const preAckToolDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 assert.equal(preAckToolDispatch.kind, "accepted");
@@ -1398,19 +1444,20 @@ if (preAckToolDispatch.kind === "accepted") {
   assert.deepEqual(await preAckToolDispatch.done, { state: "final" });
 }
 
-async function dispatchPreAckOrderedFrames(id, emitFrames) {
-  const events = [];
+async function dispatchPreAckOrderedFrames(id: string, emitFrames: (options: GatewayClientOptions) => void) {
+  const events: OpenClawGatewayEvent[] = [];
   const dispatch = await dispatchOpenClawGatewayTurn({
     sessionKey: expected.sessionKey,
     agentId: expected.agentId,
     message: id,
     idempotencyKey: `cave-request-${id}`,
     env: {
+      NODE_ENV: "test",
       OPENCLAW_GATEWAY_DISPATCH: "1",
       OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789",
     },
     onEvent: (event) => events.push(event),
-    clientFactory: (options) => ({
+    clientFactory: (options) => gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -1731,7 +1778,7 @@ assert.equal(
   "tool lifecycle state remains bounded to 128 distinct call ids",
 );
 assert.equal(
-  boundedToolLifecycle.events.some((event) => event.id === "bounded-tool-128"),
+  boundedToolLifecycle.events.some((event) => "id" in event && event.id === "bounded-tool-128"),
   false,
   "a lifecycle-state overflow fails later tool projection closed",
 );
@@ -1752,8 +1799,8 @@ const wiringIdentity = {
   privateKeyPem: "fake-device-private-key-pem",
   publicKeyPem: "fake-device-public-key-pem",
 };
-const wiringCalls = [];
-const wiringStore = {
+const wiringCalls: [string, unknown][] = [];
+const wiringStore: OpenClawDeviceCredentialStore = {
   status: () => ({ available: true }),
   loadOrCreateDeviceIdentity: () => wiringIdentity,
   loadDeviceAuthToken: (params) => {
@@ -1767,18 +1814,18 @@ const wiringStore = {
     wiringCalls.push(["clear", params]);
   },
 };
-let wiringOptions;
+let wiringOptions!: GatewayClientOptions;
 const wiredDispatch = await dispatchOpenClawGatewayTurn({
   sessionKey: expected.sessionKey,
   agentId: expected.agentId,
   message: "hello",
   idempotencyKey: "cave-request-wired",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: () => {},
   credentialStore: wiringStore,
   clientFactory: (options) => {
     wiringOptions = options;
-    return {
+    return gatewayClient({
       start() {
         queueMicrotask(() => options.onHelloOk?.(helloOk()));
       },
@@ -1790,7 +1837,7 @@ const wiredDispatch = await dispatchOpenClawGatewayTurn({
         }
         return {};
       },
-    };
+    });
   },
 });
 assert.equal(wiredDispatch.kind, "accepted", "an available credential store activates the Gateway dispatch path");
@@ -1799,39 +1846,42 @@ assert.equal(
   wiringIdentity,
   "the client receives the store-resolved paired-device identity, not one it derives itself",
 );
+assert.ok(wiringOptions.env);
 assert.deepEqual(
   Object.keys(wiringOptions.env),
   ["NODE_ENV"],
   "wiring the credential store must not widen the client's environment beyond NODE_ENV",
 );
-assert.equal(typeof wiringOptions.hostDeps.signDevicePayload, "function");
-assert.equal(typeof wiringOptions.hostDeps.publicKeyRawBase64UrlFromPem, "function");
+const wiredHostDeps = wiringOptions.hostDeps;
+assert.ok(wiredHostDeps);
+assert.equal(typeof wiredHostDeps.signDevicePayload, "function");
+assert.equal(typeof wiredHostDeps.publicKeyRawBase64UrlFromPem, "function");
 assert.equal(
-  wiringOptions.hostDeps.loadOrCreateDeviceIdentity(),
+  wiredHostDeps.loadOrCreateDeviceIdentity?.(),
   wiringIdentity,
   "hostDeps identity resolution returns the pre-resolved identity without another keychain round trip",
 );
-const loadedToken = wiringOptions.hostDeps.loadDeviceAuthToken({
+const loadedToken = wiredHostDeps.loadDeviceAuthToken?.({
   deviceId: wiringIdentity.deviceId,
   role: "operator",
-  env: { OPENCLAW_GATEWAY_DEVICE_TOKEN: "env-token-must-not-be-read" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DEVICE_TOKEN: "env-token-must-not-be-read" },
 });
 assert.deepEqual(
   loadedToken,
   { token: "keychain-token", scopes: ["operator.read", "operator.write"] },
   "device tokens come from the credential store",
 );
-wiringOptions.hostDeps.storeDeviceAuthToken({
+wiredHostDeps.storeDeviceAuthToken?.({
   deviceId: wiringIdentity.deviceId,
   role: "operator",
   token: "minted-token",
   scopes: ["operator.read"],
-  env: { HOME: "/nope" },
+  env: { NODE_ENV: "test", HOME: "/nope" },
 });
-wiringOptions.hostDeps.clearDeviceAuthToken({
+wiredHostDeps.clearDeviceAuthToken?.({
   deviceId: wiringIdentity.deviceId,
   role: "operator",
-  env: { HOME: "/nope" },
+  env: { NODE_ENV: "test", HOME: "/nope" },
 });
 assert.deepEqual(
   wiringCalls,
@@ -1849,7 +1899,7 @@ const failingStoreDispatch = await dispatchOpenClawGatewayTurn({
   agentId: expected.agentId,
   message: "hello",
   idempotencyKey: "cave-request-store-failure",
-  env: { OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
+  env: { NODE_ENV: "test", OPENCLAW_GATEWAY_DISPATCH: "1", OPENCLAW_GATEWAY_URL: "ws://127.0.0.1:18789" },
   onEvent: () => assert.fail("a failed credential store must not emit events"),
   credentialStore: {
     ...wiringStore,
