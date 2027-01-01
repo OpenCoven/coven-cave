@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import http from "node:http";
 import { mkdtemp, rm } from "node:fs/promises";
@@ -134,9 +133,9 @@ try {
     },
     new Date("2026-06-30T12:01:12.000Z"),
   );
-  state = await config.loadState();
-  assert.equal(state.travel.offlineQueue[0].id, queued.id);
-  assert.equal(state.travel.offlineQueue[0].status, "pending");
+  let cave = await config.loadState();
+  assert.equal(cave.travel.offlineQueue[0].id, queued.id);
+  assert.equal(cave.travel.offlineQueue[0].status, "pending");
 
   await listenHub(port);
   const restoredHealth = await daemon.callDaemonTarget(target, { path: "/api/v1/health", timeoutMs: 500 });
@@ -159,11 +158,11 @@ try {
   assert.equal(sessionRequests[0].familiarId, "sage");
   assert.equal(sessionRequests[0].prompt, "queued during private network drop");
 
-  state = await config.loadState();
-  assert.equal(state.travel.offlineQueue[0].status, "synced");
+  cave = await config.loadState();
+  assert.equal(cave.travel.offlineQueue[0].status, "synced");
   const finalStatus = travel.deriveTravelClientStatus({
     multiHost: savedConfig.multiHost,
-    travel: state.travel,
+    travel: cave.travel,
     hubReachable: true,
     now: new Date("2026-06-30T12:02:05.000Z"),
   });
@@ -199,9 +198,9 @@ try {
     "openai/gpt-5.5",
     "offline replay must forward the resolved familiar/default model instead of using the daemon default",
   );
-  state = await config.loadState();
+  cave = await config.loadState();
   assert.equal(
-    state.travel.offlineQueue.find((entry) => entry.id === inheritedModelQueued.id)?.status,
+    cave.travel.offlineQueue.find((entry) => entry.id === inheritedModelQueued.id)?.status,
     "synced",
   );
 
@@ -225,9 +224,9 @@ try {
   assert.equal(controlledResult.failed, 1);
   assert.match(controlledResult.errors[0]?.error ?? "", /model controls cannot be replayed/);
   assert.equal(sessionRequests.length, 2, "the hub must not receive a launch that cannot carry the controls");
-  state = await config.loadState();
+  cave = await config.loadState();
   assert.equal(
-    state.travel.offlineQueue.find((entry) => entry.id === controlledQueued.id)?.status,
+    cave.travel.offlineQueue.find((entry) => entry.id === controlledQueued.id)?.status,
     "failed",
   );
 
@@ -257,9 +256,9 @@ try {
   assert.equal(movedResult.failed, 2);
   assert.match(movedResult.errors.at(-1)?.error ?? "", /runtime binding changed while offline/);
   assert.equal(sessionRequests.length, 2, "a stale queued runtime must not reach the hub");
-  state = await config.loadState();
+  cave = await config.loadState();
   assert.equal(
-    state.travel.offlineQueue.find((entry) => entry.id === movedQueued.id)?.status,
+    cave.travel.offlineQueue.find((entry) => entry.id === movedQueued.id)?.status,
     "failed",
   );
 
