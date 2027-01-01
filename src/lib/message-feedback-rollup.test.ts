@@ -1,11 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
-import { EMPTY_FEEDBACK_ROLLUP, rollupMessageFeedback } from "./message-feedback-rollup.ts";
+import { EMPTY_FEEDBACK_ROLLUP, rollupMessageFeedback, type FeedbackRollupEntry } from "./message-feedback-rollup.ts";
 
 // Empty input → the empty rollup shape.
 assert.deepEqual(rollupMessageFeedback([]), EMPTY_FEEDBACK_ROLLUP);
 
-const entries = [
+const entries: FeedbackRollupEntry[] = [
   { messageId: "m1", vote: "up", cleared: false, familiarId: "sage", model: "claude-sonnet-4", runtime: "claude" },
   { messageId: "m2", vote: "down", cleared: false, familiarId: "sage", model: "claude-sonnet-4", runtime: "claude" },
   { messageId: "m3", vote: "up", cleared: false, familiarId: "sage", model: "gpt-5", runtime: "codex" },
@@ -27,6 +26,7 @@ assert.equal(rollup.down, 1, "final downs: m2 only (m4 cleared, m5 switched)");
 assert.equal(rollup.total, 5);
 
 const claude = rollup.models.find((m) => m.key === "claude-sonnet-4");
+assert.ok(claude);
 assert.deepEqual(
   { up: claude.up, down: claude.down, total: claude.total },
   { up: 2, down: 1, total: 3 },
@@ -34,6 +34,7 @@ assert.deepEqual(
 );
 assert.ok(Math.abs(claude.approval - 2 / 3) < 1e-9, "approval = up/total");
 const gpt = rollup.models.find((m) => m.key === "gpt-5");
+assert.ok(gpt);
 assert.deepEqual({ up: gpt.up, down: gpt.down }, { up: 1, down: 0 }, "cleared m4 and imp's m6 are excluded");
 assert.equal(rollup.models[0].key, "claude-sonnet-4", "buckets sort most-voted first");
 
@@ -46,6 +47,7 @@ assert.equal(rollupMessageFeedback(entries).total, 6);
 
 // Malformed entries never throw and never count.
 assert.equal(
+  // @ts-expect-error the saved votes file is read back without checking each entry
   rollupMessageFeedback([null, {}, { messageId: "", vote: "up" }, { messageId: "x", vote: "sideways" }]).total,
   0,
   "junk input degrades to zero",
