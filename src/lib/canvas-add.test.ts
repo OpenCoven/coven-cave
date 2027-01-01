@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   INITIAL_ADD_TILE_STATE,
@@ -9,6 +8,8 @@ import {
   detectPastedKind,
   focusTargetForState,
   generationStatusText,
+  type AddTileEvent,
+  type AddTileState,
 } from "./canvas-add.ts";
 import {
   MAX_ARTIFACT_CODE_CHARS,
@@ -16,7 +17,7 @@ import {
   STARTER_ARTIFACT_REACT,
 } from "./canvas-artifacts.ts";
 
-const reduce = (state, ...events) => events.reduce(addTileReducer, state);
+const reduce = (state: AddTileState, ...events: AddTileEvent[]) => events.reduce(addTileReducer, state);
 const identity = { id: "art-stable", createdAt: "2026-07-18T00:00:00.000Z" };
 
 // Describe-first expand and prompt retention.
@@ -69,7 +70,7 @@ const saved = addTileReducer(generated, {
   savedUpdatedAt: "2026-07-20T12:01:00.000Z",
 });
 assert.equal(saved.saveState, "saved");
-assert.equal(saved.result.sessionId, "canvas-session");
+assert.equal(saved.result?.sessionId, "canvas-session");
 assert.equal(saved.persistedUpdatedAt, "2026-07-20T12:01:00.000Z");
 const deduped = addTileReducer(generated, {
   type: "save-succeeded",
@@ -77,8 +78,8 @@ const deduped = addTileReducer(generated, {
   savedId: "art-incumbent",
   savedCreatedAt: "incumbent-created-at",
 });
-assert.equal(deduped.identity.id, "art-incumbent", "content-deduped saves adopt the settled id");
-assert.equal(deduped.identity.createdAt, "incumbent-created-at", "dedupe adopts the incumbent creation time");
+assert.equal(deduped.identity?.id, "art-incumbent", "content-deduped saves adopt the settled id");
+assert.equal(deduped.identity?.createdAt, "incumbent-created-at", "dedupe adopts the incumbent creation time");
 assert.deepEqual(saved.persistedResult, saved.result);
 const refining = addTileReducer(saved, { type: "begin-refine", runId: "run-2" });
 assert.equal(refining.generationPurpose, "refine");
@@ -92,15 +93,15 @@ const refined = addTileReducer(refining, {
   sessionId: "canvas-session",
   revision: 2,
 });
-assert.equal(refined.result.code, "<html>v2</html>");
-assert.equal(refined.result.sessionId, "canvas-session");
+assert.equal(refined.result?.code, "<html>v2</html>");
+assert.equal(refined.result?.sessionId, "canvas-session");
 assert.equal(refined.saveState, "saving");
 
 // Persistence failure keeps the valid preview and retry is revision-idempotent.
 const notSaved = addTileReducer(refined, { type: "save-failed", revision: 2 });
 assert.equal(notSaved.phase, "result");
-assert.equal(notSaved.result.code, "<html>v2</html>");
-assert.equal(notSaved.persistedResult.code, "<html>v1</html>");
+assert.equal(notSaved.result?.code, "<html>v2</html>");
+assert.equal(notSaved.persistedResult?.code, "<html>v1</html>");
 assert.equal(notSaved.saveState, "error");
 assert.equal(addTileReducer(notSaved, { type: "save-started", revision: 1 }).saveState, "error", "stale retry ignored");
 assert.equal(addTileReducer(notSaved, { type: "save-started", revision: 2 }).saveState, "saving");
@@ -135,7 +136,7 @@ assert.equal(
 );
 
 // Closing an unsaved preview retains it; closing a saved preview completes it.
-assert.equal(addTileReducer(generated, { type: "collapse" }).result.code, "<html>v1</html>");
+assert.equal(addTileReducer(generated, { type: "collapse" }).result?.code, "<html>v1</html>");
 assert.deepEqual(addTileReducer(saved, { type: "collapse" }), INITIAL_ADD_TILE_STATE);
 const savingClosed = addTileReducer(generated, { type: "collapse" });
 assert.deepEqual(
