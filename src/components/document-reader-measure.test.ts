@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createElement } from "react";
@@ -13,6 +12,7 @@ import {
   READER_MEASURE_MIN_PX,
   READER_MEASURE_STEP_PX,
 } from "@/lib/reader-measure.ts";
+import { testWindow } from "../../tests/fixtures/memory-storage.ts";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
@@ -167,23 +167,23 @@ test("resizing starts from the rendered column when a saved width no longer fits
 });
 
 test("the resize bound follows screen magnification without touching the saved width", async () => {
-  const listeners = new Map();
+  const listeners = new Map<string, () => void>();
   let fontPx = 16;
   const previousWindow = globalThis.window;
-  globalThis.window = {
-    addEventListener: (type, fn) => listeners.set(type, fn),
-    removeEventListener: (type) => listeners.delete(type),
+  globalThis.window = testWindow({
+    addEventListener: (type: string, fn: () => void) => listeners.set(type, fn),
+    removeEventListener: (type: string) => listeners.delete(type),
     getComputedStyle: () => ({ fontSize: `${fontPx}px`, paddingLeft: "0px", paddingRight: "0px" }),
     document: { documentElement: {} },
     localStorage: { getItem: () => null, setItem() {}, removeItem() {} },
-  };
+  });
   try {
     const renderer = await mount({ resizeKey: "test-surface" });
     assert.equal(handles(renderer)[0].props["aria-valuemax"], 1536);
     await act(async () => handles(renderer)[0].props.onKeyDown(key("Home")));
 
     fontPx = 20; // 125% magnification
-    await act(async () => listeners.get("cave:screen-scale-change")());
+    await act(async () => listeners.get("cave:screen-scale-change")!());
     assert.equal(handles(renderer)[0].props["aria-valuemax"], 1920, "96rem at the magnified root");
     assert.equal(measure(renderer), css(READER_MEASURE_MIN_PX), "the saved width is untouched");
 
