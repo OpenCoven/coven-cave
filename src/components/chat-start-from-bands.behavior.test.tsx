@@ -1,28 +1,27 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
 // What a "Continue working" tile says, and what opens the rest (issue 7117).
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
 import { textContent } from "../../tests/fixtures/react-rendered-text.ts";
 
-vi.mock("@/lib/icon", () => ({ Icon: ({ name }) => <i data-icon={name} /> }));
+vi.mock("@/lib/icon", () => ({ Icon: ({ name }: { name: string }) => <i data-icon={name} /> }));
 
 import { startFromGroup } from "@/lib/chat-start-from";
-import { ChatStartFromBands } from "./chat-start-from-bands";
+import { ChatStartFromBands, type StartFromBand, type StartFromTile } from "./chat-start-from-bands";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
+let renderer: ReactTestRenderer | null;
 afterEach(() => {
   act(() => renderer?.unmount());
   renderer = null;
 });
 
-const band = (tiles, extra = {}) => ({ meta: startFromGroup("chats", tiles.length, 12), tiles, ...extra });
-const render = (bands) => {
+const band = (tiles: StartFromTile[], extra: Partial<StartFromBand> = {}): StartFromBand => ({ meta: startFromGroup("chats", tiles.length, 12), tiles, ...extra });
+const render = (bands: StartFromBand[]) => {
   act(() => { renderer = create(<ChatStartFromBands bands={bands} label="Continue working" note="" />); });
-  return renderer.root;
+  return renderer!.root;
 };
-const icons = (node) => node.findAll((n) => n.type === "i").map((n) => n.props["data-icon"]);
-const byClass = (node, name) => node.findAll((n) => typeof n.type === "string" && n.props.className === name);
+const icons = (node: ReactTestInstance) => node.findAll((n) => n.type === "i").map((n) => n.props["data-icon"]);
+const byClass = (node: ReactTestInstance, name: string) => node.findAll((n) => typeof n.type === "string" && n.props.className === name);
 
 test("a project is marked with a folder, so it doesn't read as the familiar", () => {
   const root = render([band([{ id: "a", title: "Docs pass", place: "nova", sub: "2h", onPick: vi.fn() }])]);
