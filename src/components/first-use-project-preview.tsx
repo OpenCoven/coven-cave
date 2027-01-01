@@ -25,9 +25,10 @@ export function FirstUseProjectPreview({ name, root }: { name: string; root: str
   }, [root, epoch]);
   useEffect(() => {
     setContent(null);
-    if (!selected || selected.isDir) return;
-    const controller = new AbortController();
+    if (!selected) return;
     setError(null);
+    if (selected.isDir) return;
+    const controller = new AbortController();
     void fetch(`/api/project-file?${new URLSearchParams({ path: selected.path })}`, { cache: "no-store", signal: controller.signal }).then(async (response) => {
       const data = await response.json();
       if (!response.ok || !data.ok) throw new Error(data.error ?? "Couldn't preview this file.");
@@ -37,7 +38,7 @@ export function FirstUseProjectPreview({ name, root }: { name: string; root: str
   }, [selected, epoch]);
   return <div className="first-use-workbench">
     <div className="first-use-workbench-title"><Icon name="ph:folder" aria-hidden /><strong>{name}</strong><span>Preview</span></div>
-    <div className="first-use-workbench-body"><nav aria-label="Preview project files">{entries === null ? <p role="status">Loading files…</p> : entries.length === 0 ? <p>This folder is ready for your first idea.</p> : entries.map((entry) => <button type="button" key={entry.path} className="focus-ring" aria-pressed={selected?.path === entry.path} onClick={() => setSelected(entry)}><Icon name={entry.isDir ? "ph:folder" : "ph:file-text"} aria-hidden />{entry.name}</button>)}</nav><div className="first-use-file-preview" aria-live="polite">{selected ? <><h3>{selected.name}</h3>{selected.isDir ? <p>A folder in this project. Your familiar can help you explore it after you review access.</p> : content === null ? <p>Loading preview…</p> : <pre>{content}</pre>}</> : <><p className="first-use-eyebrow">A place for your next idea</p><h2>{name}</h2><p>Click a file to peek inside. This preview stays in Cave; nothing is sent to a model.</p><code>{root}</code></>}</div></div>
+    <div className="first-use-workbench-body"><nav aria-label="Preview project files">{entries === null ? <p role="status">Loading files…</p> : entries.length === 0 ? <p>This folder is ready for your first idea.</p> : entries.map((entry) => <button type="button" key={entry.path} className="focus-ring" aria-pressed={selected?.path === entry.path} onClick={() => setSelected(entry)}><Icon name={entry.isDir ? "ph:folder" : "ph:file-text"} aria-hidden />{entry.name}</button>)}</nav><div className="first-use-file-preview" aria-live="polite">{selected ? <><h3>{selected.name}</h3>{selected.isDir ? <p>A folder in this project. Your familiar can help you explore it after you review access.</p> : content === null ? error ? null : <p>Loading preview…</p> : <pre>{content}</pre>}</> : <><p className="first-use-eyebrow">A place for your next idea</p><h2>{name}</h2><p>Click a file to peek inside. This preview stays in Cave; nothing is sent to a model.</p><code>{root}</code></>}</div></div>
     {error ? <div className="first-use-error" role="alert"><p>{error}</p><Button variant="ghost" size="xs" onClick={() => setEpoch((value) => value + 1)}>Retry preview</Button></div> : null}
   </div>;
 }

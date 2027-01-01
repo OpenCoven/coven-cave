@@ -80,3 +80,14 @@ test("a folder that cannot be read says why, and Retry reads it again", async ()
   expect(renderer.root.findAllByProps({ role: "alert" })).toHaveLength(0);
   expect(names()).toEqual(["plan.md"]);
 });
+
+test("a file that cannot be opened stops saying it is loading, and its error goes with it", async () => {
+  await open();
+  answers.set("/api/project-file", () => Response.json({ ok: false, error: "The file is too large." }, { status: 413 }));
+  await press("plan.md");
+  expect(shown()).toContain("The file is too large.");
+  expect(shown()).not.toContain("Loading preview…");
+  await press("src");
+  expect(shown()).toContain("A folder in this project.");
+  expect(shown()).not.toContain("The file is too large.");
+});
