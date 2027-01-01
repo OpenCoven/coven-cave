@@ -159,3 +159,10 @@ test("every button on the card is the shared Button, so one look and one size ap
   await show({ code: "harness_usage_limit", message: "limit", harnessId: "claude", modelOptions: [], onRetryWithModel() {}, onManageUsage() {} });
   expect(bare()).toEqual([]);
 });
+
+test("an unsupported runtime's fixes are shared Buttons too, and the first one leads", async () => {
+  await show({ code: "runtime_unsupported", message: "harness `hermes` is not supported. Run `coven adapter install hermes`, or use codex or claude.", onUseHarness() {} });
+  expect(buttons()[0].length).toBeGreaterThan(2);
+  expect(all((node) => node.type === "button" && node.props["data-slot"] !== "button").map(label)).toEqual([]);
+  expect(main()).toEqual([buttons()[0][0]]);
+});
