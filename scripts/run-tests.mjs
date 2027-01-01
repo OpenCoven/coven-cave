@@ -1703,6 +1703,7 @@ export const SUITES = {
     "src/components/workflow-builder/workflow-builder-pane.behavior.test.tsx",
     "src/components/ui/drawer-layer.behavior.test.tsx",
     "src/components/chat-row-title.behavior.test.tsx",
+    "src/components/composer-attachment-feedback.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3376,6 +3377,7 @@ const VITEST_TESTS = new Set([
   "src/components/workflow-builder/workflow-builder-pane.behavior.test.tsx",
   "src/components/ui/drawer-layer.behavior.test.tsx",
   "src/components/chat-row-title.behavior.test.tsx",
+  "src/components/composer-attachment-feedback.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
