@@ -2389,6 +2389,7 @@ export const SUITES = {
     "src/lib/group-chat-shared.test.ts",
     "src/lib/server/research-automations.test.ts",
     "src/lib/familiar-surface-navigation.test.ts",
+    "src/lib/avatar-image-policy.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
