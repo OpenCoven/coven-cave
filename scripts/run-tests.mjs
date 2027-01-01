@@ -1667,6 +1667,7 @@ export const SUITES = {
     "src/lib/use-scroll-strip-edges.test.ts",
     "src/lib/use-unlisted-chat-row.test.ts",
     "src/lib/automations/use-automation-overview.test.ts",
+    "src/lib/cave-familiar-order.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3285,6 +3286,7 @@ const VITEST_TESTS = new Set([
   "src/lib/use-scroll-strip-edges.test.ts",
   "src/lib/use-unlisted-chat-row.test.ts",
   "src/lib/automations/use-automation-overview.test.ts",
+  "src/lib/cave-familiar-order.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
