@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   buildSessionGroups,
@@ -7,10 +6,12 @@ import {
   reportSessionTitle,
   unionMergedPrs,
 } from "./daily-report-facts.ts";
+import type { SessionRow } from "./types.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
 const now = new Date("2026-06-18T21:15:00.000Z");
 
-const session = (over) => ({
+const session = (over: Partial<SessionRow>) => sessionRow({
   id: "s1",
   title: "Fix board chat route",
   status: "completed",
@@ -54,7 +55,7 @@ const session = (over) => ({
   assert.equal(cave.additions, 15, "group totals should sum every session, not just listed ones");
   assert.equal(cave.deletions, 3);
   const meow = groups.find((g) => g.label === "open-meow");
-  assert.equal(meow.sessions[0].pr?.number, 26, "session PR context should ride into the group");
+  assert.equal(meow?.sessions[0].pr?.number, 26, "session PR context should ride into the group");
 }
 
 // ── Completed cards ─────────────────────────────────────────────────────────
@@ -92,9 +93,10 @@ const session = (over) => ({
     session({ id: "pr3", pullRequest: { repo: "OpenCoven/coven-cave", number: 9, url: "", state: "open" } }),
   ];
   const union = unionMergedPrs(gh, withPrSession, now);
+  assert.ok(union);
   assert.equal(union.length, 2, "GitHub and session PRs should union, deduped by repo#number");
   assert.equal(
-    union.find((pr) => pr.number === 2497).title,
+    union.find((pr) => pr.number === 2497)?.title,
     "keep today's report live",
     "GitHub data should win the dedupe (real title)",
   );
@@ -104,7 +106,7 @@ const session = (over) => ({
     "no PAT and no session PRs should yield an absent section, not an empty one",
   );
   assert.equal(
-    unionMergedPrs(null, withPrSession, now).length,
+    unionMergedPrs(null, withPrSession, now)?.length,
     2,
     "session-attached merged PRs should surface even without a PAT",
   );
