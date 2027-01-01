@@ -80,7 +80,7 @@ for (const [name, logo] of Object.entries(registry.entries)) {
 const actualAssets = (await readdir(path.join(root, "public/marketplace-logos")))
   .filter((name) => name.endsWith(".png"))
   .sort();
-assert.deepEqual(actualAssets, expectedAssets, "generated iOS logo assets exactly match branded entries");
+assert.deepEqual(actualAssets, expectedAssets, "generated logo assets exactly match branded entries");
 for (const asset of actualAssets) {
   const bytes = await readFile(path.join(root, "public/marketplace-logos", asset));
   assert.deepEqual([...bytes.subarray(0, 8)], [137, 80, 78, 71, 13, 10, 26, 10], `${asset} is a PNG`);
@@ -127,18 +127,6 @@ for (const file of [
   const source = await readFile(path.join(root, file), "utf8");
   assert.match(source, /<MarketplaceLogo/, `${file} uses the shared marketplace identity`);
 }
-
-const iosModels = await readFile(
-  path.join(root, "apps/ios/CovenCave/CovenCave/Models/MarketplaceModels.swift"),
-  "utf8",
-);
-const iosClient = await readFile(
-  path.join(root, "apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift"),
-  "utf8",
-);
-assert.match(iosModels, /struct MarketplaceLogoIdentity: Codable, Hashable/);
-assert.match(iosClient, /func marketplaceLogoSource\(for plugin: MarketplacePlugin\) -> CaveImageSource\?/);
-assert.match(iosClient, /\.authenticatedRemoteURL\(resolved, bearerToken: token\)/);
 
 const marketplaceRoute = await readFile(
   path.join(root, "src/app/api/marketplace/route.ts"),

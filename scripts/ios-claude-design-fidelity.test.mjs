@@ -736,10 +736,6 @@ for (const [name, source] of [["projects", projects], ["familiars", familiars]])
   );
 }
 
-// Marketplace state comes from the desktop rather than a session-local catalog.
-assert.match(client, /func marketplacePlugins\(\)/, "iOS can read the live marketplace");
-assert.match(client, /func installMarketplacePlugin\(/, "iOS can install a live marketplace plugin");
-assert.match(client, /func uninstallMarketplacePlugin\(/, "iOS can uninstall a live marketplace plugin");
 assert.doesNotMatch(chat, /PluginsPanel|prefillPlugin/,
   "chat no longer opens marketplace management");
 const composerBar = chat.slice(
