@@ -2,6 +2,7 @@ import SwiftUI
 
 struct SettingsView: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.caveNavigationHasRail) private var hasNavigationRail
     @Environment(AppLock.self) private var appLock
     @Environment(\.chrome) private var chrome
     @Environment(\.dismiss) private var dismiss
@@ -55,7 +56,8 @@ struct SettingsView: View {
                     if presentedModally {
                         Button("Close") { dismiss() }
                             .accessibilityLabel("Close")
-                    } else {
+                    } else if !hasNavigationRail {
+                        // On wide displays the persistent rail owns the drawer.
                         Button { app.navigationDrawerOpen = true } label: {
                             Image(systemName: "line.3.horizontal")
                         }
