@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -13,6 +12,7 @@ import {
   writeChatSidebarView,
   writePinnedSessions,
 } from "./chat-session-prefs.ts";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
 
 test("normalize: only 'projects' opts out of the recent default", () => {
   assert.equal(normalizeChatSidebarView("projects"), "projects");
@@ -32,13 +32,8 @@ test("storage key is stable (persisted user data)", () => {
 });
 
 test("read/write round-trip through a stubbed localStorage", () => {
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => void store.set(k, String(v)),
-    },
-  };
+  const store = new Map<string, string>();
+  Object.assign(globalThis, { window: { localStorage: memoryStorage(store) } });
   try {
     assert.equal(readChatSidebarView(), "recent"); // nothing stored yet
     writeChatSidebarView("projects");
@@ -47,25 +42,21 @@ test("read/write round-trip through a stubbed localStorage", () => {
     writeChatSidebarView("recent");
     assert.equal(readChatSidebarView(), "recent");
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
   }
 });
 
 // ── Shared pin store ─────────────────────────────────────────────────────────
 
-function withStubbedStorage(fn) {
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => void store.set(k, String(v)),
-    },
-    addEventListener: () => {},
-  };
+function withStubbedStorage(fn: (store: Map<string, string>) => void) {
+  const store = new Map<string, string>();
+  Object.assign(globalThis, {
+    window: { localStorage: memoryStorage(store), addEventListener: () => {} },
+  });
   try {
     fn(store);
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
     // Reset the module-level snapshot cache for the next test by writing a
     // fresh empty list (window is gone, so this only touches the cache).
     writePinnedSessions([]);
@@ -109,13 +100,13 @@ test("two surfaces toggling through the store cannot clobber each other", () => 
     toggleStoredPinnedSession("from-thread-rail");
     toggleStoredPinnedSession("from-chat-list");
     assert.deepEqual(
-      JSON.parse(store.get(PINNED_SESSIONS_KEY)),
+      JSON.parse(store.get(PINNED_SESSIONS_KEY)!),
       ["from-thread-rail", "from-chat-list"],
       "both surfaces' pins survive",
     );
     toggleStoredPinnedSession("from-thread-rail");
     assert.deepEqual(
-      JSON.parse(store.get(PINNED_SESSIONS_KEY)),
+      JSON.parse(store.get(PINNED_SESSIONS_KEY)!),
       ["from-chat-list"],
       "unpin removes only the toggled id",
     );
@@ -123,34 +114,36 @@ test("two surfaces toggling through the store cannot clobber each other", () => 
 });
 
 test("snapshot survives a localStorage write failure (in-memory fallback)", () => {
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: () => {
-        throw new Error("quota exceeded");
+  const store = new Map<string, string>();
+  Object.assign(globalThis, {
+    window: {
+      localStorage: {
+        ...memoryStorage(store),
+        setItem: () => {
+          throw new Error("quota exceeded");
+        },
       },
+      addEventListener: () => {},
     },
-    addEventListener: () => {},
-  };
+  });
   try {
     writePinnedSessions(["s9"]);
     assert.deepEqual(getPinnedSessionsSnapshot(), ["s9"], "pins stay live for this page");
   } finally {
-    delete globalThis.window;
+    Reflect.deleteProperty(globalThis, "window");
     writePinnedSessions([]);
   }
 });
 
 test("a pin reaches Cave, so auto-archive on the server can see it (#7104)", async () => {
-  const sent = [];
+  const sent: [RequestInfo | URL, unknown][] = [];
   let ok = true;
-  const store = new Map();
+  const store = new Map<string, string>();
   const previous = { window: globalThis.window, fetch: globalThis.fetch };
-  globalThis.window = { localStorage: { getItem: (k) => store.get(k) ?? null, setItem: (k, v) => store.set(k, v) } };
+  Object.assign(globalThis, { window: { localStorage: memoryStorage(store) } });
   globalThis.fetch = async (url, init) => {
-    sent.push([url, JSON.parse(init.body).pinned]);
-    return { ok };
+    sent.push([url, JSON.parse(String(init?.body)).pinned]);
+    return new Response(null, { status: ok ? 200 : 500 });
   };
   const settled = () => new Promise((resolve) => setTimeout(resolve, 5));
   try {
@@ -177,6 +170,6 @@ test("a pin reaches Cave, so auto-archive on the server can see it (#7104)", asy
     assert.deepEqual(sent, [["/api/sessions/old-pin", true], ["/api/sessions/old-pin", true]], "retried once after a failure, then left alone");
   } finally {
     Object.assign(globalThis, previous);
-    if (previous.window === undefined) delete globalThis.window;
+    if (previous.window === undefined) Reflect.deleteProperty(globalThis, "window");
   }
 });
