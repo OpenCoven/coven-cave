@@ -43,3 +43,22 @@ test("where there is nothing to check, the socket path is used as before", async
   const response = await callDaemonTarget(local(address), { path: "/api/v1/health", connectLocal: () => undefined });
   assert.equal(response.ok, true);
 });
+
+const refuse = (code: CovenPipeRefusalCode) => {
+  const attempts = { count: 0 };
+  const connectLocal = () => (_options: unknown, done: unknown) => {
+    attempts.count += 1;
+    (done as (error: Error) => void)(new CovenPipeError(code));
+    return undefined;
+  };
+  return { attempts, connectLocal };
+};
+
+test("a refused pipe is not asked again, and says why", async () => {
+  const { attempts, connectLocal } = refuse("COVEN_PIPE_WRONG_OWNER");
+  const response = await callDaemonTarget(local(PIPE), { path: "/api/v1/familiars", connectLocal });
+  assert.equal(response.ok, false);
+  assert.equal(response.status, 0);
+  assert.equal(response.error, "another program is using Coven's connection");
+  assert.equal(attempts.count, 1, "a second try would meet the same pipe");
+});
