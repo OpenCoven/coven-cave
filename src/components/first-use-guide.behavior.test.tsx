@@ -1,6 +1,5 @@
 import { SegmentedRadioGroup } from "@opencoven/ui/components/ui/segmented-control";
 import { createElement, type ReactNode } from "react";
-// @ts-expect-error -- react-test-renderer has no declarations in this repository.
 import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { advanceFirstUse, createQuickStartState, type FirstUseAction, type FirstUseState } from "@/lib/first-use";
@@ -203,7 +202,7 @@ test("starter selection only prepares a draft and hands exact context to real Ch
   await renderGuide(); await selectAccess("read"); await act(async () => button("Continue with Read").props.onClick());
   const starter = renderer!.root.findAllByType("button").find((entry: { props: { className?: string }; children: unknown[] }) => entry.props.className?.includes("first-use-starter") && JSON.stringify(entry.children.filter((child) => typeof child === "string")).includes("Make a plan"));
   // Choose through the visible starter's strong title, not a fixture dispatch.
-  const plan = starter ?? renderer!.root.findAllByType("button").find((entry: { props: { className?: string }; findAllByType: (name: string) => Array<{ children: string[] }> }) => entry.props.className?.includes("first-use-starter") && entry.findAllByType("strong").some((title) => title.children.join("") === "Make a plan"))!;
+  const plan = starter ?? renderer!.root.findAllByType("button").find((entry) => entry.props.className?.includes("first-use-starter") && entry.findAllByType("strong").some((title) => title.children.join("") === "Make a plan"))!;
   await act(async () => plan.props.onClick());
   expect(onStartChat).not.toHaveBeenCalled();
   await act(async () => button("Open in Chat").props.onClick());

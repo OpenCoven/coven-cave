@@ -1,5 +1,4 @@
 import type { ComponentProps } from "react";
-// @ts-expect-error -- react-test-renderer has no bundled declarations.
 import { act, create, type ReactTestRenderer, type ReactTestInstance } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { GrimoireLauncher } from "./grimoire-launcher";
