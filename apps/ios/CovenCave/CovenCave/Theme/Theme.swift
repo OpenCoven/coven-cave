@@ -76,8 +76,12 @@ extension ChromePalette {
         if let c = Color(hex: t["--bg-raised"]) { bgRaised = c }
         if let c = Color(hex: t["--bg-elevated"]) { bgElevated = c }
         if let c = Color(hex: t["--text-primary"]) { textPrimary = c }
-        if let c = Color(hex: t["--text-secondary"]) { textSecondary = c }
-        if let c = Color(hex: t["--text-muted"]) { textMuted = c }
+        // Some published themes are a little under 4.5 to 1 for small text.
+        // Sheets keep the phone's own card colour, so that counts as well.
+        let grounds = ["--bg-base", "--bg-raised", "--bg-elevated"].compactMap { Color(hex: t[$0]) }
+            + [Self.sheetCard(light: snapshot.mode.lowercased() == "light")]
+        if let c = Color(hex: t["--text-secondary"]) { textSecondary = c.readable(on: grounds, toward: textPrimary) }
+        if let c = Color(hex: t["--text-muted"]) { textMuted = c.readable(on: grounds, toward: textPrimary) }
         if let c = Color(hex: t["--border-hairline"]) { border = c }
         if let c = Color(hex: t["--accent-presence"]) { accent = c; accentHex = t["--accent-presence"] }
         if let c = Color(hex: t["--bg-panel"]) { bgPanel = c }
@@ -92,6 +96,15 @@ extension ChromePalette {
         if let c = Color(hex: t["--color-danger-soft"]) { dangerSoft = c }
         if let c = Color(hex: t["--color-info"]) { info = c }
         colorScheme = snapshot.mode.lowercased() == "light" ? .light : .dark
+    }
+
+    /// What the system draws behind a row in a grouped list on a sheet.
+    static func sheetCard(light: Bool) -> Color {
+        let traits = UITraitCollection {
+            $0.userInterfaceStyle = light ? .light : .dark
+            $0.userInterfaceLevel = .elevated
+        }
+        return Color(uiColor: UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits))
     }
 
     /// Readable text/icon colour on an accent-filled surface: near-black or
@@ -135,6 +148,20 @@ extension Color {
         let text = luminance(drawn(ink.r, ground.r), drawn(ink.g, ground.g), drawn(ink.b, ground.b))
         let behind = luminance(ground.r, ground.g, ground.b)
         return (max(text, behind) + 0.05) / (min(text, behind) + 0.05)
+    }
+
+    /// This colour, moved toward `strong` in tenths until it reaches 4.5 to 1
+    /// on every background. Unchanged when it already does.
+    func readable(on backgrounds: [Color], toward strong: Color) -> Color {
+        guard let from = channels, let to = strong.channels else { return self }
+        for step in 0...10 {
+            let t = Double(step) / 10
+            func mix(_ a: Double, _ b: Double) -> Double { a + (b - a) * t }
+            let candidate = step == 0 ? self : Color(.sRGB, red: mix(from.r, to.r), green: mix(from.g, to.g),
+                                                     blue: mix(from.b, to.b), opacity: mix(from.a, to.a))
+            if backgrounds.allSatisfy({ (candidate.contrast(on: $0) ?? 21) >= 4.5 }) { return candidate }
+        }
+        return strong
     }
 
     /// Blend a colour toward white by `lighter` (0–1). Returns self unchanged
