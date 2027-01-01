@@ -1,10 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 const { parseRipgrepJson } = await import("./project-search.ts");
 
 /** Build a ripgrep `match` event line as the binary emits it. */
-function matchLine(path, lineNumber, text, submatchStart) {
+function matchLine(path: string, lineNumber: number, text: string, submatchStart: number | undefined) {
   return JSON.stringify({
     type: "match",
     data: {
@@ -109,6 +108,8 @@ function matchLine(path, lineNumber, text, submatchStart) {
   assert.equal(result.truncated, true);
   const big = result.files.find((f) => f.path === "big.ts");
   const small = result.files.find((f) => f.path === "small.ts");
+  assert.ok(big);
+  assert.ok(small);
   assert.equal(big.matches.length, 2, "big.ts capped");
   assert.equal(small.matches.length, 1, "small.ts still collected after big.ts overflow");
 }
@@ -121,7 +122,7 @@ function matchLine(path, lineNumber, text, submatchStart) {
 }
 
 // ── context lines stitch onto adjacent matches (ripgrep -C) ─────────────────
-function contextLine(path, lineNumber, text) {
+function contextLine(path: string, lineNumber: number, text: string) {
   return JSON.stringify({ type: "context", data: { path: { text: path }, lines: { text }, line_number: lineNumber } });
 }
 {
