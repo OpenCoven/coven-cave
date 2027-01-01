@@ -55,7 +55,8 @@ final class AgentActivityUITests: XCTestCase {
         XCTAssertTrue(first.exists)
         XCTAssertTrue(last.exists)
         XCTAssertEqual(app.webViews.count, 0, "completed plain paragraphs do not create WebViews")
-        XCTAssertEqual(app.buttons.matching(identifier: "Open response in reader").count, 2)
+        XCTAssertEqual(app.buttons.matching(identifier: "Open response in reader").count, 1,
+                       "one reader action opens the whole reply, however many parts it was drawn in")
         XCTAssertGreaterThanOrEqual(before.frame.height, 44)
         XCTAssertGreaterThanOrEqual(after.frame.height, 44)
         XCTAssertLessThan(before.frame.minY, first.frame.minY)
@@ -67,7 +68,7 @@ final class AgentActivityUITests: XCTestCase {
         app.buttons["Open response in reader"].firstMatch.tap()
         let fullAnswer = app.webViews.staticTexts.matching(NSPredicate(
             format: "label CONTAINS %@ AND label CONTAINS %@", "Inspecting 🧙 café.", "Ready to review.")).firstMatch
-        XCTAssertTrue(fullAnswer.waitForExistence(timeout: 10), "a native prose action opens the full response")
+        XCTAssertTrue(fullAnswer.waitForExistence(timeout: 10), "the reader opens the full response")
         app.buttons["Done"].tap()
         XCTAssertTrue(first.waitForExistence(timeout: 10))
 
@@ -170,6 +171,10 @@ final class AgentActivityUITests: XCTestCase {
         transcript.swipeDown()
         transcript.swipeDown()
         let before = summary("before", in: app)
+        // The top of the chat fills a closed iPhone Duo at this size, so the
+        // summary can start under the message box. Bring it into the open.
+        let clearOfHeader = app.navigationBars.firstMatch.frame.maxY + 60
+        if !before.isHittable { place(before, topWithin: clearOfHeader...(clearOfHeader + 40), in: transcript) }
         XCTAssertTrue(before.isHittable)
         let captionLine = UIFont.preferredFont(forTextStyle: .caption1,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)).lineHeight
@@ -184,12 +189,8 @@ final class AgentActivityUITests: XCTestCase {
         for _ in 0..<5 where !tool.isHittable { transcript.swipeUp() }
         // A tappable row may still sit under the translucent sticky date.
         // Place the entire chip below that header for visual qualification.
-        for _ in 0..<4 where abs(tool.frame.minY - viewport(app).height * 0.35) > 20 {
-            let delta = min(150, max(-150, viewport(app).height * 0.35 - tool.frame.minY))
-            let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
-                        withVelocity: .slow, thenHoldForDuration: 0.3)
-        }
+        let third = viewport(app).height * 0.35
+        place(tool, topWithin: (third - 20)...(third + 20), in: transcript)
         XCTAssertTrue(tool.isHittable)
         XCTAssertGreaterThan(tool.frame.minY, app.navigationBars.firstMatch.frame.maxY + 60)
         XCTAssertLessThan(tool.frame.maxY, app.textFields["Message"].frame.minY)
@@ -211,6 +212,20 @@ final class AgentActivityUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["Chat with Nyx on Aug 3"].waitForExistence(timeout: 15))
         return app
+    }
+
+    /// Scroll until the top of `element` is inside `band`. Each drag moves only
+    /// the distance still needed and is held at its end, so the chat stops with
+    /// the finger: a flick, or a drag of fixed length, can carry the row past.
+    @MainActor
+    private func place(_ element: XCUIElement, topWithin band: ClosedRange<CGFloat>, in transcript: XCUIElement) {
+        let target = (band.lowerBound + band.upperBound) / 2
+        for _ in 0..<20 where !band.contains(element.frame.minY) {
+            let distance = min(120, max(-120, target - element.frame.minY))
+            let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance > 0 ? 0.35 : 0.65))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
     }
 
     @MainActor
@@ -419,19 +434,8 @@ final class AgentActivityUITests: XCTestCase {
         }
         // Position the start high enough to capture both the runtime and the
         // wrapped full model ID, not merely the first line at the bottom edge.
-        // A slow drag held at its end, so the scroll stops where the finger
-        // did: a released flick carries momentum past the start of the rows
-        // now that the wrapped Run details summary sits above them (#6045).
-        // Ten tenth-height drags, not five: a short landscape viewport (iPhone
-        // Duo's open inner display is 669pt tall) needs more of them.
         let upperThird = visibleTop + (transcript.frame.maxY - visibleTop) / 3
-        for _ in 0..<10 {
-            if identity.frame.minY <= upperThird { break }
-            transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.8))
-                .press(forDuration: 0.05, thenDragTo: transcript.coordinate(
-                    withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7)
-                ), withVelocity: .slow, thenHoldForDuration: 0.2)
-        }
+        place(identity, topWithin: visibleTop...upperThird, in: transcript)
         XCTAssertGreaterThanOrEqual(identity.frame.minY, visibleTop,
                                     "scrolling exposes the start of the identity report")
         XCTAssertLessThanOrEqual(identity.frame.minY, upperThird,

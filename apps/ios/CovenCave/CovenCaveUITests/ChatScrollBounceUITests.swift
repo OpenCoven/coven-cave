@@ -215,8 +215,8 @@ final class ChatScrollBounceUITests: XCTestCase {
         }
     }
 
-    /// Finishing a stream introduces the reader control and narrows the prose.
-    /// The last line must remain drawn after that width-only layout change.
+    /// Finishing a stream adds the footer and its reader control under the prose.
+    /// The last line must remain drawn after that layout change.
     @MainActor
     func testStreamingCompletionKeepsTheReflowedTailVisible() {
         let (app, _) = openRich("--ui-preview-rich-completing-chat-scroll",
