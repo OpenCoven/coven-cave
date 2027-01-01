@@ -1,5 +1,5 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import type { DocGraph, GraphSourceDoc } from "./grimoire-graph.ts";
 const { buildDocGraph } = await import("./grimoire-graph.ts");
 
 const index = {
@@ -12,7 +12,7 @@ const index = {
   journal: [{ date: "2026-07-08" }],
 };
 
-const docs = [
+const docs: GraphSourceDoc[] = [
   // Alpha links Beta (by title), notes (memory basename), itself (dropped),
   // a ghost (unresolved, dropped), and Beta again (dup edge collapsed).
   {
@@ -26,13 +26,19 @@ const docs = [
 
 const g = buildDocGraph(docs, index);
 
+const nodeOf = (graph: DocGraph, id: string) => {
+  const node = graph.nodes.find((n) => n.id === id);
+  assert.ok(node, `no ${id} node`);
+  return node;
+};
+
 // ── nodes: two sources + one memory leaf + one tag node, stable id order ─────
 assert.deepEqual(
   g.nodes.map((n) => n.id),
   ["knowledge:a", "knowledge:b", "memory:/root/notes.md", "tag:research"],
   "sources + a resolved memory leaf + a normalized tag node, stable-sorted by id",
 );
-assert.equal(g.nodes.find((n) => n.id === "memory:/root/notes.md").title, "notes", "leaf label is the link display text");
+assert.equal(nodeOf(g, "memory:/root/notes.md").title, "notes", "leaf label is the link display text");
 
 // ── `scanned` separates docs we READ from docs merely pointed at ─────────────
 // The resolution index spans the whole corpus while the memory scan is capped
@@ -41,17 +47,17 @@ assert.equal(g.nodes.find((n) => n.id === "memory:/root/notes.md").title, "notes
 // memory nodes cannot tell the two apart, and any "N files scanned" claim built
 // from that count overcounts — which is what it did in #4431 (cave-ed4s3).
 assert.equal(
-  g.nodes.find((n) => n.id === "knowledge:a").scanned,
+  nodeOf(g, "knowledge:a").scanned,
   true,
   "a doc passed in `docs` had its content read",
 );
 assert.equal(
-  g.nodes.find((n) => n.id === "memory:/root/notes.md").scanned,
+  nodeOf(g, "memory:/root/notes.md").scanned,
   false,
   "a resolved link target that was never in `docs` is a leaf — pointed at, not read",
 );
 assert.equal(
-  g.nodes.find((n) => n.id === "tag:research").scanned,
+  nodeOf(g, "tag:research").scanned,
   false,
   "tag nodes are not docs, so they are never scanned",
 );
@@ -62,15 +68,15 @@ assert.equal(
   const { scopeDocGraph } = await import("./grimoire-graph-scope.ts");
   const scoped = scopeDocGraph(g, new Set(["fam"]), new Map([["memory:/root/notes.md", "fam"]]));
   assert.equal(
-    scoped.nodes.find((n) => n.id === "memory:/root/notes.md").scanned,
+    nodeOf(scoped, "memory:/root/notes.md").scanned,
     false,
     "scopeDocGraph preserves `scanned` while recomputing degree",
   );
 }
-assert.equal(g.nodes.find((n) => n.id === "knowledge:a").kind, "knowledge", "node carries its kind");
-assert.equal(g.nodes.find((n) => n.id === "tag:research").kind, "tag", "tag nodes carry the tag kind");
-assert.equal(g.nodes.find((n) => n.id === "tag:research").title, "#research", "tag nodes display as #tag");
-assert.equal(g.nodes.find((n) => n.id === "tag:research").ref, null, "tag nodes have no doc to open");
+assert.equal(nodeOf(g, "knowledge:a").kind, "knowledge", "node carries its kind");
+assert.equal(nodeOf(g, "tag:research").kind, "tag", "tag nodes carry the tag kind");
+assert.equal(nodeOf(g, "tag:research").title, "#research", "tag nodes display as #tag");
+assert.equal(nodeOf(g, "tag:research").ref, null, "tag nodes have no doc to open");
 
 // ── link edges: a→b, a→memory, b→a; no self-loop, no ghost, no dup ───────────
 const linkPairs = g.edges.filter((e) => e.type === "link").map((e) => `${e.source}->${e.target}`).sort();
@@ -92,11 +98,11 @@ assert.deepEqual(
 
 // ── degree: counts distinct touching edges ────────────────────────────────────
 // a: link a→b, a→mem, b→a, tag → 4. tag:research: two tag edges → 2.
-assert.equal(g.nodes.find((n) => n.id === "knowledge:a").degree, 4, "degree counts every touching edge");
-assert.equal(g.nodes.find((n) => n.id === "tag:research").degree, 2, "tag nodes accumulate degree");
+assert.equal(nodeOf(g, "knowledge:a").degree, 4, "degree counts every touching edge");
+assert.equal(nodeOf(g, "tag:research").degree, 2, "tag nodes accumulate degree");
 
 // ── mention edges: unlinked title occurrences, never duplicating a link ──────
-const mentionDocs = [
+const mentionDocs: GraphSourceDoc[] = [
   { ref: { kind: "knowledge", id: "a" }, title: "Alpha", markdown: "Beta shipped; see 2026-07-08 for notes. alphabet ≠ me." },
   { ref: { kind: "knowledge", id: "b" }, title: "Beta", markdown: "[[Alpha]] explicit — Alpha again in prose." },
   { ref: { kind: "journal", date: "2026-07-08" }, title: "2026-07-08", markdown: "wrote about beta" },
@@ -176,8 +182,8 @@ assert.ok(
 {
   const idx = { knowledge: [], memory: [], journal: [] };
   // 4 memory docs all titled "MEMORY" (owners > cap) + one doc mentioning it.
-  const ambiguous = [
-    ...[1, 2, 3, 4].map((i) => ({
+  const ambiguous: GraphSourceDoc[] = [
+    ...[1, 2, 3, 4].map((i): GraphSourceDoc => ({
       ref: { kind: "memory", path: `/r${i}/MEMORY.md` },
       title: "MEMORY",
       markdown: "",
@@ -192,9 +198,9 @@ assert.ok(
   );
 
   // One doc titled "Phase" mentioned from 11 docs (fan-out > cap).
-  const ubiquitous = [
+  const ubiquitous: GraphSourceDoc[] = [
     { ref: { kind: "knowledge", id: "p" }, title: "Phase", markdown: "" },
-    ...Array.from({ length: 11 }, (_, i) => ({
+    ...Array.from({ length: 11 }, (_, i): GraphSourceDoc => ({
       ref: { kind: "knowledge", id: `s${i}` },
       title: `Doc number ${i}`,
       markdown: "entering the next phase now",
@@ -208,9 +214,9 @@ assert.ok(
   );
 
   // …but the same shape under the cap still infers.
-  const modest = [
+  const modest: GraphSourceDoc[] = [
     { ref: { kind: "knowledge", id: "p" }, title: "Phase", markdown: "" },
-    ...Array.from({ length: 3 }, (_, i) => ({
+    ...Array.from({ length: 3 }, (_, i): GraphSourceDoc => ({
       ref: { kind: "knowledge", id: `s${i}` },
       title: `Doc number ${i}`,
       markdown: "entering the next phase now",
