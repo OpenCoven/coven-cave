@@ -1,7 +1,13 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { existsSync } from "node:fs";
 import test from "node:test";
+
+import type { CaveProject } from "../cave-projects-types.ts";
+import type {
+  ChatProjectLaunchDeps,
+  ChatProjectLaunchErrorCode,
+  ProjectlessGenerationLaunchInput,
+} from "./chat-project-launch.ts";
 
 const moduleUrl = new URL("./chat-project-launch.ts", import.meta.url);
 assert.equal(
@@ -17,10 +23,10 @@ const {
   isProjectlessGenerationOrigin,
   projectlessGenerationLaunch,
   projectRootPinIn,
-} = await import(moduleUrl.href);
+} = await import("./chat-project-launch.ts");
 
-function launch(overrides = {}) {
-  const input = {
+function launch(overrides: Partial<ProjectlessGenerationLaunchInput> = {}) {
+  const input: ProjectlessGenerationLaunchInput = {
     origin: "canvas",
     hasRequestedProjectRoot: false,
     sshRuntime: false,
@@ -36,14 +42,19 @@ function launch(overrides = {}) {
   return projectlessGenerationLaunch(input);
 }
 
-function harness(overrides = {}) {
-  const calls = {
+function harness(overrides: Partial<ChatProjectLaunchDeps> = {}) {
+  const calls: {
+    validate: string[];
+    resolve: [requestedRoot: string, resolvedRoot: string][];
+    access: [familiarId: string, projectId: string, surface: string][];
+    pin: string[];
+  } = {
     validate: [],
     resolve: [],
     access: [],
     pin: [],
   };
-  const deps = {
+  const deps: ChatProjectLaunchDeps = {
     validateProjectRoot: (root) => {
       calls.validate.push(root);
       return { ok: true, root: `/real${root}` };
@@ -66,10 +77,10 @@ function harness(overrides = {}) {
   return { deps, calls };
 }
 
-async function expectLaunchError(run, code, status) {
+async function expectLaunchError(run: () => Promise<unknown>, code: ChatProjectLaunchErrorCode, status: number) {
   await assert.rejects(
     run,
-    (error) =>
+    (error: unknown) =>
       error instanceof ChatProjectLaunchError &&
       error.code === code &&
       error.status === status,
@@ -77,10 +88,10 @@ async function expectLaunchError(run, code, status) {
 }
 
 test("only hidden generation origins may use the legacy projectless runtime", () => {
-  for (const origin of ["enhance", "journal", "canvas"]) {
+  for (const origin of ["enhance", "journal", "canvas"] as const) {
     assert.equal(isProjectlessGenerationOrigin(origin), true, `${origin} is a hidden generation`);
   }
-  for (const origin of [undefined, "chat", "mention", "board", "call", "cron", "heartbeat"]) {
+  for (const origin of [undefined, "chat", "mention", "board", "call", "cron", "heartbeat"] as const) {
     assert.equal(isProjectlessGenerationOrigin(origin), false, `${origin ?? "missing"} is project-gated`);
   }
 });
@@ -224,7 +235,7 @@ test("a project whose folder no one has confirmed is refused until a person conf
       projectRoot: "/repo",
       surface: "chat",
     }),
-    (error) =>
+    (error: unknown) =>
       error instanceof ChatProjectLaunchError &&
       error.code === "project_root_unconfirmed" &&
       error.status === 409 &&
@@ -245,7 +256,7 @@ test("an unconfirmed-folder refusal names the project the server refused", async
     familiarId: "nova",
     projectRoot: "/repo",
     surface: "chat",
-  }).then(() => null, (caught) => caught);
+  }).then(() => null, (caught: unknown) => caught);
   assert.ok(error instanceof ChatProjectLaunchError);
   assert.equal(error.code, "project_root_unconfirmed");
   assert.equal(error.projectId, "project-1");
@@ -302,7 +313,7 @@ test("a root that resolves outside the pinned folder is refused as moved", async
         projectRoot: "/repo",
         surface: "chat",
       }),
-      (error) =>
+      (error: unknown) =>
         error instanceof ChatProjectLaunchError &&
         error.code === "project_root_moved" &&
         error.status === 409 &&
@@ -447,7 +458,7 @@ test("a resume root is gated when the familiar has no workspace to compare again
 });
 
 test("every non-hidden origin is gated regardless of resume root", () => {
-  for (const origin of [undefined, "chat", "mention", "board", "call", "cron", "heartbeat"]) {
+  for (const origin of [undefined, "chat", "mention", "board", "call", "cron", "heartbeat"] as const) {
     assert.deepEqual(
       launch({ origin, resumeCwd: undefined }),
       { kind: "gated" },
@@ -524,7 +535,7 @@ test("an alias-registered project keeps its identity on resume and still needs i
       updatedAt: "2026-01-01T00:00:00.000Z",
     }];
     const grants = new Set(["milo:proj-alias"]);
-    const deps = {
+    const deps: ChatProjectLaunchDeps = {
       // validateCaveProjectRoot's contract: an existing directory, realpathed.
       validateProjectRoot: (root) => {
         try {
@@ -536,11 +547,11 @@ test("an alias-registered project keeps its identity on resume and still needs i
       },
       resolveProjectId: (requestedRoot, resolvedRoot) =>
         chatProjectAccessId({ projects, requestedProjectRoot: requestedRoot, resolvedCwd: resolvedRoot }),
-      isProjectRegistered: (projectId) => projects.some((project) => project.id === projectId),
+      isProjectRegistered: (projectId: string) => projects.some((project) => project.id === projectId),
       hasProjectAccess: async (familiarId, projectId) => grants.has(`${familiarId}:${projectId}`),
       projectRootPin: projectRootPinIn(projects),
     };
-    const resume = (familiarId, projectRoot) =>
+    const resume = (familiarId: string, projectRoot: string) =>
       authorizeChatProjectLaunch(deps, { familiarId, projectRoot, surface: "chat" });
 
     assert.deepEqual(
@@ -556,13 +567,13 @@ test("an alias-registered project keeps its identity on resume and still needs i
 
     await assert.rejects(
       resume("nova", realProject),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
       "a familiar without a grant is still denied",
     );
     grants.delete("milo:proj-alias");
     await assert.rejects(
       resume("milo", realProject),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
       "a revoked grant still denies the resumed turn",
     );
     grants.add("milo:proj-alias");
@@ -571,12 +582,12 @@ test("an alias-registered project keeps its identity on resume and still needs i
     fs.mkdirSync(sibling);
     await assert.rejects(
       resume("milo", sibling),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_not_registered",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_not_registered",
       "a different root sharing the project's prefix is not registered",
     );
     await assert.rejects(
       resume("milo", path.join(realParent, "gone")),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_root_unavailable",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_root_unavailable",
       "a nonexistent resume root never reaches the registry",
     );
   } finally {
@@ -605,14 +616,14 @@ test("an alias-registered project inside the familiar workspace is gated, not ex
     fs.mkdirSync(scratch);
     fs.symlinkSync(path.join(base, "workspaces"), path.join(base, "alias"));
     fs.symlinkSync(path.join(base, "workspaces"), path.join(base, "twin"));
-    const record = (id, root) => ({
+    const record = (id: string, root: string) => ({
       id,
       name: id,
       root,
       createdAt: "2026-01-01T00:00:00.000Z",
       updatedAt: "2026-01-01T00:00:00.000Z",
     });
-    const decide = (projects, resumeCwd) => {
+    const decide = (projects: CaveProject[], resumeCwd: string) => {
       const resumeCwdResolved = fs.realpathSync(resumeCwd);
       return launch({
         familiarWorkspace: workspace,
@@ -675,7 +686,7 @@ test("a pinned folder replaced by a symlink is refused until a person re-pins it
     }];
     const grants = new Set(["milo:proj-sub"]);
     const boardCwd = path.join(sub, ".worktrees", "task-1");
-    const deps = (taskCard) => ({
+    const deps = (taskCard?: { projectId: string; cwd: string }): ChatProjectLaunchDeps => ({
       validateProjectRoot: (root) => {
         try {
           if (!fs.statSync(root).isDirectory()) return { ok: false, error: "root must be a directory" };
@@ -695,14 +706,14 @@ test("a pinned folder replaced by a symlink is refused until a person re-pins it
           requestedProjectRoot: requestedRoot,
           resolvedCwd: resolvedRoot,
         }) ?? chatProjectAccessId({ projects, requestedProjectRoot: requestedRoot, resolvedCwd: resolvedRoot }),
-      isProjectRegistered: (projectId) => projects.some((project) => project.id === projectId),
+      isProjectRegistered: (projectId: string) => projects.some((project) => project.id === projectId),
       hasProjectAccess: async (familiarId, projectId) => grants.has(`${familiarId}:${projectId}`),
       projectRootPin: projectRootPinIn(projects),
     });
-    const start = (projectRoot, taskCard) =>
+    const start = (projectRoot: string, taskCard?: { projectId: string; cwd: string }) =>
       authorizeChatProjectLaunch(deps(taskCard), { familiarId: "milo", projectRoot, surface: "chat" });
     const board = () => start(boardCwd, { projectId: "proj-sub", cwd: boardCwd });
-    const refusedAsMoved = (error) =>
+    const refusedAsMoved = (error: unknown) =>
       error instanceof ChatProjectLaunchError && error.code === "project_root_moved" && error.status === 409;
 
     assert.deepEqual(await start(sub), { root: sub, projectId: "proj-sub" });
@@ -725,14 +736,14 @@ test("a pinned folder replaced by a symlink is refused until a person re-pins it
     await assert.rejects(board(), refusedAsMoved, "a Board task worktree follows the pin");
     await assert.rejects(
       start(elsewhere),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_not_registered",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_not_registered",
       "the new target cannot borrow the saved directory identity",
     );
 
     grants.delete("milo:proj-sub");
     await assert.rejects(
       start(sub),
-      (error) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
+      (error: unknown) => error instanceof ChatProjectLaunchError && error.code === "project_access_denied",
       "a revoked grant still denies, ahead of the pin",
     );
     grants.add("milo:proj-sub");
