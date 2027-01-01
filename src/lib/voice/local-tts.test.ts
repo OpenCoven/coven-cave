@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
@@ -7,17 +6,21 @@ import {
   LOCAL_TTS_MAX_CHARS,
   splitLocalTtsText,
 } from "./local-tts.ts";
+import { VoiceConnectError } from "./types.ts";
 
-class FakeAudio {
-  onended = null;
-  onerror = null;
+/** The parts of an audio element that the mouth uses. */
+type PlayedAudio = Pick<HTMLAudioElement, "onended" | "onerror" | "src" | "paused" | "play" | "pause">;
+
+class FakeAudio implements PlayedAudio {
+  onended: HTMLAudioElement["onended"] = null;
+  onerror: HTMLAudioElement["onerror"] = null;
   src = "";
   paused = false;
   playError = false;
 
   play() {
     if (this.playError) return Promise.reject(new Error("blocked"));
-    queueMicrotask(() => this.onended?.());
+    queueMicrotask(() => this.onended?.call(asElement(this), new Event("ended")));
     return Promise.resolve();
   }
 
@@ -25,6 +28,9 @@ class FakeAudio {
     this.paused = true;
   }
 }
+
+// Node has no audio element, so a stand-in with the used parts takes its place.
+const asElement = (audio: PlayedAudio) => audio as HTMLAudioElement;
 
 test("local voice ids select only registered engine-shaped names", () => {
   assert.equal(isLocalTtsVoiceName("piper-amy-medium-en-us"), true);
@@ -35,27 +41,29 @@ test("local voice ids select only registered engine-shaped names", () => {
 });
 
 test("local mouth posts a sentence chunk and plays/revokes returned audio", async () => {
-  let request = null;
+  const requests: { url: string; init?: RequestInit }[] = [];
   const audio = new FakeAudio();
-  const revoked = [];
+  const revoked: string[] = [];
   const mouth = createLocalTtsMouth({
     voiceName: "piper-amy-medium-en-us",
     fetchImpl: async (url, init) => {
-      request = { url: String(url), init };
+      requests.push({ url: String(url), init });
       return new Response(new Uint8Array([82, 73, 70, 70]), {
         headers: { "content-type": "audio/wav" },
       });
     },
-    createAudio: () => audio,
+    createAudio: () => asElement(audio),
     createObjectUrl: () => "blob:local-voice",
     revokeObjectUrl: (url) => revoked.push(url),
   });
 
   await mouth.speak("A complete sentence for the speech-loop queue.");
 
+  assert.equal(requests.length, 1);
+  const [request] = requests;
   assert.equal(request.url, "/api/voice/local/tts");
-  assert.equal(request.init.method, "POST");
-  assert.deepEqual(JSON.parse(request.init.body), {
+  assert.equal(request.init?.method, "POST");
+  assert.deepEqual(JSON.parse(String(request.init?.body)), {
     text: "A complete sentence for the speech-loop queue.",
     voiceName: "piper-amy-medium-en-us",
   });
@@ -64,14 +72,14 @@ test("local mouth posts a sentence chunk and plays/revokes returned audio", asyn
 });
 
 test("local mouth splits direct callers at the route limit without dropping text", async () => {
-  const sentText = [];
+  const sentText: string[] = [];
   const mouth = createLocalTtsMouth({
     voiceName: "piper-amy-medium-en-us",
     fetchImpl: async (_url, init) => {
-      sentText.push(JSON.parse(init.body).text);
+      sentText.push(JSON.parse(String(init?.body)).text);
       return new Response(new Blob(["wav"], { type: "audio/wav" }));
     },
-    createAudio: () => new FakeAudio(),
+    createAudio: () => asElement(new FakeAudio()),
     createObjectUrl: () => "blob:split",
     revokeObjectUrl: () => undefined,
   });
@@ -108,6 +116,7 @@ test("local mouth surfaces sidecar errors with their actionable hint", async () 
   await assert.rejects(
     () => mouth.speak("Hello."),
     (error) =>
+      error instanceof VoiceConnectError &&
       error.message === "local_tts_engine_unavailable" &&
       error.hint === "Install piper-tts.",
   );
@@ -119,7 +128,7 @@ test("cancel aborts in-flight synthesis without reporting a call error", async (
     voiceName: "piper-amy-medium-en-us",
     fetchImpl: async (_url, init) =>
       new Promise((_resolve, reject) => {
-        init.signal.addEventListener(
+        init?.signal?.addEventListener(
           "abort",
           () => {
             aborted = true;
@@ -145,7 +154,7 @@ test("cancel aborts a WAV body that starts streaming after fetch resolves", asyn
       new Response(
         new ReadableStream({
           start(controller) {
-            init.signal.addEventListener(
+            init?.signal?.addEventListener(
               "abort",
               () => {
                 aborted = true;
@@ -173,7 +182,7 @@ test("playback rejection becomes a stable local TTS error", async () => {
     voiceName: "piper-amy-medium-en-us",
     fetchImpl: async () =>
       new Response(new Blob(["wav"], { type: "audio/wav" })),
-    createAudio: () => audio,
+    createAudio: () => asElement(audio),
     createObjectUrl: () => "blob:bad-audio",
     revokeObjectUrl: () => undefined,
   });
