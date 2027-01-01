@@ -32,7 +32,7 @@ const request = vi.fn(async (url: string, init?: RequestInit) => {
 
 let renderer: ReactTestRenderer;
 beforeEach(() => {
-  vi.stubGlobal("window", new EventTarget());
+  vi.stubGlobal("window", Object.assign(new EventTarget(), { matchMedia: () => ({ matches: false }) }));
   vi.stubGlobal("document", Object.assign(new EventTarget(), { hidden: false }));
   vi.stubGlobal("fetch", request);
   request.mockClear();
