@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
@@ -265,7 +264,8 @@ try {
       .map((event) => event.responseMetadata.runtimeIdentity.model);
     assert.ok(unknownReports.includes("claude-opus-5"), "the earlier report is observed before invalidation");
     assert.equal(unknownReports.at(-1), null);
-    const unknownSaved = (await loadConversation(unknownDone.sessionId)).turns.at(-1);
+    const unknownSaved = (await loadConversation(unknownDone.sessionId))?.turns.at(-1);
+    assert.ok(unknownSaved?.responseMetadata);
     assert.deepEqual(unknownSaved.responseMetadata.runtimeIdentity, unknownDone.responseMetadata.runtimeIdentity);
     assert.equal(unknownSaved.responseMetadata.confirmedModel, undefined);
   }
@@ -277,11 +277,11 @@ try {
     method: "POST", headers: { "content-type": "application/json" },
     body: JSON.stringify({ familiarId: "sage", prompt: "refusal fixture", projectRoot: familiarWorkspace }),
   })));
-  const refusedStatuses = (id) => refusedRun.events.filter((event) => event.kind === "tool_use" && event.id === id).map((event) => event.status);
+  const refusedStatuses = (id: string) => refusedRun.events.filter((event) => event.kind === "tool_use" && event.id === id).map((event) => event.status);
   assert.deepEqual(refusedStatuses("toolu_refused").slice(-2), ["error", "rejected"], refusedRun.body);
   assert.equal(refusedStatuses("toolu_failed").at(-1), "error");
-  const refusedSaved = (await loadConversation(refusedRun.events.findLast((event) => event.kind === "done").sessionId)).turns.at(-1);
-  assert.deepEqual(refusedSaved.tools.map((tool) => [tool.id, tool.status, tool.activity?.phase, tool.output]), [
+  const refusedSaved = (await loadConversation(refusedRun.events.findLast((event) => event.kind === "done").sessionId))?.turns.at(-1);
+  assert.deepEqual(refusedSaved?.tools?.map((tool) => [tool.id, tool.status, tool.activity?.phase, tool.output]), [
     ["toolu_refused", "rejected", "rejected", "permission needed"],
     ["toolu_failed", "error", "error", "exit 1"],
   ]);
@@ -318,7 +318,8 @@ try {
   assert.equal(summaryDone.responseMetadata.runtimeIdentity.activity.reasoning, "unknown", "a model report cannot establish a missing display contract");
   assert.equal(summaryRun.events.find((event) => event.kind === "response_metadata").responseMetadata.runtimeIdentity.activity.reasoning, "unknown",
     "model intent does not establish the missing display contract");
-  const summarySaved = (await loadConversation(summaryDone.sessionId)).turns.at(-1);
+  const summarySaved = (await loadConversation(summaryDone.sessionId))?.turns.at(-1);
+  assert.ok(summarySaved);
   assert.deepEqual(summarySaved.reasoningBlocks, summaryEvents.map((event) => event.block));
   assert.doesNotMatch(JSON.stringify(summarySaved), /OPAQUE_|private-summary-secret|a.person@/);
   const { subscribeRunStream } = await import("@/lib/server/chat-stream-buffer");
@@ -329,6 +330,7 @@ try {
   // golden-02 (#6057): the withheld state survives every history surface as an
   // honest no-text state, and none of them carries thinking or opaque bytes.
   const summaryConversation = await loadConversation(summaryDone.sessionId);
+  assert.ok(summaryConversation);
   const storedSummaryBytes = await readFile(path.join(home, "cave", "conversations", `${summaryDone.sessionId}.json`), "utf8");
   assert.deepEqual(JSON.parse(storedSummaryBytes).turns.at(-1).reasoningBlocks, summarySaved.reasoningBlocks,
     "disk evidence must not rely on a history read redacting unsafe storage");
@@ -338,21 +340,24 @@ try {
   assert.equal(historyResponse.status, 200);
   const historyBytes = await historyResponse.text();
   const historyBlocks = JSON.parse(historyBytes).conversation.turns.at(-1).reasoningBlocks;
-  assert.deepEqual(historyBlocks.map((block) => [block.phase, block.disclosure, block.unavailableReason, block.text]),
+  assert.deepEqual(historyBlocks.map((block: Record<string, unknown>) => [block.phase, block.disclosure, block.unavailableReason, block.text]),
     [["unavailable", "withheld", undefined, undefined], ["unavailable", "withheld", "provider-withheld", undefined]]);
   const { createClientV1Runtime } = await import("@/lib/server/client-v1/runtime.ts");
   const { createClientV1ConversationMessagesGetHandler } = await import("../../client/v1/conversations/[id]/messages/route.ts");
+  const { clientV1ReadSourcesFixture } = await import("@/lib/server/client-v1/testing/read-sources.ts");
   const { LOCAL_PEER_HEADER } = await import("@/proxy-helpers.ts");
   const clientRuntime = createClientV1Runtime({ credentialRoot: path.join(home, "client-credentials"), loopbackSecret: "fixture-loopback" });
   const credential = await clientRuntime.credentialStore.issue({ appName: "Withheld fixture", installationId: "fixture", scopes: ["chat:read"] });
-  const clientResponse = await createClientV1ConversationMessagesGetHandler(clientRuntime, { loadConversation })(
+  const clientResponse = await createClientV1ConversationMessagesGetHandler(clientRuntime, clientV1ReadSourcesFixture({ loadConversation }))(
     new Request(`http://localhost/api/client/v1/conversations/${summaryDone.sessionId}/messages`, {
       headers: { [LOCAL_PEER_HEADER]: "fixture-loopback", authorization: `Bearer ${credential.bearer}` },
     }), { params: Promise.resolve({ id: summaryDone.sessionId }) });
   assert.equal(clientResponse.status, 200);
   const clientBytes = await clientResponse.text();
   const { conversationToHfrJsonl } = await import("@/lib/hfr-trace-export.ts");
-  const exportBytes = conversationToHfrJsonl(summaryConversation);
+  const { createdAt } = summaryConversation;
+  assert.ok(createdAt);
+  const exportBytes = conversationToHfrJsonl({ ...summaryConversation, createdAt });
   for (const bytes of [summaryRun.body, JSON.stringify(summaryReplay.replay), storedSummaryBytes, historyBytes, clientBytes, exportBytes, summaryLogs.join("\n")]) {
     assert.doesNotMatch(bytes, /Compare café results|OPAQUE_|private-summary-secret|a\.person@/);
   }
