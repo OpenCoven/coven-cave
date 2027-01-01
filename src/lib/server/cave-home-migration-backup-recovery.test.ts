@@ -1,13 +1,10 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdir, readFile, readdir, rm, symlink, writeFile } from "node:fs/promises";
 import path from "node:path";
-import { baseState, createCaveHomeRecoveryFixture, denySymlink, json, kind, probeNativeFileSymlink } from "./cave-home-recovery-fixture.ts";
+import { createCaveHomeRecoveryFixture, denySymlink, json, kind, probeNativeFileSymlink } from "./cave-home-recovery-fixture.ts";
 
-const { ensureCaveHomeReconciled, migrateCaveHome, withCaveHomeReconciledStore } = await import("./cave-home-migration.ts");
-const { reconcileCaveHome } = await import("./cave-home-reconciliation.ts");
+const { migrateCaveHome } = await import("./cave-home-migration.ts");
 const { caveHomeMigrationStatus } = await import("./cave-home-migration-status.ts");
-const { createDefaultPreferences } = await import("../preferences-schema.ts");
 
 const { home, dispose } = createCaveHomeRecoveryFixture();
 const nativeFileSymlinkAvailable = await probeNativeFileSymlink();
@@ -72,7 +69,7 @@ try {
     assert.equal(bundles.length, 1);
     const manifest = await json(path.join(recovery, bundles[0], "manifest.json"));
     assert.equal(manifest.files.length, 2);
-    assert.ok(manifest.files.every((file) => /^[a-f0-9]{64}$/.test(file.hash)));
+    assert.ok(manifest.files.every((file: { hash: string }) => /^[a-f0-9]{64}$/.test(file.hash)));
     assert.equal(JSON.stringify(manifest).includes("older-tool"), false, "backup metadata never logs file contents");
   }
 
