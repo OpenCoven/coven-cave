@@ -1,4 +1,3 @@
-// @ts-nocheck
 import { captureTestEnv } from "../../../../lib/testing/capture-test-env.ts";
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync, verify } from "node:crypto";
@@ -7,7 +6,7 @@ import { once } from "node:events";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { buildDeviceAuthPayloadV3 } from "@openclaw/gateway-client";
-import { WebSocketServer } from "ws";
+import { WebSocketServer, type WebSocket } from "ws";
 
 import {
   openClawPublicKeyRawBase64UrlFromPem,
@@ -46,16 +45,14 @@ const gateway = new WebSocketServer({ host: "127.0.0.1", port: 0 });
 await once(gateway, "listening");
 const address = gateway.address();
 assert.ok(address && typeof address === "object");
-const sockets = new Set();
-const requests = [];
+const sockets = new Set<WebSocket>();
+const requests: Array<{ connection: number; method: string; params?: { message?: string } }> = [];
 let connectionCount = 0;
-let subscribedSessionKey;
-let releaseHandshake;
-let handshakeEntered;
-const handshakeGate = new Promise((resolve) => { releaseHandshake = resolve; });
-const handshakeReady = new Promise((resolve) => { handshakeEntered = resolve; });
+let subscribedSessionKey: string | undefined;
+const { promise: handshakeGate, resolve: releaseHandshake } = Promise.withResolvers<void>();
+const { promise: handshakeReady, resolve: handshakeEntered } = Promise.withResolvers<void>();
 
-const hello = (connId) => ({
+const hello = (connId: string) => ({
   type: "hello-ok",
   protocol: 4,
   server: { version: "2026.7.2-beta.5", connId },
@@ -162,7 +159,7 @@ gateway.on("connection", (socket) => {
       payload: { runId },
     }));
 
-    const emit = (seq, event, payload) => socket.send(JSON.stringify({
+    const emit = (seq: number, event: string, payload: Record<string, unknown>) => socket.send(JSON.stringify({
       type: "event",
       event,
       seq,
@@ -348,6 +345,7 @@ try {
   assert.equal(conversation?.harnessSessionId, `cave-${sessionId}`);
   assert.equal(conversation?.turns.length, 3);
   const gatewayPrompt = requests.find((request) => request.method === "chat.send")?.params?.message;
+  assert.ok(gatewayPrompt);
   assert.match(gatewayPrompt, /Gateway discussion source evidence/);
   assert.equal(gatewayPrompt.split("exercise the direct Gateway route").length - 1, 1);
   const assistant = conversation?.turns.at(-1);
