@@ -7,10 +7,6 @@ const client = await readFile(
   "utf8",
 );
 const model = readIosAppModelSource();
-const list = await readFile(
-  new URL("../apps/ios/CovenCave/CovenCave/Views/TasksView.swift", import.meta.url),
-  "utf8",
-);
 const detail = await readFile(
   new URL("../apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift", import.meta.url),
   "utf8",
@@ -73,48 +69,6 @@ assert.match(
   model,
   /private func applyTask\(id: String, _ mutate: \(inout BoardCard\) -> Void\)/,
   "AppModel should have an applyTask mutation helper",
-);
-
-// List surfaces swipe + context-menu actions with a delete confirmation.
-assert.match(list, /\.contextMenu \{ taskMenu\(card\) \}/, "rows should attach the task context menu");
-assert.match(
-  list,
-  /\.swipeActions\(edge: \.trailing, allowsFullSwipe: true\)/,
-  "rows should have trailing swipe actions",
-);
-assert.match(
-  list,
-  /app\.requestTaskStatus\(card, card\.status == \.done \? \.running : \.done\)/,
-  // Same intent as before; the call moved off a bare `Task { await ... }` onto
-  // the cancellable entry point so rapid toggles can't apply a stale response
-  // (cave-ioswipe.4).
-  "swipe should toggle Done/Reopen",
-);
-assert.match(list, /confirmationDialog\("Delete this task\?"/, "list should confirm deletes");
-assert.match(
-  list,
-  /Menu \{[\s\S]*ForEach\(CardStatus\.allCases[\s\S]*ForEach\(CardPriority\.allCases/,
-  "taskMenu should offer status and priority submenus",
-);
-assert.doesNotMatch(
-  list,
-  /case status = "Status", project = "Project", familiar = "Familiar", priority = "Priority"/,
-  "single-project Tasks should no longer offer Project grouping",
-);
-assert.match(
-  list,
-  /static func normalizedGroupByRaw\(_ rawValue: String\) -> String \{[\s\S]*GroupBy\(rawValue: rawValue\)\?\.rawValue \?\? GroupBy\.familiar\.rawValue[\s\S]*\}/,
-  "legacy stored Project grouping should migrate to a supported default",
-);
-assert.match(
-  list,
-  /if !app\.projectFamiliars\.isEmpty \{[\s\S]*ForEach\(app\.projectFamiliars\)/,
-  "familiar filter options should come from the active project's familiar roster",
-);
-assert.match(
-  list,
-  /guard let card = Self\.requestedCardToOpen\(app\.cardToOpen, in: app\.projectTasks\) else \{/,
-  "opening a task from the project-scoped list should refuse cards outside app.projectTasks",
 );
 
 // Detail view reads the live card and offers an actions menu + tappable steps.

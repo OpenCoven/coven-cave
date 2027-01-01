@@ -757,3 +757,37 @@ struct FlowRow: Layout {
         }
     }
 }
+
+struct NeedsYouBadge: View {
+    var body: some View {
+        Text("Needs you")
+            .font(.caption2.weight(.semibold))
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Color.orange.opacity(0.18), in: Capsule())
+            .foregroundStyle(.orange)
+    }
+}
+
+struct LabelChip: View {
+    let text: String
+    var body: some View {
+        Text(text)
+            .font(.caption2)
+            .padding(.horizontal, 6).padding(.vertical, 2)
+            .background(Color(.tertiarySystemFill), in: Capsule())
+            .foregroundStyle(.secondary)
+            .lineLimit(1)
+    }
+}
+
+struct StatusPill: View {
+    let status: CardStatus
+    var body: some View {
+        let color = Theme.color(for: status)
+        Label(status.label, systemImage: status.systemImage)
+            .font(.caption.weight(.semibold))
+            .padding(.horizontal, 8).padding(.vertical, 3)
+            .background(color.opacity(0.16), in: Capsule())
+            .foregroundStyle(color)
+    }
+}

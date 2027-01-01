@@ -23,7 +23,6 @@ const messageBubble = await read("apps/ios/CovenCave/CovenCave/Views/MessageBubb
 const caveClient = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const appModel = readIosAppModelSource();
 const caveApp = await read("apps/ios/CovenCave/CovenCave/CovenCaveApp.swift");
-const tasks = await read("apps/ios/CovenCave/CovenCave/Views/TasksView.swift");
 const settings = await read("apps/ios/CovenCave/CovenCave/Views/SettingsView.swift");
 const glass = await read("apps/ios/CovenCave/CovenCave/Theme/Glass.swift");
 const chatChrome = await read("apps/ios/CovenCave/CovenCave/Theme/ChatChrome.swift");
@@ -214,7 +213,7 @@ assert.match(
   /Theme\.initials\(app\.operatorDisplayName\)/,
   "the bottom action dock carries a readable operator identity tile",
 );
-for (const [name, source] of [["Chats", home], ["Tasks", tasks], ["Settings", settings]]) {
+for (const [name, source] of [["Chats", home], ["Settings", settings]]) {
   assert.match(source, /navigationDrawerOpen = true/, `${name} exposes Open navigation`);
 }
 assert.doesNotMatch(drawer, /label: "Terminal"|go\(\.terminal\)/,
@@ -232,10 +231,6 @@ assert.match(
   "primary destination titles share one editorial component",
 );
 assert.match(home, /visibleConversationLabel/, "the Chats title names its conversation context");
-assert.match(tasks, /EditorialSurfaceTitle\(title: "Tasks", detail: titleDetail\)/,
-  "Tasks shares the editorial primary-surface hierarchy");
-assert.match(tasks, /guard let tally = app\.enhanceTasksTally else \{ return visibleTaskLabel \}/,
-  "the Tasks detail line names the visible task count unless Enhance is running (#5652)");
 assert.match(settings, /EditorialSurfaceTitle\(title: "Settings"\)/,
   "Settings shares the editorial primary-surface hierarchy");
 assert.match(
@@ -718,13 +713,6 @@ assert.match(composerBar, /CircularIconButton\(systemImage: showActionMenu \? "x
   "composer attach uses the shared labelled 44-point control");
 assert.match(composerBar, /CircularIconButton\(\s*systemImage: "mic"/,
   "composer dictation uses the shared labelled 44-point control");
-
-// Remaining handoff affordances.
-assert.match(
-  tasks,
-  /@AppStorage\("cave\.tasks\.groupBy"\) private var groupByRaw = GroupBy\.familiar\.rawValue/,
-  "fresh installs default Tasks to the authored familiar grouping",
-);
 assert.match(zoom, /Rotate for width/, "full-screen rich content explains the landscape affordance");
 
 // The newer Claude Design shell promotes the drawer search affordance into a
@@ -753,16 +741,6 @@ assert.match(
   appModel,
   /configureDesignCloseoutPreview[\s\S]*cardThreadLinks\["cold-launch"\] = "ui-preview-empty-chat"/,
   "the design closeout fixture exposes linked task and GitHub context",
-);
-assert.match(
-  tasks,
-  /private var filtered: \[BoardCard\] \{[\s\S]{0,120}var cards = app\.projectTasks/,
-  "the task list starts from the active project's tasks",
-);
-assert.match(
-  tasks,
-  /if !app\.projectFamiliars\.isEmpty \{[\s\S]{0,260}ForEach\(app\.projectFamiliars\)/,
-  "task familiar filters use the active project's familiars",
 );
 assert.match(
   home,

@@ -2377,7 +2377,6 @@ export const SUITES = {
     "scripts/ios-task-actions.test.mjs",
     "scripts/ios-enhance-tasks.test.mjs",
     "scripts/ios-task-revert-scope.test.mjs",
-    "scripts/ios-ipad-split-tasks.test.mjs",
     "scripts/ios-ipad-split-chats.test.mjs",
     "scripts/ios-task-search-familiar-scope.test.mjs",
     "scripts/ios-thread-persist-durability.test.mjs",

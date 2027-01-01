@@ -3046,26 +3046,6 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertEqual(app.globalLastActivity(for: shared.id), Date(timeIntervalSince1970: 80))
     }
 
-    func testTasksViewDropsLegacyProjectGroupingAndScopesPendingOpenCards() {
-        XCTAssertEqual(
-            TasksView.GroupBy.allCases.map(\.rawValue),
-            ["Status", "Familiar", "Priority"]
-        )
-        XCTAssertEqual(TasksView.normalizedGroupByRaw("Project"), TasksView.GroupBy.familiar.rawValue)
-
-        let alpha = makeCard("alpha-task", familiarId: "nova", projectId: "alpha")
-        let beta = makeCard("beta-task", familiarId: "nova", projectId: "beta")
-
-        XCTAssertEqual(
-            TasksView.requestedCardToOpen(beta, in: [alpha]),
-            nil
-        )
-        XCTAssertEqual(
-            TasksView.requestedCardToOpen(alpha, in: [alpha])?.id,
-            alpha.id
-        )
-    }
-
     @MainActor
     func testProjectLinkedTasksAndAssignableTasksFilterByThreadProjectFirst() {
         let app = makeApp()

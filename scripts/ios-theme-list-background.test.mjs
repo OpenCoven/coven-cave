@@ -24,28 +24,12 @@ assert.match(
 for (const view of [
   "ChatsHomeView.swift",
   "FamiliarThreadsView.swift",
-  "TasksView.swift",
 ]) {
   const src = await read(`Views/${view}`);
   assert.match(
     src,
     /\.listStyle\(\.plain\)\s*\n\s*\.themedListBackground\(\)/,
     `${view} should apply .themedListBackground() right after .listStyle(.plain)`,
-  );
-}
-
-// Task cards keep a single mobile gutter inside the full-width plain list.
-{
-  const tasks = await read("Views/TasksView.swift");
-  assert.match(
-    tasks,
-    /\.listRowInsets\(EdgeInsets\(top: 5, leading: 16, bottom: 5, trailing: 16\)\)/,
-    "TasksView should keep the 16pt task-card gutter",
-  );
-  assert.doesNotMatch(
-    tasks,
-    /\.listStyle\(\.insetGrouped\)/,
-    "TasksView should not add the system inset-grouped gutter around task cards",
   );
 }
 

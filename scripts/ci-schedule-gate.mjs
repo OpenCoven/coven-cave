@@ -34,7 +34,6 @@ const NON_TRANSCRIPT_IOS_FILES = new Set([
   "apps/ios/CovenCave/CovenCave/State/ConnectionBackgroundRefresh.swift",
   "apps/ios/CovenCave/CovenCave/State/ConnectionDiagnosis.swift",
   "apps/ios/CovenCave/CovenCave/State/ConnectionRefreshCoordinator.swift",
-  "apps/ios/CovenCave/CovenCave/Views/TasksView.swift",
   "apps/ios/CovenCave/CovenCave/Views/TaskDetailView.swift",
   "apps/ios/CovenCave/CovenCave/Views/SettingsView.swift",
   "apps/ios/CovenCave/CovenCave/Views/ConnectionView.swift",
