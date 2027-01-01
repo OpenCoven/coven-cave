@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   applyManualOrder,
@@ -8,8 +7,10 @@ import {
   writeSessionOrder,
   CHAT_SESSION_ORDER_KEY,
 } from "./chat-session-order.ts";
+import { memoryStorage } from "../../tests/fixtures/memory-storage.ts";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
 
-const row = (id, extra = {}) => ({
+const row = (id: string) => sessionRow({
   id,
   project_root: "",
   harness: "codex",
@@ -19,7 +20,6 @@ const row = (id, extra = {}) => ({
   archived_at: null,
   created_at: "2026-01-01T00:00:00.000Z",
   updated_at: "2026-01-01T00:00:00.000Z",
-  ...extra,
 });
 
 // ── applyManualOrder ──────────────────────────────────────────────────────────
@@ -77,13 +77,8 @@ const row = (id, extra = {}) => ({
   writeSessionOrder(["a", "b"]); // must not throw without window
 
   // Simulate a browser-ish window with localStorage
-  const store = new Map();
-  globalThis.window = {
-    localStorage: {
-      getItem: (k) => (store.has(k) ? store.get(k) : null),
-      setItem: (k, v) => store.set(k, v),
-    },
-  };
+  const store = new Map<string, string>();
+  Object.assign(globalThis, { window: { localStorage: memoryStorage(store) } });
   writeSessionOrder(["x", "y", "z"]);
   assert.equal(store.get(CHAT_SESSION_ORDER_KEY), JSON.stringify(["x", "y", "z"]));
   assert.deepEqual(readSessionOrder(), ["x", "y", "z"], "round-trips through storage");
@@ -93,7 +88,7 @@ const row = (id, extra = {}) => ({
 
   store.set(CHAT_SESSION_ORDER_KEY, JSON.stringify(["ok", 5, null, "two"]));
   assert.deepEqual(readSessionOrder(), ["ok", "two"], "non-string entries filtered out");
-  delete globalThis.window;
+  Reflect.deleteProperty(globalThis, "window");
 }
 
 console.log("chat-session-order.test.ts: ok");
