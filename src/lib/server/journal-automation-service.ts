@@ -213,10 +213,27 @@ const ENTRY_SKEW_MS = 5_000;
 async function lastRunEntry(
   familiar: string,
   run: RoutineRun | null,
-  reflectsPreviousDay: boolean,
+  routine: (CovenantAutomation & { revision: number }) | null,
   deps: JournalAutomationDeps,
 ): Promise<{ date: string; written: boolean } | null> {
   if (!run || run.status !== "succeeded") return null;
+  // Refreshing a routine can change which day it reflects on. Its current
+  // prompt is evidence only for runs of that exact revision.
+  if (!routine || (run.familiarId && run.familiarId !== familiar)) return null;
+  // The compact runs ledger omits the revision. Only the typed detail for
+  // this occurrence can bind a historical run to the reviewed definition.
+  const detail = run.automationRevision === undefined
+    ? await readRoutineRun(routine.id, run.id, deps.readTransport).catch(() => null)
+    : run;
+  if (!detail || detail.automationRevision !== routine.revision ||
+      detail.status !== run.status || detail.startedAt !== run.startedAt ||
+      detail.occurrenceId !== run.occurrenceId || detail.sessionId !== run.sessionId ||
+      (detail.familiarId && detail.familiarId !== familiar)) return null;
+  const prompt = routine.prompt;
+  const reflectsPreviousDay = typeof prompt === "string" && (
+    prompt.includes("(journal-reflection instructions v3)") ||
+    prompt.includes("(journal-reflection instructions v4)")
+  );
   const started = Date.parse(run.startedAt);
   if (!Number.isFinite(started)) return null;
   // The routine runs in the machine's local zone, as does this server.
@@ -361,14 +378,7 @@ export async function readJournalAutomation(
   try {
     const routine = await findRoutine(familiar, deps.readTransport);
     const history = routine ? await latestRun(routine.id, deps.readTransport) : { run: null, unavailable: false };
-    // A prompt refresh and a change in the reflected day are independent.
-    // v3 remains a yesterday routine when the v4 context script lands.
-    const prompt = routine?.prompt;
-    const yesterday = typeof prompt === "string" && (
-      prompt.includes("(journal-reflection instructions v3)") ||
-      prompt.includes("(journal-reflection instructions v4)")
-    );
-    const entry = await lastRunEntry(familiar, history.run, yesterday, deps);
+    const entry = await lastRunEntry(familiar, history.run, routine, deps);
     // The daemon reports process status. Project the entry outcome only in
     // this response. A failed read gives no evidence that the entry is absent.
     const missingEntry = entry?.written === false;
@@ -380,7 +390,7 @@ export async function readJournalAutomation(
       const watched = await readRoutineRun(routine.id, watchId, deps.readTransport).catch(() => null);
       watchedRun = null;
       if (watched && (!watched.familiarId || watched.familiarId === familiar)) {
-        const watchedEntry = await lastRunEntry(familiar, watched, yesterday, deps);
+        const watchedEntry = await lastRunEntry(familiar, watched, routine, deps);
         watchedRun = { id: watched.id, status: watchedEntry?.written === false ? "failed" : watched.status, entry: watchedEntry };
       }
     }

@@ -31,7 +31,7 @@ function okPayload(payload) {
 function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, runOutcome = null } = {}) {
   const store = new Map(routines.map((r) => [r.id, { schemaVersion: 1, name: "Daily reflection", status: "PAUSED", rrule: "FREQ=DAILY;BYHOUR=8", timezone: "UTC", misfire: "latest", overlap: "forbid", timeoutMinutes: 10, runtime: "coven-code", familiarId: "astra", prompt: "Reflect", tags: [], ...r }]));
   const documents = new Map();
-  const revisions = new Map(routines.map((r) => [r.id, 1]));
+  const revisions = new Map(routines.map((r) => [r.id, r.revision ?? 1]));
   const calls = [];
   const transport = async (request) => {
     calls.push(request.body);
@@ -64,8 +64,14 @@ function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, 
         revisions.set(routine.id, params.expectedRevision + 1);
         return okPayload({ outcome: "committed", revision: params.expectedRevision + 1, result: { routine, revision: params.expectedRevision + 1 } });
       }
-      case "coven.automations.run.get.v1":
-        return okPayload({ run: Object.values(runs).flat().find(run => run.id === params.id) ?? null });
+      case "coven.automations.run.get.v1": {
+        const run = Object.values(runs).flat().find(run => run.id === params.id);
+        return okPayload({ run: run ? {
+          automationRevision: 1, occurrenceId: "occ-" + run.id, sessionId: null, familiarId: null,
+          runtime: null, exitCode: null, logJson: null, outputCommit: null, finishedAt: null,
+          receiptId: null, attempts: [], definitionDigest: null, authorityProfile: null, timeoutAt: null, ...run,
+        } : null });
+      }
       case "coven.automations.runs":
         return okPayload({ runs: runs[params.id] ?? [] });
       case "coven.automations.run":
@@ -116,7 +122,7 @@ function fakeDaemon({ routines = [], runs = {}, offline = false, reject = null, 
     if (!response.data?.accepted) return { ok: false, status: 400, data: Buffer.from(JSON.stringify({ ok: false, accepted: false, action, status: "rejected", reason: "refused" })) };
     const payload = response.data.event.payload;
     if (action === "coven.automations.definition.get.v1" && documents.has(request.body.id)) payload.definition = documents.get(request.body.id);
-    if (payload.runs) payload.runs = payload.runs.map(run => ({ occurrenceId: null, sessionId: null, familiarId: null, runtime: null,
+    if (payload.runs) payload.runs = payload.runs.map(({ automationRevision: _revision, ...run }) => ({ occurrenceId: "occ-" + run.id, sessionId: null, familiarId: null, runtime: null,
       exitCode: null, logJson: null, outputCommit: null, finishedAt: null, receiptId: null, attempts: [], ...run }));
     return { ok: true, status: 200, data: Buffer.from(JSON.stringify({ ok: true, accepted: true, action, status: "completed", event: { kind: "automations.changed", action, payload } })) };
   };
@@ -764,7 +770,7 @@ test("a newer execution does not hide a watched retry or expose another routine'
   const routine = { id: astraId, prompt: "(journal-reflection instructions v3)" };
   const retry = { id: "retry", automationId: astraId, startedAt: "2026-03-09T08:00:00Z", status: "succeeded",
     occurrenceId: "occ-retry", sessionId: null, familiarId: "astra", runtime: "codex", exitCode: 0, logJson: "private",
-    automationRevision: 4, definitionDigest: null, authorityProfile: null, timeoutAt: null,
+    automationRevision: 1, definitionDigest: null, authorityProfile: null, timeoutAt: null,
     outputCommit: null, finishedAt: "2026-03-09T08:01:00Z", receiptId: null, attempts: [] };
   const latest = { ...retry, id: "next", startedAt: "2026-03-10T08:00:00Z", finishedAt: null, status: "running" };
   const read = async (owner, exists) => service.readJournalAutomation("astra", {
@@ -779,4 +785,39 @@ test("a newer execution does not hide a watched retry or expose another routine'
     assert.equal(JSON.stringify(body).includes("private"), false);
   }
   assert.equal((await read("other", true)).body.watchedRun, null);
+  const current = { ...routine, revision: 2 };
+  for (const revision of [1, undefined, "2", 0]) {
+    // The previous definition may have reflected on the run’s own date.
+    // A file lookup using the current prompt could invent a failure or success.
+    const daemon = fakeDaemon({ routines: [current], runs: { [astraId]: [
+      { ...latest, status: "succeeded", automationRevision: revision },
+      { ...retry, automationRevision: 1 },
+    ] } });
+    let reads = 0;
+    const { body } = await service.readJournalAutomation("astra", {
+      ...daemon, readEntry: async () => { reads++; return { exists: false }; },
+    }, "retry");
+    assert.equal(body.lastRun.status, "succeeded");
+    assert.equal(body.lastRunEntry, null);
+    assert.equal(body.lastRunFailure, null);
+    assert.deepEqual(body.watchedRun, { id: "retry", status: "succeeded", entry: null });
+    assert.equal(reads, 0);
+  }
+});
+
+test("an unavailable run detail cannot turn a process exit into a journal outcome", async () => {
+  const daemon = fakeDaemon({
+    routines: [{ id: astraId, prompt: "(journal-reflection instructions v3)" }],
+    runs: { [astraId]: [{ id: "old", automationId: astraId, status: "succeeded", startedAt: "2026-10-07T08:00:00Z" }] },
+    reject: { action: "coven.automations.run.get.v1", reason: "unavailable" },
+  });
+  let lookup = false;
+  const { body } = await service.readJournalAutomation("astra", {
+    ...daemon, readEntry: async () => { lookup = true; return { exists: false }; },
+  });
+  assert.equal(body.lastRun.status, "succeeded");
+  assert.equal(body.lastRunEntry, null);
+  assert.equal(body.lastRunFailure, null);
+  assert.equal(lookup, false);
+  assert.equal(daemon.calls.filter(call => call.action === "coven.automations.run.get.v1").length, 1);
 });

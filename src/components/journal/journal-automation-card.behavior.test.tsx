@@ -149,3 +149,17 @@ test("polling reports the requested retry even after a later run finishes", asyn
   expect(run().props.disabled).toBe(false);
   expect(renderer!.root.findByProps({ "data-run-status": "failed" })).toBeTruthy();
 });
+
+test("a successful process without a verified historical entry offers refresh without claiming success", async () => {
+  vi.stubGlobal("fetch", async () => response({
+    ...body({ ...paused, status: "ACTIVE" }),
+    lastRun: { id: "before-refresh", status: "succeeded", startedAt: "2026-10-07T08:00:00Z" },
+    lastRunEntry: null,
+    lastRunFailure: null,
+  }));
+  await mount();
+  const output = JSON.stringify(renderer!.toJSON());
+  expect(output).toContain("Entry not verified");
+  expect(output).toContain("Refresh run status");
+  expect(output).not.toContain("Succeeded");
+});

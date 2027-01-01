@@ -29,6 +29,7 @@ export type CovenantAutomationDraft = Omit<
 
 export type RoutineRun = {
   id: string;
+  automationRevision?: number;
   automationId: string;
   occurrenceId?: string;
   sessionId?: string;
