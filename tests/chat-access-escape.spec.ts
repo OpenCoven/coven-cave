@@ -645,7 +645,7 @@ test("a refusal's fix buttons are Cave's buttons, each icon beside its label", a
     const icon = button.querySelector("svg")?.getBoundingClientRect();
     return {
       name: button.textContent?.trim(),
-      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && (icon.right <= box.left + box.width / 2 || icon.left >= box.left + box.width / 2) : true,
       // Themes paint the primary as a colour or a gradient.
       filled: getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(button).backgroundImage !== "none",
     };

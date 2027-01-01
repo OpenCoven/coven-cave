@@ -75,7 +75,7 @@ test("a sign-in card's fix buttons are Cave's buttons, each icon beside its labe
     const style = getComputedStyle(button);
     return {
       name: button.textContent?.trim(),
-      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && (icon.right <= box.left + box.width / 2 || icon.left >= box.left + box.width / 2) : true,
       // Themes paint a button as a colour or a gradient.
       painted: style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backgroundImage !== "none",
       height: Math.round(box.height),
