@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { createCompatibilityProvider } from "./search-indexed-providers.ts";
-import { runSearch } from "./search-coordinator.ts";
+import { createCompatibilityProvider, type CompatibilityRow } from "./search-indexed-providers.ts";
+import { runSearch, type CoordinatorDependencies } from "./search-coordinator.ts";
+import { normalizeSearchDocument } from "./search-document.ts";
 import { parseSearchQuery } from "./search-query.ts";
 
 // Unit 7: the compatibility providers retire ONLY once permanent adapters
@@ -12,7 +12,7 @@ import { parseSearchQuery } from "./search-query.ts";
 // These pins flip when a permanent adapter lands, which is exactly when
 // retirement becomes due.
 
-const ROWS = [
+const ROWS: CompatibilityRow[] = [
   { id: "/help", kind: "command", title: "/help", body: "show help for the chat" },
   { id: "chat", kind: "destination", title: "Chat", body: "open the chat surface" },
   { id: "appearance", kind: "setting", title: "Appearance", body: "theme, typography, reading controls" },
@@ -21,9 +21,9 @@ const ROWS = [
 
 const provider = createCompatibilityProvider({ loadRows: async () => ROWS });
 const context = { allowedProjectIds: null, allowedProjectRoots: null, familiarId: null };
-const readIndexed = async (p, query, limit) => {
-  const fingerprint = await p.fingerprint();
-  const docs = await p.collect(context);
+const readIndexed: CoordinatorDependencies["readIndexed"] = async (p, query, limit) => {
+  assert.ok(p.collect);
+  const docs = (await p.collect(context)).flatMap((doc) => normalizeSearchDocument(doc) ?? []);
   const typeFilter = query.filters.find((f) => f.key === "type");
   const rows = docs
     .filter((d) => !typeFilter || String(typeFilter.value) === d.entityType)
@@ -48,6 +48,7 @@ for (const probe of searches) {
     { query: parseSearchQuery(probe.query, { scopes: [], naturalLanguage: false }).state, context, now: 0 },
     { providers: [provider], readIndexed },
   );
+  assert.ok(outcome.ok);
   assert.ok(
     outcome.results.some((r) => r.document.entityType === probe.expect),
     "free text finds the " + probe.expect + " corpus (" + probe.query + ")",
@@ -56,6 +57,7 @@ for (const probe of searches) {
 
 // Free text still finds compatibility rows (the palette experience).
 const textOutcome = await runSearch({ query: parseSearchQuery("help", { scopes: [], naturalLanguage: false }).state, context, now: 0 }, { providers: [provider], readIndexed });
+assert.ok(textOutcome.ok);
 assert.ok(textOutcome.results.some((r) => r.document.id === "command:/help"), "free text still finds commands");
 
 // The provider still emits every compatibility entity type — retirement is
