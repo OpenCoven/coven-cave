@@ -75,3 +75,12 @@ test("choosing a type shows it and closes the menu, and one layout is on at a ti
   act(() => renderer.root.findByProps({ "aria-label": "grid layout" }).props.onClick());
   expect(renderer.root.findAllByProps({ "aria-pressed": true }).map((node) => node.props["aria-label"])).toEqual(["grid layout"]);
 });
+
+test("a width can be typed one digit at a time", () => {
+  const field = () => renderer.root.findByProps({ "aria-label": "W value" }).props;
+  for (const digit of ["5", "0", "0"]) type("W", digit === "5" ? digit : `${field().value}${digit}`);
+  expect(value("W")).toBe(500);
+  type("W", "5");
+  act(() => field().onBlur());
+  expect(field().value).toBe(40);
+});
