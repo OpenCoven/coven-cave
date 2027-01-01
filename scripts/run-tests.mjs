@@ -1720,6 +1720,7 @@ export const SUITES = {
     "src/components/ui/hidden-unicode-text.behavior.test.tsx",
     "src/components/github-card/review-section.behavior.test.tsx",
     "src/components/board-gate-review.behavior.test.tsx",
+    "src/components/perf/web-vitals-reporter.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3410,6 +3411,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/hidden-unicode-text.behavior.test.tsx",
   "src/components/github-card/review-section.behavior.test.tsx",
   "src/components/board-gate-review.behavior.test.tsx",
+  "src/components/perf/web-vitals-reporter.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
