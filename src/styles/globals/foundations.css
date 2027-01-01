@@ -677,11 +677,13 @@ html:root[data-theme="coven"][data-mode] {
 
 }
 
-/* `--color-warning` is already a Cave token under Tailwind's own name, so this
-   only makes its utilities; `reference` keeps the token from being redefined
-   as itself. */
+/* OpenCoven UI's accents. `success` and `warning` are already Cave tokens under
+   Tailwind's own names, so this only makes their utilities; `reference` keeps a
+   token from being redefined as itself. */
 @theme inline reference {
+  --color-success: var(--color-success);
   --color-warning: var(--color-warning);
+  --color-information: var(--color-info);
 }
 
 html,
