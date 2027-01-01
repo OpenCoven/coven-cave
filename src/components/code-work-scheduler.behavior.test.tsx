@@ -67,6 +67,19 @@ test("a read that failed is called unavailable, never empty", async () => {
   expect(text()).not.toMatch(/Nothing ready|Nothing blocked/);
 });
 
+test("when a later read fails, the issues stay and are called the last good read", async () => {
+  vi.useFakeTimers();
+  try {
+    await show();
+    replies = { ...replies, "mode=ready": null };
+    await act(async () => { await vi.advanceTimersByTimeAsync(60_000); });
+    expect(text()).toContain("Could not read: queue. Those sections show their last good read, if there was one.");
+    expect(text()).toContain("Fix login");
+  } finally {
+    vi.useRealTimers();
+  }
+});
+
 test("a changed priority is listed with an undo that sends the old one back", async () => {
   await show();
   await press("High");

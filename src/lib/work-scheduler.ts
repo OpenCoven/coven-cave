@@ -388,7 +388,7 @@ export function deriveSchedulerStatus(input: {
     return {
       kind: "partial",
       label: "Partial",
-      detail: `Could not read: ${down.join(", ")}. Those sections show nothing rather than a guess.`,
+      detail: `Could not read: ${down.join(", ")}. Those sections show their last good read, if there was one.`,
     };
   }
   return { kind: "live", label: "Live", detail: "Every source read on the last pass." };
