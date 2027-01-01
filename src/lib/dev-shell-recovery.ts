@@ -225,6 +225,7 @@ export function createDevShellRecovery(
       if (stopped) return;
       cancelTimer();
       attempt = 0;
+      reloadBlocked = false;
       // An explicit retry is a deliberate act, so the loop guard steps aside.
       runProbe(true);
     },

@@ -109,3 +109,18 @@ test("a closed overlay stops asking and never reloads the window", async () => {
   expect(fetch).toHaveBeenCalledTimes(asked);
   expect(reload).not.toHaveBeenCalled();
 });
+
+test("after Reconnect, a server that is still down is waited for, and the overlay says so", async () => {
+  await happen("error", { error: staleChunk });
+  await close();
+  await act(async () => { renderer = create(<DevShellRecoveryOverlay />); });
+  await happen("error", { error: staleChunk });
+  expect(words()).toContain("Paused after a failed reload.");
+  serverUp = false;
+  await act(async () => {
+    renderer!.root.findByType("button").props.onClick();
+    await vi.advanceTimersByTimeAsync(0);
+  });
+  expect(words()).not.toContain("Paused after a failed reload.");
+  expect(words()).toContain("Waiting for the dev server…");
+});
