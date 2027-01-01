@@ -264,11 +264,10 @@ function recordRefusedRemoteTarget(source: RefusedSocketSource): void {
  * `daemon.json` is a plain file any process running as this user can rewrite —
  * and against an operator who points `COVEN_HOME` at a share by accident.
  *
- * Closing the environment-control class needs a different check entirely: the
- * owner of the pipe actually connected to, which is the other half of #4780's
- * acceptance criterion and is not reachable from a synchronous path resolver.
- * So this is a deliberate stopping point, not an oversight. Read the paragraph
- * above before "fixing" it.
+ * The other half of #4780 is who owns the pipe Cave actually connects to. That
+ * can't be known from a path, so `ownedPipeConnector` checks the open
+ * connection on every request instead (#7256). This resolver stays as it is:
+ * read the paragraph above before "fixing" it.
  */
 function daemonStatusSocket(
   covenHome: string,
