@@ -2415,6 +2415,7 @@ export const SUITES = {
     "src/lib/server/research-resource-state.test.ts",
     "src/lib/server/direct-transport-reasoning-gates.test.ts",
     "src/lib/research-protocol/common.test.ts",
+    "src/lib/server/research-resource-store-manifests.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
