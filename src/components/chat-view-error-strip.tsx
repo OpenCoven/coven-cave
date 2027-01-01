@@ -402,8 +402,6 @@ export function ChatErrorStrip({
             canConnect={signInHere}
             onChooseRuntime={onChooseRuntime}
             authFamiliarId={authFamiliarId}
-            buttonClassName={btn}
-            primaryClassName={primaryBtn}
           />
         ) : null}
         {pickProject && pickProjectOptions?.length ? (
@@ -594,17 +592,12 @@ export function SignInButtons({
   canConnect,
   onChooseRuntime,
   authFamiliarId,
-  buttonClassName,
-  primaryClassName,
 }: {
   failure: HarnessAuthFailure;
   canConnect: boolean;
   /** The way on when Cave knows no sign-in command for the runtime (#7104). */
   onChooseRuntime?: (from: HTMLElement) => void;
   authFamiliarId?: string;
-  buttonClassName: string;
-  /** The first way on is the card's main button. */
-  primaryClassName: string;
 }) {
   const { copied, copy } = useCopy();
   const { announce } = useAnnouncer();
@@ -619,27 +612,24 @@ export function SignInButtons({
       {failure.loginCommand ? (
         <>
           {signInWindow ? (
-            <button type="button" onClick={(event) => {
+            <Button size="sm" variant="primary" leadingIcon="ph:plug" onClick={(event) => {
               // WebKit does not focus buttons on every pointer activation.
               event.currentTarget.focus({ preventScroll: true });
               setConnecting(true);
               announce(`Opening ${runtime} sign-in terminal.`);
-            }} className={primaryClassName}>
-              <Icon name="ph:plug" width={11} aria-hidden />
+            }}>
               Sign in to {runtime}
-            </button>
+            </Button>
           ) : null}
-          <button type="button" onClick={() => copy(failure.loginCommand!)} className={signInWindow ? buttonClassName : primaryClassName}>
-            <Icon name={copied ? "ph:check-bold" : "ph:copy"} width={11} aria-hidden />
+          <Button size="sm" variant={signInWindow ? "ghost" : "primary"} leadingIcon={copied ? "ph:check-bold" : "ph:copy"} onClick={() => copy(failure.loginCommand!)}>
             {copied ? "Copied" : "Copy command"}
-          </button>
+          </Button>
           {connecting ? <HarnessAuthTerminal failure={failure} onClose={() => setConnecting(false)} /> : null}
         </>
       ) : failure.kind === "login" && onChooseRuntime ? (
-        <button type="button" onClick={(event) => onChooseRuntime(event.currentTarget)} className={primaryClassName}>
-          <Icon name="ph:arrows-left-right" width={11} aria-hidden />
+        <Button size="sm" variant="primary" leadingIcon="ph:arrows-left-right" onClick={(event) => onChooseRuntime(event.currentTarget)}>
           Choose another runtime
-        </button>
+        </Button>
       ) : null}
     </>
   );
