@@ -246,6 +246,8 @@ struct MessageBubble: View {
                 AvatarView(familiar: familiar, source: familiarAvatarSource, size: 28)
             }
 
+            // Your messages stay a compact pill on the right. Replies are what
+            // you read, so they use the whole column (#7362).
             VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
                 if !isUser, isGroup, let name = familiar?.displayName {
                     Text(name)
@@ -383,14 +385,13 @@ struct MessageBubble: View {
                     SuggestionPills(suggestions: projection.suggestions, onTap: onSuggestion)
                 }
             }
+            .frame(maxWidth: isUser ? nil : .infinity, alignment: .leading)
 
             // Operator avatar sits at the trailing edge, mirroring the familiar
             // avatar on the leading edge for assistant bubbles.
             if isUser, isGroup {
                 AvatarView(familiar: nil, source: operatorAvatarSource, size: 28, fallbackName: operatorName)
             }
-
-            if !isUser { Spacer(minLength: 48) }
         }
         // Keep the message identity on this visible native container rather
         // than inheriting it onto a preloading one-point WebView.
