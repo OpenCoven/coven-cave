@@ -3,23 +3,25 @@
 import "@/styles/chat-error-card.css";
 
 import dynamic from "next/dynamic";
-import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { AccessFixButtons, AccessFixQuestion, useAccessFixQuestion, type AccessFixProps } from "@/components/chat-access-bar";
 import { ComposerModelPopover, runtimeModelLabel } from "@/components/composer-runtime-chip";
 import { HarnessAuthVaultButton } from "@/components/harness-auth-vault-button";
 import { HarnessFixButtons } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Button } from "@/components/ui/button";
-import { IconButton } from "@/components/ui/icon-button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { StandardSelect } from "@/components/ui/select";
+import {
+  RecoveryCard, RecoveryCardActions, RecoveryCardDescription, RecoveryCardDetails, RecoveryCardDetailsTrigger,
+  RecoveryCardDismiss, RecoveryCardFact, RecoveryCardHeader, RecoveryCardTitle,
+} from "@opencoven/ui/components/recovery-card";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
-import { failureDescription, failureFacts, retryNote, signInWords, usageLimitWords } from "@/lib/chat-failure-card";
+import { failureDescription, failureFacts, failureTone, retryNote, signInWords, usageLimitWords } from "@/lib/chat-failure-card";
 import type { RecoveryFact } from "@/lib/chat-refusal";
 import { canonicalHarnessId, runtimeDisplayLabel } from "@/lib/harness-adapters";
 import type { ToolStatus } from "@/lib/chat-tool-state";
 import { opensSignInWindow, parseHarnessFailure, parseHarnessAuthFailure, type HarnessAuthFailure } from "@/lib/harness-failure";
-import { Icon } from "@/lib/icon";
 import { localCodexBackendInfo, type LocalCodexRefusalCode } from "@/lib/local-codex";
 import type { RuntimeModelOption } from "@/lib/runtime-models";
 import { useCopy } from "@/lib/use-copy";
@@ -222,8 +224,6 @@ export function ChatErrorStrip({
   // that instead of claiming detail is withheld. It applies only while the
   // message still names the refusal; every other step keeps the fallback.
   const refusalShown = Boolean(localRefusal && message.includes(localRefusal));
-  const titleId = useId();
-  const detailsId = useId();
   const [open, setOpen] = useState(false);
   const question = useAccessFixQuestion(errorSeq);
   // The card says enough on its own; a new error starts closed again.
@@ -357,21 +357,16 @@ export function ChatErrorStrip({
   );
 
   return (
-    <section className="cave-chat-error-strip" aria-labelledby={titleId}>
-      <div className="cave-chat-error-card">
-      <div className="cave-chat-error-card__head">
-        <span className="cave-chat-error-card__mark" aria-hidden>
-          <Icon name="ph:warning-circle-fill" width={20} height={20} aria-hidden />
-        </span>
-        {/* Only the words are live: buttons that change state stay quiet. */}
-        <div role="alert">
-          <p id={titleId} className="cave-chat-error-card__title">{shown.title}</p>
-          <p>{withCode(description)}</p>
-          {note ? <p className="cave-chat-error-card__note">{note}</p> : null}
-        </div>
-        <IconButton icon="ph:x-bold" size="sm" aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />
-      </div>
-      <div className="cave-chat-error-card__actions">
+    <div className="cave-chat-error-strip">
+      <RecoveryCard tone={failureTone(shown.code)} open={open} onOpenChange={setOpen} className="cave-chat-error-card">
+      {/* Only the words are live: buttons that change state stay quiet. */}
+      <RecoveryCardHeader role="alert">
+        <RecoveryCardTitle className="cave-chat-error-card__title">{shown.title}</RecoveryCardTitle>
+        <RecoveryCardDescription>{withCode(description)}</RecoveryCardDescription>
+        {note ? <RecoveryCardDescription>{note}</RecoveryCardDescription> : null}
+      </RecoveryCardHeader>
+      <RecoveryCardDismiss aria-label="Dismiss error" title="Dismiss" onClick={onDismiss} />
+      <RecoveryCardActions className="cave-chat-error-card__actions">
         {accessFix ? <AccessFixButtons {...accessFix} question={question} /> : null}
         {usageLimit && onRetryWithModel ? (
           <UsageLimitButtons
@@ -452,41 +447,26 @@ export function ChatErrorStrip({
             {retryPending ? "Retrying…" : "Retry"}
           </Button>
         ) : null}
-        <Button
-          size="sm"
-          variant="ghost"
-          data-disclosure-trigger=""
-          aria-expanded={open}
-          aria-controls={detailsId}
-          trailingIcon={open ? "ph:caret-up" : "ph:caret-down"}
-          onClick={() => setOpen((o) => !o)}
-        >
-          Details
-        </Button>
-      </div>
+        <RecoveryCardDetailsTrigger />
+      </RecoveryCardActions>
       {accessFix ? <AccessFixQuestion {...accessFix} question={question} /> : null}
-      {open ? (
-        <div id={detailsId} className="cave-chat-error-card__details">
-          {facts.length ? (
-            <dl>
-              {facts.map((fact) => (
-                <div key={fact.label}>
-                  <dt>{fact.label}</dt>
-                  <dd>{fact.code ? <code>{fact.text}</code> : fact.text}</dd>
-                </div>
-              ))}
-            </dl>
-          ) : null}
-          <div className="flex flex-wrap gap-2">
+      <RecoveryCardDetails
+        className="cave-chat-error-card__details"
+        footer={(
+          <>
             <Button size="sm" variant="ghost" leadingIcon="ph:list-bullets" onClick={onOpenDebug}>View activity</Button>
             <Button size="sm" variant="ghost" leadingIcon={copied ? "ph:check-bold" : "ph:copy"} onClick={() => copy(detailText)}>
               {copied ? "Copied" : "Copy details"}
             </Button>
-          </div>
-        </div>
-      ) : null}
-      </div>
-    </section>
+          </>
+        )}
+      >
+        {facts.map((fact) => (
+          <RecoveryCardFact key={fact.label} label={fact.label}>{fact.code ? <code>{fact.text}</code> : fact.text}</RecoveryCardFact>
+        ))}
+      </RecoveryCardDetails>
+      </RecoveryCard>
+    </div>
   );
 }
 
