@@ -92,3 +92,18 @@ test("the seven days end today, and the line stays inside its frame", () => {
   expect(points.every(([x, y]) => x >= 0 && x <= 260 && y >= 0 && y <= 56)).toBe(true);
   expect(Math.min(...points.map(([, y]) => y))).toBe(points[5][1]);
 });
+
+test("the hours' shares of daily activity add up to one day", () => {
+  act(() => {
+    renderer = create(
+      <TrendsCard open openTrend={null} timingOpen hasSelection={false} now={NOW} nextSlotAt={slotAt(NOW, 1, 18)}
+        onToggle={vi.fn()} onToggleTrend={vi.fn()} onToggleTiming={vi.fn()} onInsertReference={vi.fn()} />,
+    );
+  });
+  const titles = renderer.root.findAll((node) => node.type === "span" && String(node.props.title).endsWith("% of daily activity")).map((bar) => String(bar.props.title));
+  const shares = titles.map((title) => Number(/(\d+)% of daily activity$/.exec(title)?.[1]));
+  expect(shares).toHaveLength(24);
+  // Rounding moves each of the 24 hours by half a point at most.
+  expect(Math.abs(shares.reduce((sum, share) => sum + share, 0) - 100)).toBeLessThanOrEqual(12);
+  expect(titles).toContain("6 PM · 9% of daily activity");
+});
