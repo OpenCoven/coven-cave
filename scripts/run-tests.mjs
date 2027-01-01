@@ -1692,6 +1692,7 @@ export const SUITES = {
     "src/components/composer-mode-tabs.behavior.test.tsx",
     "src/components/dashboard/ci-checks-bar.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/dispatch-card.behavior.test.tsx",
+    "src/components/workflow-builder/workflow-step-connections.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3354,6 +3355,7 @@ const VITEST_TESTS = new Set([
   "src/components/composer-mode-tabs.behavior.test.tsx",
   "src/components/dashboard/ci-checks-bar.behavior.test.tsx",
   "src/components/role-surfaces/x-comms/dispatch-card.behavior.test.tsx",
+  "src/components/workflow-builder/workflow-step-connections.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
