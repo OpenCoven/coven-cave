@@ -58,4 +58,20 @@ final class PublishedThemeContrastTests: XCTestCase {
         }
     }
 
+    func testQuietTextIsReadableOnEveryBackground() {
+        eachTheme { name, palette in
+            let traits = UITraitCollection {
+                $0.userInterfaceStyle = palette.colorScheme == .light ? .light : .dark
+                $0.userInterfaceLevel = .elevated
+            }
+            let card = Color(uiColor: UIColor.secondarySystemGroupedBackground.resolvedColor(with: traits))
+            for (kind, ink) in [("secondary", palette.textSecondary), ("muted", palette.textMuted)] {
+                for (place, ground) in [("base", palette.bgBase), ("raised", palette.bgRaised), ("elevated", palette.bgElevated),
+                                        ("a sheet's card", card)] {
+                    XCTAssertGreaterThanOrEqual(ratio(ink, on: ground), 4.5, "\(name), \(kind) text on \(place)")
+                }
+            }
+        }
+    }
+
 }
