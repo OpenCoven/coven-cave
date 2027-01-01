@@ -226,7 +226,7 @@ export function WorkflowBuilderCanvas({ doc, selectedId, recentIds, runStates, z
                   <li key={node.id} className="wfb-canvas__cell reveal-scope">
                     <StepCard
                       node={node}
-                      incoming={doc.edges.filter((edge) => edge.target === node.id).map((edge) => doc.nodes.find((candidate) => candidate.id === edge.source)?.name ?? edge.source)}
+                      incoming={[...new Set(doc.edges.filter((edge) => edge.target === node.id).map((edge) => edge.source))].map((source) => doc.nodes.find((candidate) => candidate.id === source)?.name ?? source)}
                       selected={node.id === selectedId}
                       recent={recentIds.has(node.id)}
                       runState={runStates.get(node.id) ?? null}

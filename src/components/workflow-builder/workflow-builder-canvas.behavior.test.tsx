@@ -120,3 +120,8 @@ test("pressing the empty canvas clears the choice, but pressing inside it does n
   act(() => canvas.props.onClick({ target: "the canvas", currentTarget: "the canvas" }));
   expect(onSelect).toHaveBeenCalledWith(null);
 });
+
+test("a step both branches lead to names the step before it once", () => {
+  show({ doc: { ...doc, edges: [edge("Check", "true", "Yes"), edge("Check", "false", "Yes")] } });
+  expect(card("Yes").props["aria-label"]).toBe("Yes. IF, after Check");
+});
