@@ -1747,6 +1747,7 @@ export const SUITES = {
     "src/components/ui/session-status-pill.behavior.test.tsx",
     "src/components/chat-model-replaced-notice.behavior.test.tsx",
     "src/components/workflow-builder/workflow-builder-run-log.behavior.test.tsx",
+    "src/components/familiar-context-pressure-chart.recharts.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3463,6 +3464,7 @@ const VITEST_TESTS = new Set([
   "src/components/ui/session-status-pill.behavior.test.tsx",
   "src/components/chat-model-replaced-notice.behavior.test.tsx",
   "src/components/workflow-builder/workflow-builder-run-log.behavior.test.tsx",
+  "src/components/familiar-context-pressure-chart.recharts.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
