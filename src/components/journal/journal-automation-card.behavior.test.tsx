@@ -7,8 +7,10 @@ import { JournalAutomationCard } from "./journal-automation-card";
 const { confirm, announce } = vi.hoisted(() => ({ confirm: vi.fn(), announce: vi.fn() }));
 vi.mock("@/components/ui/confirm-dialog", () => ({ useConfirm: () => confirm }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce }) }));
-const { poll } = vi.hoisted(() => ({ poll: vi.fn() }));
-vi.mock("@/lib/use-pausable-poll", () => ({ usePausablePoll: poll }));
+vi.mock("@/lib/use-refresh-on-focus", async (original) => ({
+  ...await original<typeof import("@/lib/use-refresh-on-focus")>(),
+  useRefreshOnFocus: () => undefined,
+}));
 
 let renderer: ReactTestRenderer | undefined;
 const response = (body: unknown, status = 200) => ({ ok: status < 400, status, json: async () => body });
@@ -24,7 +26,7 @@ beforeEach(() => {
   const values = new Map<string, string>();
   vi.stubGlobal("window", { sessionStorage: { getItem: (key: string) => values.get(key) ?? null, setItem: (key: string, value: string) => values.set(key, value), removeItem: (key: string) => values.delete(key) } });
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true); confirm.mockReset(); announce.mockReset(); });
-afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; vi.unstubAllGlobals(); });
+afterEach(async () => { await act(async () => renderer?.unmount()); renderer = undefined; vi.unstubAllGlobals(); vi.useRealTimers(); });
 
 test("creation stays paused when the activation review is declined", async () => {
   confirm.mockResolvedValue(false);
@@ -113,11 +115,15 @@ test("a confirmed missing entry announces the reflection failure and keeps retry
 });
 
 test("polling reports the requested retry even after a later run finishes", async () => {
+  vi.useFakeTimers();
+  let release!: () => void;
+  const slowRead = new Promise<void>(resolve => { release = resolve; });
   const finished = vi.fn();
   const entry = { date: "2026-03-08", written: true };
   const fetcher = vi.fn(async (url: string, options?: RequestInit) => {
     if (options?.method === "POST") return response({ ok: true, run: { runId: "retry" } });
     const watching = new URL(url, "http://localhost").searchParams.get("watchRun") === "retry";
+    if (watching) await slowRead;
     return response({
       ...body({ ...paused, status: "ACTIVE" }),
       lastRun: { id: "newer", status: "failed", startedAt: "2026-03-10T08:00:00Z" },
@@ -132,7 +138,13 @@ test("polling reports the requested retry even after a later run finishes", asyn
     button.props.className?.includes("journal-auto__run"))!;
   await act(async () => { run().props.onClick(); });
   expect(run().props.disabled).toBe(true);
-  await act(async () => { await poll.mock.lastCall![0](); });
+  // Hold the response across the next tick. A second request would
+  // invalidate the only response that can finish this watch.
+  await act(async () => { await vi.advanceTimersByTimeAsync(10_000); });
+  const reads = fetcher.mock.calls.filter(([url]) => url.includes("watchRun=retry"));
+  expect(reads).toHaveLength(1);
+  expect(reads[0][1]?.signal).toBeInstanceOf(AbortSignal);
+  await act(async () => { release(); });
   expect(finished).toHaveBeenCalledWith(entry);
   expect(run().props.disabled).toBe(false);
   expect(renderer!.root.findByProps({ "data-run-status": "failed" })).toBeTruthy();

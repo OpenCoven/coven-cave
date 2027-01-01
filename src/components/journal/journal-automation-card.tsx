@@ -154,7 +154,7 @@ export function JournalAutomationCard({
     try {
       const query = new URLSearchParams({ familiar: familiarId });
       if (watchId) query.set("watchRun", watchId);
-      const res = await fetch(`/api/journal/automation?${query}`, { cache: "no-store" });
+      const res = await fetch(`/api/journal/automation?${query}`, { cache: "no-store", signal: AbortSignal.timeout(15_000) });
       const json = await res.json().catch(() => ({}));
       if (reqId !== reqRef.current || !mountedRef.current) return null;
       if (json.available === false || res.status === 503) {
@@ -328,7 +328,7 @@ export function JournalAutomationCard({
     }
     watch.tries += 1;
     if (watch.tries >= RUN_POLL_LIMIT) stopWatching();
-  }, RUN_POLL_MS, { enabled: watchingRun });
+  }, RUN_POLL_MS, { enabled: watchingRun, serialize: true });
 
   const runNow = useCallback(async () => {
     setBusy("run");
