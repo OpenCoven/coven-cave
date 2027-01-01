@@ -95,3 +95,40 @@ test("closing the connection closes the pipe", { skip }, async (t) => {
   }
   assert.deepEqual(printed, ["ready", "closed without a request"]);
 });
+
+const refusal = (pipe, path) => {
+  try {
+    pipe.openOwnedPipe(path);
+  } catch (error) {
+    return error.code;
+  }
+  return "connected";
+};
+
+test("refuses a pipe that another account owns", { skip }, async (t) => {
+  const pipe = loadPipeModule();
+  const { path, printed } = await servePipe(t, "other-owner");
+  assert.equal(refusal(pipe, path), "COVEN_PIPE_WRONG_OWNER");
+  assert.ok(!printed.some((line) => line.startsWith("asked")), "nothing was sent");
+});
+
+test("refuses a pipe that others can use", { skip }, async (t) => {
+  const pipe = loadPipeModule();
+  const { path, printed } = await servePipe(t, "everyone");
+  assert.equal(refusal(pipe, path), "COVEN_PIPE_OPEN_TO_OTHERS");
+  assert.ok(!printed.some((line) => line.startsWith("asked")), "nothing was sent");
+});
+
+test("refuses a name that is not a pipe on this computer", { skip }, () => {
+  const pipe = loadPipeModule();
+  const names = [
+    "", "coven", "\\\\.\\pipe\\", "\\\\server\\pipe\\coven", "\\\\.\\pipe\\..\\C:\\file", "\\\\.\\pipe\\a/b",
+    `\\\\.\\pipe\\${"a".repeat(600)}`, undefined, 7,
+  ];
+  for (const name of names) assert.equal(refusal(pipe, name), "COVEN_PIPE_NOT_LOCAL", String(name));
+});
+
+test("says when nothing is listening", { skip }, () => {
+  const pipe = loadPipeModule();
+  assert.equal(refusal(pipe, `\\\\.\\pipe\\coven-pipe-test-${randomUUID()}`), "ENOENT");
+});
