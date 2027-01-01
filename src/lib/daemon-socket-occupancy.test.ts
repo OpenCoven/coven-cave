@@ -1,6 +1,7 @@
 // @ts-nocheck
 import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
+import { CovenPipeError } from "./server/coven-pipe.ts";
 import { test } from "node:test";
 import { inspectDaemonAddress, reportsDaemonAddressInUse } from "./daemon-socket-occupancy.ts";
 
@@ -115,3 +116,32 @@ assert.equal(
 );
 
 console.log("daemon-socket-occupancy.test.ts: ok");
+
+// Windows: the probe goes through the pipe check too (#7256).
+const answer = (error: Error | null, socket?: EventEmitter) => () => (_options: unknown, done: unknown) => {
+  (done as (error: Error | null, socket?: unknown) => void)(error, socket);
+  return undefined;
+};
+
+test("a pipe Cave refused is occupied, so no second Coven starts", async () => {
+  for (const code of ["COVEN_PIPE_WRONG_OWNER", "COVEN_PIPE_OPEN_TO_OTHERS"] as const) {
+    assert.equal(
+      await inspectDaemonAddress({ socketPath: "pipe", connectLocal: answer(new CovenPipeError(code)) }),
+      "occupied",
+    );
+  }
+});
+
+test("a checked pipe is occupied, and the probe closes it", async () => {
+  let closed = false;
+  const socket = Object.assign(new EventEmitter(), { destroy: () => { closed = true; } });
+  assert.equal(await inspectDaemonAddress({ socketPath: "pipe", connectLocal: answer(null, socket) }), "occupied");
+  assert.equal(closed, true);
+});
+
+test("a pipe that isn't there is free, and one Cave couldn't check is unknown", async () => {
+  const missing = Object.assign(new Error("none"), { code: "ENOENT" });
+  assert.equal(await inspectDaemonAddress({ socketPath: "pipe", connectLocal: answer(missing) }), "free");
+  const unchecked = new CovenPipeError("COVEN_PIPE_NO_CHECK");
+  assert.equal(await inspectDaemonAddress({ socketPath: "pipe", connectLocal: answer(unchecked) }), "unknown");
+});
