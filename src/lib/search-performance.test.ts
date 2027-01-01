@@ -1,11 +1,11 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { performance } from "node:perf_hooks";
 import { openSearchIndex } from "./search-index-store.ts";
-import { runSearch, MAX_PAGE } from "./search-coordinator.ts";
+import { runSearch, MAX_PAGE, type CoordinatorDependencies } from "./search-coordinator.ts";
+import type { SearchDocument } from "./search-document.ts";
 import { classifyMatch, withinEditDistance } from "./search-ranking.ts";
 import { parseSearchQuery } from "./search-query.ts";
 import { createFileSearchProvider } from "./search-file-provider.ts";
@@ -20,7 +20,7 @@ import { createTasksProvider, createSessionsProvider } from "./search-indexed-pr
 const NOW = Date.parse("2026-08-10T00:00:00Z");
 const context = { allowedProjectIds: ["p1"], allowedProjectRoots: null, familiarId: "cody", familiarIds: ["cody", "val"] };
 
-function makeTasks(count) {
+function makeTasks(count: number) {
   const cards = [];
   for (let i = 0; i < count; i += 1) {
     cards.push({
@@ -40,7 +40,7 @@ function makeTasks(count) {
   return cards;
 }
 
-function makeSessions(count) {
+function makeSessions(count: number) {
   const conversations = [];
   for (let i = 0; i < count; i += 1) {
     conversations.push({
@@ -67,6 +67,7 @@ const sessionsProvider = createSessionsProvider({ listConversations: async () =>
 const root = mkdtempSync(path.join(tmpdir(), "search-perf-"));
 const indexFile = path.join(root, "idx.sqlite");
 const index = await openSearchIndex(indexFile);
+assert.ok(tasksProvider.collect && sessionsProvider.collect);
 const taskFp = await tasksProvider.fingerprint();
 const taskDocs = await tasksProvider.collect(context);
 index.refreshProvider("tasks", taskFp, () => taskDocs);
@@ -75,7 +76,7 @@ const sessionDocs = await sessionsProvider.collect(context);
 index.refreshProvider("sessions", sessionFp, () => sessionDocs);
 assert.equal(index.documentCount(), 5500, "fixture corpus is large enough to matter");
 
-const readIndexed = async (provider, query, limit) => {
+const readIndexed: CoordinatorDependencies["readIndexed"] = async (provider, query, limit) => {
   const fingerprint = await provider.fingerprint();
   const documents = provider.collect ? await provider.collect(context) : [];
   const refresh = index.refreshProvider(provider.id, fingerprint, () => documents);
@@ -168,13 +169,36 @@ assert.equal(withinEditDistance("composer", "composer", 1), true);
 assert.equal(withinEditDistance("composer", "composr", 1), true);
 assert.equal(withinEditDistance("composer", "compose", 1), true, "one deletion is within the bound");
 assert.equal(withinEditDistance("composer", "compos", 1), false, "two deletions are beyond the bound");
+const titled = (title: string): SearchDocument => ({
+  id: "t-1",
+  providerId: "tasks",
+  entityType: "task",
+  title,
+  body: "",
+  excerpt: "",
+  projectId: "p1",
+  projectRoot: null,
+  familiarId: "cody",
+  roomId: null,
+  sessionId: null,
+  runtime: null,
+  status: "blocked",
+  tags: [],
+  createdAt: "2026-08-01T00:00:00Z",
+  updatedAt: "2026-08-01T00:00:00Z",
+  sourceType: "task",
+  permissions: [],
+  sourceVersion: "1",
+  action: { id: "open", label: "Open" },
+  secondaryActions: [],
+});
 const fuzzy = classifyMatch(
-  { title: "Composr", body: "", tags: [] },
+  titled("Composr"),
   { text: "composer", phrases: [] },
 );
 assert.ok(fuzzy.reasons.includes("fuzzy-title"), "one-edit title match earns the fuzzy reason");
 const noFuzzy = classifyMatch(
-  { title: "Compos", body: "", tags: [] },
+  titled("Compos"),
   { text: "composer", phrases: [] },
 );
 assert.ok(!noFuzzy.reasons.includes("fuzzy-title"), "beyond one edit is not fuzzy — bounded candidates only");
