@@ -2383,6 +2383,7 @@ export const SUITES = {
     "src/lib/reading-preference.test.ts",
     "src/lib/psyche-observation.test.ts",
     "src/lib/server/familiar-tombstones.test.ts",
+    "src/lib/queue-project-selection.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
