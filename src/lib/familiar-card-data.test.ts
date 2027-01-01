@@ -62,7 +62,9 @@ assert.equal(pickFamiliarMemory([{ relPath: "m/f.md", modified: "2026-06-12T00:0
   assert.equal(rows[1].stale, true, "41d-old entry stale");
 }
 
-// formatRelTime
+// formatRelTime, at a fixed time so the answers don't change with the calendar
+const realNow = Date.now;
+Date.now = () => Date.parse("2026-07-12T12:00:00.000Z");
 assert.equal(formatRelTime(null), "never");
 assert.equal(formatRelTime(new Date(Date.now() - 10_000).toISOString()), "just now");
 assert.match(formatRelTime(new Date(Date.now() - 5 * 60_000).toISOString()), /^5m ago$/);
@@ -70,6 +72,9 @@ assert.match(formatRelTime(new Date(Date.now() - 3 * 3_600_000).toISOString()), 
 assert.match(formatRelTime(new Date(Date.now() - 2 * 86_400_000).toISOString()), /^2d ago$/);
 // Past a week, items show a real date (shared relativeTime), not an ever-growing "Nd ago".
 assert.match(formatRelTime(new Date(Date.now() - 30 * 86_400_000).toISOString()), /^[A-Z][a-z]{2} \d{1,2}$/);
+// A date from last year names its year.
+assert.match(formatRelTime(new Date(Date.now() - 300 * 86_400_000).toISOString()), /^[A-Z][a-z]{2} \d{1,2}, 2025$/);
+Date.now = realNow;
 
 // statusMeta: known status → label + non-empty color; unknown → neutral, no pulse
 const active = statusMeta("active");
