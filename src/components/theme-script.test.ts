@@ -1,9 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 
-import { createDefaultPreferences } from "../lib/preferences-schema.ts";
+import { createDefaultPreferences, type CavePreferences } from "../lib/preferences-schema.ts";
 
 const component = readFileSync(new URL("./theme-script.tsx", import.meta.url), "utf8");
 const layout = readFileSync(new URL("../app/layout.tsx", import.meta.url), "utf8");
@@ -114,28 +113,28 @@ for (const removed of ["grove", "bloom", "dusk", "mist", "hex", "bane", "beacon"
   assert.doesNotMatch(bootScript, new RegExp(`"${removed}"`), `pre-paint theme allowlist omits ${removed}`);
 }
 
-function executeBootstrap(preferences) {
-  const inline = new Map();
-  const attributes = new Map();
-  const storage = new Map();
+function executeBootstrap(preferences: CavePreferences) {
+  const inline = new Map<string, string>();
+  const attributes = new Map<string, string>();
+  const storage = new Map<string, string>();
   const html = {
     style: {
-      setProperty(name, value) { inline.set(name, String(value)); },
-      removeProperty(name) { inline.delete(name); },
+      setProperty(name: string, value: unknown) { inline.set(name, String(value)); },
+      removeProperty(name: string) { inline.delete(name); },
     },
-    setAttribute(name, value) { attributes.set(name, String(value)); },
-    removeAttribute(name) { attributes.delete(name); },
+    setAttribute(name: string, value: unknown) { attributes.set(name, String(value)); },
+    removeAttribute(name: string) { attributes.delete(name); },
   };
   const localStorage = {
-    getItem(key) { return storage.has(key) ? storage.get(key) : null; },
-    setItem(key, value) { storage.set(key, String(value)); },
-    removeItem(key) { storage.delete(key); },
+    getItem(key: string) { return storage.has(key) ? storage.get(key) : null; },
+    setItem(key: string, value: unknown) { storage.set(key, String(value)); },
+    removeItem(key: string) { storage.delete(key); },
   };
   const window = { matchMedia: () => ({ matches: true }) };
   vm.runInNewContext(bootScript, {
     document: {
       documentElement: html,
-      getElementById: (id) => id === "cave-preferences-bootstrap"
+      getElementById: (id: string) => id === "cave-preferences-bootstrap"
         ? { textContent: JSON.stringify(preferences), getAttribute: () => "true" }
         : null,
     },
@@ -166,6 +165,7 @@ explicitPreferences.appearance.fonts = {
   mono: "source-code-pro",
 };
 explicitPreferences.appearance.reading = {
+  size: 1,
   leading: "relaxed",
   tracking: "wider",
   align: "justify",
@@ -218,10 +218,14 @@ for (const [property, expected] of [
 }
 
 {
-  const px = (v) => Number.parseFloat(v);
-  const control = px(explicitBoot.inline.get("--radius-control"));
-  const card = px(explicitBoot.inline.get("--radius-card"));
-  const panel = px(explicitBoot.inline.get("--radius-panel"));
+  const px = (property: string) => {
+    const value = explicitBoot.inline.get(property);
+    assert.ok(value, `boot script must set ${property}`);
+    return Number.parseFloat(value);
+  };
+  const control = px("--radius-control");
+  const card = px("--radius-card");
+  const panel = px("--radius-panel");
   assert.ok(
     control < card && card < panel,
     `the pre-paint radius ladder must stay ordered control < card < panel, got ${control} / ${card} / ${panel}`,
