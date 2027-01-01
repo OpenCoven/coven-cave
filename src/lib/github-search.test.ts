@@ -1,8 +1,8 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { githubItemMatchesQuery } from "./github-search.ts";
+import type { GitHubItem } from "./github-tasks.ts";
 
-const item = (over = {}) => ({
+const item = (over: Partial<GitHubItem> = {}): GitHubItem => ({
   kind: "pr", id: "1", title: "Fix auth token refresh", repo: "OpenCoven/coven-cave",
   number: 1832, url: "", state: "open", updatedAt: "", ...over,
 });
