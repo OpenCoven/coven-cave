@@ -1683,6 +1683,7 @@ export const SUITES = {
     "src/components/familiar-runtime-charts.behavior.test.tsx",
     "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/queue-rail.behavior.test.tsx",
+    "src/components/chat-view/use-chat-transcript-scroll.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3336,6 +3337,7 @@ const VITEST_TESTS = new Set([
   "src/components/familiar-runtime-charts.behavior.test.tsx",
   "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
   "src/components/role-surfaces/x-comms/queue-rail.behavior.test.tsx",
+  "src/components/chat-view/use-chat-transcript-scroll.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
