@@ -5,6 +5,8 @@
  * open connection, and returns that same connection. macOS and Linux don't use
  * any of this; file permissions protect the socket there.
  */
+import type { RequestOptions } from "node:http";
+import { Socket } from "node:net";
 import path from "node:path";
 
 const IN_USE = "another program is using Coven's connection";
@@ -71,4 +73,36 @@ export function loadPipeModule({
   }
 }
 
-export const ownedPipeConnector = (_path: string, _options: object): import("node:http").RequestOptions["createConnection"] => undefined;
+type Connector = NonNullable<RequestOptions["createConnection"]>;
+
+/** Node owns the descriptor from here and closes it with the socket. */
+const socketFromDescriptor = (fd: number): Socket => new Socket({ fd, readable: true, writable: true });
+
+/**
+ * How `http.request` should connect to Coven, or undefined where the ordinary
+ * `socketPath` is right.
+ */
+export function ownedPipeConnector(socketPath: string, {
+  platform = process.platform,
+  pipeModule = loadPipeModule(),
+  makeSocket = socketFromDescriptor,
+}: {
+  platform?: NodeJS.Platform;
+  pipeModule?: PipeModule | null;
+  makeSocket?: (fd: number) => Socket;
+} = {}): Connector | undefined {
+  if (platform !== "win32" || !pipeModule) return undefined;
+  return (_options, done) => {
+    try {
+      done(null, makeSocket(pipeModule.openOwnedPipe(socketPath)));
+    } catch (error) {
+      fail(done, pipeRefusal(error) ?? error);
+    }
+    return undefined;
+  };
+}
+
+/** Node's types want a socket even when there is only an error to report. */
+function fail(done: Parameters<Connector>[1], error: unknown): void {
+  (done as (error: unknown) => void)(error);
+}
