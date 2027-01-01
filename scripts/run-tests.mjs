@@ -295,6 +295,7 @@ export const SUITES = {
     "src-tauri/release-runtime.test.mjs",
     "src-tauri/auxiliary-window-chrome.test.mjs",
     "src-tauri/coven-pipe/handover.test.mjs",
+    "src/lib/server/coven-pipe.test.ts",
     "scripts/react-compiler-config.test.mjs",
     "scripts/turbopack-dev-cache.test.mjs",
     "scripts/next-hmr-reconnect.test.mjs",
