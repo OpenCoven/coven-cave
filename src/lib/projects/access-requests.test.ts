@@ -1,13 +1,12 @@
-// @ts-nocheck
 import { test } from "node:test";
 import assert from "node:assert/strict";
 
 import { AccessOpRefusal, StaleAccessError, runAccessOp } from "./access-requests.ts";
 
-function recorder(response) {
-  const calls = [];
-  const fetchImpl = async (url, init) => {
-    calls.push({ url, method: init.method, body: JSON.parse(init.body) });
+function recorder(response: Response) {
+  const calls: { url: string; method: string | undefined; body: Record<string, unknown> }[] = [];
+  const fetchImpl: typeof fetch = async (url, init) => {
+    calls.push({ url: String(url), method: init?.method, body: JSON.parse(String(init?.body)) });
     return response;
   };
   return { calls, fetchImpl };
@@ -54,7 +53,7 @@ test("a private-state refusal surfaces the server's own sentence", async () => {
   const { fetchImpl } = recorder(refused);
   await assert.rejects(
     runAccessOp("nova", { projectId: "ws-nova", op: "grant", access: "write" }, null, fetchImpl),
-    (error) => error instanceof AccessOpRefusal && error.message.length > 0,
+    (error) => error instanceof AccessOpRefusal && error.message === "This folder holds Cave’s private state.",
   );
 });
 
@@ -74,6 +73,6 @@ test("any other failure is a plain error that carries the status", async () => {
   const { fetchImpl } = recorder(new Response("nope", { status: 500 }));
   await assert.rejects(
     runAccessOp("nova", { projectId: "repo-cave", op: "revoke" }, "read", fetchImpl),
-    (error) => !(error instanceof AccessOpRefusal) && !(error instanceof StaleAccessError) && error.message === "500",
+    (error) => error instanceof Error && !(error instanceof AccessOpRefusal) && !(error instanceof StaleAccessError) && error.message === "500",
   );
 });
