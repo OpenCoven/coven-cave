@@ -172,9 +172,10 @@ const upsertSaved = async (...args: Parameters<typeof upsertCanvasArtifact>) => 
       annotations: [],
     }),
   );
+  const cleared = annotationClearingUpdate.file.artifacts.find((artifact) => artifact.id === "art-annotated");
+  assert.ok(cleared, "the sketch itself is kept");
   assert.equal(
-    annotationClearingUpdate.file.artifacts.find((artifact) => artifact.id === "art-annotated")
-      ?.annotations,
+    cleared.annotations,
     undefined,
     "same-id updates explicitly clear annotations when the raw payload provides an empty array",
   );
