@@ -1782,6 +1782,7 @@ export const SUITES = {
     "src/components/github-card/merge-section.behavior.test.tsx",
     "src/components/role-surfaces/x-comms/slot-picker.behavior.test.tsx",
     "src/components/github-card/meta-section.behavior.test.tsx",
+    "src/components/chat-view/use-chat-mentions.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3532,6 +3533,7 @@ const VITEST_TESTS = new Set([
   "src/components/github-card/merge-section.behavior.test.tsx",
   "src/components/role-surfaces/x-comms/slot-picker.behavior.test.tsx",
   "src/components/github-card/meta-section.behavior.test.tsx",
+  "src/components/chat-view/use-chat-mentions.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
