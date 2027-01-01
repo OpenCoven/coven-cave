@@ -2399,6 +2399,7 @@ export const SUITES = {
     "src/lib/webgl-program.test.ts",
     "src/lib/automations/history.test.ts",
     "src/lib/server/research-resource-index-files.test.ts",
+    "src/lib/server/client-v1/admin-auth.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
