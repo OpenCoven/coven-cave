@@ -171,6 +171,10 @@ final class AgentActivityUITests: XCTestCase {
         transcript.swipeDown()
         transcript.swipeDown()
         let before = summary("before", in: app)
+        // The top of the chat fills a closed iPhone Duo at this size, so the
+        // summary can start under the message box. Bring it into the open.
+        let clearOfHeader = app.navigationBars.firstMatch.frame.maxY + 60
+        if !before.isHittable { place(before, topWithin: clearOfHeader...(clearOfHeader + 40), in: transcript) }
         XCTAssertTrue(before.isHittable)
         let captionLine = UIFont.preferredFont(forTextStyle: .caption1,
             compatibleWith: UITraitCollection(preferredContentSizeCategory: .accessibilityExtraExtraExtraLarge)).lineHeight
@@ -185,12 +189,8 @@ final class AgentActivityUITests: XCTestCase {
         for _ in 0..<5 where !tool.isHittable { transcript.swipeUp() }
         // A tappable row may still sit under the translucent sticky date.
         // Place the entire chip below that header for visual qualification.
-        for _ in 0..<4 where abs(tool.frame.minY - viewport(app).height * 0.35) > 20 {
-            let delta = min(150, max(-150, viewport(app).height * 0.35 - tool.frame.minY))
-            let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
-            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: delta)),
-                        withVelocity: .slow, thenHoldForDuration: 0.3)
-        }
+        let third = viewport(app).height * 0.35
+        place(tool, topWithin: (third - 20)...(third + 20), in: transcript)
         XCTAssertTrue(tool.isHittable)
         XCTAssertGreaterThan(tool.frame.minY, app.navigationBars.firstMatch.frame.maxY + 60)
         XCTAssertLessThan(tool.frame.maxY, app.textFields["Message"].frame.minY)
@@ -212,6 +212,20 @@ final class AgentActivityUITests: XCTestCase {
         app.launch()
         XCTAssertTrue(app.navigationBars["Chat with Nyx on Aug 3"].waitForExistence(timeout: 15))
         return app
+    }
+
+    /// Scroll until the top of `element` is inside `band`. Each drag moves only
+    /// the distance still needed and is held at its end, so the chat stops with
+    /// the finger: a flick, or a drag of fixed length, can carry the row past.
+    @MainActor
+    private func place(_ element: XCUIElement, topWithin band: ClosedRange<CGFloat>, in transcript: XCUIElement) {
+        let target = (band.lowerBound + band.upperBound) / 2
+        for _ in 0..<20 where !band.contains(element.frame.minY) {
+            let distance = min(120, max(-120, target - element.frame.minY))
+            let start = transcript.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: distance > 0 ? 0.35 : 0.65))
+            start.press(forDuration: 0.1, thenDragTo: start.withOffset(CGVector(dx: 0, dy: distance)),
+                        withVelocity: .slow, thenHoldForDuration: 0.3)
+        }
     }
 
     @MainActor
