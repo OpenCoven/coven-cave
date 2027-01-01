@@ -1,7 +1,7 @@
-// @ts-nocheck
 // The agent-proposal card never offers a blind Retry for a GitHub write that
 // may already have landed (#6369).
-import { act, create } from "react-test-renderer";
+import type { ReactElement } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { GitHubCardComposer } from "./github-card-composer";
 
@@ -11,7 +11,7 @@ vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/message-bubble", () => ({ MarkdownBlock: () => null }));
 vi.mock("@/components/ui/live-region", () => ({ useAnnouncer: () => ({ announce: vi.fn() }) }));
 
-const renderers = [];
+const renderers: ReactTestRenderer[] = [];
 
 const comment = { kind: "comment", repo: "o/r", number: 7, body: "Looks good." } as const;
 
@@ -24,16 +24,16 @@ afterEach(async () => {
   vi.unstubAllGlobals();
 });
 
-async function mount(element) {
+async function mount(element: ReactElement) {
   vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
-  vi.stubGlobal("requestAnimationFrame", (callback) => { callback(); return 0; });
-  let renderer;
+  vi.stubGlobal("requestAnimationFrame", (callback: () => void) => { callback(); return 0; });
+  let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(element); });
   renderers.push(renderer);
   return renderer;
 }
 
-function button(renderer, text) {
+function button(renderer: ReactTestRenderer, text: string) {
   return renderer.root.findAllByType("button").find((node) => node.children.join("") === text);
 }
 
@@ -115,7 +115,7 @@ describe("rendered uncertain writes", () => {
     const fetchSpy = vi.fn(async () => new Response('{"ok":', { status: 200 }));
     vi.stubGlobal("fetch", fetchSpy);
     const renderer = await mount(<GitHubActionCard action={comment} />);
-    await act(async () => { await button(renderer, "Run").props.onClick(); });
+    await act(async () => { await button(renderer, "Run")!.props.onClick(); });
     expect(renderer.root.findByProps({ "data-gh-action-uncertain": true })).toBeDefined();
     expect(button(renderer, "Retry")).toBeUndefined();
     expect(renderer.root.findAllByType("a").some((node) => node.props.href === "https://github.com/o/r/issues/7")).toBe(true);
@@ -130,13 +130,13 @@ describe("rendered uncertain writes", () => {
     const renderer = await mount(<GitHubCardComposer item={item} checks={null} threads={[]} onMutated={onMutated} />);
     await act(async () => { renderer.root.findByProps({ "aria-label": "Reply to o/r#7" }).props.onClick(); });
     await act(async () => { renderer.root.findByType("textarea").props.onChange({ target: { value: "Keep this review" } }); });
-    await act(async () => { button(renderer, "Approve").props.onClick(); });
+    await act(async () => { button(renderer, "Approve")!.props.onClick(); });
     const send = renderer.root.findByProps({ "aria-label": "Approve on o/r#7" });
     await act(async () => { await send.props.onClick(); });
     expect(button(renderer, "Send as comment instead")).toBeUndefined();
     expect(button(renderer, "Refresh to check")).toBeDefined();
     expect(fetchSpy).toHaveBeenCalledTimes(1);
-    await act(async () => { button(renderer, "Refresh to check").props.onClick(); });
+    await act(async () => { button(renderer, "Refresh to check")!.props.onClick(); });
     expect(onMutated).toHaveBeenCalledTimes(1);
     expect(renderer.root.findByType("textarea").props.value).toBe("Keep this review");
     expect(fetchSpy).toHaveBeenCalledTimes(1);
@@ -172,7 +172,7 @@ describe("verdict proposals on your own pull request", () => {
     expect(lookups).toEqual(["/api/github/item?repo=o%2Fr&number=7&pull=1"]);
     expect(button(renderer, "Run")).toBeUndefined();
     expect(renderer.root.findByProps({ "data-gh-action-own-pr": true }).children.join("")).toMatch(/You wrote this pull request/);
-    const instead = button(renderer, "Comment instead");
+    const instead = button(renderer, "Comment instead")!;
     expect(instead.props.disabled).toBe(false);
     await act(async () => { await instead.props.onClick(); });
     expect(writes).toEqual([{ url: "/api/github/review", payload: { repo: "o/r", number: 7, event: "COMMENT", body: proposal.body } }]);
@@ -182,7 +182,7 @@ describe("verdict proposals on your own pull request", () => {
   it("a verdict with no text has nothing it can run on your own PR", async () => {
     const { writes } = github(true);
     const renderer = await mount(<GitHubActionCard action={{ ...approve, body: "" }} />);
-    const instead = button(renderer, "Comment instead");
+    const instead = button(renderer, "Comment instead")!;
     expect(instead.props.disabled).toBe(true);
     expect(renderer.root.findByProps({ "data-gh-action-own-pr": true }).children.join("")).toMatch(/no text to send as a comment/);
     await act(async () => { await instead.props.onClick(); });
@@ -198,7 +198,7 @@ describe("verdict proposals on your own pull request", () => {
       return Promise.resolve(Response.json({ ok: true }));
     }));
     const renderer = await mount(<GitHubActionCard action={approve} />);
-    const checking = button(renderer, "Checking…");
+    const checking = button(renderer, "Checking…")!;
     expect(checking.props.disabled).toBe(true);
     await act(async () => { await checking.props.onClick(); });
     expect(writes).toEqual([]);
@@ -211,14 +211,14 @@ describe("verdict proposals on your own pull request", () => {
     const { writes } = github(false);
     const renderer = await mount(<GitHubActionCard action={approve} />);
     expect(renderer.root.findAllByProps({ "data-gh-action-own-pr": true })).toHaveLength(0);
-    await act(async () => { await button(renderer, "Run").props.onClick(); });
+    await act(async () => { await button(renderer, "Run")!.props.onClick(); });
     expect(writes[0].payload.event).toBe("APPROVE");
   });
 
   it.each([null, "fails"] as const)("an unknown author (%s) keeps the verdict, as on every surface", async (viewer) => {
     const { writes } = github(viewer);
     const renderer = await mount(<GitHubActionCard action={requestChanges} />);
-    await act(async () => { await button(renderer, "Run").props.onClick(); });
+    await act(async () => { await button(renderer, "Run")!.props.onClick(); });
     expect(writes[0].payload.event).toBe("REQUEST_CHANGES");
   });
 
@@ -227,10 +227,10 @@ describe("verdict proposals on your own pull request", () => {
     const ownComment = { kind: "review", repo: "o/r", number: 7, event: "COMMENT", body: "Note for later." } as const;
     const renderer = await mount(<GitHubActionCard action={ownComment} />);
     expect(lookups).toEqual([]);
-    await act(async () => { await button(renderer, "Run").props.onClick(); });
+    await act(async () => { await button(renderer, "Run")!.props.onClick(); });
     expect(writes[0].payload.event).toBe("COMMENT");
     const plain = await mount(<GitHubActionCard action={comment} />);
-    await act(async () => { await button(plain, "Run").props.onClick(); });
+    await act(async () => { await button(plain, "Run")!.props.onClick(); });
     expect(writes[1].url).toBe("/api/github/comment");
     expect(lookups).toEqual([]);
   });
@@ -251,11 +251,11 @@ describe("verdict proposals on your own pull request", () => {
     const mine = { ...theirs, number: 13 } as const;
     const renderer = await mount(<GitHubActionCard action={theirs} />);
     await act(async () => { pending.shift()!(); });
-    expect(button(renderer, "Run").props.disabled).toBe(false);
+    expect(button(renderer, "Run")!.props.disabled).toBe(false);
     // Same slot, same component instance, now a verdict on your own PR.
     await act(async () => { renderer.update(<GitHubActionCard action={mine} />); });
     expect(button(renderer, "Run")).toBeUndefined();
-    const checking = button(renderer, "Checking…");
+    const checking = button(renderer, "Checking…")!;
     expect(checking.props.disabled).toBe(true);
     await act(async () => { await checking.props.onClick(); });
     await act(async () => { pending.shift()!(); });
@@ -285,7 +285,7 @@ describe("verdict proposals on your own pull request", () => {
       expect(timeout).toHaveBeenCalledWith(5_000);
       expect(button(renderer, "Checking…")).toBeDefined();
       await act(async () => { deadline.abort(new DOMException("timed out", "TimeoutError")); });
-      expect(button(renderer, "Run").props.disabled).toBe(false);
+      expect(button(renderer, "Run")!.props.disabled).toBe(false);
     } finally {
       timeout.mockRestore();
     }
