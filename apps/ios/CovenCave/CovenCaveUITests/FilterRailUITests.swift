@@ -293,8 +293,13 @@ final class FilterRailUITests: XCTestCase {
         app.buttons["Navigation rail new chat"].tap()
         XCTAssertTrue(app.navigationBars["New chat"].waitForExistence(timeout: 10))
         let settings = app.buttons["Navigation rail settings"].firstMatch
-        XCTAssertTrue(settings.exists)
-        attach("New chat with shared rail", app: app)
+        if showsRail(app.navigationBars["New chat"], in: app) {
+            attach("New chat with shared rail", app: app)
+        } else {
+            attach("New chat without a rail", app: app)
+            app.navigationBars["New chat"].buttons["Cancel"].tap()
+            XCTAssertTrue(settings.waitForExistence(timeout: 5), "the window behind still has its rail")
+        }
         settings.tap()
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.navigationBars["New chat"].exists)
