@@ -13,7 +13,6 @@ const home = await read("apps/ios/CovenCave/CovenCave/Views/ChatsHomeView.swift"
 const root = await read("apps/ios/CovenCave/CovenCave/Views/RootView.swift");
 const drawer = await read("apps/ios/CovenCave/CovenCave/Views/NavigationDrawer.swift");
 const projects = await read("apps/ios/CovenCave/CovenCave/Views/ProjectsPanel.swift");
-const projectSwitcher = await read("apps/ios/CovenCave/CovenCave/Views/ProjectSwitcherView.swift");
 const familiars = await read("apps/ios/CovenCave/CovenCave/Views/FamiliarsListView.swift");
 const client = await read("apps/ios/CovenCave/CovenCave/Networking/CaveClient.swift");
 const thread = await read("apps/ios/CovenCave/CovenCave/State/ChatThread.swift");
@@ -196,11 +195,6 @@ assert.match(
 assert.match(drawer, /CircularIconButton\(systemImage: "magnifyingglass", label: "Search chats"\)/,
   "drawer search names its chat-only scope");
 assert.match(
-  projectSwitcher,
-  /PillSelector\([\s\S]{0,180}fillsWidth: true/,
-  "the global project selector fills the available drawer width",
-);
-assert.match(
   chat,
   /sessionDetailRow\(\s*"Harness"[\s\S]*?sessionDetailRow\(\s*"Runtime"[\s\S]*?sessionDetailRow\("Model"[\s\S]*?sessionDetailRow\(\s*"Project"[\s\S]*?sessionDetailRow\(\s*"Conversation"/,
   "chat configuration leads with runtime identity, then model, project, and conversation",
@@ -336,21 +330,6 @@ assert.match(
   drawer,
   /private var recentThreads: \[ChatThread\] \{[\s\S]*app\.chatThreads[\s\S]*guard index < 5[\s\S]*recent\.count > 5/,
   "drawer recents span conversations rather than a global project",
-);
-assert.match(
-  projectSwitcher,
-  /navigationTitle\("Switch project"\)/,
-  "the switcher presents as a first-class destination",
-);
-assert.match(
-  projectSwitcher,
-  /Button \{[\s\S]{0,180}app\.switchProject\(to: row\.context\)/,
-  "choosing a project row switches the app context in place",
-);
-assert.match(
-  projectSwitcher,
-  /struct ProjectContextGateView: View[\s\S]{0,2200}Button\("Settings"\)/,
-  "the project-context gate exposes settings recovery",
 );
 assert.match(familiars, /struct FamiliarDetailView: View/, "familiar rows open a real detail surface");
 assert.match(

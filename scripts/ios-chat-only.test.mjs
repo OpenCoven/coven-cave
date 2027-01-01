@@ -121,7 +121,7 @@ test("shared presentation navigation respects dismissal, parent guards and modal
 });
 
 test("retired screens are gone from the source, not just unreachable", () => {
-  const retired = ["PluginsPanel"];
+  const retired = ["PluginsPanel", "ProjectSwitcherView"];
   const files = readdirSync(root, { recursive: true }).filter((file) => file.endsWith(".swift"));
   const source = files.map(read).join(" ");
   const declared = new Set([...source.matchAll(/\b(?:struct|class|enum) (\w+)/g)].map((match) => match[1]));

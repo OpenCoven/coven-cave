@@ -616,9 +616,9 @@ private struct MoveTaskProjectSheet: View {
                     }
                 } else if sortedProjects.isEmpty {
                     ContentUnavailableView {
-                        Label(ProjectContextCopy.noProjectsTitle, systemImage: "folder.badge.plus")
+                        Label("No projects yet", systemImage: "folder.badge.plus")
                     } description: {
-                        Text(ProjectContextCopy.noProjectsMessage)
+                        Text("Open Coven Cave on your desktop and add a project folder to group chats by codebase, then retry here.")
                     } actions: {
                         Button("Retry") { Task { await app.loadProjects() } }
                             .buttonStyle(.borderedProminent)

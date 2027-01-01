@@ -2796,44 +2796,6 @@ final class AppModelProjectContextTests: XCTestCase {
     }
 
     @MainActor
-    func testProjectSwitcherStateIncludesRecoverableUnassignedContext() {
-        let app = makeApp()
-        let alpha = makeProject("alpha", "Alpha")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.projectContext = .project(alpha)
-        app.familiars = [
-            makeFamiliar("nova", "Nova"),
-            makeFamiliar("lyra", "Lyra"),
-        ]
-        app.threads = [
-            thread("alpha-thread", familiarIds: ["nova"], projectRoot: "/repos/alpha"),
-            thread("ghost-thread", familiarIds: ["lyra"], projectRoot: "/repos/ghost"),
-        ]
-        app.tasks = [
-            makeCard("alpha-task", familiarId: "nova", projectId: "alpha"),
-            makeCard("ghost-task", familiarId: "lyra", projectId: nil),
-        ]
-
-        guard case .loaded(let rows, let cachedError) = app.projectSwitcherState else {
-            return XCTFail("Expected loaded project switcher state")
-        }
-
-        XCTAssertNil(cachedError)
-        XCTAssertEqual(rows.map(\.context.id), ["project:alpha", "unassigned"])
-        XCTAssertEqual(rows[0].counts, ProjectContextCounts(chatCount: 1, familiarCount: 1, taskCount: 1))
-        XCTAssertEqual(rows[1].counts, ProjectContextCounts(chatCount: 1, familiarCount: 1, taskCount: 1))
-        XCTAssertEqual(
-            rows[1].recoveryText,
-            "Projectless or unregistered work needs recovery. Add or repair a project folder on your desktop."
-        )
-    }
-
-    @MainActor
     func testDeletedProjectTasksExposeUnassignedRecoveryContext() {
         let app = makeApp()
         let alpha = makeProject("alpha", "Alpha")
@@ -2843,13 +2805,6 @@ final class AppModelProjectContextTests: XCTestCase {
         app.projectContext = .project(alpha)
         app.tasks = [makeCard("deleted-task", familiarId: "nova", projectId: "deleted-project")]
         app.tasksLoaded = true
-
-        guard case .loaded(let rows, _) = app.projectSwitcherState else {
-            return XCTFail("Expected loaded project switcher state")
-        }
-
-        XCTAssertEqual(rows.map(\.context.id), ["project:alpha", "unassigned"])
-        XCTAssertEqual(rows[1].counts.taskCount, 1)
 
         app.switchProject(to: .unassigned)
 
@@ -4957,77 +4912,6 @@ final class AppModelProjectContextTests: XCTestCase {
         XCTAssertTrue(app.isRecoveryOnlyThread(startedProjectless))
         XCTAssertTrue(app.isRecoveryOnlyThread(startedUnregistered))
         XCTAssertFalse(app.isRecoveryOnlyThread(preSessionProjectless))
-    }
-
-    @MainActor
-    func testProjectSwitcherStateOmitsUnassignedWhenNothingNeedsRecovery() {
-        let app = makeApp()
-        let alpha = makeProject("alpha", "Alpha")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.projectContext = .project(alpha)
-        app.familiars = [makeFamiliar("nova", "Nova")]
-        app.threads = [
-            thread("alpha-thread", familiarIds: ["nova"], projectRoot: "/repos/alpha")
-        ]
-
-        guard case .loaded(let rows, _) = app.projectSwitcherState else {
-            return XCTFail("Expected loaded project switcher state")
-        }
-
-        XCTAssertEqual(rows.map(\.context.id), ["project:alpha"])
-    }
-
-    @MainActor
-    func testProjectSwitcherStateKeepsCachedRowsWhenRefreshFails() {
-        let app = makeApp()
-        let alpha = makeProject("alpha", "Alpha")
-        app.projects = [alpha]
-        app.projectsLoaded = true
-        app.projectMembership = ProjectMembershipIndex(
-            familiarIDsByProjectID: ["alpha": Set(["nova"])]
-        )
-        app.projectMembershipLoaded = true
-        app.projectContext = .project(alpha)
-        app.projectContextError = "Grant refresh failed"
-
-        guard case .loaded(let rows, let cachedError) = app.projectSwitcherState else {
-            return XCTFail("Expected loaded project switcher state")
-        }
-
-        XCTAssertEqual(rows.map(\.context.id), ["project:alpha"])
-        XCTAssertEqual(cachedError, "Grant refresh failed")
-    }
-
-    @MainActor
-    func testProjectContextGateStateShowsRetryableErrorBeforeMembershipLoads() {
-        let app = makeApp()
-        app.projectContextError = "Project grants unavailable"
-
-        XCTAssertEqual(
-            app.projectContextGateState,
-            .retryableError(message: "Project grants unavailable")
-        )
-        XCTAssertTrue(app.projectContextGateState.showsRetry)
-    }
-
-    @MainActor
-    func testProjectContextGateAndSwitcherShowNoProjectsGuidanceWhenEmpty() {
-        let app = makeApp()
-        app.projectsLoaded = true
-        app.projectMembershipLoaded = true
-
-        XCTAssertEqual(app.projectContextGateState, .noProjects)
-        XCTAssertEqual(app.projectContextGateState.title, "No projects yet")
-        XCTAssertEqual(
-            app.projectContextGateState.message,
-            "Open Coven Cave on your desktop and add a project folder to group chats by codebase, then retry here."
-        )
-        XCTAssertEqual(app.projectSwitcherState, .emptyNoProjects)
     }
 
     func testRefreshConnectionKeepsChatShellAvailableWhenInitialCatalogFails() async {
