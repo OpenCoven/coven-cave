@@ -1,8 +1,9 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import React, { useEffect, useState } from "react";
-import { act, create } from "react-test-renderer";
+import { useEffect, useState, type ComponentProps } from "react";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, expect, test, vi } from "vitest";
+import type { FileMemoryRow } from "@/lib/memory-rows";
 import { MemoryReaderPane } from "./familiars-memory-reader";
+import type { MemoryMdEditor } from "./md-editor/memory-md-editor";
 
 vi.mock("@/lib/icon", () => ({ Icon: () => null }));
 vi.mock("@/components/document-reader", () => ({ DocumentReader: () => <p>Saved memory</p> }));
@@ -13,7 +14,7 @@ vi.mock("@/lib/use-memory-file", () => ({ useMemoryFile: () => ({ text: "Saved m
 // A stateful editor isolates the reader's lifetime contract from DOM-only
 // CodeMirror/Crepe. Losing this component loses the unsaved user input.
 vi.mock("@/components/md-editor/memory-md-editor", () => ({
-  MemoryMdEditor: function Editor({ path, onDirtyChange, onCancel, visualLifecycleQueueRef }) {
+  MemoryMdEditor: function Editor({ path, onDirtyChange, onCancel, visualLifecycleQueueRef }: ComponentProps<typeof MemoryMdEditor>) {
     const [draft, setDraft] = useState("Saved memory");
     useEffect(() => { onDirtyChange?.(draft !== "Saved memory"); }, [draft, onDirtyChange]);
     return <div data-editor-path={path} data-queue={visualLifecycleQueueRef}>
@@ -25,25 +26,28 @@ vi.mock("@/components/md-editor/memory-md-editor", () => ({
 }));
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
-let renderer;
-afterEach(() => { if (renderer) act(() => renderer.unmount()); renderer = undefined; });
-const first = { contentPath: "/memory/first.md", path: "/memory/first.md", title: "First", sourceLabel: "Local" };
-const second = { ...first, contentPath: "/memory/second.md", path: "/memory/second.md", title: "Second" };
-const pane = (row) => <MemoryReaderPane row={row} age="Now" sizeLabel="" onOpenFile={() => {}} onExpand={() => {}} />;
-const click = (label) => act(() => renderer.root.findByProps({ "aria-label": label }).props.onClick());
-const editor = (path) => renderer.root.findByProps({ "data-editor-path": path });
-const typeDraft = (path, value) => act(() => editor(path).findByType("textarea").props.onChange({ target: { value } }));
-const update = (row) => act(() => renderer.update(pane(row)));
-const draft = (path) => editor(path).findByType("textarea").props.value;
+let renderer: ReactTestRenderer | undefined;
+afterEach(() => { if (renderer) act(() => renderer!.unmount()); renderer = undefined; });
+const first: FileMemoryRow = {
+  kind: "file", rowId: "file:/memory/first.md", contentPath: "/memory/first.md", path: "/memory/first.md", title: "First", sourceLabel: "Local",
+  sortTime: "2026-01-01T00:00:00.000Z", size: 12, stale: false, protection: "normal",
+};
+const second: FileMemoryRow = { ...first, rowId: "file:/memory/second.md", contentPath: "/memory/second.md", path: "/memory/second.md", title: "Second" };
+const pane = (row: FileMemoryRow | null) => <MemoryReaderPane row={row} age="Now" sizeLabel="" onOpenFile={() => {}} onExpand={() => {}} />;
+const click = (label: string) => act(() => renderer!.root.findByProps({ "aria-label": label }).props.onClick());
+const editor = (path: string) => renderer!.root.findByProps({ "data-editor-path": path });
+const typeDraft = (path: string, value: string) => act(() => editor(path).findByType("textarea").props.onChange({ target: { value } }));
+const update = (row: FileMemoryRow | null) => act(() => renderer!.update(pane(row)));
+const draft = (path: string) => editor(path).findByType("textarea").props.value;
 
 test("Done and Edit preserve unsaved file input", () => {
   act(() => { renderer = create(pane(first)); });
   click("Edit memory file");
   typeDraft(first.path, "Unsaved first draft");
   click("Stop editing");
-  expect(editor(first.path).parent.parent.props.hidden).toBe(true);
+  expect(editor(first.path).parent!.parent!.props.hidden).toBe(true);
   click("Edit memory file");
-  expect(editor(first.path).parent.parent.props.hidden).toBe(false);
+  expect(editor(first.path).parent!.parent!.props.hidden).toBe(false);
   expect(draft(first.path)).toBe("Unsaved first draft");
 });
 
@@ -68,7 +72,7 @@ test("leaving a clean editor releases it", () => {
   act(() => { renderer = create(pane(first)); });
   click("Edit memory file");
   click("Stop editing");
-  expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
+  expect(renderer!.root.findAllByType("textarea")).toHaveLength(0);
 });
 
 
@@ -76,7 +80,7 @@ test("Cancel returns to reading without discarding an unsaved draft", () => {
   act(() => { renderer = create(pane(first)); });
   click("Edit memory file");
   typeDraft(first.path, "Unsaved first draft");
-  act(() => editor(first.path).findAllByType("button").find((button) => button.props.children === "Cancel editor").props.onClick());
+  act(() => editor(first.path).findAllByType("button").find((button) => button.props.children === "Cancel editor")!.props.onClick());
   click("Edit memory file");
   expect(draft(first.path)).toBe("Unsaved first draft");
 });
@@ -89,5 +93,5 @@ test("reverting a draft allows the inactive editor to be released", () => {
   click("Edit memory file");
   typeDraft(first.path, "Saved memory");
   update(second);
-  expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
+  expect(renderer!.root.findAllByType("textarea")).toHaveLength(0);
 });
