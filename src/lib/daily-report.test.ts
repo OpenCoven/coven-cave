@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   breakdownForDay,
@@ -14,8 +13,9 @@ import {
   relativeDayLabel,
   relativeTime,
 } from "./daily-report.ts";
+import type { InboxItem } from "./cave-inbox.ts";
 
-function item(overrides) {
+function item(overrides: Partial<InboxItem>): InboxItem {
   return {
     id: overrides.id ?? "x",
     kind: "reminder",
@@ -139,7 +139,7 @@ function item(overrides) {
   assert.equal(reports.length, 2, "only daily-summary items");
   assert.equal(reports[0].slug, "2026-06-18", "newest first");
   assert.equal(reports[0].href, "/daily-report/2026-06-18");
-  assert.equal(reports[1].stats.sessions, 3, "stats carried through");
+  assert.equal(reports[1].stats?.sessions, 3, "stats carried through");
 }
 
 // parseRecentSessions -------------------------------------------------------
@@ -166,9 +166,10 @@ function item(overrides) {
   const enriched = parseStatsFromBody(
     "0 reminders fired\n0 responses waiting\n0 familiar updates\n3 sessions updated\n12 PRs merged\n1 card completed",
   );
-  assert.equal(enriched.prsMerged, 12);
-  assert.equal(enriched.cardsCompleted, 1);
+  assert.equal(enriched?.prsMerged, 12);
+  assert.equal(enriched?.cardsCompleted, 1);
   const legacy = parseStatsFromBody("1 reminder fired\n1 session updated");
+  assert.ok(legacy);
   assert.equal("prsMerged" in legacy, false, "old bodies must not grow fabricated zero counts");
 
   // recentReports recovers stats from the body when media.stats is absent
@@ -181,7 +182,7 @@ function item(overrides) {
       body: "0 reminders fired\n0 responses waiting\n0 familiar updates\n5 sessions updated",
     }),
   ]);
-  assert.equal(reports[0].stats.sessions, 5, "stats recovered from body when media.stats absent");
+  assert.equal(reports[0].stats?.sessions, 5, "stats recovered from body when media.stats absent");
 }
 
 console.log("daily-report.test.ts: ok");
