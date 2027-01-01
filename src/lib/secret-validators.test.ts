@@ -1,12 +1,7 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { hasValidator, validateSecret, validateGithubToken } from "./secret-validators.ts";
 
-const fakeFetch = (status, jsonBody) => async () => ({
-  ok: status >= 200 && status < 300,
-  status,
-  json: async () => jsonBody,
-});
+const fakeFetch = (status: number, jsonBody: { login?: string }) => async () => Response.json(jsonBody, { status });
 const throwingFetch = async () => { throw new Error("network down"); };
 
 assert.equal(hasValidator("GITHUB_PAT"), true);
@@ -21,24 +16,24 @@ assert.deepEqual(r, { ok: false, error: "GitHub answered without identifying the
 
 r = await validateGithubToken("tok", fakeFetch(401, {}));
 assert.equal(r.ok, false);
-assert.match(r.error, /rejected/i);
+assert.match(r.error ?? "", /rejected/i);
 
 r = await validateGithubToken("tok", fakeFetch(403, {}));
 assert.equal(r.ok, false);
 
 r = await validateGithubToken("tok", fakeFetch(500, {}));
 assert.equal(r.ok, false);
-assert.match(r.error, /500/);
+assert.match(r.error ?? "", /500/);
 
 r = await validateGithubToken("tok", throwingFetch);
 assert.equal(r.ok, false);
-assert.match(r.error, /reach/i);
+assert.match(r.error ?? "", /reach/i);
 
 const vs = await validateSecret("GITHUB_PAT", "tok", fakeFetch(200, { login: "me" }));
 assert.deepEqual(vs, { ok: true, login: "me" });
 
 const none = await validateSecret("UNKNOWN_ENV", "x", fakeFetch(200, {}));
 assert.equal(none.ok, false);
-assert.match(none.error, /no validator/i);
+assert.match(none.error ?? "", /no validator/i);
 
 console.log("secret-validators.test.ts: ok");
