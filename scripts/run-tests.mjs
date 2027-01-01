@@ -2377,6 +2377,7 @@ export const SUITES = {
     "src/lib/server/familiar-execution-analytics-source.test.ts",
     "src/lib/presence.test.ts",
     "src/lib/server/research-mission-x-runtime.test.ts",
+    "src/lib/projects/detect-remote.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
