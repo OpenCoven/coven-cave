@@ -48,3 +48,10 @@ test("a company without a website has no link to follow, and the totals count th
   expect(totals).toContain(`${rows().length} count`);
   expect(totals).toContain(`${linked} links`);
 });
+
+test("sorting by last interaction goes from the most recent to the oldest, then those never contacted", () => {
+  sortBy("Last interaction");
+  const order = [...new Set(column(2))];
+  expect(order.slice(0, 5)).toEqual(["9 days ago", "15 days ago", "3 weeks ago", "about 1 month ago", "2 months ago"]);
+  expect(order.slice(-6)).toEqual(["12 months ago", "over 1 year ago", "almost 2 years ago", "about 2 years ago", "over 2 years ago", "No contact"]);
+});
