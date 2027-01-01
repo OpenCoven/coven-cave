@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 // COVEN_CAVE_HOME must be set BEFORE cave-canvas.ts is evaluated — the module
@@ -9,6 +8,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, readFileSync, writeFileSync, readdirSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import type { CanvasArtifact } from "./canvas-artifacts.ts";
 
 const tmpHome = mkdtempSync(path.join(os.tmpdir(), "cave-canvas-test-"));
 process.env.COVEN_CAVE_HOME = tmpHome;
@@ -69,7 +69,7 @@ console.log("cave-canvas.test.ts ✓");
 // store established by COVEN_CAVE_HOME above.
 // ═══════════════════════════════════════════════════════════════════════════
 
-const art = (id, code, extra = {}) => ({
+const art = (id: string, code: string, extra: Partial<CanvasArtifact> = {}): CanvasArtifact => ({
   id,
   title: `t-${id}`,
   prompt: `p-${id}`,
@@ -80,12 +80,18 @@ const art = (id, code, extra = {}) => ({
   ...extra,
 });
 
+const upsertSaved = async (...args: Parameters<typeof upsertCanvasArtifact>) => {
+  const result = await upsertCanvasArtifact(...args);
+  assert.equal(result.status, "saved");
+  return result;
+};
+
 {
-  const first = await upsertCanvasArtifact(art("art-one", "<!doctype html>same"));
+  const first = await upsertSaved(art("art-one", "<!doctype html>same"));
   assert.equal(first.savedId, "art-one", "a fresh save settles under its own id");
   assert.equal(first.file.artifacts.length, 1);
 
-  const annotated = await upsertCanvasArtifact(art("art-annotated", "<!doctype html>annotated", {
+  const annotated = await upsertSaved(art("art-annotated", "<!doctype html>annotated", {
     annotations: [
       {
         id: " comment-1 ",
@@ -125,12 +131,12 @@ const art = (id, code, extra = {}) => ({
   );
   const persisted = JSON.parse(readFileSync(path.join(tmpHome, "canvas.json"), "utf8"));
   assert.equal(
-    persisted.artifacts.find((artifact) => artifact.id === "art-annotated").annotations.length,
+    persisted.artifacts.find((artifact: { id: string }) => artifact.id === "art-annotated").annotations.length,
     1,
     "malformed annotations never reach disk",
   );
 
-  const annotationPreservingUpdate = await upsertCanvasArtifact(
+  const annotationPreservingUpdate = await upsertSaved(
     art("art-annotated", "<!doctype html>annotated-updated", {
       title: "updated without annotations",
     }),
@@ -147,8 +153,9 @@ const art = (id, code, extra = {}) => ({
     ["an object", { id: "not-an-array" }],
     ["an all-invalid array", [{ id: "", target: { selector: "" } }]],
   ]) {
-    const malformedUpdate = await upsertCanvasArtifact(
+    const malformedUpdate = await upsertSaved(
       art("art-annotated", "<!doctype html>annotated-updated", {
+        // @ts-expect-error the browser sends this body, so annotations can be any JSON
         annotations: malformedAnnotations,
       }),
     );
@@ -160,7 +167,7 @@ const art = (id, code, extra = {}) => ({
     );
   }
 
-  const annotationClearingUpdate = await upsertCanvasArtifact(
+  const annotationClearingUpdate = await upsertSaved(
     art("art-annotated", "<!doctype html>annotated-updated", {
       annotations: [],
     }),
@@ -173,7 +180,7 @@ const art = (id, code, extra = {}) => ({
   );
 
   // Byte-identical re-save under a NEW id must update the incumbent, not twin it.
-  const resave = await upsertCanvasArtifact(
+  const resave = await upsertSaved(
     art("art-two", "<!doctype html>same", {
       title: "renamed",
       updatedAt: "2026-07-17T01:00:00.000Z",
@@ -189,13 +196,14 @@ const art = (id, code, extra = {}) => ({
   assert.equal(resave.file.artifacts.length, 2, "unchanged content must not mint a twin tile");
   assert.equal(resave.savedId, "art-one", "the save settles into the incumbent's id");
   const settled = resave.file.artifacts.find((artifact) => artifact.id === "art-one");
+  assert.ok(settled);
   assert.equal(settled.id, "art-one", "incumbent id survives (saved position stays keyed to it)");
   assert.equal(settled.createdAt, "2026-07-17T00:00:00.000Z", "incumbent createdAt survives");
   assert.equal(settled.updatedAt, "2026-07-17T01:00:00.000Z", "caller's updatedAt is taken");
   assert.equal(settled.title, "renamed", "caller's title is taken");
   assert.equal(settled.annotations?.[0]?.id, "deduped-comment", "annotations survive content dedupe");
 
-  const annotationPreservingResave = await upsertCanvasArtifact(
+  const annotationPreservingResave = await upsertSaved(
     art("art-two-without-annotations", "<!doctype html>same", {
       title: "renamed again",
       updatedAt: "2026-07-17T02:00:00.000Z",
@@ -209,7 +217,7 @@ const art = (id, code, extra = {}) => ({
     "newly minted byte-identical saves preserve incumbent annotations when annotations are omitted",
   );
 
-  const sourcedDuplicate = await upsertCanvasArtifact(
+  const sourcedDuplicate = await upsertSaved(
     art("art-github", "<!doctype html>same", {
       source: {
         kind: "github",
@@ -230,23 +238,23 @@ const art = (id, code, extra = {}) => ({
   assert.equal(sourcedDuplicate.file.artifacts.length, 3);
 
   // Same code but a DIFFERENT kind is a different artifact — no dedupe.
-  const otherKind = await upsertCanvasArtifact(art("art-react", "<!doctype html>same", { kind: "react" }));
+  const otherKind = await upsertSaved(art("art-react", "<!doctype html>same", { kind: "react" }));
   assert.equal(otherKind.file.artifacts.length, 4, "same code under another kind stays separate");
   assert.equal(otherKind.savedId, "art-react");
 
   // Different content is a plain insert.
-  const different = await upsertCanvasArtifact(art("art-three", "<!doctype html>other"));
+  const different = await upsertSaved(art("art-three", "<!doctype html>other"));
   assert.equal(different.file.artifacts.length, 5, "distinct content inserts normally");
 
   // Same-id replace (the refine/update path) still wins over content dedupe.
-  const replaced = await upsertCanvasArtifact(art("art-three", "<!doctype html>edited"));
+  const replaced = await upsertSaved(art("art-three", "<!doctype html>edited"));
   assert.equal(replaced.savedId, "art-three", "same-id update replaces in place");
   assert.equal(replaced.file.artifacts.length, 5, "same-id update does not grow the store");
 
   // Same-id replacement remains authoritative even if the replacement now
   // matches another artifact's content. It must not delete the edited record
   // and settle under the other id.
-  const matchingReplace = await upsertCanvasArtifact(art("art-three", "<!doctype html>same"));
+  const matchingReplace = await upsertSaved(art("art-three", "<!doctype html>same"));
   assert.equal(matchingReplace.savedId, "art-three", "same-id update does not settle under a twin");
   assert.equal(matchingReplace.file.artifacts.length, 5, "same-id update does not collapse distinct records");
   assert.equal(
@@ -255,7 +263,8 @@ const art = (id, code, extra = {}) => ({
   );
 
   // Unusable payload leaves the store untouched and reports no saved id.
-  const junk = await upsertCanvasArtifact({ nope: true });
+  // @ts-expect-error the browser sends this body, so it can be any JSON
+  const junk = await upsertSaved({ nope: true });
   assert.equal(junk.savedId, null, "an unusable payload settles nowhere");
   assert.equal(junk.file.artifacts.length, 5);
 
@@ -334,6 +343,7 @@ const art = (id, code, extra = {}) => ({
       updatedAt: "2026-07-20T02:00:00.000Z",
     },
   });
+  assert.equal(selectorUpdate.status, "updated");
   assert.equal(selectorUpdate.artifact?.annotations?.length, 100);
   assert.equal(
     selectorUpdate.artifact?.annotations?.find((entry) => entry.target.selector === "#target-98")?.id,
@@ -492,6 +502,7 @@ const art = (id, code, extra = {}) => ({
     { expectedUpdatedAt: originalUpdatedAt },
   );
   assert.equal(exact.status, "saved", "the exact content revision may be replaced");
+  assert.ok(exact.artifact);
   assert.equal(exact.file.artifacts.find((entry) => entry.id === "revision-target")?.code, "<main>revised</main>");
   assert.ok(
     Date.parse(exact.artifact.updatedAt) > Date.parse(originalUpdatedAt),
@@ -508,6 +519,7 @@ const art = (id, code, extra = {}) => ({
     { expectedUpdatedAt: originalUpdatedAt },
   );
   assert.equal(idempotentRetry.status, "saved", "retrying an already-committed revision is idempotent");
+  assert.ok(idempotentRetry.artifact);
   assert.equal(
     idempotentRetry.artifact.updatedAt,
     exact.artifact.updatedAt,
@@ -723,7 +735,7 @@ const art = (id, code, extra = {}) => ({
 
   // A save after the corruption starts a fresh store and leaves the preserved
   // file alone — this exact sequence used to destroy every sketch.
-  const saved = await upsertCanvasArtifact(art("art-after-corrupt", "<!doctype html>x"));
+  const saved = await upsertSaved(art("art-after-corrupt", "<!doctype html>x"));
   assert.equal(saved.file.artifacts.length, 1, "saving after corruption starts a fresh store");
   assert.equal(corruptFiles().length, 1, "the preserved corrupt file is untouched by the save");
 
