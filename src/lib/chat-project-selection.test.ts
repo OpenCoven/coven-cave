@@ -1,5 +1,6 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
+import { sessionRow } from "../../tests/fixtures/session-row.ts";
+import type { ChatProjectGroup } from "./chat-projects.ts";
 import {
   selectionKey,
   projectSelectionKeys,
@@ -14,6 +15,7 @@ import {
 import {
   NO_PROJECT_ORGANIZATION,
   organizationExpansionKey,
+  type ProjectOrganization,
 } from "./project-organizations.ts";
 
 const T0 = Date.parse("2026-06-11T12:00:00Z"); // baseline capture instant
@@ -21,17 +23,19 @@ const RECENT = "2026-06-11T12:30:00Z"; // created after the baseline
 const OLD = "2026-06-01T00:00:00Z"; // created long before the baseline
 
 const group = (
-  projectId,
-  projectRoot,
+  projectId: string | null,
+  projectRoot: string | null,
   n = 1,
   createdAt = RECENT,
-  organization = { key: "opencoven", label: "opencoven", source: "github" },
-) => ({
+  organization: ProjectOrganization = { key: "opencoven", label: "opencoven", source: "github" },
+): ChatProjectGroup => ({
   projectId,
   projectRoot,
   runtimeHost: null,
+  projectName: projectId,
   organization,
-  sessions: Array.from({ length: n }, (_, i) => ({
+  projectColor: null,
+  sessions: Array.from({ length: n }, (_, i) => sessionRow({
     id: `${projectId ?? "none"}-${i}`,
     created_at: createdAt,
   })),
