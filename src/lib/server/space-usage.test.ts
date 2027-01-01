@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { mkdtemp, mkdir, writeFile, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
@@ -22,13 +21,18 @@ await writeFile(path.join(home, "knowledge", "k.md"), "abc", "utf8"); // 3 B
 
 const areas = await collectSpaceUsage(home);
 const byId = new Map(areas.map((a) => [a.id, a]));
+const area = (id: string) => {
+  const found = byId.get(id);
+  assert.ok(found, `area ${id} is reported`);
+  return found;
+};
 
 // Every allow-listed area reports, existing or not.
 for (const id of ["conversations", "workspaces", "memory", "knowledge", "journal", "flows", "prompts", "skills", "trash", "state"]) {
   assert.ok(byId.has(id), `area ${id} is reported`);
 }
 
-const memory = byId.get("memory");
+const memory = area("memory");
 assert.equal(memory.exists, true, "memory area exists");
 assert.equal(memory.files, 2, "memory counts nested files");
 assert.equal(memory.bytes, 7, "memory sums nested file sizes");
@@ -36,16 +40,16 @@ assert.equal(typeof memory.lastModifiedMs, "number", "memory has a recency stamp
 assert.equal(memory.truncated, false, "small area is not truncated");
 assert.equal(memory.relPath, "~/.coven/memory", "area shows a home-relative path");
 
-const state = byId.get("state");
+const state = area("state");
 assert.equal(state.files, 1, "state counts only top-level cave files (no recursion into subdirs)");
 assert.equal(state.bytes, 2, "state sums only top-level cave files");
 assert.equal(state.relPath, "~/.coven/cave", "state area points at the cave home");
 
-const knowledge = byId.get("knowledge");
+const knowledge = area("knowledge");
 assert.equal(knowledge.files, 1, "symlinked dir is not followed");
 assert.equal(knowledge.bytes, 3, "symlinked content is not counted");
 
-const conversations = byId.get("conversations");
+const conversations = area("conversations");
 assert.equal(conversations.exists, false, "missing area reports exists=false");
 assert.equal(conversations.bytes, 0, "missing area reports zero bytes");
 assert.equal(conversations.lastModifiedMs, null, "missing area has no recency");
