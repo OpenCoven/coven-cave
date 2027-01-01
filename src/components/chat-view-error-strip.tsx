@@ -11,8 +11,6 @@ import { HarnessFixButtons } from "@/components/harness-fix-actions";
 import type { ComposerModelInventory } from "@/components/model-inventory-feedback";
 import { Button } from "@/components/ui/button";
 import { IconButton } from "@/components/ui/icon-button";
-import { cn } from "@opencoven/ui";
-import { buttonVariants } from "@opencoven/ui/components/ui/button";
 import { useAnnouncer } from "@/components/ui/live-region";
 import { describeChatError, retryCanHelp, runtimeUpdateHref, setupCanHelp, type ModelRefusalFix } from "@/lib/chat-error-copy";
 import { failureDescription, failureFacts, retryNote, signInWords, usageLimitWords } from "@/lib/chat-failure-card";
@@ -304,14 +302,6 @@ export function ChatErrorStrip({
     [message, code],
   );
 
-  // Some fixes are bare buttons that take classes, so they match the card's own buttons.
-  // The shared Button owns the look (#6618); its class names alone are only
-  // markers, so build the same classes it renders: small is its compact
-  // density, merged as it merges them, so its outline replaces the base's
-  // transparent border (#7104).
-  const btn = cn(buttonVariants({ variant: "ghost", density: "compact", class: "ui-btn ui-btn--ghost ui-btn--sm" }));
-  // The one primary action a failure may carry.
-  const primaryBtn = cn(buttonVariants({ variant: "primary", density: "compact", class: "ui-btn ui-btn--primary ui-btn--sm" }));
   const accessReplacesRetry = Boolean(accessFix?.replacesRetry && accessFix.actions.length);
   const showRetry = canRetry && !usageLimit && !accessReplacesRetry && !modelFix && retryCanHelp(shown.code);
   const moveLabel = modelFix?.move ? runtimeDisplayLabel(modelFix.move.runtime) : null;
@@ -394,7 +384,7 @@ export function ChatErrorStrip({
           />
         ) : null}
         {harnessFailure ? (
-          <HarnessFixButtons failure={harnessFailure} busy={busy} onUseHarness={onUseHarness} buttonClassName={btn} firstClassName={primaryBtn} />
+          <HarnessFixButtons failure={harnessFailure} busy={busy} onUseHarness={onUseHarness} shared />
         ) : null}
         {signIn ? (
           <SignInButtons

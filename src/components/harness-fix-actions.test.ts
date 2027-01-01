@@ -37,7 +37,7 @@ import { readFile } from "node:fs/promises";
   );
   assert.match(
     source,
-    /Use \{target\.label\}/,
+    /text: `Use \$\{target\.label\}`/,
     "switch buttons read 'Use <Adapter>'",
   );
 }
