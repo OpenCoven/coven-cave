@@ -2425,6 +2425,7 @@ export const SUITES = {
     "src/lib/omnigent/browser-run.test.ts",
     "src/lib/voice/pcm-playback.test.ts",
     "src/lib/server/research-resource-restore-durability.test.ts",
+    "src/lib/cave-config-normalize.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
