@@ -116,12 +116,15 @@ export function ownedPipeConnector(socketPath: string, {
     warnUnchecked(warn);
     return undefined;
   }
-  return (_options, done) => {
+  return ({ timeout }, done) => {
     const giveUpAt = Date.now() + busyMs;
     const attempt = () => {
       if (signal?.aborted) return fail(done, signal.reason);
       try {
-        done(null, makeSocket(pipeModule.openOwnedPipe(socketPath)));
+        const socket = makeSocket(pipeModule.openOwnedPipe(socketPath));
+        // Node sets this only on connections it makes itself.
+        if (timeout) socket.setTimeout(timeout);
+        done(null, socket);
       } catch (error) {
         // The native call never waits, so the waiting happens here.
         if ((error as { code?: unknown }).code === "EBUSY" && Date.now() < giveUpAt) {
