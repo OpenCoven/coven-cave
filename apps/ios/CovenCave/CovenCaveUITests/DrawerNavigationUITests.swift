@@ -32,11 +32,14 @@ final class DrawerNavigationUITests: XCTestCase {
 
     @MainActor
     private func roundTripThroughSettings(_ app: XCUIApplication, returningTo title: String) {
-        // Both visible columns may have a menu in Chats. Settings owns the
-        // entire destination, so query all buttons there before interacting.
-        let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
-        XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 10))
-        menus.firstMatch.tap()
+        // The rail owns the menu when the selected conversation occupies
+        // the detail column. In Settings count every menu across the app.
+        let chatBar = app.navigationBars[title]
+        let railMenu = app.buttons["Navigation rail menu"]
+        let chatMenu = railMenu.exists ? railMenu : chatBar.buttons["Open navigation"]
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: 10))
+        XCTAssertTrue(chatMenu.isHittable)
+        chatMenu.tap()
         XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         let settings = app.buttons["Profile and settings"]
         XCTAssertTrue(settings.isHittable)
@@ -53,9 +56,15 @@ final class DrawerNavigationUITests: XCTestCase {
         openSettingsDrawer(app)
         app.buttons["Chats"].tap()
 
-        XCTAssertTrue(app.navigationBars[title].waitForExistence(timeout: 10),
+        XCTAssertTrue(chatBar.waitForExistence(timeout: 10),
                       "Settings does not remount Chats or select a different conversation")
-        XCTAssertTrue(app.buttons["Session controls"].isHittable)
+        XCTAssertFalse(app.navigationBars["Settings"].exists)
+        XCTAssertTrue(chatMenu.isHittable)
+        XCTAssertTrue(chatBar.buttons["Session controls"].isHittable)
+        let restored = XCTAttachment(string: app.debugDescription)
+        restored.name = "Restored conversation accessibility hierarchy"
+        restored.lifetime = .keepAlways
+        add(restored)
     }
 
     @MainActor
