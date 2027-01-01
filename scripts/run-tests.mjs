@@ -2370,6 +2370,7 @@ export const SUITES = {
     // #6359 (end),
     "src/lib/string-literals.test.ts",
     "src/lib/window-drag-events.test.ts",
+    "src/lib/runtime-speeds.test.ts",
   ],
   mobile: [
     "scripts/ios-process-exit.test.mjs",
