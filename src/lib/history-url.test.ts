@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 
 // history-url keeps history entries restorable by Next's app router (#6442).
@@ -7,15 +6,17 @@ import assert from "node:assert/strict";
 // `__NA` is written as-is; any other state gets the current entry's markers
 // copied in and Next's router URL synced.
 
+type EntryState = Record<string, unknown> | string | null;
+
 class FakeHistory {
-  state = null;
-  writes = [];
-  replaceState(state, _title, url) {
+  state: EntryState = null;
+  writes: { kind: string; state: EntryState; url: string }[] = [];
+  replaceState(state: EntryState, _title: string, url: string) {
     this.state = state === null ? null : structuredClone(state);
     window.location.href = new URL(url, window.location.href).href;
     this.writes.push({ kind: "replace", state: this.state, url });
   }
-  pushState(state, _title, url) {
+  pushState(state: EntryState, _title: string, url: string) {
     this.state = state === null ? null : structuredClone(state);
     window.location.href = new URL(url, window.location.href).href;
     this.writes.push({ kind: "push", state: this.state, url });
@@ -24,25 +25,24 @@ class FakeHistory {
 
 const MARKERS = { __NA: true, __PRIVATE_NEXTJS_INTERNALS_TREE: { tree: "home" } };
 
-function freshWindow(state, href = "http://127.0.0.1:3100/?mode=home") {
+function freshWindow(state: EntryState, href = "http://127.0.0.1:3100/?mode=home") {
   const history = new FakeHistory();
   history.state = state;
-  globalThis.History = FakeHistory;
-  globalThis.window = { history, location: { href } };
+  Object.assign(globalThis, { History: FakeHistory, window: { history, location: { href } } });
   return history;
 }
 
 /** Install a wrapper shaped like Next's; returns the URLs it synced. */
-function wrapLikeNext(history) {
-  const synced = [];
-  const received = [];
-  for (const method of ["replaceState", "pushState"]) {
+function wrapLikeNext(history: FakeHistory) {
+  const synced: string[] = [];
+  const received: { method: string; data: Record<string, unknown> | null }[] = [];
+  for (const method of ["replaceState", "pushState"] as const) {
     const original = FakeHistory.prototype[method].bind(history);
-    history[method] = (data, title, url) => {
+    history[method] = (data: Record<string, unknown> | null, title: string, url: string) => {
       received.push({ method, data: data === null ? null : structuredClone(data) });
       if (data?.__NA || data?._N) return original(data, title, url);
-      const copy = data == null ? {} : { ...data };
-      const current = history.state;
+      const copy: Record<string, unknown> = data == null ? {} : { ...data };
+      const current = typeof history.state === "string" ? null : history.state;
       if (current?.__NA) copy.__NA = current.__NA;
       if (current?.__PRIVATE_NEXTJS_INTERNALS_TREE) copy.__PRIVATE_NEXTJS_INTERNALS_TREE = current.__PRIVATE_NEXTJS_INTERNALS_TREE;
       if (url) synced.push(url);
@@ -111,7 +111,7 @@ assert.deepEqual([...NEXT_HISTORY_ENTRY_KEYS], ["__NA", "__PRIVATE_NEXTJS_INTERN
 {
   const history = freshWindow({ ...MARKERS, keep: 1 });
   pushHistoryUrl("#chat-s1");
-  assert.equal(history.writes.at(-1).kind, "push");
+  assert.equal(history.writes.at(-1)?.kind, "push");
   assert.deepEqual(history.state, MARKERS);
 }
 
@@ -138,7 +138,7 @@ assert.deepEqual([...NEXT_HISTORY_ENTRY_KEYS], ["__NA", "__PRIVATE_NEXTJS_INTERN
 // Server render: no window, no write, no throw.
 {
   await flushMicrotasks();
-  delete globalThis.window;
+  Reflect.deleteProperty(globalThis, "window");
   replaceHistoryUrl("/");
   pushHistoryUrl("/");
 }
