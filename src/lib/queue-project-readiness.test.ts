@@ -1,9 +1,9 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, mkdir, realpath, rm, symlink, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, realpath, rm, writeFile } from "node:fs/promises";
 import os from "node:os";
 import path from "node:path";
+import type { IssueQueueResult, Runner } from "./server/github-issue-queue.ts";
 
 // realpath: readiness canonicalizes the Git toplevel, so a symlinked tmpdir
 // (macOS /var → /private/var) must not skew root-equality assertions.
@@ -44,7 +44,7 @@ try {
   } = await import("./queue-project-readiness.ts");
   const { readSharedIssueQueue } = await import("./server/github-issue-queue.ts");
   const snapshot = { repository: "OpenCoven/example", ready: [], blocked: [], blockers: [] };
-  const readyProbe = async () => ({ ok: true, snapshot });
+  const readyProbe = async (): Promise<IssueQueueResult> => ({ ok: true, snapshot });
 
   assert.equal((await queueProjectReadiness()).code, "no-project", "Queue never falls back to the app cwd");
   assert.equal((await selectQueueProject("queue-project"))?.root, projectRoot, "selection persists a registered project");
@@ -85,8 +85,8 @@ try {
 
   // Readiness, ready and blocked share one cached read. The scratch repository
   // has no GitHub remote, so a probe that skipped the cache would fail here.
-  const ghCalls = [];
-  const fakeGh = async (_root, args) => {
+  const ghCalls: string[] = [];
+  const fakeGh: Runner = async (_root, args) => {
     ghCalls.push(args[0]);
     const stdout = args[0] === "repo"
       ? "OpenCoven/example\n"
@@ -99,7 +99,7 @@ try {
   assert.deepEqual(ghCalls, ["repo", "api"], "the three reads asked GitHub for the queue once");
 
   let probeCalls = 0;
-  const cachedProbe = async () => {
+  const cachedProbe = async (): Promise<IssueQueueResult> => {
     probeCalls += 1;
     return { ok: true, snapshot };
   };
@@ -114,8 +114,7 @@ try {
   await cachedQueueProjectReadiness({ issueProbe: cachedProbe });
   assert.equal(probeCalls, 2, "selection invalidation refreshes readiness immediately");
 
-  let releaseOldProbe!: (result: unknown) => void;
-  const oldProbe = new Promise((resolve) => { releaseOldProbe = resolve; });
+  const { promise: oldProbe, resolve: releaseOldProbe } = Promise.withResolvers<IssueQueueResult>();
   invalidateQueueProjectReadinessCache();
   const staleA = cachedQueueProjectReadiness({ issueProbe: async () => oldProbe });
   await writeFile(
