@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
@@ -295,7 +294,7 @@ console.log("chat-project-access worktree cwd containment tests passed");
   fs.symlinkSync(realParent, aliasParent);
   const aliasProject = path.join(aliasParent, "cave");
 
-  const project = (id, root) => ({
+  const project = (id: string, root: string) => ({
     id,
     name: id,
     root,
@@ -545,7 +544,7 @@ console.log("chat-project-access alias identity tests passed");
   const realParent = path.join(realBase, "real");
   fs.mkdirSync(realParent);
   fs.symlinkSync(realParent, path.join(realBase, "alias"));
-  const project = (id, root) => ({
+  const project = (id: string, root: string) => ({
     id,
     name: id,
     root,
@@ -624,14 +623,14 @@ console.log("chat-project-access alias identity tests passed");
     fs.mkdirSync(foldedWorktree, { recursive: true });
     const typedFolded = path.join(realParent, "folded");
     const nativeBefore = fs.realpathSync.native;
-    const fold = (value) => {
+    const fold = (value: fs.PathLike) => {
       const text = String(value);
       return text === typedFolded || text.startsWith(typedFolded + path.sep)
         ? folded + text.slice(typedFolded.length)
         : text;
     };
     const { mock: foldMock } = await import("node:test");
-    foldMock.method(fs.realpathSync, "native", (value, ...rest) => nativeBefore(fold(value), ...rest));
+    foldMock.method(fs.realpathSync, "native", (value: fs.PathLike, options?: fs.EncodingOption) => nativeBefore(fold(value), options));
     try {
       const foldedProjects = [project("proj-folded", typedFolded)];
       const typedWorktree = path.join(typedFolded, ".worktrees", "feat-x");
@@ -719,7 +718,8 @@ console.log("chat-project-access case-variant identity tests passed");
     fs.mkdirSync(original);
     fs.mkdirSync(other);
     fs.symlinkSync(original, alias);
-    const projects = [{ id: "pinned", name: "Pinned", root: alias, rootRealpath: original }];
+    const savedAt = "2026-01-01T00:00:00.000Z";
+    const projects = [{ id: "pinned", name: "Pinned", root: alias, rootRealpath: original, createdAt: savedAt, updatedAt: savedAt }];
     fs.unlinkSync(alias);
     fs.symlinkSync(other, alias);
     assert.equal(chatProjectAccessId({ projects, resumeCwd: original, resolvedCwd: original }), "pinned");
@@ -727,7 +727,7 @@ console.log("chat-project-access case-variant identity tests passed");
     assert.equal(chatProjectAccessId({ projects, requestedProjectRoot: other, resolvedCwd: other }), `unregistered:${other}`);
     const twinAlias = path.join(base, "twin-alias");
     fs.symlinkSync(original, twinAlias, "junction");
-    const twins = [...projects, { id: "twin", name: "Twin", root: twinAlias, rootRealpath: original }];
+    const twins = [...projects, { id: "twin", name: "Twin", root: twinAlias, rootRealpath: original, createdAt: savedAt, updatedAt: savedAt }];
     assert.equal(chatProjectAccessId({ projects: twins, resumeCwd: original, resolvedCwd: original }),
       `unregistered:${original}`, "saved pins must preserve the ambiguous-twin refusal from #6210");
     assert.equal(resumeRootIsRegisteredProject({ projects: twins, resumeCwd: original, resolvedCwd: original }), true,
@@ -748,7 +748,8 @@ console.log("chat-project-access case-variant identity tests passed");
     fs.mkdirSync(sibling, { recursive: true });
     fs.mkdirSync(path.dirname(link));
     fs.symlinkSync(sibling, link);
-    const projects = [{ id: "pinned", name: "Pinned", root: project, rootRealpath: project }];
+    const savedAt = "2026-01-01T00:00:00.000Z";
+    const projects = [{ id: "pinned", name: "Pinned", root: project, rootRealpath: project, createdAt: savedAt, updatedAt: savedAt }];
     assert.equal(chatProjectAccessId({ projects, requestedProjectRoot: link, resolvedCwd: sibling }), `unregistered:${link}`);
   } finally {
     fs.rmSync(base, { recursive: true, force: true });
