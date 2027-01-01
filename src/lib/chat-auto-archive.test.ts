@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   autoArchiveDecisions,
@@ -11,16 +10,18 @@ import {
   shouldAutoArchiveOnReflection,
   shouldAutoArchiveOnTaskCompletion,
   SUMMON_GRACE_DAYS,
+  type AutoArchiveContext,
+  type AutoArchiveSessionInput,
 } from "./chat-auto-archive.ts";
 
 const NOW = new Date("2026-07-12T12:00:00.000Z");
 const DAY_MS = 24 * 60 * 60 * 1000;
 
-function daysAgo(days) {
+function daysAgo(days: number) {
   return new Date(NOW.getTime() - days * DAY_MS).toISOString();
 }
 
-function row(overrides = {}) {
+function row(overrides: Partial<AutoArchiveSessionInput> = {}): AutoArchiveSessionInput {
   return {
     id: "s-1",
     status: "completed",
@@ -31,7 +32,7 @@ function row(overrides = {}) {
   };
 }
 
-function context(overrides = {}) {
+function context(overrides: Partial<AutoArchiveContext> = {}): AutoArchiveContext {
   return { keep: {}, extendedUntil: {}, now: NOW, ...overrides };
 }
 
@@ -42,6 +43,7 @@ const policy = { ...DEFAULT_CHAT_AUTO_ARCHIVE_POLICY };
 // 1. Missing/corrupt stored policies fall back to defaults.
 assert.deepEqual(normalizeChatAutoArchivePolicy(undefined), DEFAULT_CHAT_AUTO_ARCHIVE_POLICY);
 assert.deepEqual(normalizeChatAutoArchivePolicy(null), DEFAULT_CHAT_AUTO_ARCHIVE_POLICY);
+// @ts-expect-error a damaged or hand-edited state file can hold any JSON here
 assert.deepEqual(normalizeChatAutoArchivePolicy("bogus"), DEFAULT_CHAT_AUTO_ARCHIVE_POLICY);
 
 // 2. Partial policies inherit defaults; day values clamp to 0..365 integers.
@@ -69,6 +71,7 @@ assert.equal(
   "reflection auto-archive is on by default — a reflection marks the thread as wrapped up",
 );
 assert.equal(
+  // @ts-expect-error a hand-edited state file can hold a word instead of true
   normalizeChatAutoArchivePolicy({ archiveOnReflection: "yes" }).archiveOnReflection,
   true,
   "non-boolean reflection flags fall back to the default (true)",
@@ -89,6 +92,7 @@ assert.equal(
   "the Settings-tab toggle can turn merged-PR auto-archive off",
 );
 assert.equal(
+  // @ts-expect-error a hand-edited state file can hold a word instead of false
   normalizeChatAutoArchivePolicy({ archiveOnPrMerge: "no" }).archiveOnPrMerge,
   true,
   "non-boolean merged-PR flags fall back to the default",
@@ -99,10 +103,10 @@ assert.equal(
 // 3. Generated daemon runs and system origins are external; chat-surface
 //    origins are not.
 assert.equal(sessionCreatedExternally({ origin: "chat", generated: true }), true);
-for (const origin of ["cron", "heartbeat", "journal", "board", "enhance"]) {
+for (const origin of ["cron", "heartbeat", "journal", "board", "enhance"] as const) {
   assert.equal(sessionCreatedExternally({ origin }), true, `${origin} is external`);
 }
-for (const origin of ["chat", "mention", "call", "canvas"]) {
+for (const origin of ["chat", "mention", "call", "canvas"] as const) {
   assert.equal(sessionCreatedExternally({ origin }), false, `${origin} is user-facing`);
 }
 assert.equal(sessionCreatedExternally({}), false, "no origin metadata → not external");
