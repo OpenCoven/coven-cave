@@ -293,7 +293,9 @@ prove are listed as unverified, not omitted.
 | Daemon unhealthy | Endpoint answers but health is invalid/non-2xx | No verified daemon-running state | Retry health or restart exact owner | Sidecar readiness is proven separately; daemon requests carry the #4498 correlation ID |
 | Runtime/API mismatch | Native sidecar handshake plus downstream daemon health compatibility check | Native adoption or daemon status refuses the incompatible layer | Update/repair then restart | Implemented sidecar check is exact-version by design for one packaged artifact |
 | Cave state lock/permission busy | Structured status-unavailable/incompatible response | Status cannot be confirmed | Automatic later poll; show Status unavailable | Needs OS error evidence in diagnostics |
-| Socket/pipe missing | Transport error normalization | Local daemon classified offline | Bounded start policy | Endpoint ownership/ACL audit remains open |
+| Socket/pipe missing | Transport error normalization | Local daemon classified offline | Bounded start policy | None known on this path |
+| Windows pipe owned by another account, or open to others | Owner and access list of the open connection, before every request | Nothing is sent; Cave says another program is using Coven's connection | Close that program, then restart Coven | Another program running as the same account is not detected |
+| Windows pipe check missing from the installed app | The native module does not load | Cave does not connect | Repair or reinstall Cave | None known |
 | Response reset/partial body | Response error handler | Request resolves as transport failure | GET may retry once; mutations do not | Cross-component partial-write tests remain open |
 | Oversized response | `maxResponseBytes` where supplied | Request fails with size-limit diagnostic | No retry unless caller chooses | Call-site coverage of limits remains open |
 | App exits during startup | Cleanup guard, cancellation, process job/watchdog | Owned tree is stopped/reaped | Relaunch cleanly | Cross-platform stress coverage remains open |
