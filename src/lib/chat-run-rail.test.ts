@@ -1,4 +1,3 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import {
   runRailModel,
@@ -9,10 +8,11 @@ import {
   runRailTickLabel,
   runRailTicks,
 } from "./chat-run-rail.ts";
+import type { InstrumentTurn } from "./chat-thread-instruments.ts";
 
 const NOW = Date.parse("2026-08-09T12:00:00.000Z");
 
-const turn = (id, tools) => ({
+const turn = (id: string, tools: InstrumentTurn["tools"]): InstrumentTurn => ({
   id,
   role: "assistant",
   text: "",
@@ -138,21 +138,21 @@ const turn = (id, tools) => ({
     ])],
     { nowMs: NOW },
   );
-  assert.equal(live.now.heading, "Doing now", "a running call reads as live");
-  assert.equal(live.now.command, "git status --short", "the command is pulled out of the tool input");
+  assert.equal(live.now?.heading, "Doing now", "a running call reads as live");
+  assert.equal(live.now?.command, "git status --short", "the command is pulled out of the tool input");
 
   const stopped = runRailModel(
     [turn("t", [{ id: "a", name: "bash", status: "error", input: '{"command":"git worktree prune"}' }])],
     { nowMs: NOW },
   );
-  assert.equal(stopped.now.heading, "Stopped at", "a failed last call reads as a stop");
+  assert.equal(stopped.now?.heading, "Stopped at", "a failed last call reads as a stop");
 
   const finished = runRailModel(
     [turn("t", [{ id: "a", name: "read_file", status: "ok", input: '{"path":"src/app.ts"}' }])],
     { nowMs: NOW },
   );
-  assert.equal(finished.now.heading, "Last step", "a clean finish is neither live nor stopped");
-  assert.equal(finished.now.command, "src/app.ts", "a read call falls back to its path");
+  assert.equal(finished.now?.heading, "Last step", "a clean finish is neither live nor stopped");
+  assert.equal(finished.now?.command, "src/app.ts", "a read call falls back to its path");
 
   assert.equal(runRailModel([], { nowMs: NOW }).now, null, "no calls means no now-panel at all");
 }
@@ -251,7 +251,7 @@ assert.equal(unresolved.requested, 1);
 assert.equal(unresolved.unknown, 1);
 assert.equal(unresolved.now?.heading, "No result reported");
 
-const rejection = runRailModel([{ id: "denied", tools: [{ id: "a", name: "Bash", status: "rejected" }] }], { nowMs: 0 });
+const rejection = runRailModel([turn("denied", [{ id: "a", name: "Bash", status: "rejected" }])], { nowMs: 0 });
 assert.equal(rejection.rejected, 1);
 assert.equal(rejection.done + rejection.failed + rejection.running + rejection.unknown, 0);
 assert.equal(rejection.now?.heading, "Rejected");
