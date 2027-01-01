@@ -1,4 +1,3 @@
-// @ts-nocheck
 // New-session defaults (Chat.dc.html 2b — "Save as default").
 //
 // The button is only worth having if the value it writes actually wins at
@@ -13,14 +12,15 @@ import {
   readNewSessionDefaults,
   writeNewSessionDefaults,
 } from "./chat-new-session-defaults.ts";
+import type { CaveProject } from "./cave-projects-types.ts";
 import { NO_PROJECT_ID, resolveChatProjectSelection } from "./chat-projects.ts";
 
-function storage(seed = {}) {
+function storage(seed: Record<string, string> = {}) {
   const map = new Map(Object.entries(seed));
   return {
-    getItem: (k) => (map.has(k) ? map.get(k) : null),
-    setItem: (k, v) => map.set(k, v),
-    removeItem: (k) => map.delete(k),
+    getItem: (k: string) => map.get(k) ?? null,
+    setItem: (k: string, v: string) => map.set(k, v),
+    removeItem: (k: string) => map.delete(k),
     _map: map,
   };
 }
@@ -33,7 +33,7 @@ const KEY = "cave:chat:new-session-defaults:v1";
 test("the stored record carries the project and nothing it cannot honour", () => {
   const s = storage();
   writeNewSessionDefaults(s, { projectId: "p1" });
-  assert.deepEqual(JSON.parse(s.getItem(KEY)), { projectId: "p1" }, "no unconsumed fields");
+  assert.deepEqual(JSON.parse(s.getItem(KEY) ?? "null"), { projectId: "p1" }, "no unconsumed fields");
 });
 
 test("round-trips a saved selection", () => {
@@ -69,6 +69,7 @@ test("match reports when saving would be a no-op", () => {
   assert.equal(newSessionDefaultsMatch(saved, { projectId: "p1" }), true);
   assert.equal(newSessionDefaultsMatch(saved, { projectId: "p2" }), false);
   // undefined and null are the same "unset" to the caller.
+  // @ts-expect-error the function guards against a selection that carries no project field
   assert.equal(newSessionDefaultsMatch({ projectId: null }, {}), true);
 });
 
@@ -80,9 +81,10 @@ test("clear removes the key entirely rather than writing nulls", () => {
 });
 
 // ── The half that makes the button real ────────────────────────────────────
-const PROJECTS = [
-  { id: "p1", name: "One", root: "/repo/one" },
-  { id: "p2", name: "Two", root: "/repo/two" },
+const SAVED_AT = "2026-06-01T00:00:00.000Z";
+const PROJECTS: CaveProject[] = [
+  { id: "p1", name: "One", root: "/repo/one", createdAt: SAVED_AT, updatedAt: SAVED_AT },
+  { id: "p2", name: "Two", root: "/repo/two", createdAt: SAVED_AT, updatedAt: SAVED_AT },
 ];
 
 test("a pinned default beats the recent-chat inference", () => {
