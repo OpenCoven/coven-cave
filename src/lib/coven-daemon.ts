@@ -22,6 +22,7 @@ import {
   type DaemonDiagnosticContext,
 } from "./server/daemon-diagnostics.ts";
 import { covenHomePath } from "./coven-home.ts";
+import { ownedPipeConnector } from "./server/coven-pipe.ts";
 import { isRemoteWindowsPath } from "./windows-local-path.ts";
 
 // Re-exported so the socket resolver's own callers and tests keep importing the
@@ -535,6 +536,8 @@ export type DaemonRequest = {
   /** Conditional GET (OpenCoven/coven#1153): a daemon that recognizes the tag
    *  answers 304 with no body. */
   ifNoneMatch?: string;
+  /** How to connect to this computer's Coven. Test seam. */
+  connectLocal?: typeof ownedPipeConnector;
 };
 
 export type DaemonResponse<T = unknown> = {
@@ -655,6 +658,7 @@ async function callDaemonTargetDecoded<T>(
     diagnosticOperation = "daemon-request",
     diagnosticAttempt = 1,
     ifNoneMatch,
+    connectLocal,
   }: DaemonRequest,
   decode: (raw: Buffer) => T,
   decodeEmpty = false,
@@ -692,6 +696,7 @@ async function callDaemonTargetDecoded<T>(
     diagnosticOperation,
     diagnosticAttempt,
     ifNoneMatch,
+    connectLocal,
   }, decode, decodeEmpty);
   // Retry transport-level failures (status 0: timeout/reset/refused) once for
   // reads unless the caller opts out — a briefly-busy daemon must not surface
@@ -719,6 +724,7 @@ async function callDaemonTargetDecoded<T>(
       diagnosticOperation,
       diagnosticAttempt: diagnosticAttempt + 1,
       ifNoneMatch,
+      connectLocal,
     }, decode, decodeEmpty);
   }
   return first;
@@ -752,6 +758,7 @@ function callDaemonTargetOnce<T = unknown>(
     diagnosticOperation = "daemon-request",
     diagnosticAttempt = 1,
     ifNoneMatch,
+    connectLocal = ownedPipeConnector,
   }: DaemonRequest,
   decode: (raw: Buffer) => T,
   decodeEmpty: boolean,
@@ -839,6 +846,8 @@ function callDaemonTargetOnce<T = unknown>(
           })()
         : {
             socketPath: target.socketPath,
+            // On Windows, checks who owns the pipe before anything is sent (#7256).
+            createConnection: connectLocal(target.socketPath, { signal }),
             method,
             signal,
             path: reqPath,
