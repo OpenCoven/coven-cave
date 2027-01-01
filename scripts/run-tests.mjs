@@ -1739,6 +1739,7 @@ export const SUITES = {
     "src/components/automations/inbox-daily-report-row.behavior.test.tsx",
     "src/components/ui/beautiful/RecordsTable.behavior.test.tsx",
     "src/components/ui/beautiful/ChatComposer.behavior.test.tsx",
+    "src/components/github-subscriptions-modal.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3448,6 +3449,7 @@ const VITEST_TESTS = new Set([
   "src/components/automations/inbox-daily-report-row.behavior.test.tsx",
   "src/components/ui/beautiful/RecordsTable.behavior.test.tsx",
   "src/components/ui/beautiful/ChatComposer.behavior.test.tsx",
+  "src/components/github-subscriptions-modal.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
