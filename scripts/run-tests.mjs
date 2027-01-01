@@ -1749,6 +1749,7 @@ export const SUITES = {
     "src/components/workflow-builder/workflow-builder-run-log.behavior.test.tsx",
     "src/components/familiar-context-pressure-chart.recharts.behavior.test.tsx",
     "src/components/familiar-metric-radar-chart.recharts.behavior.test.tsx",
+    "src/components/ui/beautiful/DiffTable.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3467,6 +3468,7 @@ const VITEST_TESTS = new Set([
   "src/components/workflow-builder/workflow-builder-run-log.behavior.test.tsx",
   "src/components/familiar-context-pressure-chart.recharts.behavior.test.tsx",
   "src/components/familiar-metric-radar-chart.recharts.behavior.test.tsx",
+  "src/components/ui/beautiful/DiffTable.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
