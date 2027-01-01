@@ -30,12 +30,12 @@ extension View {
         modifier(SidebarColumnWidth())
     }
 
-    /// The other half of `sidebarColumn()` on a folded iPhone Duo. The split
-    /// view caps the sidebar below the hinge (~420pt of the inner display's
-    /// 951pt; any larger minimum collapses the sidebar entirely), so the
-    /// detail starts short of the fold. This keeps the detail's content in
-    /// the pane past the hinge and leaves the sliver before it empty, rather
-    /// than folding a conversation down the middle. Tabletop leaves it alone:
+    /// The other half of `sidebarColumn()` on a folded iPhone Duo. The sidebar
+    /// ends at the hinge, or short of it where the split view caps its width
+    /// (about 420pt; any larger minimum collapses the sidebar entirely). This
+    /// keeps the detail's content in the pane past the hinge and leaves any
+    /// sliver before it empty, rather than folding a conversation down the
+    /// middle. Tabletop leaves it alone:
     /// a transcript scrolls across that fold and its composer already sits in
     /// the lower pane. A no-op everywhere else.
     func splitDetailColumn() -> some View {
