@@ -1726,6 +1726,7 @@ export const SUITES = {
     "src/components/tailscale-recovery-actions.behavior.test.tsx",
     "src/components/ui/beautiful/ToolChips.behavior.test.tsx",
     "src/components/calendar-planning-rail.behavior.test.tsx",
+    "src/components/role-surfaces/chart-room-graph.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3422,6 +3423,7 @@ const VITEST_TESTS = new Set([
   "src/components/tailscale-recovery-actions.behavior.test.tsx",
   "src/components/ui/beautiful/ToolChips.behavior.test.tsx",
   "src/components/calendar-planning-rail.behavior.test.tsx",
+  "src/components/role-surfaces/chart-room-graph.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
