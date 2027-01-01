@@ -13,6 +13,7 @@ const longReflection = Array.from(
 
 type JournalScenario = {
   schedulerOffline?: boolean;
+  automation?: (route: Route) => Promise<void>;
   reflection?: string;
   reflectedBy?: string;
   dayStatus?: number;
@@ -160,8 +161,8 @@ async function gotoJournal(page: Page, scenario: JournalScenario = {}) {
   // Automation mounts alongside the entry. It must not consume a response
   // reserved for the list race, regardless of effect/request ordering.
   await page.route(/\/api\/journal(?:\?|$)/, (route) => fulfillJournal(route, state));
-  await page.route("**/api/journal/automation**", (route) =>
-    route.fulfill(scenario.schedulerOffline ? { status: 503, json: { available: false, error: "Scheduler offline" } } : { json: { ok: true, available: true, routine: null } }),
+  await page.route("**/api/journal/automation**", scenario.automation ?? ((route) =>
+    route.fulfill(scenario.schedulerOffline ? { status: 503, json: { available: false, error: "Scheduler offline" } } : { json: { ok: true, available: true, routine: null } })),
   );
   await page.route("**/api/chat/generate/journal", (route) =>
     route.fulfill({
@@ -291,4 +292,45 @@ test("unavailable schedules keep retry in view and reveal full-width diagnostics
     expect(reveal && row && Math.abs(reveal.width - row.width) < 2).toBeTruthy();
     await expect(schedule.getByRole("button", { name: "Retry" })).toBeVisible();
   }
+});
+
+test("Journal announces a missing entry and verifies a retry without accepting the previous run", async ({ page }) => {
+  const reason = "failed: the journal-context.sh command needed approval and did not run; nothing written";
+  await page.setViewportSize({ width: 390, height: 850 });
+  let retry = false;
+  let reads = 0;
+  const startedAt = new Date().toISOString();
+  await gotoJournal(page, {
+    reflection: "Previously saved reflection",
+    automation: async (route) => {
+      if (route.request().method() === "POST") {
+        expect(route.request().postDataJSON().action).toBe("run");
+        retry = true;
+        return route.fulfill({ json: { ok: true, run: { runId: "retry" } } });
+      }
+      const written = retry && ++reads > 2;
+      return route.fulfill({ json: {
+        ok: true, available: true,
+        routine: { id: "journal", status: "ACTIVE", hour: 8, minute: 0 },
+        lastRun: { id: written ? "retry" : "previous", startedAt, status: written ? "succeeded" : "failed" },
+        lastRunEntry: { date: today, written },
+        lastRunFailure: written ? null : { kind: "other", message: reason, hint: "Review the approval request in the session before choosing Run now." },
+      } });
+    },
+  });
+  const card = page.getByRole("region", { name: "Daily schedule" });
+  const failure = card.getByRole("status").filter({ hasText: reason });
+  await expect(failure).toContainText("Review the approval request in the session before choosing Run now.");
+  const message = await failure.getByText(reason, { exact: false }).boundingBox();
+  const guidance = await failure.getByText("Review the approval request", { exact: false }).boundingBox();
+  expect(message && guidance && message.y + message.height <= guidance.y).toBeTruthy();
+  expect(await failure.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+  await expect(card.locator("[data-run-status]")).toHaveText("Failed");
+  const run = card.getByRole("button", { name: "Run now" });
+  await run.click();
+  await expect(run).toBeDisabled();
+  await expect(card.locator("[data-run-status]")).toHaveText("Succeeded", { timeout: 15_000 });
+  await expect(card.getByText(reason, { exact: false })).toHaveCount(0);
+  await expect(run).toBeEnabled();
+  await expect(page.locator(".journal-day").filter({ hasText: "Previously saved reflection" })).toBeVisible();
 });

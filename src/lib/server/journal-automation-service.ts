@@ -11,7 +11,7 @@ import {
   runRoutine,
   type AutomationTransport,
 } from "@/lib/server/coven-automations-client";
-import { listRoutineRuns, readRoutineDefinition, type AutomationReadTransport } from "@/lib/server/automation-consumer-reads";
+import { readRoutineRun, listRoutineRuns, readRoutineDefinition, type AutomationReadTransport } from "@/lib/server/automation-consumer-reads";
 import { createRoutineDraft, reviseRoutineDefinition, pauseRoutine, parseReviewedAutomationSource, type ReviewedAutomationSource } from "@/lib/server/automation-consumer-commands";
 import { createHash } from "node:crypto";
 import { retainedJournalDefinition } from "./journal-command-intent.ts";
@@ -52,11 +52,13 @@ export type JournalAutomationBody = {
   routine?: JournalRoutineView | null;
   lastRun?: RoutineRun | null;
   lastRunUnavailable?: boolean;
+  watchedRun?: { id: string; status: RoutineRun["status"]; entry: { date: string; written: boolean } | null } | null;
   /**
    * Whether the last SUCCEEDED run actually wrote the familiar's entry for its
    * day. A harness that is signed out still exits 0, so the daemon records
    * "succeeded" with nothing written; this is the check that tells them
-   * apart. Null while running, after a failure, or with no run.
+   * apart. Null while running, after a daemon failure, or with no run.
+   * A confirmed missing entry changes the displayed status to failed.
    */
   lastRunEntry?: { date: string; written: boolean } | null;
   /**
@@ -81,6 +83,8 @@ export type JournalAutomationBody = {
 
 export type JournalAutomationResult = { status: number; body: JournalAutomationBody };
 
+type SessionPreview = { message?: unknown; level?: unknown };
+
 export type JournalAutomationDeps = {
   transport?: AutomationTransport;
   readTransport?: AutomationReadTransport;
@@ -89,7 +93,7 @@ export type JournalAutomationDeps = {
   /** Creates the routine cwd; defaults to the journal store's helper. */
   ensureJournalDir?: (familiarId: string) => Promise<string>;
   /** Reads the familiar's entry for a day; defaults to the journal store. */
-  readEntry?: (date: string, familiarId: string) => Promise<{ exists: boolean; source?: string | null; modified: string | null }>;
+  readEntry?: (date: string, familiarId: string) => Promise<{ exists: boolean; source?: string | null; modified: string | null; entry?: { reflection: string } }>;
   /** The Cave board the prompt reads cards from; null leaves it out. */
   boardPath?: string | null;
   /** Reads a session's log lines; defaults to the daemon's /api/v1/sessions/<id>/log. */
@@ -180,10 +184,16 @@ async function findRoutine(familiarId: string, transport?: AutomationReadTranspo
 async function latestRun(id: string, transport?: AutomationReadTransport): Promise<{ run: RoutineRun | null; unavailable: boolean }> {
   try {
     const runs = await listRoutineRuns(id, RUN_LOOKBACK, transport);
+    if (runs.some(run => run.automationId !== id || !Number.isFinite(Date.parse(run.startedAt)))) {
+      return { run: null, unavailable: true };
+    }
     const run = runs.reduce<RoutineRun | null>(
-      (best, run) => (!best || run.startedAt > best.startedAt ? run : best),
+      (best, run) => (!best || Date.parse(run.startedAt) > Date.parse(best.startedAt) ? run : best),
       null,
     );
+    if (run && runs.some(other => other !== run && Date.parse(other.startedAt) === Date.parse(run.startedAt))) {
+      return { run: null, unavailable: true };
+    }
     return { run, unavailable: false };
   } catch {
     return { run: null, unavailable: true };
@@ -203,10 +213,27 @@ const ENTRY_SKEW_MS = 5_000;
 async function lastRunEntry(
   familiar: string,
   run: RoutineRun | null,
-  reflectsPreviousDay: boolean,
+  routine: (CovenantAutomation & { revision: number }) | null,
   deps: JournalAutomationDeps,
 ): Promise<{ date: string; written: boolean } | null> {
   if (!run || run.status !== "succeeded") return null;
+  // Refreshing a routine can change which day it reflects on. Its current
+  // prompt is evidence only for runs of that exact revision.
+  if (!routine || (run.familiarId && run.familiarId !== familiar)) return null;
+  // The compact runs ledger omits the revision. Only the typed detail for
+  // this occurrence can bind a historical run to the reviewed definition.
+  const detail = run.automationRevision === undefined
+    ? await readRoutineRun(routine.id, run.id, deps.readTransport).catch(() => null)
+    : run;
+  if (!detail || detail.automationRevision !== routine.revision ||
+      detail.status !== run.status || detail.startedAt !== run.startedAt ||
+      detail.occurrenceId !== run.occurrenceId || detail.sessionId !== run.sessionId ||
+      (detail.familiarId && detail.familiarId !== familiar)) return null;
+  const prompt = routine.prompt;
+  const reflectsPreviousDay = typeof prompt === "string" && (
+    prompt.includes("(journal-reflection instructions v3)") ||
+    prompt.includes("(journal-reflection instructions v4)")
+  );
   const started = Date.parse(run.startedAt);
   if (!Number.isFinite(started)) return null;
   // The routine runs in the machine's local zone, as does this server.
@@ -215,17 +242,18 @@ async function lastRunEntry(
   const date = dateSlug(day);
   try {
     const record = await (deps.readEntry ?? readJournalEntry)(date, familiar);
-    if (!record.exists || record.source === "legacy") return { date, written: false };
+    if (typeof record.exists !== "boolean") return null;
+    if (!record.exists || record.source === "legacy" || (record.entry && !record.entry.reflection.trim())) return { date, written: false };
     if (reflectsPreviousDay) return { date, written: true };
     const modified = record.modified ? Date.parse(record.modified) : NaN;
-    return { date, written: Number.isFinite(modified) && modified >= started - ENTRY_SKEW_MS };
+    return Number.isFinite(modified) ? { date, written: modified >= started - ENTRY_SKEW_MS } : null;
   } catch {
     return null;
   }
 }
 
-async function daemonSessionLog(sessionId: string): Promise<Array<{ message?: unknown }>> {
-  const res = await callDaemon<Array<{ message?: unknown }>>({
+async function daemonSessionLog(sessionId: string): Promise<SessionPreview[]> {
+  const res = await callDaemon<SessionPreview[]>({
     path: `/api/v1/sessions/${encodeURIComponent(sessionId)}/log`,
     timeoutMs: 3_000,
   });
@@ -233,11 +261,108 @@ async function daemonSessionLog(sessionId: string): Promise<Array<{ message?: un
   return res.data;
 }
 
-/** Why the last run failed, when it did and its log says. Never throws. */
-async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDeps): Promise<JournalRunFailure | null> {
-  if (!run || run.status !== "failed" || !run.sessionId) return null;
+// These are public diagnostics. An unrecognized reply keeps the card’s
+// generic missing-entry guidance and its link to the original session.
+const SAFE_REFLECTION_FAILURES = new Set([
+  "the journal-context.sh command needed approval and did not run",
+  "journal-context.sh needed approval",
+  "context script needs approval",
+  "permission denied",
+  "command failed",
+  "not signed in",
+  "login expired",
+  "approval required",
+  "approval denied",
+]);
+
+function unstyledReply(text: string) {
+  return text.replace(/\u001b\[[0-9;]*m/g, "").trim();
+}
+
+function startsReplyRecord(chunk: string) {
+  const first = unstyledReply(chunk.split("\n", 1)[0]);
+  if (!first || first.startsWith("exit: ")) return true;
+  if (!first.startsWith("{")) return first.startsWith("failed: ") && first.endsWith("; nothing written");
+  // An inner object at the start of a chunk may still be part of a larger event.
   try {
-    return diagnoseJournalRunFailure(await (deps.readSessionLog ?? daemonSessionLog)(run.sessionId));
+    JSON.parse(first);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+// Inspect only the terminal reply. Unexpected or malformed events stop the
+// search so a previous turn cannot supply this run's reason.
+function reflectionFailure(log: readonly SessionPreview[]): JournalRunFailure | null {
+  for (let index = log.length - 1; index >= 0; index--) {
+    const preview = log[index];
+    if (preview?.level !== undefined && preview.level !== "info") return null;
+    if (typeof preview?.message !== "string") return null;
+    let message = preview.message;
+    // The daemon previews each PTY read separately. Join a split terminal
+    // line only across contiguous info chunks, never across a tool or error.
+    if (preview.level === "info") {
+      while (index > 0 && !startsReplyRecord(message)) {
+        const previous = log[index - 1];
+        if (previous?.level !== "info" || typeof previous.message !== "string" ||
+            !previous.message || previous.message.endsWith("\n") || previous.message.endsWith("...") ||
+            previous.message.length + message.length > 1_024) break;
+        message = previous.message + message;
+        index--;
+      }
+    }
+    // A single PTY read may contain a reply and several terminal events.
+    for (const raw of message.split("\n").reverse()) {
+      const text = unstyledReply(raw);
+      if (!text) continue;
+      if (text.startsWith("exit: {")) {
+        const exit = JSON.parse(text.slice("exit: ".length));
+        if (exit?.exitCode !== 0) return null;
+        continue;
+      }
+      let line = text;
+      if (line.startsWith("{")) {
+        const event = JSON.parse(line);
+        if (event.type === "turn.completed") continue;
+        if (event.type === "item.completed" && event.item?.type === "agent_message") {
+          line = event.item.text;
+        } else if (event.type === "result" && event.subtype === "success") {
+          line = event.result;
+        } else {
+          return null;
+        }
+        if (typeof line !== "string") return null;
+      }
+      line = unstyledReply(line);
+      if (!line.startsWith("failed: ") || !line.endsWith("; nothing written")) return null;
+      const reason = line.slice("failed: ".length, -"; nothing written".length);
+      if (!SAFE_REFLECTION_FAILURES.has(reason.toLowerCase())) return null;
+      if (reason.toLowerCase().includes("approval")) {
+        return { kind: "other", message: line, hint: "Review the approval request in the session before choosing Run now." };
+      }
+      return diagnoseJournalRunFailure([{ message: line }]);
+    }
+  }
+  return null;
+}
+
+/** Why the last run failed, when it did and its log says. Never throws. */
+async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDeps, missingEntry: boolean): Promise<JournalRunFailure | null> {
+  if (!run || run.status !== "failed") return null;
+  if (missingEntry && run.logJson) {
+    try {
+      const reason = reflectionFailure([{ message: run.logJson }]);
+      if (reason) return reason;
+    } catch {
+      // A malformed summary cannot establish why the entry is missing.
+    }
+  }
+  if (!run.sessionId) return null;
+  try {
+    const log = await (deps.readSessionLog ?? daemonSessionLog)(run.sessionId);
+    if (missingEntry) return reflectionFailure(log);
+    return diagnoseJournalRunFailure(log);
   } catch {
     return null;
   }
@@ -247,22 +372,40 @@ async function lastRunFailure(run: RoutineRun | null, deps: JournalAutomationDep
 export async function readJournalAutomation(
   familiar: unknown,
   deps: JournalAutomationDeps = {},
+  watchId?: string | null,
 ): Promise<JournalAutomationResult> {
   if (!isJournalFamiliarId(familiar)) return invalid("invalid familiar");
   try {
     const routine = await findRoutine(familiar, deps.readTransport);
     const history = routine ? await latestRun(routine.id, deps.readTransport) : { run: null, unavailable: false };
-    const lastRun = history.run;
-    const [entry, failureReason] = await Promise.all([lastRunEntry(familiar, lastRun, Boolean(routine && isJournalRoutinePromptCurrent(routine.prompt)), deps), lastRunFailure(lastRun, deps)]);
+    const entry = await lastRunEntry(familiar, history.run, routine, deps);
+    // The daemon reports process status. Project the entry outcome only in
+    // this response. A failed read gives no evidence that the entry is absent.
+    const missingEntry = entry?.written === false;
+    const lastRun = missingEntry && history.run ? { ...history.run, status: "failed" as const } : history.run;
+    // A scheduled run may overtake a manual run between two polls. Keep the
+    // latest card state separate and never serialize another session's log.
+    let watchedRun: JournalAutomationBody["watchedRun"];
+    if (watchId && routine && watchId !== lastRun?.id) {
+      const watched = await readRoutineRun(routine.id, watchId, deps.readTransport).catch(() => null);
+      watchedRun = null;
+      if (watched && (!watched.familiarId || watched.familiarId === familiar)) {
+        const watchedEntry = await lastRunEntry(familiar, watched, routine, deps);
+        watchedRun = { id: watched.id, status: watchedEntry?.written === false ? "failed" : watched.status, entry: watchedEntry };
+      }
+    }
+    const failureReason = await lastRunFailure(lastRun, deps, missingEntry);
     return {
       status: 200,
       body: {
         ok: true,
         available: true,
         routine: routine ? view(routine) : null,
-        lastRun,
+        // Raw harness logs are diagnostic input, never card content.
+        lastRun: lastRun ? { ...lastRun, logJson: undefined } : null,
         ...(history.unavailable ? { lastRunUnavailable: true } : {}),
         lastRunEntry: entry,
+        ...(watchedRun !== undefined ? { watchedRun } : {}),
         lastRunFailure: failureReason,
         ...(routine ? { promptOutdated: !isJournalRoutinePromptCurrent(routine.prompt) } : {}),
       },

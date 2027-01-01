@@ -329,7 +329,8 @@ assert.match(entries, /`\$\{selectedName\} hasn't reflected on this day yet`/, "
 // ── Automation card: the familiar's daily reflection routine ─────────────────
 const auto = read("./journal-automation-card.tsx");
 assert.match(entries, /<JournalAutomationCard\s*\n\s*key=\{selected\.familiar\}/, "the day pane hosts the selected familiar's automation card");
-assert.match(auto, /fetch\(`\/api\/journal\/automation\?familiar=\$\{encodeURIComponent\(familiarId\)\}`/, "the card reads the familiar's routine");
+assert.match(auto, /new URLSearchParams\(\{ familiar: familiarId \}\)/, "the card reads the familiar's routine");
+assert.match(auto, /fetch\(`\/api\/journal\/automation\?\$\{query\}`/, "the card sends the encoded journal query");
 assert.match(auto, /body: JSON\.stringify\(\{ familiar: familiarId, enabled, hour: nextHour, runtime: nextRuntime, familiarName,\s*mutation: \{ adoptionKey:/, "the retained save includes familiar, toggle, hour, harness and mutation identity");
 assert.match(auto, /method: "PUT",[\s\S]*?body: pending\.body,/, "toggle, hour and harness PUT the retained serialized command");
 assert.match(auto, /JSON\.stringify\(\{ familiar: familiarId, action: "run" \}\)/, "Run now posts the run action");
@@ -344,11 +345,11 @@ assert.match(auto, /reqRef\.current \+= 1;\s*\n\s*try \{/, "a save drops refresh
 assert.match(auto, /const saveRuntime = routine \? undefined :/, "a save keeps a harness picked elsewhere unless the picker changes it");
 assert.match(auto, /const saveHour = customSchedule \? null : hour;/, "a save keeps a custom schedule instead of overwriting it");
 assert.match(auto, /label: "Custom schedule"/, "a custom schedule is shown as one, not as a made-up hour");
-assert.match(auto, /onRunFinishedRef\.current\?\.\(next\.kind === "ready" \? next\.lastRunEntry : null\)/, "a finished run reports the day it wrote");
+assert.match(auto, /onRunFinishedRef\.current\?\.\(entry\)/, "a finished run reports the day it wrote");
 assert.match(entries, /if \(entry\?\.written && entry\.date !== current\.date\) selectDay\(entry\.date, current\.familiar\);/, "and the journal opens that day");
 assert.match(auto, /json\.available === false \|\| res\.status === 503/, "an unreachable daemon is detected");
 assert.match(auto, /Scheduling is unavailable/, "and said precisely, with no fallback");
-assert.match(auto, /Last run: <span data-run-status=\{wroteNothing \? "empty" : lastRun\.status\}>/, "the last run's status is shown");
+assert.match(auto, /Last run: <span data-run-status=\{unverified \? "unverified" : wroteNothing \? "failed" : lastRun\.status\}>/, "the last run's status is shown");
 // A signed-out harness exits 0 ("Login expired"), so "succeeded" alone is not
 // proof; the pane trusts the server's check that the entry file landed.
 assert.match(auto, /const wroteNothing = lastRun\?\.status === "succeeded" && lastRunEntry !== null && !lastRunEntry\.written;/, "a succeeded run that wrote nothing is called out");
