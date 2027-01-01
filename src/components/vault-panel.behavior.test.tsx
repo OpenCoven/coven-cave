@@ -1,40 +1,48 @@
-// @ts-nocheck — react-test-renderer has no declarations in this repository.
-import React from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestInstance, type ReactTestRenderer } from "react-test-renderer";
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { LiveRegionProvider } from "./ui/live-region";
 import { VaultPanel } from "./vault-panel";
 
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-let renderer;
-let requests;
-let mappings;
-let saveFails;
+let renderer: ReactTestRenderer | undefined;
+let requests: { url: string; method: string; body?: string }[];
+let mappings: Record<string, unknown>[];
+let saveFails: boolean;
 
-const nodeText = (node) => typeof node === "string"
+const root = () => {
+  if (!renderer) throw new Error("The Vault panel is not rendered");
+  return renderer.root;
+};
+const nodeText = (node: ReactTestInstance | string): string => typeof node === "string"
   ? node
   : (node.children ?? []).map(nodeText).join("");
-const buttons = (label) => renderer.root.findAll((node) =>
+const buttons = (label: string) => root().findAll((node) =>
   node.type === "button" && nodeText(node).trim() === label);
-const input = () => renderer.root.findByProps({ name: "environmentVariable" });
-const value = () => renderer.root.findByType("textarea");
+const input = () => root().findByProps({ name: "environmentVariable" });
+const value = () => root().findByType("textarea");
 const submit = () => act(async () => {
-  await renderer.root.findByType("form").props.onSubmit({ preventDefault() {} });
+  await root().findByType("form").props.onSubmit({ preventDefault() {} });
 });
+
+const savedBody = () => {
+  const post = requests.find((request) => request.method === "POST");
+  if (!post?.body) throw new Error("No save was sent");
+  return JSON.parse(post.body);
+};
 
 beforeEach(() => {
   requests = [];
   mappings = [];
   saveFails = false;
   vi.stubGlobal("window", new EventTarget());
-  vi.stubGlobal("fetch", vi.fn(async (url, init) => {
+  vi.stubGlobal("fetch", vi.fn(async (url: string, init?: { method?: string; body?: string }) => {
     requests.push({ url, method: init?.method ?? "GET", body: init?.body });
     if (url !== "/api/vault") throw new Error(`Unexpected request: ${url}`);
     if (init?.method === "POST") {
       if (saveFails) return Response.json({ ok: false, error: "Couldn't save the variable. Try again." }, { status: 500 });
-      const payload = JSON.parse(init.body);
-      mappings = (payload.entries ?? [payload]).map((entry) => ({
+      const payload = JSON.parse(String(init.body));
+      mappings = (payload.entries ?? [payload]).map((entry: { key: string; storage: string; ref?: string }) => ({
         key: entry.key, storage: entry.storage, ref: entry.ref ?? null,
         scope: "shared", required: false, description: null,
         status: entry.storage === "encrypted" ? "encrypted" : "configured",
@@ -46,7 +54,7 @@ beforeEach(() => {
 });
 
 afterEach(async () => {
-  if (renderer) await act(async () => renderer.unmount());
+  await act(async () => renderer?.unmount());
   renderer = undefined;
   vi.unstubAllGlobals();
 });
@@ -65,17 +73,17 @@ test("empty setup offers manual entry without connecting or reading the clipboar
   const clipboardRead = vi.fn();
   vi.stubGlobal("navigator", { clipboard: { readText: clipboardRead } });
   await renderVault();
-  expect(nodeText(renderer.root)).toContain("No environment variables added");
+  expect(nodeText(root())).toContain("No environment variables added");
   await openForm();
   expect(input().props.value).toBe("");
   expect(value().props.value).toBe("");
   expect(value().props.autoComplete).toBe("off");
-  const storageOptions = renderer.root.find(node => node.type === "button" && nodeText(node).includes("Storage and other options"));
+  const storageOptions = root().find((node) => node.type === "button" && nodeText(node).includes("Storage and other options"));
   expect(storageOptions.props["aria-expanded"]).toBe(false);
   expect(clipboardRead).not.toHaveBeenCalled();
   expect(requests).toEqual([{ url: "/api/vault", method: "GET", body: undefined }]);
   await act(async () => buttons("Cancel")[0].props.onClick());
-  expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
+  expect(root().findAllByType("textarea")).toHaveLength(0);
   expect(requests).toHaveLength(1);
 });
 
@@ -92,11 +100,10 @@ test("manual entry saves an encrypted variable only after Save variable", async 
   expect(requests).toHaveLength(1);
   await submit();
   expect(vaultChanged).toHaveBeenCalledTimes(1);
-  const post = requests.find((request) => request.method === "POST");
-  expect(JSON.parse(post.body)).toEqual({ key: "MY_API_KEY", storage: "encrypted", value: "fixture-manual-value", required: false });
-  expect(renderer.root.findAllByType("textarea")).toHaveLength(0);
-  expect(nodeText(renderer.root)).toContain("MY_API_KEY");
-  expect(nodeText(renderer.root)).not.toContain("fixture-manual-value");
+  expect(savedBody()).toEqual({ key: "MY_API_KEY", storage: "encrypted", value: "fixture-manual-value", required: false });
+  expect(root().findAllByType("textarea")).toHaveLength(0);
+  expect(nodeText(root())).toContain("MY_API_KEY");
+  expect(nodeText(root())).not.toContain("fixture-manual-value");
 });
 
 test("pasting multiple environment variables previews names and saves the explicit batch", async () => {
@@ -104,10 +111,10 @@ test("pasting multiple environment variables previews names and saves the explic
   await openForm();
   await act(async () => value().props.onChange({ target: { value: "FIRST_KEY=fixture-first\nSECOND_KEY=fixture-second" } }));
   expect(input().props.required).toBe(false);
-  expect(nodeText(renderer.root)).toContain("Detected 2 entries: FIRST_KEY, SECOND_KEY");
+  expect(nodeText(root())).toContain("Detected 2 entries: FIRST_KEY, SECOND_KEY");
   expect(requests).toHaveLength(1);
   await submit();
-  expect(JSON.parse(requests.find((request) => request.method === "POST").body)).toEqual({
+  expect(savedBody()).toEqual({
     entries: [
       { key: "FIRST_KEY", storage: "encrypted", value: "fixture-first", required: false },
       { key: "SECOND_KEY", storage: "encrypted", value: "fixture-second", required: false },
@@ -123,10 +130,10 @@ test("choosing 1Password does not contact it or save a reference before submissi
     input().props.onChange({ target: { value: "MY_API_KEY" } });
     value().props.onChange({ target: { value: "op://Personal/Chosen/credential" } });
   });
-  expect(nodeText(renderer.root)).toContain("1Password may ask you to unlock");
+  expect(nodeText(root())).toContain("1Password may ask you to unlock");
   expect(requests).toHaveLength(1);
   await submit();
-  expect(JSON.parse(requests.find((request) => request.method === "POST").body)).toEqual({
+  expect(savedBody()).toEqual({
     key: "MY_API_KEY", storage: "1password", ref: "op://Personal/Chosen/credential", required: false,
   });
 });
@@ -141,7 +148,7 @@ test("failed saves preserve the entered value and expose an actionable error", a
   });
   await submit();
   expect(value().props.value).toBe("fixture-retry-value");
-  expect(nodeText(renderer.root)).toContain("Couldn't save the variable. Try again.");
+  expect(nodeText(root())).toContain("Couldn't save the variable. Try again.");
   expect(buttons("Save variable")[0].props.disabled).toBe(false);
 });
 
@@ -151,10 +158,10 @@ test("mixed .env batches disclose provider access before saving", async () => {
   await act(async () => value().props.onChange({ target: {
     value: "LOCAL_KEY=fixture-local\nREMOTE_KEY=op://Personal/Chosen/credential",
   } }));
-  expect(nodeText(renderer.root)).toContain("1Password may ask you to unlock");
+  expect(nodeText(root())).toContain("1Password may ask you to unlock");
   expect(requests).toHaveLength(1);
   await submit();
-  expect(JSON.parse(requests.find((request) => request.method === "POST").body).entries).toEqual([
+  expect(savedBody().entries).toEqual([
     { key: "LOCAL_KEY", storage: "encrypted", value: "fixture-local", required: false },
     { key: "REMOTE_KEY", storage: "1password", ref: "op://Personal/Chosen/credential", required: false },
   ]);
@@ -171,7 +178,7 @@ test("a familiar's Vault exposes a review action for legacy references without w
   await act(async () => buttons("Review reference")[0].props.onClick());
   expect(requests).toHaveLength(1);
   await submit();
-  expect(JSON.parse(requests.find((request) => request.method === "POST").body)).toEqual({
+  expect(savedBody()).toEqual({
     key: "LEGACY_KEY", storage: "1password", ref: "op://Development/OpenAI API Key 2/credential",
     required: false, scope: ["sage"],
   });
@@ -192,7 +199,7 @@ test("switching review entries keeps the selected values and grants together", a
   expect(value().props.value).toBe("op://Development/ElevenLabs API Key/credential");
   expect(requests).toHaveLength(1);
   await submit();
-  expect(JSON.parse(requests.find((request) => request.method === "POST").body)).toEqual({
+  expect(savedBody()).toEqual({
     key: "SECOND_KEY", storage: "1password", ref: "op://Development/ElevenLabs API Key/credential",
     required: false, scope: ["nova"],
   });
