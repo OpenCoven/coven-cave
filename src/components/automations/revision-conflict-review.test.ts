@@ -1,25 +1,31 @@
-// @ts-nocheck
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createElement } from "react";
-import { act, create } from "react-test-renderer";
+import { act, create, type ReactTestRenderer } from "react-test-renderer";
+import type { CodexAutomation, CodexAutomationPatch } from "../../lib/codex-automations-types.ts";
+import { textContent as text } from "../../../tests/fixtures/react-rendered-text.ts";
 await import("../../../scripts/test-alias-register.mjs");
 const { RevisionConflictReview } = await import("./revision-conflict-review.tsx");
 const { reviewRevisionRebase } = await import("../../lib/automations/revision-rebase.ts");
 globalThis.IS_REACT_ACT_ENVIRONMENT = true;
 
-const text = (node) => typeof node === "string" ? node : (node?.children ?? []).map(text).join("");
-const button = (renderer, pattern) => renderer.root.findAllByType("button").find((node) => pattern.test(text(node)));
-const base = {
-  id: "nightly", name: "Nightly digest", kind: "cron", status: "ACTIVE", rrule: "RRULE:FREQ=DAILY;BYHOUR=9",
+const button = (renderer: ReactTestRenderer, pattern: RegExp) => {
+  const found = renderer.root.findAllByType("button").find((node) => pattern.test(text(node)));
+  assert.ok(found, `a button matches ${pattern}`);
+  return found;
+};
+const rrule = "RRULE:FREQ=DAILY;BYHOUR=9";
+const base: CodexAutomation = {
+  id: "nightly", name: "Nightly digest", kind: "cron", status: "ACTIVE", rrule,
   model: null, reasoningEffort: null, executionEnvironment: null, cwds: [], tags: ["digest"], familiars: [],
   prompt: "Summarize the day.", skillPath: null, scheduleHuman: "Daily at 09:00",
 };
-const theirs = { ...base, name: "Evening digest", prompt: "Summarize the evening.", status: "PAUSED" };
-const rebase = reviewRevisionRebase(base, { name: "Morning digest", prompt: base.prompt, rrule: base.rrule, model: "opus", tags: base.tags, cwds: [] }, theirs, 6);
+const theirs: CodexAutomation = { ...base, name: "Evening digest", prompt: "Summarize the evening.", status: "PAUSED" };
+const rebase = reviewRevisionRebase(base, { name: "Morning digest", prompt: base.prompt, rrule, model: "opus", tags: base.tags, cwds: [] }, theirs, 6);
 
 function mount(extra = {}) {
-  const calls = { saved: [], usedTheirs: 0, kept: 0 };
+  const saved: { patch: CodexAutomationPatch; revision: number }[] = [];
+  const calls = { saved, usedTheirs: 0, kept: 0 };
   const element = createElement(RevisionConflictReview, {
     rebase, busy: false,
     onSaveMine: (patch, revision) => calls.saved.push({ patch, revision }),
@@ -32,7 +38,7 @@ function mount(extra = {}) {
 
 test("the review says what changed on each side and blocks saving until the conflict is chosen", async () => {
   const { calls, element } = mount();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(element); });
   const shown = text(renderer.toJSON());
   assert.match(shown, /Coven has a newer revision/);
@@ -58,7 +64,7 @@ test("the review says what changed on each side and blocks saving until the conf
 
 test("using Coven's version or keeping the edit writes nothing", async () => {
   const { calls, element } = mount();
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(element); });
   await act(async () => button(renderer, /Use Coven's version/).props.onClick());
   await act(async () => button(renderer, /Keep editing/).props.onClick());
@@ -69,7 +75,7 @@ test("using Coven's version or keeping the edit writes nothing", async () => {
 test("when nothing of the edit remains, saving is refused with the reason", async () => {
   const same = reviewRevisionRebase(base, { name: "Evening digest" }, theirs, 6);
   const { element } = mount({ rebase: same });
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => { renderer = create(element); });
   assert.match(text(renderer.toJSON()), /None of your edits remain to save/);
   assert.equal(button(renderer, /Save my changes/).props.disabled, true);
@@ -79,7 +85,7 @@ test("when nothing of the edit remains, saving is refused with the reason", asyn
 test("focus moves to the review heading so keyboard users land on it", async () => {
   const { element } = mount();
   let focused = 0;
-  let renderer;
+  let renderer!: ReactTestRenderer;
   await act(async () => {
     renderer = create(element, { createNodeMock: (node) => node.type === "h3" ? { focus: () => { focused += 1; } } : null });
   });
