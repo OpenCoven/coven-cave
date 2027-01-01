@@ -1682,6 +1682,7 @@ export const SUITES = {
     "src/components/workflow-builder/use-workflow-test-run.test.ts",
     "src/components/familiar-runtime-charts.behavior.test.tsx",
     "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
+    "src/components/role-surfaces/x-comms/queue-rail.behavior.test.tsx",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3334,6 +3335,7 @@ const VITEST_TESTS = new Set([
   "src/components/workflow-builder/use-workflow-test-run.test.ts",
   "src/components/familiar-runtime-charts.behavior.test.tsx",
   "src/components/ui/beautiful/TaskRows.behavior.test.tsx",
+  "src/components/role-surfaces/x-comms/queue-rail.behavior.test.tsx",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
