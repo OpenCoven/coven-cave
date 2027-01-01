@@ -23,6 +23,12 @@ test("an expression it cannot follow is refused, not guessed", () => {
   ]) assert.equal(parseCron(expr), null, expr);
 });
 
+test("a mistyped range or a fraction is refused, not read as some other time", () => {
+  for (const expr of ["0 -9 * * *", "0 9-12-17 * * *", "1.5 * * * *", "*/1.5 * * * *"]) {
+    assert.equal(parseCron(expr), null, expr);
+  }
+});
+
 test("the next time is always later than now, today or on the next allowed day", () => {
   assert.equal(next("0 9 * * 1-5", at(2026, 0, 9, 8, 59)), at(2026, 0, 9, 9, 0));
   assert.equal(next("0 9 * * 1-5", at(2026, 0, 9, 9, 0)), at(2026, 0, 12, 9, 0), "Friday 9:00 goes to Monday");
