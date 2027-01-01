@@ -1655,6 +1655,7 @@ export const SUITES = {
     "src/lib/use-signal-sweep-access.test.ts",
     "src/lib/use-multi-select.test.ts",
     "src/lib/use-familiar-project-preferences.test.ts",
+    "src/lib/use-global-familiar-scope.test.ts",
   ],
   api: [
     "src/lib/server/reply-attribution.test.ts",
@@ -3240,6 +3241,7 @@ const VITEST_TESTS = new Set([
   "src/lib/use-signal-sweep-access.test.ts",
   "src/lib/use-multi-select.test.ts",
   "src/lib/use-familiar-project-preferences.test.ts",
+  "src/lib/use-global-familiar-scope.test.ts",
 ]);
 
 /** Build the `node` argv (flags + file) for a single test path. */
