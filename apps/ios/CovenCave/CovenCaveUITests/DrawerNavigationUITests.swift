@@ -325,6 +325,9 @@ final class DrawerNavigationUITests: XCTestCase {
         XCTAssertTrue(navigation.waitForExistence(timeout: 10),
                       "access failure must not replace the chat shell with a global project gate")
         navigation.tap()
+        // The rail has a Settings button with the same name. Wait for the
+        // drawer to replace it, or the tap can land on New chat instead.
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Profile and settings"].tap()
 
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10),
