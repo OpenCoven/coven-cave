@@ -211,6 +211,7 @@ struct MainShellView: View {
             // conversation selection, or scroll position.
             ChatsHomeView()
                 .environment(\.cavePerformancePresentationActive, app.selectedTab != .settings)
+                .environment(\.caveDestinationActive, app.selectedTab != .settings)
                 .opacity(app.selectedTab == .settings ? 0 : 1)
                 .allowsHitTesting(app.selectedTab != .settings)
                 .accessibilityHidden(app.selectedTab == .settings)
