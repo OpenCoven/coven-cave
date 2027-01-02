@@ -122,6 +122,7 @@ export interface ChatErrorAndOverlaysProps {
   onSendWithFittingRuntime: (target: { runtime: string; model: string }) => void;
   onSendWithFittingModel: (model: string) => void;
   onRetryFromErrorCard: () => void;
+  onErrorCardRetryShown: (shown: boolean) => void;
   onOpenDebug: () => void;
   handleUseHarnessFix: (runtime: string) => void;
   onLeaveChatForSettings: (href: string) => void;
@@ -205,6 +206,7 @@ export function ChatErrorAndOverlays({
   onSendWithFittingRuntime,
   onSendWithFittingModel,
   onRetryFromErrorCard,
+  onErrorCardRetryShown,
   onOpenDebug,
   handleUseHarnessFix,
   onLeaveChatForSettings,
@@ -331,6 +333,7 @@ export function ChatErrorAndOverlays({
           } : undefined}
           draftWaiting={Boolean(input.trim())}
           onRetry={onRetryFromErrorCard}
+          onRetryShown={onErrorCardRetryShown}
           onOpenDebug={onOpenDebug}
           onUseHarness={lastFailedSend ? handleUseHarnessFix : undefined}
           onOpenSetup={onOpenSetup}

@@ -141,9 +141,11 @@ export function runtimeUpdateHref(harness: string | null | undefined): string | 
   return harness && canonicalHarnessId(harness) === "agy" ? "/settings#agy" : null;
 }
 
-/** Refusals that stay refused however often the same message is sent. */
+/** Failures that sending the message again can't fix: a refusal that stays
+ *  refused, or something that went wrong with the chat, not with a message. */
+const RETRY_CANT_HELP = new Set(["flow_session_read_only", "chat_archive_failed", "chat_delete_failed", "chat_restore_failed"]);
 export function retryCanHelp(code: string | null): boolean {
-  return code !== "flow_session_read_only";
+  return !code || !RETRY_CANT_HELP.has(code);
 }
 
 /** Refusals that name a model. Sending the same one again is refused again. */

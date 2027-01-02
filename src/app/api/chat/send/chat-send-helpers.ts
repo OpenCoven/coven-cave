@@ -188,6 +188,8 @@ export type SendBody = {
    *  Explicit null means "branch at the root" (sibling of a root turn) and is
    *  distinct from the field being absent (a normal, non-branch send). */
   parentTurnId?: string | null;
+  /** The failed reply this Retry replaces; see sendParentTurnId. */
+  retryOfTurnId?: string;
   /** Provenance for a brand-new conversation (e.g. "eval"). Stamped on the
    *  conversation file once, when it's first created. */
   origin?: SessionOrigin;

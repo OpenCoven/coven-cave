@@ -24,6 +24,7 @@ import {
   type ChatTurnLifecycle,
   type LiveChatGenerationMetadata,
   type Turn,
+  savedBranchParent,
 } from "@/lib/chat-turn-state";
 import type { ChatHistoryState } from "@/lib/chat/history-load";
 import { isLocalCodexRefusalCode, type LocalCodexRefusalCode } from "@/lib/local-codex";
@@ -570,7 +571,7 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
     // Explicit parentTurnId (including null = root) wins; only fall back to the
     // current leaf when the caller did not specify a branch point at all.
     const resolvedParentId =
-      opts?.parentTurnId !== undefined ? opts.parentTurnId : (activeLeafId || null);
+      opts?.parentTurnId !== undefined ? opts.parentTurnId : opts?.retryOf ? opts.retryOf.parentId : (activeLeafId || null);
     const now = new Date().toISOString();
     const userTurn: Turn = {
       id: crypto.randomUUID(),
@@ -801,10 +802,8 @@ export function createChatSendController(ctx: ChatSendControllerContext) {
           // position, send the explicit parent so the server builds the new
           // turn off the right node rather than defaulting to the current
           // active leaf.
-          ...(opts?.parentTurnId !== undefined ? {
-            parentTurnId: turnsRef.current.find((turn) => turn.id === opts.parentTurnId)?.persistedTurnId
-              ?? opts.parentTurnId,
-          } : {}),
+          ...(opts?.retryOf?.savedReplyId ? { retryOfTurnId: opts.retryOf.savedReplyId } : {}),
+          ...savedBranchParent(turnsRef.current, opts?.parentTurnId),
         }),
         signal: controller.signal,
       });

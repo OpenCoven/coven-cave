@@ -472,8 +472,19 @@ assert.match(
 
 assert.match(
   source,
-  /onRegenerate=\{!readOnly && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
+  /onRegenerate=\{!readOnly && !cardRetries && canRegenerateTurn\(allTurns, busy, t\) \? \(\) => handlersRef\.current\.regenerateFor\(t\)\?\.\(\) : undefined\}/,
   "Writable assistant turns get the Regenerate affordance via the gated helper (CHAT-D6-02)",
+);
+
+assert.match(
+  source,
+  /const cardRetries = t\.id === cardRetryTurnId;/,
+  "Only the reply the failure card names gives up its own Retry (#7312)",
+);
+assert.match(
+  source,
+  /const cardRetryTurnId = error !== null && cardHasRetry && failedTurnId \? failedTurnId : null;/,
+  "A card without a Retry leaves the reply its own (#7312)",
 );
 
 assert.match(

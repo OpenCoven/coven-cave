@@ -65,6 +65,7 @@ import {
   createConversationStub,
   loadConversation,
   saveConversation,
+  sendParentTurnId,
   stripConversationStubTurn,
   withConversationLock,
 } from "@/lib/cave-conversations";
@@ -683,8 +684,7 @@ export function openClawChatResponse(args: {
           if (!existing && ownsFirstExchangeTitle) {
             await setDefaultStubTitleAuto(conversationId, chatTitle);
           }
-          const branchParentId =
-            args.body.parentTurnId !== undefined ? args.body.parentTurnId : existing?.activeLeafId ?? null;
+          const branchParentId = sendParentTurnId(args.body, existing);
           const conv = existing ?? {
             sessionId: conversationId,
             familiarId: args.body.familiarId,
@@ -1095,10 +1095,7 @@ export function openClawChatResponse(args: {
               if (!existing && ownsFirstExchangeTitle) {
                 await setDefaultStubTitleAuto(sessionId, chatTitle);
               }
-              const branchParentId =
-                args.body.parentTurnId !== undefined
-                  ? args.body.parentTurnId
-                  : existing?.activeLeafId ?? null;
+              const branchParentId = sendParentTurnId(args.body, existing);
               const conv = existing ?? {
                 sessionId,
                 familiarId: args.body.familiarId,

@@ -14,7 +14,7 @@ import {
   type ChatGrantUndo,
 } from "@/lib/chat-access-escape";
 import { invalidateConversation } from "@/lib/conversation-cache";
-import type { Turn } from "@/lib/chat-turn-state";
+import { failedAttempt, type Turn } from "@/lib/chat-turn-state";
 import { CONTINUE_STOPPED_REPLY } from "@/lib/chat-stopped-reply";
 import type { LocalCodexRefusalCode } from "@/lib/local-codex";
 import { modelForRuntimeSwitch } from "@/lib/runtime-models";
@@ -58,6 +58,8 @@ export type ChatRecoveryActionsContext = {
   scopedDraftKey: string;
   composerHostValue: string;
   lastFailedSend: FailedSend | null;
+  /** The reply that failed, when the send got as far as having one. */
+  failedTurnId: string | undefined;
   grantableProject: CaveProject | null;
   grantUndo: ChatGrantUndo | null;
   accessActionBusy: boolean;
@@ -162,6 +164,7 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
     inputRef,
     keepFocusInChat,
     lastFailedSend,
+    failedTurnId,
     lastFailedSendRef,
     modelMutationQueueRef,
     modelSelectionRevisionRef,
@@ -227,7 +230,7 @@ export function createChatRecoveryActions(ctx: ChatRecoveryActionsContext) {
       lastFailedSend.text,
       lastFailedSend.attachments,
       lastFailedSend.mentionedFiles ?? [],
-      optionOverrides ? { ...savedOptions, ...optionOverrides } : savedOptions,
+      { ...savedOptions, retryOf: failedAttempt(turnsRef.current, failedTurnId, savedOptions?.retryOf?.savedReplyId), ...optionOverrides },
       controlOverrides
         ? { ...(lastFailedSend.controls ?? currentSendControls()), ...controlOverrides }
         : lastFailedSend.controls,
