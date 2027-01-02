@@ -636,7 +636,7 @@ test("a refusal's fix buttons are Cave's buttons, each icon beside its label", a
     )),
   });
   await send(chat, "Save the ledger.");
-  const fix = chat.locator(".cave-chat-error-strip .cave-chat-error-card__fix");
+  const fix = chat.locator(".cave-chat-error-strip .cave-chat-error-card__actions");
   await expect(fix.getByRole("button", { name: "Continue without it" })).toBeVisible();
   // Since the shared primitives own the button styles (#6618), a bare
   // <button> with their class names renders unstyled, icon above label.
@@ -645,7 +645,7 @@ test("a refusal's fix buttons are Cave's buttons, each icon beside its label", a
     const icon = button.querySelector("svg")?.getBoundingClientRect();
     return {
       name: button.textContent?.trim(),
-      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && (icon.right <= box.left + box.width / 2 || icon.left >= box.left + box.width / 2) : true,
       // Themes paint the primary as a colour or a gradient.
       filled: getComputedStyle(button).backgroundColor !== "rgba(0, 0, 0, 0)" || getComputedStyle(button).backgroundImage !== "none",
     };
@@ -668,6 +668,12 @@ test("a refusal's grant confirmation is never under the composer's floating tool
   await strip.getByRole("button", { name: "Give Nova write access to Ledger and retry" }).click();
   const confirm = strip.getByRole("button", { name: "Confirm write access" });
   await expect(confirm).toBeFocused();
+  // The question takes the card's full width, as the actions above it do.
+  const ends = await Promise.all([".chat-access-question", ".cave-chat-error-card__actions"].map(async (part) => {
+    const box = (await strip.locator(part).boundingBox())!;
+    return box.x + box.width;
+  }));
+  expect(Math.abs(ends[0]! - ends[1]!)).toBeLessThan(1);
   // On phones the tools and mode switch float above the composer's edge; a
   // long card scrolls in its own space, which must end above them.
   const covered = await confirm.evaluate((button) => {
@@ -740,7 +746,9 @@ test("Cave's private folder is never offered, and the card says why (#7104)", as
   await send(chat, "Tidy your settings.");
   const card = chat.locator(".cave-chat-error-card");
   await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Claude Code couldn’t change a file in Cave’s private folder");
-  await expect(card.getByText("Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats.", { exact: false })).toBeVisible();
+  await expect(card.getByText("Cave never gives familiars access to its private folder. Continue without it, or ask for something else.", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(card.getByText("The folder holds Cave’s own settings, grants and chats.", { exact: true })).toBeVisible();
   await expect(chat.getByRole("button", { name: /access/ })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Continue without it" })).toBeVisible();
 });
@@ -814,7 +822,9 @@ test("Codex's own sandbox names the setting, opens its guide, and offers no gran
   await send(chat, "Save the fixture.");
   const card = chat.locator(".cave-chat-error-card");
   await expect(card.locator(".cave-chat-error-card__title")).toHaveText("Codex’s own sandbox refused a change in Coven Cave");
-  await expect(card.getByText("Full access doesn’t widen Codex’s sandbox. Codex reads it from sandbox_mode in ~/.codex/config.toml, which is read only when unset. Change that setting and retry, or continue without it.", { exact: true })).toBeVisible();
+  await expect(card.getByText("Codex is set to read only. Change its sandbox setting and retry, or continue without this change.", { exact: true })).toBeVisible();
+  await card.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(card.getByText("sandbox_mode in ~/.codex/config.toml", { exact: true })).toBeVisible();
   const strip = chat.locator(".cave-chat-error-strip");
   // Nova already has write access; a grant can't widen Codex's sandbox.
   await expect(strip.getByRole("button", { name: /access/ })).toHaveCount(0);

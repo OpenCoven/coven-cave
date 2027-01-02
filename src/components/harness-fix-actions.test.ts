@@ -37,7 +37,7 @@ import { readFile } from "node:fs/promises";
   );
   assert.match(
     source,
-    /Use \{target\.label\}/,
+    /text: `Use \$\{target\.label\}`/,
     "switch buttons read 'Use <Adapter>'",
   );
 }
@@ -68,8 +68,8 @@ import { readFile } from "node:fs/promises";
   );
   assert.match(
     source,
-    /<HarnessFixActions[\s\S]{0,200}onUseHarness=\{onUseHarness\}/,
-    "ChatErrorStrip should render HarnessFixActions wired to onUseHarness",
+    /<HarnessFixButtons[\s\S]{0,200}onUseHarness=\{onUseHarness\}/,
+    "ChatErrorStrip should render HarnessFixButtons wired to onUseHarness",
   );
   assert.match(
     source,
@@ -93,7 +93,7 @@ import { readFile } from "node:fs/promises";
   );
 }
 
-// ── Chat view: UsageLimitFixRow (#5938) ──────────────────────────────────────
+// ── Chat view: UsageLimitButtons (#5938) ──────────────────────────────────────
 // A spent plan allowance must not end at a Retry that re-sends the exhausted
 // model. The strip swaps Retry for a one-turn model switch, and the row never
 // renders the provider's notice (which can carry a tracking URL).
@@ -110,12 +110,12 @@ import { readFile } from "node:fs/promises";
 assert.match(source, /replacesRetry: Boolean\(fromRefusal\) \|\| accessRefusal\.code === "project_write_access_required",/, "runtime write-scope blockers keep Retry, which follows a runtime switch (#6419); only a read-only project or a described refusal (#7104) replaces it");
   assert.match(
     source,
-    /\{open \? \(\s*<div id=\{detailsId\}[\s\S]*?Code: <code>\{shown\.code\}<\/code>/,
+    /<RecoveryCardDetails\n[\s\S]*?\{fact\.code \? <code>\{fact\.text\}<\/code> : fact\.text\}/,
     "no failure shows its raw code outside Details (#7062)",
   );
   assert.match(source, /\(\) => code === "harness_auth_required" \|\| usageLimit \? null : parseHarnessFailure\(recoveryText\)/, "the harness-switch row is skipped for a quota");
   assert.match(source, /\(\) => usageLimit \? null : parseHarnessAuthFailure\(/, "the sign-in row is skipped for a quota");
-  assert.match(source, /\{usageLimit && onRetryWithModel \? \(\s*<UsageLimitFixRow/, "the strip renders the usage-limit row");
+  assert.match(source, /\{usageLimit && onRetryWithModel \? \(\s*<UsageLimitButtons/, "the strip renders the usage-limit fixes");
   assert.match(source, /modelOptions\.filter\(\(option\) => option\.id !== model\)/, "the exhausted model is left out of the switch menu");
   assert.match(source, /<ComposerModelPopover[\s\S]{0,400}modelOptions=\{otherModels\}/, "the switch reuses the composer's model menu");
   assert.match(source, /Use another model…/, "the primary action uses the single ellipsis character");
@@ -129,8 +129,8 @@ assert.match(source, /replacesRetry: Boolean\(fromRefusal\) \|\| accessRefusal\.
     "a picked model retries the failed send for the next message only",
   );
   assert.match(source, /announce\(`Retrying with \$\{label\} for this message\.`\)/, "the switch is announced");
-  assert.match(source, /You&apos;ve used up the quota for \{exhaustedModel\}\. Pick another model for this message, or try\s+again after the limit resets\./, "the row copy names the exhausted model and the next step");
-  const row = source.slice(source.indexOf("function UsageLimitFixRow"), source.indexOf("function AuthFixRow"));
+  assert.match(source, /usageLimit && onRetryWithModel \? usageLimitWords\(usageLimitModel \?/, "the card's words name the exhausted model and the next step");
+  const row = source.slice(source.indexOf("function UsageLimitButtons"), source.indexOf("function SignInButtons"));
   assert.doesNotMatch(row, /\{message\}|recoveryText|detailText/, "the row renders no provider text");
   assert.match(source, /raiseDebugError\(\{ turnId: assistantId, code: ev\.code, harness: ev\.harness, model: ev\.model \}\)/, "the failed send's model reaches the strip");
 }

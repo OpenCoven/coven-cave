@@ -16,7 +16,7 @@ test("Vault recovery preserves the mounted failed request and its retry payload"
   let mounts = 0;
   function Chat() {
     const [failed] = useState(() => { mounts++; return request; });
-    return <><HarnessAuthVaultButton familiarId="cody" className="focus-ring" /><button onClick={() => retry(failed)}>Retry</button></>;
+    return <><HarnessAuthVaultButton familiarId="cody" /><button onClick={() => retry(failed)}>Retry</button></>;
   }
   const assign = vi.fn();
   const focus = vi.fn();

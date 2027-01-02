@@ -518,6 +518,15 @@ test(`${surface}: Run activity keeps the execution record compact and keyboard r
       else delete element.dataset.theme;
     }, appearance);
     await expect(dialog.getByText(shortNote, { exact: true })).toBeVisible();
+    // A finished step is green in every theme; it had no colour at all (#7377).
+    expect(await rows.first().locator("[data-slot=status-indicator][data-status=complete]").evaluate((status) => {
+      const reference = document.createElement("span");
+      reference.style.color = "var(--color-success)";
+      status.after(reference);
+      const expected = getComputedStyle(reference).color;
+      reference.remove();
+      return getComputedStyle(status).color === expected;
+    })).toBe(true);
     await dialog.screenshot({ path: testInfo.outputPath(`${surface}-run-skills-320-${appearance.theme || appearance.mode}.png`) });
   }
   await page.keyboard.press("Escape");

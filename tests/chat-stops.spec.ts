@@ -127,9 +127,12 @@ test("a signed-out Grok offers its sign-in", async ({ page }) => {
   const { chat, sends } = await openChat(page, { harness: "grok", reply: [{ kind: "error", code: "harness_auth_required", harness: "grok", message: "Grok Build needs sign-in. Connect it, then retry." }] });
   await send(chat, sends, "Write the notes");
   const card = chat.locator(".cave-chat-error-strip");
-  await expect(card.getByText("grok login", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: /^Sign in to Grok/ })).toBeVisible();
   await expect(card.getByRole("button", { name: "Copy command" })).toBeVisible();
+  // The window runs it for you, so the command waits in Details (#7205).
+  await expect(card.getByText("grok login", { exact: true })).toHaveCount(0);
+  await card.getByRole("button", { name: "Details", exact: true }).click();
+  await expect(card.getByText("grok login", { exact: true })).toBeVisible();
 });
 
 test("an unexplained Grok exit is not called a sign-in problem", async ({ page }) => {

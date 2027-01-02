@@ -115,15 +115,50 @@ function grantable(action: RefusedAction): action is RefusedAction & { projectId
     && Boolean(action.projectId) && Boolean(action.projectName);
 }
 
-/** The title and explanation for a refusal, led by its first action. */
-export function refusalCopy(refusal: TurnRefusal, familiar: string): { title: string; body: string } {
+/** One labelled line in a card's Details. */
+export type RecoveryFact = { label: string; text: string; code?: true };
+
+/** The title and explanation for a refusal, led by its first action. Setting
+ * names, paths and reasons wait in the facts, for Details (#7205). */
+export function refusalCopy(refusal: TurnRefusal, familiar: string): { title: string; body: string; facts: RecoveryFact[] } {
   const [first] = refusal.actions;
   const more = refusal.actions.length - 1;
   const tail = more > 0 ? `, and ${more} more action${more === 1 ? "" : "s"}` : "";
   const title = first.reason === "runtime-sandbox"
     ? `Codex’s own sandbox refused a ${NOUN[first.operation]}${where(first, familiar)}${tail}`
     : `${refusal.runtime} couldn’t ${PHRASE[first.operation]}${where(first, familiar)}${tail}`;
-  return { title, body: refusalBody(first, refusal.runtime, familiar) };
+  return { title, body: refusalBody(first, refusal.runtime, familiar), facts: refusalFacts(first) };
+}
+
+/** The refusal as one message, for clients that show no Details: the reason
+ * sits between what stopped and what to do (#7205). */
+export function refusalMessage(refusal: TurnRefusal, familiar: string): string {
+  const copy = refusalCopy(refusal, familiar);
+  const why = copy.facts.find((fact) => fact.label === "Why")?.text;
+  if (!why) return `${copy.title}. ${copy.body}`;
+  const split = copy.body.indexOf(". ") + 1;
+  // The sandbox's reason already says it is read only.
+  const what = refusal.actions[0].reason === "runtime-sandbox" ? "" : `${copy.body.slice(0, split)} `;
+  return `${copy.title}. ${what}${why} ${copy.body.slice(split + 1)}`;
+}
+
+function refusalFacts(action: RefusedAction): RecoveryFact[] {
+  switch (action.reason) {
+    case "runtime-sandbox":
+      return [
+        { label: "Setting", text: "sandbox_mode in ~/.codex/config.toml" },
+        { label: "Why", text: CODEX_SANDBOX_SENTENCE },
+      ];
+    case "private-folder":
+      return [{
+        label: "Why",
+        text: action.projectName
+          ? `${action.projectName} reaches Cave’s private folder, which holds Cave’s own settings, grants and chats.`
+          : "The folder holds Cave’s own settings, grants and chats.",
+      }];
+    default:
+      return [];
+  }
 }
 
 function refusalBody(action: RefusedAction, runtime: string, familiar: string): string {
@@ -134,9 +169,7 @@ function refusalBody(action: RefusedAction, runtime: string, familiar: string): 
     case "no-access":
       return `${familiar} has no access to ${project ?? "this project"}. Give ${familiar} ${grantLevel(action)} access and retry, or continue without it.`;
     case "private-folder":
-      return project
-        ? `Cave never gives familiars write access to ${project}, because it reaches Cave’s private folder, which holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.`
-        : "Cave never gives familiars access to its private folder, because it holds Cave’s own settings, grants and chats. Continue without it, or ask for something else.";
+      return `Cave never gives familiars ${project ? `write access to ${project}` : "access to its private folder"}. Continue without it, or ask for something else.`;
     case "explore":
       return `${familiar} is in Explore, which only reads. Use Build and retry, or continue without it.`;
     case "runtime-guard": {
@@ -149,7 +182,7 @@ function refusalBody(action: RefusedAction, runtime: string, familiar: string): 
     case "outside-projects":
       return `That folder isn’t one of ${familiar}’s projects. Add it in Projects to give access, or continue without it.`;
     case "runtime-sandbox":
-      return `${CODEX_SANDBOX_SENTENCE} Change that setting and retry, or continue without it.`;
+      return `Codex is set to read only. Change its sandbox setting and retry, or continue without this ${NOUN[action.operation]}.`;
   }
 }
 

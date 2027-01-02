@@ -64,31 +64,30 @@ test("a sign-in card's fix buttons are Cave's buttons, each icon beside its labe
   const { chat } = await setup(page, false);
   const card = chat.locator(".cave-chat-error-strip");
   await expect(card.getByRole("button", { name: "Sign in to Codex", exact: true })).toBeVisible();
-  // The card's own Retry is the shared Button: the fix rows match it.
+  // The card's own Retry is the shared Button: every other button matches it.
   const retry = await card.getByRole("button", { name: "Retry", exact: true }).evaluate((button) => {
     const style = getComputedStyle(button);
-    return { height: Math.round(button.getBoundingClientRect().height), border: style.borderTopColor, font: style.fontSize };
+    return { height: Math.round(button.getBoundingClientRect().height), font: style.fontSize };
   });
-  const shapes = await card.locator(".cave-chat-error-card__fix button").evaluateAll((buttons) => buttons.map((button) => {
+  const shapes = await card.locator(".cave-chat-error-card__actions button").evaluateAll((buttons) => buttons.map((button) => {
     const box = button.getBoundingClientRect();
     const icon = button.querySelector("svg")?.getBoundingClientRect();
     const style = getComputedStyle(button);
     return {
       name: button.textContent?.trim(),
-      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && icon.right <= box.left + box.width / 2 : true,
+      iconBeside: icon ? Math.abs((icon.top + icon.height / 2) - (box.top + box.height / 2)) <= 2 && (icon.right <= box.left + box.width / 2 || icon.left >= box.left + box.width / 2) : true,
       // Themes paint a button as a colour or a gradient.
       painted: style.backgroundColor !== "rgba(0, 0, 0, 0)" || style.backgroundImage !== "none",
       height: Math.round(box.height),
-      border: style.borderTopColor,
       font: style.fontSize,
     };
   }));
-  expect(shapes.length).toBeGreaterThanOrEqual(1);
+  // One row holds them all, and only the best next step is filled (#7205).
+  expect(shapes.map((shape) => shape.name)).toEqual(["Sign in to Codex", "Copy command", "Retry", "Details"]);
+  expect(shapes.filter((shape) => shape.painted).map((shape) => shape.name)).toEqual(["Sign in to Codex"]);
   for (const shape of shapes) {
     expect(shape.iconBeside, shape.name).toBe(true);
-    expect(shape.painted, shape.name).toBe(true);
-    // Outlined like Retry, at its height and text size (#7104).
-    expect(shape.border, shape.name).toBe(retry.border);
+    // At Retry's height and text size (#7104).
     expect(shape.height, shape.name).toBe(retry.height);
     expect(shape.font, shape.name).toBe(retry.font);
   }
@@ -162,9 +161,10 @@ test("a signed-out Antigravity CLI offers its sign-in terminal, then retries the
     socket.onMessage((message) => frames.push(Buffer.from(message)));
   });
   const { chat, sends } = await setup(page, false, false, true);
-  await expect(chat.getByText("Antigravity CLI isn’t signed in.", { exact: false }).or(chat.getByText("Antigravity CLI isn't signed in.", { exact: false }))).toBeVisible();
+  // Said once, in the card's own words (#7205).
+  await expect(chat.getByText("Antigravity CLI isn’t signed in. Sign in, then retry.", { exact: true })).toBeVisible();
   await expect(chat.getByText("runtime_signed_out", { exact: false })).toHaveCount(0);
-  await expect(chat.getByText("Antigravity CLI is signed out. Run `agy` in a terminal to sign in, then retry.", { exact: true })).toBeVisible();
+  await expect(chat.getByText("Antigravity CLI is signed out.", { exact: false })).toHaveCount(0);
   const connect = chat.getByRole("button", { name: "Sign in to Antigravity CLI", exact: true });
   await expect(connect).toBeVisible();
   await expect(chat.getByRole("button", { name: "Copy command", exact: true })).toBeVisible();

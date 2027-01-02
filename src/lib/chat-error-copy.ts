@@ -1,4 +1,5 @@
 import { canonicalHarnessId, runtimeDisplayLabel } from "./harness-adapters.ts";
+import type { RecoveryFact } from "./chat-refusal.ts";
 import { runtimeModelProviderMismatch, runtimeServingModel } from "./runtime-models.ts";
 
 /** What a failed chat says: a short title, one explanation, and next steps. */
@@ -7,6 +8,8 @@ export type ChatErrorCopy = {
   body: string;
   /** Things that can fix this failure, most likely first. */
   tips: string[];
+  /** Labelled detail that would crowd the card (#7205). */
+  facts: RecoveryFact[];
   /** The machine code, for Details only. */
   code: string | null;
 };
@@ -69,6 +72,12 @@ const TITLE_FAMILIES: [RegExp, string][] = [
   [/model|inference_route/, "That model can’t be used here"],
 ];
 
+/** The title written for this code, if there is one. */
+export function chatErrorTitle(code: string | null): string | null {
+  if (!code) return null;
+  return TITLES[code] ?? TITLE_FAMILIES.find(([pattern]) => pattern.test(code))?.[1] ?? null;
+}
+
 const MODEL_TIP = "Pick another model below the message box.";
 const RUNTIME_TIP = "Pick another runtime below the message box.";
 
@@ -120,13 +129,21 @@ function unwrapBridgeMessage(message: string): { refused: boolean; code: string 
   return { refused: true, code, text: (code ? rest.slice(head.length + 1) : rest).trim() };
 }
 
+const CRASHED = /exited with an error.* before returning a response\./;
+const KEPT_PRIVATE: RecoveryFact = {
+  label: "Why",
+  text: "It reported a problem. Cave keeps that text private because it can contain file paths or keys.",
+};
+
+/** The runtime crashed and said something Cave won't show. */
+function crashTextWithheld(text: string): boolean {
+  return CRASHED.test(text) && /withheld/.test(text);
+}
+
 /** Server phrases that describe plumbing, said the way a person would. */
 function plainBody(text: string, code: string | null, runtime: string): string {
-  if (/exited with an error.* before returning a response\./.test(text)) {
-    return /withheld/.test(text)
-      ? `${runtime} closed before it finished. It reported a problem, but Cave keeps that text private because it can contain file paths or keys.`
-      : `${runtime} closed before it finished and didn’t say why.`;
-  }
+  if (crashTextWithheld(text)) return `${runtime} closed before it finished.`;
+  if (CRASHED.test(text)) return `${runtime} closed before it finished and didn’t say why.`;
   const mismatch = /^This chat runs on (.+?), which only serves (.+?) models, so it cannot run (\S+)\. /.exec(text);
   if (mismatch) return `This chat runs on ${mismatch[1]}, which only runs ${mismatch[2]} models. It was asked to use ${mismatch[3]}.`;
   if (code === "harness_empty_response") return `${runtime} finished without writing a reply.`;
@@ -205,12 +222,13 @@ export function describeChatError(input: {
   const code = bridge.code ?? (transport ? null : input.code ?? null);
   // Older servers name the runtime only inside the sentence.
   const runtime = (input.harness ? runtimeDisplayLabel(input.harness) : null) ?? /^(.{2,40}?)(?: CLI)? exited with an error/.exec(bridge.text)?.[1] ?? "The runtime";
-  const title = (code && (TITLES[code] ?? TITLE_FAMILIES.find(([pattern]) => pattern.test(code))?.[1]))
+  const title = chatErrorTitle(code)
     ?? (bridge.refused || transport ? NOT_SENT : "Something interrupted this chat");
   return {
     title,
     body: plainBody(bridge.text, code, runtime),
     tips: tipsFor(code, runtime === "The runtime" ? "the runtime" : runtime, input.canRetry),
+    facts: crashTextWithheld(bridge.text) ? [KEPT_PRIVATE] : [],
     code: code ?? input.code ?? null,
   };
 }

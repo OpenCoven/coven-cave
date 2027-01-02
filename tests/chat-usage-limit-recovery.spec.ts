@@ -77,7 +77,7 @@ async function setup(page: Page, code: "harness_usage_limit" | "harness_rate_lim
 
 test("a quota failure offers a one-turn model switch instead of Retry", async ({ page }) => {
   const { chat, sends } = await setup(page, "harness_usage_limit");
-  await expect(chat.getByText(`You've used up the quota for ${EXHAUSTED}.`)).toBeVisible();
+  await expect(chat.getByText(`You’ve used up the quota for ${EXHAUSTED}.`)).toBeVisible();
   await expect(chat.getByRole("button", { name: "Retry", exact: true })).toHaveCount(0);
   await expect(chat.getByText("harness_usage_limit", { exact: true })).toHaveCount(0);
   await expect(chat.getByRole("button", { name: "Manage usage", exact: true })).toBeVisible();

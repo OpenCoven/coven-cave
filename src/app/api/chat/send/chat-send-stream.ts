@@ -50,7 +50,7 @@ prepareClaudeWriteScopeFile
 
 
 import { runtimeDisplayLabel } from "@/lib/harness-adapters";
-import { refusalCopy } from "@/lib/chat-refusal";
+import { refusalCopy, refusalMessage } from "@/lib/chat-refusal";
 import { codexReportedRefusal,turnRefusal,type ReportedRefusal } from "@/lib/server/classify-refusal";
 import {
   type ChatTurn,
@@ -1662,8 +1662,9 @@ export function createChatSendStreamResponse(ctx: ChatSendStreamContext): Respon
       if (runtimeRefusedCalls.length && !runHandle.stopRequested && !launchFailure) {
         const refusal = turnRefusal(runtimeDisplayLabel(binding.harness), runtimeRefusedCalls, refusalContext(), { ended: !assistantText.trim() });
         if (refusal) {
-          const copy = refusalCopy(refusal, binding.display_name?.trim() || body.familiarId);
-          const message = `${copy.title}. ${copy.body}`;
+          const familiarName = binding.display_name?.trim() || body.familiarId;
+          const copy = refusalCopy(refusal, familiarName);
+          const message = refusalMessage(refusal, familiarName);
           pushProgress("runtime-write-denied", copy.title, "error", message);
           push({ kind: "error", code: "action_refused", message, harness: binding.harness, refusal });
         }

@@ -76,8 +76,8 @@ test("a crashed reply is explained in plain words, with one main action", async 
   const { chat, card } = await crashReply(page, { hold: false });
   const alert = card.getByRole("alert");
   await expect(alert).toContainText("The reply stopped early");
-  await expect(alert).toContainText("Codex closed before it finished.");
-  await expect(alert).toContainText("Your message is ready to send again. This chat now uses Claude Code, so Retry will use that.");
+  await expect(alert.getByText("Codex closed before it finished.", { exact: true })).toBeVisible();
+  await expect(alert.getByText("This chat now uses Claude Code, so Retry will use that.", { exact: true })).toBeVisible();
   await expect(card).not.toContainText(/exit code|withheld|runtime_process_failed|Debug/);
   await expect(card.locator(".ui-btn--primary")).toHaveCount(1);
   await expect(card.locator(".ui-btn--primary")).toHaveText("Retry");
@@ -91,9 +91,20 @@ test("a crashed reply is explained in plain words, with one main action", async 
 
   const details = card.getByRole("button", { name: "Details", exact: true });
   await expect(details).toHaveAttribute("aria-expanded", "false");
+  // Details ends the same row, level with the main button (#7205). A narrow card
+  // gives the main button a full row and puts Details under it.
+  const [main, more] = await Promise.all(["Retry", "Details"].map(async (name) => (await card.getByRole("button", { name, exact: true }).boundingBox())!));
+  const row = (await card.locator(".cave-chat-error-card__actions").boundingBox())!;
+  if (page.viewportSize()!.width < 640) {
+    expect(Math.abs(main!.width - row.width)).toBeLessThan(1);
+    expect(more!.y).toBeGreaterThanOrEqual(main!.y + main!.height);
+  } else {
+    expect(Math.abs(main!.y - more!.y)).toBeLessThan(1);
+  }
+  expect(Math.abs(main!.height - more!.height)).toBeLessThan(1);
   await details.click();
-  await expect(card.getByText("What happened", { exact: true })).toBeVisible();
-  await expect(card.getByText("What you can try", { exact: true })).toBeVisible();
+  await expect(card.getByRole("term")).toHaveText(["Why", "Try", "Code"]);
+  await expect(card).not.toContainText("no more detail");
   await expect(card.getByText("runtime_process_failed", { exact: true })).toBeVisible();
   await expect(card.getByRole("button", { name: "View activity", exact: true })).toBeVisible();
 

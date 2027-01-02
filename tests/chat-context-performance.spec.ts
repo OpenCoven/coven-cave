@@ -321,13 +321,14 @@ test("first send can choose an authorized project after the familiar workspace i
     await composer.press("Enter");
 
     await expect(chat.getByText(message, { exact: true })).toBeVisible();
-    const picker = chat.getByRole("combobox", { name: "Pick a project to run this chat in" });
+    const picker = chat.getByRole("button", { name: "Pick a project to run this chat in" });
     await expect(picker).toBeEnabled();
     await expect(chat.getByText("Couldn't load chat history", { exact: true })).toHaveCount(0);
     expect(sends).toHaveLength(1);
     expect(sends[0]).toMatchObject({ sessionId: null, projectRoot: "/context/cody" });
 
-    await picker.selectOption("alpha");
+    await picker.click();
+    await page.getByRole("menu", { name: "Pick a project to run this chat in options" }).getByRole("menuitemradio", { name: /^Context alpha\b/ }).click();
     // Picking a project restores the message for review; only Send sends (#7104).
     await expect(composer).toHaveValue("Keep my first message");
     expect(sends).toHaveLength(1);
