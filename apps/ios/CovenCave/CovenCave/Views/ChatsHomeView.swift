@@ -47,6 +47,11 @@ struct ChatsHomeView: View {
     /// is the first push above the chat list.
     @State private var selection: ChatRoute?
     @State private var preferredCompactColumn: NavigationSplitViewColumn = .sidebar
+    /// A portrait iPad mini starts with the chat list closed. Search opens it.
+    @State private var columnVisibility: NavigationSplitViewVisibility = .automatic
+    /// Search was asked for while its field was not on screen. The field takes
+    /// the cursor when it appears.
+    @State private var focusSearchWhenShown = false
     /// Navigation *within* the detail column — e.g. a familiar's thread list
     /// pushing a conversation. Reset whenever the sidebar selection changes.
     @State private var detailPath: [ChatRoute] = []
@@ -194,7 +199,7 @@ struct ChatsHomeView: View {
                 }
                 .preference(key: StackedChatBackAction.self, value: selection == nil ? nil : popStackedRoute)
             } else {
-                NavigationSplitView(preferredCompactColumn: $preferredCompactColumn) {
+                NavigationSplitView(columnVisibility: $columnVisibility, preferredCompactColumn: $preferredCompactColumn) {
                     sidebar(snapshot)
                         .sidebarColumn()
                 } detail: {
@@ -740,6 +745,14 @@ struct ChatsHomeView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($searchFocused)
+                    .onAppear {
+                        guard focusSearchWhenShown else { return }
+                        focusSearchWhenShown = false
+                        searchFocused = true
+                    }
+                    .onChange(of: searchFocused) { _, focused in
+                        if focused { focusSearchWhenShown = false }
+                    }
                 if !query.isEmpty {
                     Button {
                         publishSearchQuery("")
@@ -1162,7 +1175,10 @@ struct ChatsHomeView: View {
             detailPath = []
             selection = nil
             preferredCompactColumn = .sidebar
+        } else {
+            columnVisibility = .all
         }
+        focusSearchWhenShown = !searchFocused
         searchFocused = true
         app.chatSearchRequested = false
     }

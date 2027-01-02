@@ -11,7 +11,7 @@ const src = await read("apps/ios/CovenCave/CovenCave/Views/ChatsHomeView.swift")
 
 assert.match(
   src,
-  /NavigationSplitView\(preferredCompactColumn: \$preferredCompactColumn\) \{[\s\S]*\} detail: \{[\s\S]*detailColumn/,
+  /NavigationSplitView\(columnVisibility: \$columnVisibility, preferredCompactColumn: \$preferredCompactColumn\) \{[\s\S]*\} detail: \{[\s\S]*detailColumn/,
   "ChatsHomeView should use NavigationSplitView with a detail column",
 );
 assert.doesNotMatch(
