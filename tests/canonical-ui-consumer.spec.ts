@@ -313,7 +313,8 @@ test("Chat task pages preserve keyboard focus at both ends @canonical-chat-pager
   const pager = dashboard.getByRole("group", { name: "Tasks pages" });
   const next = pager.getByRole("button", { name: "Next start-from page" });
   const previous = pager.getByRole("button", { name: "Previous start-from page" });
-  const deck = dashboard.getByRole("tabpanel", { name: /Tasks/ });
+  // One list is not a choice, so it is a named group and not a tab (#7312).
+  const deck = dashboard.getByRole("group", { name: "Tasks", exact: true });
   await expect(previous).toBeDisabled();
   await expect(next).toHaveAttribute("data-slot", "button");
   const first = await deck.innerText();

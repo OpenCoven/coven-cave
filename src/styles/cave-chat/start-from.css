@@ -23,7 +23,8 @@
   background: var(--border-hairline);
 }
 
-.cave-sf__head-note {
+.cave-sf__head-note,
+.cave-sf__only-source {
   font: var(--text-xs) var(--font-sans);
   color: var(--text-secondary);
   flex: none;
