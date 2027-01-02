@@ -1,5 +1,15 @@
 .browser-pane { display: flex; flex-direction: column; container: browser-page / inline-size; height: 100%; min-height: 0; background: var(--bg-base); }
-.browser-toolbar { flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-hairline); }
+.browser-toolbar { position: relative; flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-hairline); }
+/* Sits on the bar, because the page is painted above anything drawn over it. */
+.browser-toolbar[data-loading]::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent-presence), transparent) no-repeat -40% 0 / 40% 100%;
+  animation: browser-loading 1.4s var(--ease-standard) infinite;
+}
+@keyframes browser-loading { to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .browser-toolbar[data-loading]::after { animation: none; background: var(--accent-presence); opacity: 0.6; }
+}
 .browser-opencoven-crown {
   width: var(--space-4); height: var(--space-4); background: currentColor;
   mask: url("/marketplace-logos/opencoven.png") center / 155% no-repeat;
@@ -9,6 +19,8 @@
 .browser-toolbar .browser-address-external { flex: none; color: var(--text-secondary); }
 .browser-address-form, .browser-address-input { min-inline-size: 0; }
 .browser-address-form { min-height: var(--space-8); }
+.browser-notice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.browser-notice { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--border-hairline); background: var(--bg-panel); color: var(--text-secondary); font-size: var(--text-sm); }
 .browser-page-body { display: flex; flex: 1; min-height: 0; }
 .browser-sites { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 0 0 clamp(10rem, 17cqi, 15.3rem); min-height: 0; min-width: 0; background: var(--bg-panel); border-inline-end: 1px solid var(--border-hairline); }
 .browser-sites[data-open=false] { flex-basis: var(--space-12); }
@@ -39,6 +51,7 @@
 .browser-sites .browser-sites-new { width: 100%; min-height: var(--space-10); gap: var(--space-2); justify-content: flex-start; padding-inline: var(--space-3); }
 .browser-sites[data-open=false] .browser-sites-new { justify-content: center; padding: 0; }
 .browser-page-viewport { position: relative; flex: 1; min-inline-size: 0; overflow: hidden; }
+.browser-failed { position: absolute; inset: 0; overflow: auto; display: grid; place-items: safe center; padding: var(--space-4); background: var(--bg-base); }
 .browser-site-handoff { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
 .browser-site-handoff > svg, .browser-site-handoff p { color: var(--text-secondary); }
 .browser-site-handoff h2 { font-family: var(--font-serif); font-size: var(--text-xl); }
@@ -47,7 +60,7 @@
 @container browser-page (max-width: 32rem) {
   .browser-toolbar { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); gap: 0; padding-inline: var(--space-1); }
   .browser-shortcuts { grid-column: 1 / -1; justify-self: end; gap: 0; }
-  .browser-toolbar button, .browser-sites button { min-height: var(--touch-target); min-width: var(--touch-target); }
+  .browser-toolbar button, .browser-sites button, .browser-notice button { min-height: var(--touch-target); min-width: var(--touch-target); }
   .browser-sites-footer { padding-inline: 0; }
   .browser-address-input { min-height: var(--touch-target); font-size: var(--text-base); }
 }

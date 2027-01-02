@@ -83,7 +83,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /quickOpenRef\.current \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
+  /quickOpenRef\.current \|\|\s*\n\s*failuresRef\.current\[activeTabId\] \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
   "the bounds loop hides all webviews while the pane is covered",
 );
 // browser_navigate repositions/creates the webview at the given bounds, and
@@ -171,7 +171,7 @@ const deactivateAllFn = rustBrowser.match(
 assert.match(deactivateAllFn, /schedule_scope_reconcile/, "pane deactivation schedules ordered native reconciliation for every matching WebView");
 assert.doesNotMatch(deactivateAllFn, /hide_webview|show_webview_at/, "pane deactivation performs no WebView2 call on the IPC path");
 assert.doesNotMatch(deactivateAllFn, /webview\.close\(\)/, "surface deactivation must never destroy a WebView");
-assert.match(pane, /bridge\.invoke\("browser_close"[\s\S]{0,160}tabLabel\(id\)/, "explicit tab removal still destroys its WebView");
+assert.match(pane, /bridge\?\.invoke\("browser_close"[\s\S]{0,160}tabLabel\(id\)/, "explicit tab removal still destroys its WebView");
 assert.match(
   rustBrowser,
   /pub fn browser_close_all\([\s\S]{0,500}BrowserScopeAction::Close/,
@@ -315,7 +315,7 @@ assert.match(rustBrowser, /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*Physica
 // BrowserPane acknowledges the declarative request.
 assert.match(navigationQueue, /enqueueBrowserNavigation/, "browser navigation has a durable queue");
 assert.match(workspace, /navigationRequest=\{browserNavigationQueue\[0\] \?\? null\}/, "Workspace passes the oldest queued URL declaratively");
-assert.match(pane, /bridge\.invoke\("browser_navigate"[\s\S]{0,700}\.then\(\(\) => \{[\s\S]{0,400}acknowledgePendingNavigation\(pending\)/, "desktop navigation acknowledges only after native reconciliation succeeds");
+assert.match(pane, /const acknowledge = \(\) => \{[\s\S]{0,300}acknowledgePendingNavigation\(pending\)[\s\S]*bridge\.invoke\("browser_navigate"[\s\S]{0,700}\.then\(\(\) => \{[\s\S]{0,100}acknowledge\(\)/, "desktop navigation acknowledges only after native reconciliation succeeds");
 assert.match(pane, /decideBrowserNavigationEvent\([\s\S]{0,100}evUrl,[\s\S]{0,100}expected,/, "native WebView events are checked against the newest requested URL");
 assert.match(pane, /phase === "started" \? "started" : "finished"[\s\S]{0,150}!eventDecision\.accept[\s\S]{0,180}eventDecision\.nextExpected/, "stale WebView loads stay guarded through redirects and the newest finished event");
 assert.match(navigationQueue, /phase === "started" && expected\.started && !expected\.completed[\s\S]{0,500}chainUrls: \[\.\.\.expected\.chainUrls, actualUrl\]/, "redirect starts remain in the newest navigation generation");
