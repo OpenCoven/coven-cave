@@ -72,6 +72,33 @@ final class ChatScrollingUITests: XCTestCase {
         return bubble
     }
 
+    // An XCTWaiter timeout can interrupt a remote accessibility query. Finish
+    // each synchronous sample and take a final one at or after the deadline.
+    private func staysVisible(
+        for duration: TimeInterval,
+        now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        sample: () -> Bool
+    ) -> Bool {
+        let deadline = now() + duration
+        while now() < deadline {
+            guard sample() else { return false }
+        }
+        return sample()
+    }
+
+    func testScrollObservationFinishesSlowReadsAndRejectsAnyDisplacement() {
+        // The second read starts before the deadline and finishes after it.
+        for failure in [nil, 1, 2, 3] as [Int?] {
+            var reads = 0
+            let stable = staysVisible(for: 3, now: { Double(reads * 2) }) {
+                reads += 1
+                return reads != failure
+            }
+            XCTAssertEqual(stable, failure == nil)
+            XCTAssertEqual(reads, failure ?? 3)
+        }
+    }
+
     @MainActor
     func testLatestReplyRemainsStableAfterJump() {
         let app = launch(["--ui-preview-long-chat-scroll-jump"],
@@ -85,16 +112,15 @@ final class ChatScrollingUITests: XCTestCase {
         _ = waitForLatest(app)
         let link = app.links["Scroll fixture link"].firstMatch
         let initialY = link.frame.midY
-        let displaced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            !link.isHittable || abs(link.frame.midY - initialY) > 24
-        }, object: nil)
-        let result = XCTWaiter.wait(for: [displaced], timeout: 8)
+        let stable = staysVisible(for: 8) {
+            link.isHittable && abs(link.frame.midY - initialY) <= 24
+        }
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Latest reply stability"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        XCTAssertEqual(result, .timedOut,
-                       "a completed reply remains readable without repeated viewport corrections")
+        XCTAssertTrue(stable,
+                      "a completed reply remains readable without repeated viewport corrections")
     }
 
     @MainActor
@@ -147,11 +173,8 @@ final class ChatScrollingUITests: XCTestCase {
                 if top.exists && top.isHittable { break }
             }
             XCTAssertTrue(top.isHittable, "the reader can reach older messages")
-            let pulledBack = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "hittable == false"), object: top
-            )
-            XCTAssertEqual(XCTWaiter.wait(for: [pulledBack], timeout: 3), .timedOut,
-                           "a settled reader of older messages is not pulled back to latest")
+            XCTAssertTrue(staysVisible(for: 3) { top.isHittable },
+                          "a settled reader of older messages is not pulled back to latest")
 
             let jump = app.buttons["Scroll to latest"].firstMatch
             XCTAssertTrue(jump.waitForExistence(timeout: 5), "jump control appears after an intentional scroll up")
