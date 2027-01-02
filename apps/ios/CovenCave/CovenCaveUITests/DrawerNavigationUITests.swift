@@ -139,10 +139,17 @@ final class DrawerNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-empty-chat", "--ui-preview-chats-home"]
         app.launch()
-        visitSettingsRepeatedly(app, controls: [
-            app.buttons["Status filter menu"],
-            app.textFields["Search chats…"],
-        ])
+        // A portrait iPad mini starts with the chat list closed. Open it once
+        // here; it must then come back by itself after every visit.
+        let filter = app.buttons["Status filter menu"]
+        let showList = app.buttons["Show Sidebar"]
+        let listReady = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in filter.exists || showList.exists },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 10), .completed)
+        if !filter.exists { showList.tap() }
+        visitSettingsRepeatedly(app, controls: [filter, app.textFields["Search chats…"]])
     }
 
     @MainActor
@@ -163,8 +170,16 @@ final class DrawerNavigationUITests: XCTestCase {
             XCTAssertTrue(control.waitForExistence(timeout: 10))
             XCTAssertTrue(control.isHittable)
         }
+        // A wide display keeps the rail and its own menu button beside Chats.
+        // Everywhere else Chats must offer exactly one menu.
+        let railMenu = app.buttons["Navigation rail menu"]
+        let hasRail = railMenu.exists
+        let chatMenu = hasRail ? railMenu : menus.element
+        let menuReady = { (hasRail || menus.count == 1) && chatMenu.exists && chatMenu.isHittable }
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: 10))
+        XCTAssertTrue(menuReady(), "Chats offers one menu before the first visit")
         for visit in 1...6 {
-            menus.firstMatch.tap()
+            chatMenu.tap()
             XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
             app.buttons["Profile and settings"].tap()
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
@@ -178,12 +193,17 @@ final class DrawerNavigationUITests: XCTestCase {
                 let left = controls.filter(\.exists).count
                 return XCTFail("visit \(visit): Settings lists \(menus.count) menu buttons and \(left) controls from Chats")
             }
-            menus.firstMatch.tap()
-            XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+            openSettingsDrawer(app)
             app.buttons["Chats"].tap()
             guard controls.allSatisfy({ $0.waitForExistence(timeout: 10) && $0.isHittable }) else {
                 attachScreen(app, name: "Chats without its controls")
                 return XCTFail("visit \(visit): Chats came back without its controls")
+            }
+            // On a closed Duo the menu can return a moment after the filters.
+            let menuBack = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in menuReady() }, object: nil)
+            guard XCTWaiter.wait(for: [menuBack], timeout: 5) == .completed else {
+                attachScreen(app, name: "Chats without its one menu")
+                return XCTFail("visit \(visit): Chats came back with \(menus.count) menu buttons")
             }
         }
     }
