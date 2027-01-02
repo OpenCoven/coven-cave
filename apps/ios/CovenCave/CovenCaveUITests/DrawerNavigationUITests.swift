@@ -145,6 +145,15 @@ final class DrawerNavigationUITests: XCTestCase {
         ])
     }
 
+    @MainActor
+    func testOpenChatKeepsItsTitleAfterSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-empty-chat"]
+        app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-empty-chat"
+        app.launch()
+        visitSettingsRepeatedly(app, controls: [app.buttons["Session controls"]])
+    }
+
     /// A missed switch shows only now and then, so go back and forth.
     /// `controls` must be in reach in Chats and gone from Settings.
     @MainActor
