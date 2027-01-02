@@ -101,6 +101,7 @@ import {
 } from "@/lib/workspace-context";
 import { parseHomeTaskOrigin } from "@/lib/home-task-handoff";
 import { WORKSPACE_SHORTCUT_ITEMS } from "@/lib/workspace-navigation";
+import { publishLiveInbox } from "@/lib/live-inbox";
 import { readCelebrationsEnabled } from "@/lib/celebrations-pref";
 import { useMilestoneWatch } from "@/lib/use-milestone-watch";
 import { usePausablePoll } from "@/lib/use-pausable-poll";
@@ -264,6 +265,7 @@ import {
   readPendingAgentsNewChat,
   resolveSourceChatProjectRoot,
   type AgentsNewChatRequest,
+  isEmptyChatRequest,
 } from "@/lib/agents-new-chat";
 import {
   PROJECT_ACCESS_CHANGED_EVENT,
@@ -513,7 +515,7 @@ export function Workspace() {
   // ⌘J quick-chat launcher (cave-xsq.6): a ref so the global keydown effect
   // (declared above startFamiliarChat) can call it without a TDZ, and without
   // workspace self-dispatching a chat-nav event. Assigned in an effect below.
-  const quickChatLaunchRef = useRef<(request?: AgentsNewChatRequest) => void>(() => {});
+  const quickChatLaunchRef = useRef<(request?: AgentsNewChatRequest) => boolean>(() => false);
   // Multiselect familiar scope. Empty set = "All familiars". `activeId` is the
   // derived single "primary" — the lone scoped id, or null when 0 or ≥2 are
   // selected — so all the existing single-familiar chrome/per-familiar state
@@ -1821,9 +1823,9 @@ export function Workspace() {
     const router = routerRef.current;
     if (modeRef.current === "chat" && router && id && !opts?.multi && !opts?.preserveSurface
       && (router.currentFamiliarId() !== id || workspaceChatLaunchOwnerRef.current)) {
-      // Retire the old composer while the launch checks roster and project access.
-      router.goToList();
-      quickChatLaunchRef.current({ familiarId: id });
+      // A familiar Cave knows opens in this same update (#7309). Only a launch
+      // that still has something to check retires the old composer to the list.
+      if (!quickChatLaunchRef.current({ familiarId: id })) router.goToList();
     }
   }, []);
 
@@ -2157,6 +2159,16 @@ export function Workspace() {
     stampFirstOpenOnce();
   }, []);
 
+  // The new-chat page reads this inbox instead of downloading its own (#7309).
+  // A dropped stream reconnects by itself, so what it last sent still stands.
+  // Also set where the snapshot lands: a drop right after it can hide "ready".
+  const inboxWasRead = useRef(false);
+  useEffect(() => {
+    if (inboxRead === "ready") inboxWasRead.current = true;
+    publishLiveInbox(inboxWasRead.current ? inboxItems : inboxRead === "loading" ? "loading" : null);
+  }, [inboxItems, inboxRead]);
+  useEffect(() => () => publishLiveInbox(null), []);
+
   // Subscribe to the inbox SSE stream: drives the inbox list, toasts, and
   // macOS system notifications. EventSource auto-reconnects on its own.
   useEffect(() => {
@@ -2198,6 +2210,7 @@ export function Workspace() {
       // stale, even when Schedules itself is unmounted.
       publishSchedulesChanged();
       if (e.type === "snapshot") {
+        inboxWasRead.current = true;
         setInboxCanWrite(e.canWrite === true);
         // Reconnect snapshots usually carry what we already have — keep the
         // reference so inboxItemsWithEphemeral consumers don't re-render
@@ -2982,6 +2995,7 @@ export function Workspace() {
     }, (error) => reportLaunchError(error instanceof Error ? error.message : "Couldn't open the chat. Try again."))) ?? false;
   }, [announce, pushToast, resolveActorProjectAccess, setPendingChatProblem, startFamiliarChat, waitForActingFamiliarContextChange]);
 
+  /** Returns true when the chat opened in this same update. */
   const startWorkspaceChat = useCallback((request: AgentsNewChatRequest = {}) => {
     shellRef.current?.dismissNavMobile();
     launchablePendingChatRef.current = request;
@@ -2992,7 +3006,7 @@ export function Workspace() {
       try { window.sessionStorage.setItem(PENDING_AGENTS_NEW_CHAT_KEY, JSON.stringify(request)); }
       catch { announce("The pending chat is kept in this window. Session storage is unavailable, so keep the window open.", "assertive"); }
       setPendingAgentsNewChat(request);
-      return;
+      return false;
     }
     const generation = ++workspaceChatRequestGenerationRef.current;
     workspaceChatLaunchOwnerRef.current = { generation };
@@ -3012,6 +3026,23 @@ export function Workspace() {
       actingFamiliarRequestRef.current = null;
       setActingFamiliarRequestLabel(null);
       pendingActorRequest.resolve({ familiarId: null, outcome: "superseded" });
+    }
+    // An empty chat sends nothing, so it waits for nothing: not for a roster
+    // refresh that happens to be running, nor for one that failed while the
+    // familiar is still in the last good roster (#7309). Send and the server
+    // check access when there is a message.
+    if (
+      isEmptyChatRequest(request)
+      && actingFamiliarAuthorityRef.current.workspaceContextHydrated
+      && visibleFamiliarsRef.current.some((familiar) => familiar.id === request.familiarId)
+      && startFamiliarChat(request.familiarId, request.projectRoot, null, request.initialControls ?? null, null, request.origin)
+    ) {
+      window.clearTimeout(slowTimer);
+      workspaceChatLaunchOwnerRef.current = null;
+      launchablePendingChatRef.current = null;
+      clearPendingAgentsNewChat();
+      setPendingAgentsNewChat(null);
+      return true;
     }
     void runWithCatch(async () => {
         // Only a launch that sends by itself needs the saved setup read again.
@@ -3132,6 +3163,7 @@ export function Workspace() {
         setPendingAgentsNewChatRetryEpoch((epoch) => epoch + 1);
       }
     });
+    return false;
   }, [
     announce,
     firstUse,

@@ -60,6 +60,10 @@ type Props = {
   /** The sessions list request failed. With no rows to show, say so rather
    *  than presenting the failure as an empty history (#5527). */
   sessionsError?: boolean;
+  /** False until the first list read settles, so the rail says it is loading. */
+  sessionsLoaded?: boolean;
+  /** Names the one selected familiar when it has no chats. */
+  selectedFamiliarName?: string | null;
   browseScope?: ChatBrowseScope;
   /** The open chat when the project filter hides it (#5585): kept reachable at
    *  the top of the rail instead of silently leaving it. */
@@ -455,6 +459,8 @@ export function SidebarChatsSection({
   sessions,
   reflectionSourceSessions,
   sessionsError = false,
+  sessionsLoaded = true,
+  selectedFamiliarName = null,
   browseScope,
   outOfScopeActiveSession = null,
   activeFamiliarId = null,
@@ -813,7 +819,7 @@ export function SidebarChatsSection({
               </div>
               ) : (
               <p className="cnav__empty">
-                {chatBrowseEmptyMessage(railBrowseScope, hasSearch)}
+                {chatBrowseEmptyMessage(railBrowseScope, hasSearch, { chatsLoaded: sessionsLoaded, familiarName: selectedFamiliarName })}
               </p>
               )
             ) : (

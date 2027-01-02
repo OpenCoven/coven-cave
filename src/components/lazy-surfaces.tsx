@@ -251,10 +251,20 @@ export const ChatCanvasView = dynamic(
   { ssr: false, loading: SurfaceFallback },
 );
 
+const loadChatFamiliarView = () =>
+  import("@/components/chat-familiar-view").then((m) => m.ChatFamiliarView);
+
+/** Fetch a familiar page's code while the pointer or focus is on its button, so
+ *  the page opens without a skeleton (#7309). Costs nothing at startup. */
+export function preloadFamiliarPage(id: string): void {
+  if (id !== "familiar" && id !== "agents") return;
+  void (id === "familiar" ? loadChatFamiliarView() : loadFamiliarsView()).catch(() => {
+    /* opening the page asks again and shows its own loading state */
+  });
+}
+
 export const ChatFamiliarView = dynamic(
-  timed("chat-familiar", () =>
-    import("@/components/chat-familiar-view").then((m) => m.ChatFamiliarView),
-  ),
+  timed("chat-familiar", loadChatFamiliarView),
   { ssr: false, loading: SurfaceFallback },
 );
 

@@ -976,6 +976,7 @@ export const SUITES = {
     "src/lib/use-composer-draft.test.ts",
     "src/lib/scoped-composer-draft.test.ts",
     "src/lib/chat-browse-scope.test.ts",
+    "src/lib/live-inbox.test.ts",
     "src/components/chat-context-navigation.test.ts",
     "src/lib/chat-transcript-window.test.ts",
     "src/lib/chat-reading-place.test.ts",

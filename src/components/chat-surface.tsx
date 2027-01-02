@@ -178,6 +178,8 @@ export function ChatSurface({
   const { projects, loading: projectsLoading, loadedSuccessfully: projectsLoaded, error: projectsError } =
     useProjects({ familiarId: browseScope?.familiarIds !== undefined ? null : activeFamiliarId });
   const projectOverrides = useProjectOverrides();
+  const onlyFamiliarId = browseScope?.familiarIds?.length === 1 ? browseScope.familiarIds[0] : null;
+  const selectedFamiliarName = familiars.find((item) => item.id === onlyFamiliarId)?.display_name ?? null;
   const effectiveBrowseScope = useMemo(
     () => effectiveChatBrowseScope(browseScope, { loaded: projectsLoaded, loading: projectsLoading, error: projectsError }),
     [browseScope, projectsLoaded, projectsLoading, projectsError],
@@ -663,6 +665,8 @@ export function ChatSurface({
             sessions={browseSessions}
             reflectionSourceSessions={sessions}
             sessionsError={sessionsError}
+            sessionsLoaded={sessionsLoaded}
+            selectedFamiliarName={selectedFamiliarName}
             browseScope={effectiveBrowseScope}
             outOfScopeActiveSession={outOfScopeActiveSession}
             activeFamiliarId={browseScope?.familiarIds !== undefined ? null : activeFamiliarId}
@@ -801,6 +805,8 @@ export function ChatSurface({
         sessions={browseSessions}
         reflectionSourceSessions={sessions}
         sessionsError={sessionsError}
+        sessionsLoaded={sessionsLoaded}
+        selectedFamiliarName={selectedFamiliarName}
         browseScope={effectiveBrowseScope}
         outOfScopeActiveSession={outOfScopeActiveSession}
         activeFamiliarId={browseScope?.familiarIds !== undefined ? null : activeFamiliarId}

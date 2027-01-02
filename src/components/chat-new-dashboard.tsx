@@ -34,6 +34,7 @@ import type { Familiar, SessionRow } from "@/lib/types";
 import { Icon } from "@/lib/icon";
 import type { InboxItem } from "@/lib/cave-inbox";
 import { groupInboxFeed } from "@/lib/inbox-feed";
+import { useLiveInbox } from "@/lib/live-inbox";
 import { relativeAge } from "@/lib/rss";
 import { filterVisibleChatSessions, projectForRoot } from "@/lib/chat-projects";
 import { startFromGroup, startFromProjectLabel, startFromSub, taskTileBadge } from "@/lib/chat-start-from";
@@ -67,11 +68,14 @@ const QUEUE_CAP = 3;
 /** Reviews are the launcher's last group; a few is a prompt, a wall is a chore. */
 const REVIEW_CAP = 3;
 
-/** One-shot inbox snapshot for the "needs you" tier of the open-work board.
- *  Abort-guarded like useBoardCards; mount + window refocus are the only
- *  refresh points — the new-chat page is replaced by the first turn. */
+/** The "needs you" tier of the open-work board. The workspace already keeps the
+ *  inbox current, so it is there in the first frame (#7309). A window without
+ *  one reads its own on mount and refocus — the new-chat page is replaced by
+ *  the first turn. */
 function useNeedsYou() {
-  const [items, setItems] = useState<InboxItem[]>([]);
+  const live = useLiveInbox();
+  const readsOwn = live === null;
+  const [ownItems, setItems] = useState<InboxItem[]>([]);
   const abortRef = useRef<AbortController | null>(null);
 
   const load = useCallback(async () => {
@@ -88,13 +92,17 @@ function useNeedsYou() {
   }, []);
 
   useEffect(() => {
+    if (!readsOwn) return;
     void load();
     return () => abortRef.current?.abort();
-  }, [load]);
-  useRefreshOnFocus(load, { enabled: true });
+  }, [load, readsOwn]);
+  useRefreshOnFocus(load, { enabled: readsOwn });
+  const items = live === null ? ownItems : live === "loading" ? NO_ITEMS : live;
 
   return useMemo(() => groupInboxFeed(items).needsYou, [items]);
 }
+
+const NO_ITEMS: readonly InboxItem[] = [];
 
 const navigateMode = (mode: string) => {
   window.dispatchEvent(new CustomEvent("cave:navigate-mode", { detail: { mode } }));

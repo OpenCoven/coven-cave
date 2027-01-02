@@ -31,6 +31,7 @@ import {
 import { sidebarRowState, type SidebarRowState } from "@/lib/sidebar-nav-state";
 import { SidebarFooter } from "@/components/sidebar-footer";
 import { SidebarSection } from "@/components/sidebar-section";
+import { preloadFamiliarPage } from "@/components/lazy-surfaces";
 import { sidebarSectionFor } from "@/lib/workspace-navigation";
 import { sidebarDestinations } from "@/lib/workspace-destination-policy";
 import type { ResolvedFamiliar } from "@/lib/familiar-resolve";
@@ -165,6 +166,8 @@ function FolderRow({
         onSplitMenu?.({ id, label, trigger: event.currentTarget, x: left, y: bottom });
       } : undefined}
       draggable={draggable || undefined}
+      onPointerEnter={() => preloadFamiliarPage(id)}
+      onFocus={() => preloadFamiliarPage(id)}
       onClick={onClick}
       onDragStart={
         draggable
