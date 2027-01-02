@@ -855,6 +855,7 @@ export const ChatRouter = forwardRef<ChatRouterHandle, Props>(function ChatRoute
         familiars={familiars}
         sessions={browseSessions}
         browseScope={browseScope}
+        chatsOutsideScope={sessions.some((session) => !session.archived_at) && browseSessions.every((session) => session.archived_at)}
         selection={browseScope?.selection ?? selection}
         onSelectionChange={updateListSelection}
         daemonRunning={daemonRunning}

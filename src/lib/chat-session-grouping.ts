@@ -118,7 +118,7 @@ export function deriveChatDaySections(
 // ── Count line (toolbar, right-aligned) ─────────────────────────────────────
 
 export function sessionCountLine(shown: number, total: number): string {
-  return `${shown} of ${total} session${total === 1 ? "" : "s"}`;
+  return `${shown} of ${total} chat${total === 1 ? "" : "s"}`;
 }
 
 // ── Chats-rail view mode (By project / Recent) ──────────────────────────────

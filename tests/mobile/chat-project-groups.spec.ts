@@ -37,7 +37,9 @@ test("a project header is a full-size touch target that folds its chats", async 
   const rows = page.locator(".chat-session-card");
   await expect(rows).toHaveCount(SESSIONS.length, { timeout: 30_000 });
 
-  await page.getByRole("button", { name: "Project", exact: true }).click();
+  // A phone keeps grouping in the options menu, beside search (#7312).
+  await page.getByRole("button", { name: "Chat view options" }).click();
+  await page.locator(".chat-view-options").getByText(/project/i).first().click();
   const header = page.locator(".chat-surface .chat-list-group-toggle").filter({ hasText: /^repo/ });
   await expect(header).toHaveAttribute("aria-expanded", "true");
   expect((await header.boundingBox())!.height).toBeGreaterThanOrEqual(44);

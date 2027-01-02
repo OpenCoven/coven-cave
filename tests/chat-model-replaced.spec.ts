@@ -71,7 +71,7 @@ async function openMovedChat(page: Page, { existing = true } = {}) {
     project, familiarIds: ["nova"], actingFamiliarId: "nova", harness: "codex", permissionMode: "full", seedWorkspaceScope: true,
   });
   await page.goto(existing ? "/?mode=chat#chat-moved" : "/?mode=chat", { waitUntil: "domcontentloaded" });
-  if (!existing && page.viewportSize()!.width < 640) await page.getByRole("button", { name: "New session", exact: true }).click();
+  if (!existing && page.viewportSize()!.width < 640) await page.getByRole("button", { name: "New chat", exact: true }).click();
   const chat = page.getByTestId("chat-main");
   const composer = chat.locator(".cave-composer-input");
   await expect(composer).toBeVisible({ timeout: 45_000 });
