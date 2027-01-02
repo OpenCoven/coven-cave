@@ -132,8 +132,16 @@ test("a tool card says who reported the call, and what it can't show", async ({ 
 test("the authorship check says what it found, and only a written reply offers it", async ({ page }) => {
   const stopped = { ...reply, id: "a2", parentId: "r2", text: "(cancelled)", cancelled: true, lifecycle: undefined, tools: [] };
   const { chat } = await openChat(page, { turns: [request, reply, { ...request, id: "r2", parentId: "a1", text: "And the rest" }, stopped] });
-  const check = chat.getByRole("button", { name: "Check who wrote this" });
-  await expect(check).toHaveCount(1);
+  // It waits in the reply's More menu, not under every reply (#7312).
+  await expect(chat.getByText("Check who wrote this")).toHaveCount(0);
+  const menus = chat.getByRole("button", { name: "More response actions" });
+  await expect(menus).toHaveCount(2);
+  const check = page.getByRole("menuitem", { name: "Check who wrote this" });
+  await menus.last().click();
+  await expect(page.getByRole("menuitem", { name: "Open reader" })).toBeVisible();
+  await expect(check).toHaveCount(0);
+  await page.keyboard.press("Escape");
+  await menus.first().click();
   // An answer that confirms nobody, then no answer at all.
   let answer = true;
   await page.route("**/api/chat/conversation/*/attribution**", (route) => answer ? route.fulfill({ json: { label: "unverified" } }) : route.abort());

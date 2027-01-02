@@ -1254,6 +1254,8 @@ export type MessageBubbleProps = {
   readerFamiliarId?: string;
   /** The owning surface already supplies a collapse control (Coven sections). */
   collapsible?: boolean;
+  /** Checks the signed record of who wrote this reply. Absent hides the item. */
+  onCheckAuthor?: () => void;
   /** Branching: when a turn has siblings, render a compact ‹ index/total ›
    *  switcher. Omitted (or total <= 1) hides it. */
   branchNav?: {
@@ -1264,7 +1266,7 @@ export type MessageBubbleProps = {
   };
 };
 
-export function MessageBubble({ role, content, timestamp, showTimestamp = true, pending, isError, label, onEdit, onRegenerate, onReply, onOpenUrl, messageId, feedbackContext, segments, assistantBody, hideCopyAction = false, readerTools, readerDurationMs, onAskAbout, readerPrompt, onRerunWith, readerFamiliarId, collapsible = true, branchNav }: MessageBubbleProps) {
+export function MessageBubble({ role, content, timestamp, showTimestamp = true, pending, isError, label, onEdit, onRegenerate, onReply, onOpenUrl, messageId, feedbackContext, segments, assistantBody, hideCopyAction = false, readerTools, readerDurationMs, onAskAbout, readerPrompt, onRerunWith, readerFamiliarId, collapsible = true, onCheckAuthor, branchNav }: MessageBubbleProps) {
   const [tsVisible, setTsVisible] = useState(false);
   const [collapsed, setCollapsed] = useState(false);
   const [readerOpen, setReaderOpen] = useState(false);
@@ -1542,6 +1544,11 @@ export function MessageBubble({ role, content, timestamp, showTimestamp = true, 
                     : speakState === "playing"
                       ? "Stop reading"
                       : "Read aloud"}
+                </PopoverItem>
+              ) : null}
+              {onCheckAuthor ? (
+                <PopoverItem icon="ph:seal-check" onSelect={onCheckAuthor}>
+                  Check who wrote this
                 </PopoverItem>
               ) : null}
               {messageId && (onReply || content) ? <PopoverSeparator /> : null}
