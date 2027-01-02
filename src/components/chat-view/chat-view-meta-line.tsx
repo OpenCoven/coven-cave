@@ -379,7 +379,9 @@ export function MetaLine({
           {!session && <span className="cave-chat-meta-line__identity">{familiar.display_name}</span>}
           <span className="cave-chat-meta-line__offline"><Icon name="ph:plugs" width={12} aria-hidden />Server offline</span>
         </>
-      ) : !historyDenied && ((session && !checkingHistory) || state !== "complete") ? (
+      ) : !historyDenied && sessionState.key !== "completed" ? (
+        // A finished run is the resting state: the reply says it finished, so
+        // only something live or wrong gets a badge here (#7312).
         <SessionStatusPill
           className="shrink-0"
           status={sessionState.key}
@@ -391,17 +393,17 @@ export function MetaLine({
               {familiar.display_name}
               {hasResponse && metaHarness ? ` · ${metaHarness}` : ""}
               {hasResponse && metaModel ? ` · ${responseModelLabel(metaModel)}` : ""}
-              {hasResponse && identityGaps.length ? (
-                <>
-                  {" · "}
-                  <span className="cave-chat-meta-line__unverified" title={identityGapSentence(identityGaps)}>{identityGapLabel(identityGaps)}</span>
-                </>
-              ) : null}
             </span>
           ) : null}
           <span
             className={`cave-chat-meta-line__provenance${state === "complete" ? " reveal-on-hover" : ""}`}
           >
+            {state === "complete" && hasResponse && identityGaps.length ? (
+              <>
+                {" · "}
+                <span className="cave-chat-meta-line__unverified" title={identityGapSentence(identityGaps)}>{identityGapLabel(identityGaps)}</span>
+              </>
+            ) : null}
             {provenanceSegments.map((seg, i) => (
               <Fragment key={i}>
                 {i > 0 || state === "complete" ? " · " : null}
