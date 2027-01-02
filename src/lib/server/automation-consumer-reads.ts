@@ -56,6 +56,13 @@ export async function listRoutineRuns(id: string, limit = 20, transport: Automat
   return compatibilityRead(async () => (await createAutomationReadClient(transport).runs(id, { limit })).runs.map(compatibleRun));
 }
 
+export async function readRoutineRun(id: string, runId: string, transport: AutomationReadTransport = callDaemonBytes): Promise<RoutineRun | null> {
+  return compatibilityRead(async () => {
+    const { run } = await createAutomationReadClient(transport).getRun(runId);
+    return run?.id === runId && run.automationId === id ? compatibleRun(run) : null;
+  });
+}
+
 // A scheduled Codex launch may record its answer only in the linked session.
 // Never forward the transcript, which can include prompts, tool output and diagnostics.
 async function readCompletedCodexReply(run: CovenAutomationRun, transport: AutomationReadTransport) {

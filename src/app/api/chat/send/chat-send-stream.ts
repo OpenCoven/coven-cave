@@ -71,6 +71,7 @@ import type { StreamEvent } from "@/lib/stream-events";
 import {
 getSharedCodexAppServerPool,type CodexAppServerWorker
 } from "@/lib/server/codex-app-server-pool";
+import { distrustCodexVersion } from "@/lib/server/codex-version-check";
 import {
 getSharedHarnessWorkerPool,type WarmHarnessWorker
 } from "@/lib/server/harness-worker-pool";
@@ -1470,6 +1471,14 @@ export function createChatSendStreamResponse(ctx: ChatSendStreamContext): Respon
           "notice",
           [...codexUnknownEventFingerprints].join(", "),
         );
+        // Cave's own check passed this version, but a real reply was unreadable.
+        // Believe the reply: the next message goes through Coven instead.
+        if (
+          codexRouting.mode === "direct" && codexRouting.selfChecked && codexRouting.report.version &&
+          !launchFailure && !runHandle.stopRequested && !result.is_error && !assistantText.trim()
+        ) {
+          await distrustCodexVersion(codexRouting.report.version);
+        }
       }
 
       // A Codex adapter can disappear or become misconfigured after the

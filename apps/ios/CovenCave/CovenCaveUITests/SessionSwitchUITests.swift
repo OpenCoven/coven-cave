@@ -47,6 +47,19 @@ final class SessionSwitchUITests: XCTestCase {
         attach.tap()
     }
 
+    /// The menu's rows spread out as it opens, so a tap aimed too early lands
+    /// on the row beside the one meant.
+    @MainActor
+    private func tapOnceStill(_ button: XCUIElement) {
+        XCTAssertTrue(button.waitForExistence(timeout: 5))
+        var last = CGRect.null
+        for _ in 0..<20 where button.frame != last {
+            last = button.frame
+            Thread.sleep(forTimeInterval: 0.2)
+        }
+        button.tap()
+    }
+
     @MainActor
     func testComposerOffersChatActionsWithoutTaskOrMarketplaceManagement() {
         let app = launchInFirstThread()
@@ -65,9 +78,9 @@ final class SessionSwitchUITests: XCTestCase {
 
     @MainActor
     func testCommandReferenceDoesNotOfferRetiredTaskNavigation() {
-        let app = launchInFirstThread()
+        let app = launchInFirstThread(clearDraft: true)
         openComposerActions(app)
-        app.buttons["Commands"].tap()
+        tapOnceStill(app.buttons["Commands"])
 
         XCTAssertTrue(app.navigationBars["Commands"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["/help"].waitForExistence(timeout: 5),
@@ -81,7 +94,10 @@ final class SessionSwitchUITests: XCTestCase {
         XCTAssertFalse(app.staticTexts["/board"].exists, "task navigation is not an offered command")
         XCTAssertFalse(app.staticTexts["/help"].exists, "the search has filtered the catalog")
         XCTAssertTrue(app.navigationBars["Commands"].exists, "search cannot navigate to Tasks")
-        app.navigationBars["Commands"].buttons["Close"].tap()
+        // A phone covers the bar while searching and closes that first. An
+        // iPad keeps "Done" in reach beside the search field.
+        let closeSearch = app.navigationBars["Commands"].buttons["Close"]
+        if UIDevice.current.userInterfaceIdiom == .phone { closeSearch.tap() }
         let done = app.navigationBars["Commands"].buttons["Done"]
         XCTAssertTrue(done.waitForExistence(timeout: 5))
         done.tap()

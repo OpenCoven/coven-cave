@@ -88,10 +88,11 @@ struct CaveNavigationDrawer: View {
                                     .font(.caption2.weight(.semibold))
                                     .rotationEffect(.degrees(recentsExpanded ? 0 : -90))
                             }
-                            .foregroundStyle(.secondary)
+                            .foregroundStyle(chrome.textSecondary)
                             .padding(.horizontal, 14)
                             .padding(.top, 18)
                             .padding(.bottom, 6)
+                            .frame(minHeight: 44)
                             .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
@@ -281,6 +282,7 @@ struct CaveNavigationHost<Content: View>: View {
             ZStack(alignment: .leading) {
                 content()
                     .environment(\.caveNavigationAllowed, canNavigate)
+                    .environment(\.caveNavigationHasRail, showsRail)
                     .environment(\.caveNavigationRoute, performNavigation)
                     .padding(.leading, showsRail ? 64 : 0)
                     .frame(width: geometry.size.width, height: geometry.size.height)
@@ -288,6 +290,7 @@ struct CaveNavigationHost<Content: View>: View {
                         isOpen: app.navigationDrawerOpen,
                         availableWidth: geometry.size.width
                     ))
+                    .environment(\.navigationRailWidth, showsRail ? geometry.safeAreaInsets.leading + 64 : 0)
                     .overlayPreferenceValue(StackedChatBackAction.self) { goBack in
                         if showsRail && !presentedChild && !app.navigationDrawerOpen {
                             CaveNavigationRail(navigate: performNavigation)
@@ -413,8 +416,12 @@ private struct CaveNavigationRail: View {
                 .frame(width: 44, height: 44)
                 .background(selected ? chrome.bgElevated : .clear, in: RoundedRectangle(cornerRadius: 14))
                 .contentShape(Rectangle())
+                // The rail keeps its width, so its symbols stop growing where
+                // they fill it. Holding one shows it large, as system bars do.
+                .dynamicTypeSize(...DynamicTypeSize.xxxLarge)
         }
         .buttonStyle(.glassPress)
+        .accessibilityShowsLargeContentViewer { Label(label, systemImage: symbol) }
         .accessibilityLabel(label)
         .accessibilityIdentifier(id)
         .accessibilityAddTraits(selected ? [.isSelected] : [])
@@ -429,7 +436,27 @@ private struct CaveNavigationRouteKey: EnvironmentKey {
     static let defaultValue: (@escaping () -> Void) -> Void = { $0() }
 }
 
+private struct CaveNavigationHasRailKey: EnvironmentKey {
+    static let defaultValue = false
+}
+
+private struct CaveDestinationActiveKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 extension EnvironmentValues {
+    /// False inside Chats while Settings covers it. The shell sets this in the
+    /// same update that moves Chats off screen and back.
+    var caveDestinationActive: Bool {
+        get { self[CaveDestinationActiveKey.self] }
+        set { self[CaveDestinationActiveKey.self] = newValue }
+    }
+
+    var caveNavigationHasRail: Bool {
+        get { self[CaveNavigationHasRailKey.self] }
+        set { self[CaveNavigationHasRailKey.self] = newValue }
+    }
+
     var caveNavigationAllowed: Bool {
         get { self[CaveNavigationAllowedKey.self] }
         set { self[CaveNavigationAllowedKey.self] = newValue }

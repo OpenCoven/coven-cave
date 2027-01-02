@@ -66,5 +66,22 @@ CLI capability flags true) and `codex app-server --stdio` JSON-RPC v2
 `thread/tokenUsage/updated`, `turn/completed`, plus `generate-json-schema`
 `ThreadItem` variants including `collabAgentToolCall`) were verified against
 `codex-cli 0.179.0`. `CODEX_BOOTSTRAP_SCHEMAS` admits `>=0.179.0 <0.180.0`
-(`codex-jsonl-0.179-v1`) while keeping unadmitted minors (`0.160.x`, `0.164.x`,
-`0.178.x`, `>=0.180.0`, and prereleases) fail-closed.
+(`codex-jsonl-0.179-v1`).
+
+## 0.180.0 and later
+
+New versions need no fixture, entry or Cave release (#7388). When Cave finds a
+stable version it has no entry for, it repeats the 0.179.0 method itself:
+`src/lib/server/codex-self-check.ts` runs the installed CLI against a small fake
+model on this computer, in a throwaway home, and reads the result with the same
+parser and warm-server client a chat uses. It uses no account and no usage, and
+refuses any other web traffic Codex attempts.
+
+`src/lib/server/codex-version-check.ts` remembers the answer for that exact
+program in Cave's `runtime-compatibility/codex-self-check.json`. Until a version
+passes, chats use the Coven transport. Prereleases, and versions older than
+0.144.2, always do.
+
+If a version fails, the server log names the part Cave couldn't read. Fix the
+parser, then raise `CHECK_REVISION` so installed copies check again.
+`COVEN_CAVE_CODEX_SELF_CHECK=0` turns the check off.

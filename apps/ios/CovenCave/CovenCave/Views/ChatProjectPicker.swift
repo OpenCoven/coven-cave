@@ -5,6 +5,7 @@ import SwiftUI
 /// failures and repairs legacy or stale local threads.
 struct ChatProjectPicker: View {
     @Environment(AppModel.self) private var app
+    @Environment(\.chrome) private var chrome
 
     let familiarIds: [String]
     let recentRoots: [String]
@@ -76,15 +77,14 @@ struct ChatProjectPicker: View {
                     "Choose a familiar before selecting a project.",
                     systemImage: "person.crop.circle.badge.questionmark"
                 )
-                .foregroundStyle(.secondary)
+                .foregroundStyle(chrome.textSecondary)
             } else if resolvedLoadKey != loadKey {
                 ProgressView("Finding shared projects…")
             } else if let errorMessage {
                 VStack(alignment: .leading, spacing: 8) {
                     Label(errorMessage, systemImage: "exclamationmark.triangle")
-                        .foregroundStyle(.secondary)
-                    Button("Retry") { reloadToken += 1 }
-                        .frame(minHeight: 44)
+                        .foregroundStyle(chrome.textSecondary)
+                    Button { reloadToken += 1 } label: { wideLabel("Retry") }
                 }
             } else if projects.isEmpty {
                 VStack(alignment: .leading, spacing: 8) {
@@ -94,13 +94,11 @@ struct ChatProjectPicker: View {
                             : "These familiars do not share an accessible project.",
                         systemImage: "folder.badge.questionmark"
                     )
-                    .foregroundStyle(.secondary)
+                    .foregroundStyle(chrome.textSecondary)
                     HStack(spacing: 12) {
-                        Button("Retry") { reloadToken += 1 }
-                            .frame(minHeight: 44)
+                        Button { reloadToken += 1 } label: { wideLabel("Retry") }
                         if let onManageAccess {
-                            Button("Project access", action: onManageAccess)
-                                .frame(minHeight: 44)
+                            Button(action: onManageAccess) { wideLabel("Project access") }
                         }
                     }
                 }
@@ -112,6 +110,11 @@ struct ChatProjectPicker: View {
         .task(id: loadKey) {
             await loadProjects()
         }
+    }
+
+    /// The room is inside the button, so all of it takes the tap.
+    private func wideLabel(_ title: String) -> some View {
+        Text(title).frame(minWidth: 44, minHeight: 44, alignment: .leading).contentShape(Rectangle())
     }
 
     private var projectPicker: some View {

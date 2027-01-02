@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct RootView: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
 
@@ -30,10 +31,10 @@ struct RootView: View {
                 ReconnectPill(lastSeenAt: app.lastConnectedAt) {
                     Task { await app.refreshConnection(reloadLoadedSurfaces: true, quiet: true) }
                 }
-                .transition(.move(edge: .top).combined(with: .opacity))
+                .transition(ChatMotion.arrival(from: .top, reduceMotion: reduceMotion))
             }
         }
-        .animation(.snappy(duration: 0.25), value: showsReconnectPill)
+        .animation(reduceMotion ? .easeInOut(duration: 0.2) : .snappy(duration: 0.25), value: showsReconnectPill)
         // Brief "Connected" confirmation over the freshly mounted shell when a
         // connection lands — the connect screen's success is no longer an
         // abrupt teleport into the app. Purely decorative and self-dismissing.
@@ -210,9 +211,15 @@ struct MainShellView: View {
             // conversation selection, or scroll position.
             ChatsHomeView()
                 .environment(\.cavePerformancePresentationActive, app.selectedTab != .settings)
+                .environment(\.caveDestinationActive, app.selectedTab != .settings)
                 .opacity(app.selectedTab == .settings ? 0 : 1)
                 .allowsHitTesting(app.selectedTab != .settings)
                 .accessibilityHidden(app.selectedTab == .settings)
+                // Off-screen too, for the reason given on Settings below: its
+                // UIKit lists ignore accessibilityHidden, so VoiceOver could
+                // read the chats behind Settings (#7362).
+                .offset(x: app.selectedTab == .settings ? 10_000 : 0)
+                .transaction(value: app.selectedTab) { $0.animation = nil }
             // Settings mounts on its first visit and then stays, hidden like
             // Chats. Rebuilding its NavigationStack and Form on every visit
             // made switching to Settings the slowest destination change.

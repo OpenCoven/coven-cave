@@ -49,8 +49,8 @@ async function workspaceDir(familiarId: string): Promise<string | null> {
 }
 
 export async function GET(req: Request) {
-  const familiar = new URL(req.url).searchParams.get("familiar");
-  return respond(await readJournalAutomation(familiar));
+  const params = new URL(req.url).searchParams;
+  return respond(await readJournalAutomation(params.get("familiar"), {}, params.get("watchRun")));
 }
 
 export async function PUT(req: Request) {

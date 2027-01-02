@@ -2,6 +2,7 @@ import SwiftUI
 import UIKit
 
 struct MessageBubble: View {
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
     let message: DisplayMessage
     var isGroup: Bool
     /// Resolved by the installed parent, including when equality is evaluated.
@@ -51,7 +52,9 @@ struct MessageBubble: View {
         if Calendar.current.isDateInToday(message.createdAt) {
             return message.createdAt.formatted(date: .omitted, time: .shortened)
         }
-        return message.createdAt.formatted(date: .abbreviated, time: .shortened)
+        var style = Date.FormatStyle.dateTime.month(.abbreviated).day().hour().minute()
+        if !Calendar.current.isDate(message.createdAt, equalTo: Date(), toGranularity: .year) { style = style.year() }
+        return message.createdAt.formatted(style)
     }
 
     /// Long-press actions shared by the bubble and the system note: copy the
@@ -138,9 +141,9 @@ struct MessageBubble: View {
     private var replySwipe: ReplyPanGesture {
         ReplyPanGesture(enabled: canReply) { distance in
             replyDrag = min(max(distance, 0), 64)
-        } onEnd: { completed in
-            if completed && replyDrag > 48 { Haptics.tap(); fireReply() }
-            withAnimation(.spring(response: 0.3, dampingFraction: 0.7)) { replyDrag = 0 }
+        } onEnd: { distance in
+            if let distance, distance > 48 { Haptics.tap(); fireReply() }
+            withAnimation(ChatMotion.quickNow) { replyDrag = 0 }
         }
     }
 
@@ -177,17 +180,18 @@ struct MessageBubble: View {
     }
 
     /// Short one-line feedback ("Model set to Opus 5.5.") as a quiet notice
-    /// row rather than a card (#5881). Errors keep their red.
+    /// row rather than a card (#5881). An error keeps its red symbol.
     private var systemNotice: some View {
         HStack(alignment: .firstTextBaseline, spacing: 6) {
             Image(systemName: message.isError ? "exclamationmark.triangle.fill" : "info.circle")
                 .font(.caption2)
+                .foregroundStyle(message.isError ? Color.red : chrome.textSecondary)
             Text(message.text.trimmingCharacters(in: .whitespacesAndNewlines))
                 .font(.caption)
                 .textSelection(.enabled)
                 .fixedSize(horizontal: false, vertical: true)
         }
-        .foregroundStyle(message.isError ? Color.red : Color.secondary)
+        .foregroundStyle(message.isError ? chrome.textPrimary : chrome.textSecondary)
         .frame(maxWidth: .infinity, alignment: .center)
         .padding(.horizontal, 24).padding(.vertical, 4)
         .accessibilityElement(children: .combine)
@@ -206,7 +210,7 @@ struct MessageBubble: View {
                     .padding(.top, 2)
                 Text(message.text.isEmpty ? " " : message.text)
                     .font(.callout.monospaced())
-                    .foregroundStyle(message.isError ? Color.red : Color.secondary)
+                    .foregroundStyle(message.isError ? chrome.textPrimary : chrome.textSecondary)
                     .textSelection(.enabled)
                     .frame(maxWidth: .infinity, alignment: .leading)
             }
@@ -218,10 +222,14 @@ struct MessageBubble: View {
                 Button(action: onRetryDelete) {
                     Label("Retry delete", systemImage: "arrow.clockwise")
                         .font(.caption.weight(.semibold))
+                        .foregroundStyle(chrome.textPrimary)
+                        .padding(.horizontal, 12)
+                        .frame(minHeight: 32)
+                        .background(Color.red.opacity(0.14), in: Capsule())
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.bordered)
-                .controlSize(.small)
-                .tint(.red)
+                .buttonStyle(.plain)
                 .accessibilityLabel("Retry deleting the copy that survived")
             }
         }
@@ -246,11 +254,13 @@ struct MessageBubble: View {
                 AvatarView(familiar: familiar, source: familiarAvatarSource, size: 28)
             }
 
+            // Your messages stay a compact pill on the right. Replies are what
+            // you read, so they use the whole column (#7362).
             VStack(alignment: isUser ? .trailing : .leading, spacing: 3) {
                 if !isUser, isGroup, let name = familiar?.displayName {
                     Text(name)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.color(for: familiar))
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.leading, 4)
                 }
                 // The operator gets the same name row above their own bubbles in
@@ -259,7 +269,7 @@ struct MessageBubble: View {
                 if isUser, isGroup {
                     Text(operatorName)
                         .font(.caption2.weight(.semibold))
-                        .foregroundStyle(Theme.color(for: nil))
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.trailing, 4)
                 }
                 if !message.attachmentDataUrls.isEmpty {
@@ -276,7 +286,7 @@ struct MessageBubble: View {
                     }
                 } else if !isUser, let blocks = message.reasoningBlocks {
                     ForEach(blocks.compactMap(\.validated)) { block in
-                        ReasoningSummaryView(block: block, streaming: message.streaming,
+                        ReasoningSummaryView(chrome: chrome, block: block, streaming: message.streaming,
                                              messageId: message.id, onContentHeightChange: onContentHeightChange)
                     }
                 }
@@ -307,13 +317,6 @@ struct MessageBubble: View {
                     bubble(projection)
                         .contextMenu { messageActions }
                 }
-                // The runtime, model, control and activity trail, folded into
-                // one Run details disclosure like the web (#6045).
-                if !isUser {
-                    ResponseRunDetailsView(message: message)
-                        .padding(.leading, 2)
-                }
-
                 // Protocol cards and explicit bare-line links can unfurl. Inline
                 // citations remain compact links instead of duplicate cards.
                 if !message.streaming {
@@ -328,10 +331,10 @@ struct MessageBubble: View {
                 if !isUser, message.isError, let onRetry {
                     Button(action: onRetry) {
                         Label("Retry reply", systemImage: "arrow.clockwise")
-                            .font(.caption.weight(.semibold))
+                            .font(.subheadline.weight(.semibold))
+                            .frame(minHeight: 30)
                     }
                     .buttonStyle(.bordered)
-                    .controlSize(.small)
                     .tint(.red)
                     .padding(.leading, 2)
                     .accessibilityLabel("Retry generating this reply")
@@ -349,7 +352,7 @@ struct MessageBubble: View {
                             : "clock"
                     )
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                         .padding(.trailing, 6)
                         .accessibilityLabel(
                             message.isQueuedDispatchInFlight
@@ -358,39 +361,51 @@ struct MessageBubble: View {
                         )
                 }
 
-                if !message.streaming {
+                if isUser, !message.streaming {
                     Text(timestampText)
                         .font(.caption2)
-                        .foregroundStyle(.tertiary)
-                        .padding(isUser ? .trailing : .leading, 6)
+                        .foregroundStyle(chrome.textSecondary)
+                        .padding(.trailing, 6)
                 }
 
-                if message.role == .assistant, !message.streaming, !message.isError,
-                   let turn = message.serverTurnId, let source = message.toolOutputReference,
-                   let client = attributionClient, source.matches(client.connection) {
-                    ReplySourceView(client: client, source: source, turn: turn, text: message.text)
-                        .id(ReplySourceKey(scope: source, turn: turn, text: message.text))
-                }
-
-                // Design's persistent action row under the latest settled
-                // reply — copy (flips to a check) and regenerate — so the two
-                // most common actions don't hide behind a long-press.
-                if !isUser, isLast, !message.streaming, !message.isError, !projection.visible.isEmpty {
-                    actionRow
+                // One line under a finished reply: the time, its run details
+                // (#6045) and its actions (#7362).
+                // `ReplyFooter` says when a reply still running shows it too.
+                let footer = ReplyFooter(message)
+                if footer == .details {
+                    ResponseRunDetailsView(message: message, sentAt: timestampText) {
+                        if !message.streaming { replyActions(projection) }
+                    } check: {
+                        if let replySource {
+                            ReplySourceView(client: replySource.client, source: replySource.source,
+                                            turn: replySource.turn, text: message.text)
+                                .id(ReplySourceKey(scope: replySource.source, turn: replySource.turn, text: message.text))
+                        }
+                    }
+                } else if footer == .room {
+                    // The newest text stays clear of the message box as it
+                    // lands, and nothing moves when the reply finishes.
+                    VStack(alignment: .leading, spacing: 4) {
+                        if dynamicTypeSize.isAccessibilitySize {
+                            Text(timestampText).font(.caption).padding(.top, 6)
+                        }
+                        Color.clear.frame(height: 44)
+                    }
+                    .hidden()
+                    .accessibilityHidden(true)
                 }
 
                 if !isUser, isLast, !message.streaming, !projection.suggestions.isEmpty, let onSuggestion {
                     SuggestionPills(suggestions: projection.suggestions, onTap: onSuggestion)
                 }
             }
+            .frame(maxWidth: isUser ? nil : .infinity, alignment: .leading)
 
             // Operator avatar sits at the trailing edge, mirroring the familiar
             // avatar on the leading edge for assistant bubbles.
             if isUser, isGroup {
                 AvatarView(familiar: nil, source: operatorAvatarSource, size: 28, fallbackName: operatorName)
             }
-
-            if !isUser { Spacer(minLength: 48) }
         }
         // Keep the message identity on this visible native container rather
         // than inheriting it onto a preloading one-point WebView.
@@ -398,44 +413,44 @@ struct MessageBubble: View {
         .accessibilityIdentifier("Message bubble \(message.id)")
     }
 
-    /// Quiet icon row under the last settled assistant reply.
-    private var actionRow: some View {
-        HStack(spacing: 18) {
-            Button {
-                UIPasteboard.general.string = parsed.copyText
+    /// The pieces a source check needs; nil when this reply cannot be checked.
+    private var replySource: (client: CaveClient, source: ToolOutputReference, turn: String)? {
+        guard message.role == .assistant, !message.streaming, !message.isError,
+              let turn = message.serverTurnId, let source = message.toolOutputReference,
+              let client = attributionClient, source.matches(client.connection) else { return nil }
+        return (client, source, turn)
+    }
+
+    /// The latest reply can be copied and regenerated from here; every reply
+    /// opens in the reader, whose identifier says which reply it belongs to.
+    /// The long-press menu carries all of them.
+    @ViewBuilder private func replyActions(_ projection: AssistantResponseProjection) -> some View {
+        if isLast, !message.isError, !projection.visible.isEmpty {
+            ReplyActionButton(systemImage: justCopied ? "checkmark" : "doc.on.doc",
+                              label: justCopied ? "Copied" : "Copy reply",
+                              tint: justCopied ? .green : nil) {
+                UIPasteboard.general.string = projection.copyText
                 Haptics.tap()
-                withAnimation(.snappy(duration: 0.18)) { justCopied = true }
+                withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.18)) { justCopied = true }
                 Task {
                     try? await Task.sleep(for: .seconds(1.4))
-                    withAnimation(.snappy(duration: 0.18)) { justCopied = false }
+                    withAnimation(UIAccessibility.isReduceMotionEnabled ? nil : .snappy(duration: 0.18)) { justCopied = false }
                 }
-            } label: {
-                Image(systemName: justCopied ? "checkmark" : "doc.on.doc")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(justCopied ? AnyShapeStyle(Color.green) : AnyShapeStyle(.secondary))
-                    .frame(width: 30, height: 30)
-                    .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(justCopied ? "Copied" : "Copy reply")
-
             if let onRetry {
-                Button {
+                ReplyActionButton(systemImage: "arrow.clockwise", label: "Regenerate reply") {
                     Haptics.tap()
                     onRetry()
-                } label: {
-                    Image(systemName: "arrow.clockwise")
-                        .font(.system(size: 14, weight: .medium))
-                        .foregroundStyle(.secondary)
-                        .frame(width: 30, height: 30)
-                        .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
-                .accessibilityLabel("Regenerate reply")
             }
         }
-        .padding(.leading, 2)
-        .padding(.top, 2)
+        if canOpenReader(projection) {
+            ReplyActionButton(systemImage: "arrow.up.left.and.arrow.down.right", label: "Open response in reader",
+                              identifier: "Message bubble \(message.id)") {
+                onOpenReader?(projection.visible)
+                Haptics.tap()
+            }
+        }
     }
 
     @ViewBuilder private var attachmentImages: some View {
@@ -449,7 +464,7 @@ struct MessageBubble: View {
     private func bubble(_ projection: AssistantResponseProjection) -> some View {
         MessageProseView(message: message, projection: projection, isLast: isLast,
                          deferOffscreenMessage: !isLast,
-                         onOpenReader: onOpenReader, onContentHeightChange: onContentHeightChange)
+                         onContentHeightChange: onContentHeightChange)
     }
 
     @ViewBuilder private func timelineEntry(_ entry: ChatTimelineDisplayEntry, isTail: Bool) -> some View {
@@ -465,7 +480,7 @@ struct MessageBubble: View {
                               onShowToolOutput: onShowToolOutput, inlineTool: true,
                               repeatCount: steps.count)
         case .reasoning(let block):
-            ReasoningSummaryView(block: block, streaming: message.streaming,
+            ReasoningSummaryView(chrome: chrome, block: block, streaming: message.streaming,
                                  messageId: message.id, onContentHeightChange: onContentHeightChange)
         }
     }
@@ -479,7 +494,6 @@ struct MessageBubble: View {
                                 preferNativePlainText: true,
                                 deferOffscreenMarkdown: deferOffscreenMarkdown,
                                 deferOffscreenMessage: !isLast,
-                                onOpenReader: message.streaming ? nil : onOpenReader.map { open in { _ in open(parsed.visible) } },
                                 onContentHeightChange: onContentHeightChange)
     }
 
@@ -552,6 +566,25 @@ private struct MessageAttachmentImage: View {
     }
 }
 
+/// What sits under a message: a reply's run details line, the room that line
+/// will need, or nothing.
+enum ReplyFooter: Equatable {
+    case details, room, none
+
+    init(_ message: DisplayMessage) {
+        guard message.role != .user else { self = .none; return }
+        guard message.streaming else { self = .details; return }
+        // Until the reply has something to show, the room belongs to the message
+        // you just sent: on a closed Duo with the keyboard up, one more line
+        // here pushes it behind the title.
+        let started = !message.text.isEmpty
+            || message.activitySteps.contains { $0.kind == .tool }
+            || message.reasoningBlocks?.contains { $0.validated != nil } == true
+        guard started else { self = .none; return }
+        self = message.runtimeIdentity?.validated() == nil ? .room : .details
+    }
+}
+
 /// Three staggered dots while a familiar is thinking — a real wave driven by
 /// `PhaseAnimator` (each phase lifts one dot), not a repeat-forever hack.
 /// Reduce Motion swaps the wave for calm static dots.
@@ -588,19 +621,18 @@ struct TypingIndicator: View {
 /// real affordance of this app. Italic serif per the design; rotation pauses
 /// under Reduce Motion (a single static hint instead).
 struct GrimoireHintCard: View {
+    let chrome: ChromePalette
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var index = Int.random(in: 0..<GrimoireHintCard.hints.count)
     @State private var visible = true
 
+    /// Each one is true on this phone today, in every kind of chat.
     static let hints: [String] = [
-        "Type / for commands — /model swaps the mind mid-chat.",
-        "@-mention a familiar to pull them into the circle.",
-        "Swipe right on any reply to quote it back.",
-        "Long-press a bubble for copy, forward, and retry.",
-        "/image conjures pictures; /skill runs a ritual.",
-        "Pin a chat from the list to keep it on top.",
-        "The ☰ menu keeps projects, familiars, tasks, and settings close.",
-        "/clear tidies the transcript; /new starts fresh.",
+        "Type / to see what you can ask for.",
+        "Swipe right on a reply to quote it.",
+        "Touch and hold a message to copy or forward it.",
+        "Swipe right on a chat in the list to pin it.",
+        "You can leave this chat. The reply keeps going.",
     ]
 
     var body: some View {
@@ -610,9 +642,8 @@ struct GrimoireHintCard: View {
                 .foregroundStyle(.tertiary)
                 .padding(.top, 2)
             Text(Self.hints[index])
-                .font(.system(size: 13.5, design: .serif))
-                .italic()
-                .foregroundStyle(.secondary)
+                .font(.footnote)
+                .foregroundStyle(chrome.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(.horizontal, 12).padding(.vertical, 9)
@@ -731,6 +762,7 @@ extension MessageBubble: Equatable {
 
 
 private struct ReasoningSummaryView: View {
+    let chrome: ChromePalette
     let block: ChatReasoningBlock
     let streaming: Bool
     let messageId: String
@@ -758,7 +790,7 @@ private struct ReasoningSummaryView: View {
                 if let observation = block.observation {
                     Text("\(observation.producer.harness) · \(observation.source == "runtime-report" ? "provider report" : "Cave observation")")
                         .font(.caption2)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(chrome.textSecondary)
                 }
                 Text(block.text ?? (block.unavailableReason == "provider-withheld" ? "Provider withheld this summary." : block.phase == "running" && streaming ? "Summary in progress." : "Summary unavailable."))
                     .font(.caption)
@@ -793,7 +825,9 @@ private struct ReasoningSummaryView: View {
 private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     var enabled: Bool
     var onChange: (CGFloat) -> Void
-    var onEnd: (Bool) -> Void
+    /// How far the finger had moved when it lifted, or nil for a cancelled
+    /// drag. A busy phone can deliver a quick swipe with no change in between.
+    var onEnd: (CGFloat?) -> Void
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
@@ -820,8 +854,8 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
     func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
         switch pan.state {
         case .began, .changed: onChange(pan.translation(in: pan.view).x)
-        case .ended: onEnd(true)
-        case .cancelled, .failed: onEnd(false)
+        case .ended: onEnd(pan.translation(in: pan.view).x)
+        case .cancelled, .failed: onEnd(nil)
         default: break
         }
     }
@@ -850,6 +884,7 @@ private struct ReplySourceView: View {
                 checking = true
                 status = nil
             }
+            .frame(minHeight: 44)
             .disabled(checking || requesting)
             if let status { Text(status) }
             if let citation {

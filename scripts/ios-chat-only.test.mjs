@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import test from "node:test";
 
 const root = new URL("../apps/ios/CovenCave/CovenCave/", import.meta.url);
@@ -48,8 +48,8 @@ test("the largest type sizes keep conversation titles and counts readable", () =
     "server-only chat titles must also wrap at accessibility sizes");
   assert.match(home, /private var primaryColor: Color \{ chrome\.textPrimary \}/,
     "native list selection retains readable palette-owned primary ink");
-  assert.match(home, /private var secondaryColor: Color \{ chrome\.textPrimary \}/,
-    "small conversation metadata retains readable ink on selected and plain floors");
+  assert.match(home, /private var secondaryColor: Color \{ isSelected \|\| hasUnread \? chrome\.textPrimary : chrome\.textSecondary \}/,
+    "small conversation metadata keeps palette-owned ink: full strength when selected or unread, quieter once read");
   assert.match(home, /if selected \{ return AnyView\(chrome\.bgElevated\) \}/,
     "selected row colors are paired with the neutral palette-owned floor");
   assert.match(home, /private func filterRow[\s\S]*?ScrollView\(\.horizontal, showsIndicators: false\)[\s\S]*?HStack\(spacing: 8\)/,
@@ -118,4 +118,16 @@ test("shared presentation navigation respects dismissal, parent guards and modal
     assert.ok(read(`Views/${file}.swift`).includes(`.caveNavigationExitBlocked(${guard})`),
       `${file} preserves its protected operation through rail navigation`);
   }
+});
+
+test("retired screens are gone from the source, not just unreachable", () => {
+  const retired = [
+    "PluginsPanel", "ProjectSwitcherView", "ProjectsPanel", "TasksView", "TaskDetailView",
+    "FamiliarHubView", "FamiliarAnalyticsDigestView", "FamiliarHubSectionStates", "FamiliarsListView",
+  ];
+  const files = readdirSync(root, { recursive: true }).filter((file) => file.endsWith(".swift"));
+  const source = files.map(read).join(" ");
+  const declared = new Set([...source.matchAll(/\b(?:struct|class|enum) (\w+)/g)].map((match) => match[1]));
+  const left = retired.filter((name) => declared.has(name) || files.includes(`Views/${name}.swift`));
+  assert.deepEqual(left, [], "nothing opens these screens, so they must not be compiled into the app");
 });

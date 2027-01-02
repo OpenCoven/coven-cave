@@ -10,7 +10,9 @@ assert.match(bubble, /ReplyPanGesture\(enabled: canReply\)/, "only reply-capable
 assert.match(bubble, /pan\.delegate = context\.coordinator/, "install the direction gate on the native pan recognizer");
 assert.match(bubble, /gestureRecognizerShouldBegin[^{]*\{[^}]*\}\s*let velocity = pan\.velocity\(in: pan\.view\)\s*return velocity\.x > abs\(velocity\.y\)/, "reject leftward and vertical drags before the reply pan begins");
 assert.match(bubble, /\.gesture\(replySwipe\)/, "attach the reply recognizer to the bubble");
-assert.match(bubble, /if completed && replyDrag > 48/, "only a completed drag past the reply threshold should quote");
+assert.match(bubble, /if let distance, distance > 48/, "only a completed drag past the reply threshold should quote");
+assert.match(bubble, /case \.ended: onEnd\(pan\.translation\(in: pan\.view\)\.x\)\s*case \.cancelled, \.failed: onEnd\(nil\)/,
+  "a drag is judged by where the finger lifted, not by the last movement a busy phone delivered");
 assert.match(bubble, /Label\("Reply", systemImage: "arrowshape\.turn\.up\.left"\)/, "Reply should also be in the context menu");
 
 const chat = await read("ChatView.swift");

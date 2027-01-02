@@ -43,6 +43,11 @@ await writeFile(js, script);
 const covenBin = path.join(bin, process.platform === "win32" ? "coven.cmd" : "coven");
 await writeFile(covenBin, process.platform === "win32" ? `@"${process.execPath}" "${js}" %*\r\n` : `#!/bin/sh\nexec "${process.execPath}" "${js}" "$@"\n`, { mode: 0o755 });
 process.env.COVEN_BIN = covenBin;
+// Cave also looks for Codex outside PATH. Give it one that can't say its version,
+// so these turns use the recording `coven` and never a Codex installed here.
+const codexBin = path.join(bin, process.platform === "win32" ? "codex.cmd" : "codex");
+await writeFile(codexBin, process.platform === "win32" ? "@exit 1\r\n" : "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+process.env.CODEX_BIN = codexBin;
 
 const { saveConfig } = await import("@/lib/cave-config");
 const { createProject } = await import("@/lib/cave-projects");

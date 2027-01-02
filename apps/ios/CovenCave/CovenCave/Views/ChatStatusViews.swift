@@ -196,12 +196,15 @@ struct ChatStatusPill: View {
                 .symbolEffect(.pulse, options: .repeating,
                               isActive: status.lifecycle == .running && !reduceMotion)
                 .frame(width: 10)
+                .foregroundStyle(status.quiet ? chrome.textSecondary : tint)
                 .accessibilityHidden(true)
+            // Red or lavender words on their own tint are too faint to read
+            // this small, so the symbol and the fill carry the colour.
             Text(text)
                 .lineLimit(1)
+                .foregroundStyle(status.quiet ? chrome.textSecondary : chrome.textPrimary)
         }
         .font(.caption2.weight(.semibold))
-        .foregroundStyle(status.quiet ? AnyShapeStyle(chrome.textSecondary) : AnyShapeStyle(tint))
         .padding(.leading, 6)
         .padding(.trailing, 8)
         .padding(.vertical, 2.5)

@@ -373,8 +373,7 @@ struct ChatsHomeView: View {
                     .navigationTransition(.zoom(sourceID: thread.id, in: zoomNamespace))
             }
         case .projectCatalogUnavailable?:
-            ProgressView("Loading project context…")
-                .frame(maxWidth: .infinity, maxHeight: .infinity)
+            ChatStateView.loading("Loading chat…")
         case .invalidProjectMetadata?:
             ThreadOpenRecoveryView(
                 actionTitle: recoveryAction == nil ? nil : "View chat list",
@@ -400,13 +399,9 @@ struct ChatsHomeView: View {
                 recoveryAction: { detailPath = [.familiar(familiar)] }
             )
         } else {
-            ContentUnavailableView {
-                Label("No chats with \(familiar.displayName)", systemImage: "bubble.left.and.bubble.right")
-            } description: {
-                Text("Choose this familiar and its chat access to begin.")
-            } actions: {
-                Button("New chat") { startNewChat(with: familiar) }
-            }
+            ChatStateView.empty("No chats with \(familiar.displayName)", symbol: "bubble.left.and.bubble.right",
+                                detail: "Choose a project to start one.",
+                                actionTitle: "New chat") { startNewChat(with: familiar) }
         }
     }
 
@@ -472,7 +467,7 @@ struct ChatsHomeView: View {
                 Label(showArchived ? "Hide archived" : "Show archived (\(snapshot.archivedCount))", systemImage: "archivebox")
             }
         } label: {
-            filterMenuLabel(showArchived ? "With archived" : "Archived hidden", symbol: "archivebox", active: showArchived)
+            filterMenuLabel(showArchived ? "With archived" : "Archive", symbol: "archivebox", active: showArchived)
         }
         .accessibilityLabel("Archive visibility")
         .accessibilityValue(showArchived ? "Including archived" : "Archived hidden")
@@ -507,7 +502,7 @@ struct ChatsHomeView: View {
                     } else {
                         EditorialSurfaceTitle(
                             title: "Chats",
-                            detail: visibleConversationLabel(snapshot.entries.count),
+                            detail: visibleConversationLabel(snapshot),
                             large: true
                         )
                     }
@@ -515,7 +510,7 @@ struct ChatsHomeView: View {
                 }
             }
             if dynamicTypeSize.isAccessibilitySize || sizeClass == .regular,
-               let detail = visibleConversationLabel(snapshot.entries.count) {
+               let detail = visibleConversationLabel(snapshot) {
                 Text(detail)
                     .font(.caption)
                     .foregroundStyle(chrome.textPrimary)
@@ -561,7 +556,7 @@ struct ChatsHomeView: View {
             .pickerStyle(.inline)
         } label: {
             filterMenuLabel(
-                familiarFilter.map(familiarDisplayName) ?? "All familiars",
+                familiarFilter.map(familiarDisplayName) ?? "Familiar",
                 symbol: "person.2", active: familiarFilter != nil
             )
         }
@@ -589,7 +584,7 @@ struct ChatsHomeView: View {
                     }
                     .pickerStyle(.inline)
                 } label: {
-                    let label = statusFilter.map { "\($0.chipLabel), \(snapshot.statusCounts[$0] ?? 0)" } ?? "All chats"
+                    let label = statusFilter.map { "\($0.chipLabel), \(snapshot.statusCounts[$0] ?? 0)" } ?? "Status"
                     filterMenuLabel(label, symbol: "line.3.horizontal.decrease.circle", active: statusFilter != nil)
                 }
                 .accessibilityLabel("Filter by status")
@@ -629,15 +624,19 @@ struct ChatsHomeView: View {
         .accessibilityIdentifier("Chat filters")
     }
 
+    /// An unused filter is one short word, so all four fit a phone at ordinary
+    /// text sizes; one in use names its choice and gains its symbol (#7362).
     private func filterMenuLabel(_ title: String, symbol: String, active: Bool, showsChevron: Bool = true) -> some View {
-        HStack(spacing: 6) {
-            Image(systemName: symbol).accessibilityHidden(true)
+        HStack(spacing: 5) {
+            if active || !showsChevron { Image(systemName: symbol).accessibilityHidden(true) }
             Text(title).lineLimit(1)
-            if showsChevron { Image(systemName: "chevron.down").accessibilityHidden(true) }
+            if showsChevron {
+                Image(systemName: "chevron.down").imageScale(.small).accessibilityHidden(true)
+            }
         }
         .font(.caption.weight(.semibold))
         .foregroundStyle(active ? chrome.accent : chrome.textSecondary)
-        .padding(.horizontal, 12)
+        .padding(.horizontal, 11)
         .frame(minHeight: 44)
         .fixedSize(horizontal: true, vertical: false)
         .chatSurface(.control, in: Capsule(), active: active)
@@ -686,7 +685,8 @@ struct ChatsHomeView: View {
             }
             .pickerStyle(.inline)
         } label: {
-            filterMenuLabel(current, symbol: projectFilter.map(projectFilterSymbol) ?? "square.grid.2x2", active: active)
+            filterMenuLabel(active ? current : "Project",
+                            symbol: projectFilter.map(projectFilterSymbol) ?? "square.grid.2x2", active: active)
         }
         .accessibilityLabel("Filter by project")
         .accessibilityValue(current)
@@ -780,11 +780,15 @@ struct ChatsHomeView: View {
         .frame(maxWidth: .infinity)
     }
 
-    private func visibleConversationLabel(_ count: Int) -> String? {
+    /// How many chats are listed, and how many are stopped on you.
+    /// The second count is the Needs you filter's own, never a guess.
+    private func visibleConversationLabel(_ snapshot: ChatListSnapshot) -> String? {
+        let count = snapshot.entries.count
         guard count > 0 else { return nil }
-        return count == 1
-            ? "1 conversation"
-            : "\(count) conversations"
+        let listed = count == 1 ? "1 conversation" : "\(count) conversations"
+        let waiting = snapshot.statusCounts[.needsYou] ?? 0
+        guard waiting > 0, statusFilter == nil else { return listed }
+        return "\(listed) · \(waiting) need\(waiting == 1 ? "s" : "") you"
     }
 
     private var dockControlSize: CGFloat {
@@ -859,6 +863,10 @@ struct ChatsHomeView: View {
                 }
                 .accessibilityIdentifier("Chat row \(entry.id)")
                 .listRowInsets(EdgeInsets(top: 8, leading: 16, bottom: 8, trailing: 16))
+                // Every divider starts under the words, past the picture. Left
+                // to itself the list starts each one at that row's first text,
+                // which a status pill or icon moves (#7362).
+                .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
                 .listRowBackground(rowBackground(for: entry))
                 // A tinted field is its own card: separators would cut
                 // through its rounded edges.
@@ -1021,6 +1029,7 @@ struct ChatsHomeView: View {
                             ServerSessionRow(session: session)
                         }
                         .buttonStyle(.plain)
+                        .alignmentGuide(.listRowSeparatorLeading) { _ in ThreadRow.textInset }
                         .contextMenu {
                             Button { app.setServerSessionArchived(session, true) } label: {
                                 Label("Archive", systemImage: "archivebox")
@@ -1126,7 +1135,7 @@ struct ChatsHomeView: View {
             do {
                 exportArchive = ExportArchive(url: try app.exportThreadsZip([thread]))
             } catch {
-                app.showToast("Could not export chat: \(error.localizedDescription)",
+                app.showToast("Couldn’t export the chat: \(error.localizedDescription)",
                               systemImage: "exclamationmark.triangle", style: .warning)
             }
         } label: {
@@ -1188,14 +1197,9 @@ struct ChatsHomeView: View {
     }
 
     private var emptyState: some View {
-        ContentUnavailableView {
-            Label("Start a conversation", systemImage: "bubble.left.and.bubble.right")
-        } description: {
-            Text("Choose a familiar for a new chat. Your conversations will stay here.")
-        } actions: {
-            Button("New chat") { presentGeneralNewChat() }
-                .buttonStyle(.borderedProminent)
-        }
+        ChatStateView.empty("No chats yet", symbol: "bubble.left.and.bubble.right",
+                            detail: "Choose a familiar to start one. Your chats will stay here.",
+                            actionTitle: "New chat") { presentGeneralNewChat() }
     }
 
     #if DEBUG
@@ -1215,18 +1219,11 @@ struct ChatsHomeView: View {
     #endif
 
     private func loadFailure(_ error: String) -> some View {
-        ContentUnavailableView {
-            Label("Couldn’t load chats", systemImage: "exclamationmark.triangle")
-        } description: {
-            Text(error)
-        } actions: {
-            Button("Retry") {
-                Task {
-                    await app.loadFamiliars()
-                    await app.loadSessions()
-                }
+        ChatStateView.failed("Couldn’t load chats", detail: error) {
+            Task {
+                await app.loadFamiliars()
+                await app.loadSessions()
             }
-            .buttonStyle(.borderedProminent)
         }
     }
 }
@@ -1247,8 +1244,7 @@ private struct FamiliarServerLandingView: View {
                     ChatView(thread: thread)
                         .id(thread.id)
                 case .projectCatalogUnavailable?:
-                    ProgressView("Loading project context…")
-                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    ChatStateView.loading("Loading chat…")
                 case .invalidProjectMetadata?:
                     ThreadOpenRecoveryView(
                         actionTitle: recoveryAction == nil ? nil : "View chat list",
@@ -1256,8 +1252,7 @@ private struct FamiliarServerLandingView: View {
                     )
                 }
             } else {
-                ProgressView("Opening chat…")
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                ChatStateView.loading("Opening chat…")
                     .onAppear {
                         guard thread == nil else { return }
                         thread = app.openServerSession(session, familiarId: familiar.id)
@@ -1273,10 +1268,10 @@ private struct ThreadOpenRecoveryView: View {
 
     var body: some View {
         ContentUnavailableView {
-            Label("This chat needs recovery", systemImage: "folder.badge.questionmark")
+            Label("This chat can’t be opened", systemImage: "folder.badge.questionmark")
         } description: {
             Text(
-                "Its project metadata could not be resolved. It stays in your chat list so you can export or delete it, but sending is unavailable."
+                "Cave can’t tell which project it belongs to, so you can’t send here. It stays in your chat list to export or delete."
             )
         } actions: {
             if let actionTitle, let action {
@@ -1288,6 +1283,8 @@ private struct ThreadOpenRecoveryView: View {
 }
 
 struct ThreadRow: View {
+    /// The picture's 48 points and the 12 after it: where the words start.
+    static let textInset: CGFloat = 60
     @Environment(AppModel.self) private var app
     @Environment(\.chrome) private var chrome
     @Environment(\.dynamicTypeSize) private var dynamicTypeSize
@@ -1310,7 +1307,9 @@ struct ThreadRow: View {
     // The native list uses a neutral selection floor, not an accent-filled
     // surface. Its selected ink must follow that floor in light and dark.
     private var primaryColor: Color { chrome.textPrimary }
-    private var secondaryColor: Color { chrome.textPrimary }
+    // Unread and selected rows keep full-strength ink; a chat already read steps
+    // back, so what is new stands out without another colour (#7362).
+    private var secondaryColor: Color { isSelected || hasUnread ? chrome.textPrimary : chrome.textSecondary }
     private var accentColor: Color { isSelected ? chrome.textPrimary : chrome.accent }
     private var hasUnread: Bool {
         guard let seen = app.seenBoundary(for: thread) else { return false }
@@ -1318,6 +1317,8 @@ struct ThreadRow: View {
     }
 
     var body: some View {
+        // Worked out once, for the words on screen and the ones spoken.
+        let preview = previewText
         HStack(alignment: .top, spacing: 12) {
             if thread.isGroup {
                 AvatarClusterView(familiars: familiars, size: 48,
@@ -1348,13 +1349,13 @@ struct ThreadRow: View {
                     // A persisted unsent draft outranks the last-message
                     // preview (standard messenger affordance — makes drafts
                     // discoverable from the list).
-                    (Text("Draft: ").foregroundStyle(accentColor)
+                    (Text("Draft: ").foregroundStyle(accentColor).fontWeight(.semibold)
                         + Text(draftText.replacingOccurrences(of: "\n", with: " ")))
                         .font(.subheadline)
                         .foregroundStyle(secondaryColor)
                         .lineLimit(2)
                 } else {
-                    Text(previewText)
+                    Text(preview)
                         .font(.subheadline)
                         .foregroundStyle(secondaryColor)
                         .lineLimit(2)
@@ -1366,12 +1367,12 @@ struct ThreadRow: View {
         .contentShape(Rectangle())
         // Collapse title, status glyphs, time, and preview into one spoken element.
         .accessibilityElement(children: .combine)
-        .accessibilityLabel(accessibilityText)
+        .accessibilityLabel(accessibilityText(preview: preview))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
     }
 
     /// One spoken summary of the row: title, status, last activity, preview.
-    private var accessibilityText: String {
+    private func accessibilityText(preview: String) -> String {
         var parts: [String] = [thread.title]
         parts.append(contentsOf: familiars.map(\.displayName))
         if let effectiveStatus, effectiveStatus.lifecycle != .completed || effectiveStatus.pullRequest != nil {
@@ -1386,7 +1387,7 @@ struct ThreadRow: View {
         if let draftText = app.threadDrafts[thread.id] {
             parts.append("draft: " + draftText)
         } else {
-            parts.append(previewText)
+            parts.append(preview)
         }
         return parts.joined(separator: ", ")
     }
@@ -1396,7 +1397,7 @@ struct ThreadRow: View {
     private var title: some View {
         HStack(spacing: 6) {
             Text(thread.title)
-                .font(.headline)
+                .font(hasUnread ? .headline : .body)
                 .foregroundStyle(primaryColor)
                 .lineLimit(dynamicTypeSize.isAccessibilitySize ? 2 : 1)
                 .layoutPriority(1)
@@ -1425,7 +1426,7 @@ struct ThreadRow: View {
     }
 
     private var relativeTime: some View {
-        Text(activityDate, format: .relative(presentation: .numeric))
+        ChatListTimeLabel(date: activityDate)
             .font(.caption)
             .foregroundStyle(secondaryColor)
             .lineLimit(1)
@@ -1435,22 +1436,28 @@ struct ThreadRow: View {
         if activityDate > thread.updatedAt { return "New activity on another device" }
         guard let last = lastMessage else { return "Tap to start chatting" }
         if last.streaming && last.text.isEmpty { return "…" }
-        let prefix = last.role == .user ? "\(app.operatorDisplayName): " : ""
-        return prefix + last.text.replacingOccurrences(of: "\n", with: " ")
+        if last.role == .user {
+            return "\(app.operatorDisplayName): " + last.text.replacingOccurrences(of: "\n", with: " ")
+        }
+        return ChatListText.preview(last.text)
     }
 }
 
 /// Shows its content except while Settings is the selected destination. It
-/// reads `selectedTab` in its own body, so a destination switch re-renders only
-/// this inset. Reading it in `ChatsHomeView.body` re-ran the list projection
-/// and SwiftUI's diff of every chat row on each switch, even though Chats
-/// stays mounted behind Settings (#5651).
+/// reads the destination in its own body, so a switch re-renders only this
+/// inset. Reading it in `ChatsHomeView.body` re-ran the list projection and
+/// SwiftUI's diff of every chat row on each switch, even though Chats stays
+/// mounted behind Settings (#5651).
+///
+/// The shell hands the destination down. When this read `selectedTab` itself,
+/// it sometimes did not run again after a switch, so Chats came back with no
+/// title, menu or filters (#7242).
 private struct HiddenUnderSettings<Content: View>: View {
-    @Environment(AppModel.self) private var app
+    @Environment(\.caveDestinationActive) private var isActive
     @ViewBuilder var content: Content
 
     var body: some View {
-        if app.selectedTab != .settings { content }
+        if isActive { content }
     }
 }
 

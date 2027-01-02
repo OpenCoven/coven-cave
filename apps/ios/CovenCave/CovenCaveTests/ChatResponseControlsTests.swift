@@ -149,6 +149,8 @@ final class ChatResponseControlsTests: XCTestCase {
                                           state: nil, source: nil, reason: nil)
         XCTAssertEqual(legacy.summary, "Run details · runtime not recorded · 3 unverified")
         XCTAssertEqual(legacy.unverified, 3)
+        XCTAssertNil(legacy.attention, "missing evidence is not a problem with the reply (#7362)")
+        XCTAssertNil(saved.attention, "a choice still waiting is not a refused one")
 
         // Controls sit between the model rows and the activity rows, sorted by
         // family; rejected ones count, forwarded or requested ones are gaps,
@@ -172,6 +174,47 @@ final class ChatResponseControlsTests: XCTestCase {
         ])
         XCTAssertNil(controls.lines[2].label, "the reason is a note, not a labeled row")
         XCTAssertEqual(controls.summary, "Run details · runtime not recorded · model unsupported · 4 unverified · 2 rejected")
+        XCTAssertEqual(controls.attention, "Model not supported · 2 settings not used", "one problem never hides another")
+        func attention(state: String?, rejected: [String]) -> String? {
+            ChatRunDetails.build(identity: nil, requested: nil, desired: "openai/gpt-6-astra", forwarded: nil, confirmed: nil,
+                                 state: state, source: nil, reason: nil, rejectedControlFamilies: rejected).attention
+        }
+        XCTAssertEqual(attention(state: "failed", rejected: []), "Model not applied")
+        XCTAssertEqual(attention(state: "applied", rejected: ["effort"]), "1 setting not used")
+        XCTAssertEqual(attention(state: "applied", rejected: ["effort", "speed"]), "2 settings not used")
+    }
+
+    func testNothingSitsUnderAReplyUntilItHasSomethingToShow() {
+        let identity = ChatRuntimeIdentity(schemaVersion: 1, harness: "claude", version: "2.1.280", model: "claude-opus-5-5")
+        var reply = DisplayMessage(role: .assistant, text: "", streaming: true)
+        XCTAssertEqual(ReplyFooter(reply), .none, "a waiting reply leaves the room to the message you just sent")
+        reply.runtimeIdentity = identity
+        XCTAssertEqual(ReplyFooter(reply), .none, "hearing which model answers does not move that message")
+        reply.activity = [ActivityStep(id: "p", kind: .progress, title: "Starting", status: .running)]
+        XCTAssertEqual(ReplyFooter(reply), .none)
+
+        reply.activity = [ActivityStep(id: "t", kind: .tool, title: "Read", status: .running)]
+        XCTAssertEqual(ReplyFooter(reply), .details, "a working reply can already say what is running it")
+        reply.activity = nil
+        let attempt = UUID().uuidString
+        reply.reasoningBlocks = [ChatReasoningBlock(
+            schemaVersion: 1, id: "\(attempt):summary", representation: "provider-summary",
+            phase: "complete", text: "Looking at the build log", disclosure: "display-safe",
+            observation: .init(runId: UUID().uuidString, attemptId: attempt,
+                source: "runtime-report", producer: .init(harness: "claude", version: "2.1.288"),
+                firstObservedAt: 1, updatedAt: 2, completedAt: 2, binding: "unavailable"))]
+        XCTAssertEqual(ReplyFooter(reply), .details, "reasoning you can read counts as something to show")
+        reply.reasoningBlocks = nil
+        reply.text = "First words"
+        XCTAssertEqual(ReplyFooter(reply), .details)
+        reply.runtimeIdentity = nil
+        XCTAssertEqual(ReplyFooter(reply), .room, "the line's room is kept while the words arrive")
+
+        reply.streaming = false
+        XCTAssertEqual(ReplyFooter(reply), .details)
+        reply.text = ""
+        XCTAssertEqual(ReplyFooter(reply), .details, "a finished reply always ends in its line")
+        XCTAssertEqual(ReplyFooter(DisplayMessage(role: .user, text: "Hello")), .none)
     }
 
     func testRuntimeIdentitySeparatesReportsFromSelectedModelsAndSurvivesHistory() throws {
@@ -758,72 +801,6 @@ final class ChatResponseControlsTests: XCTestCase {
 
         XCTAssertNil(binding.modelOverride)
         XCTAssertNil(binding.scope)
-    }
-
-    func testPluginReconciliationPermitsOnlyAnAppliedMatchingCatalog() {
-        XCTAssertTrue(
-            MarketplacePluginMutationReconciliation.isConfirmed(
-                .applied, installed: true, expectedInstalled: true))
-    }
-
-    func testPluginReconciliationRejectsUnconfirmedCatalogStates() {
-        XCTAssertFalse(
-            MarketplacePluginMutationReconciliation.isConfirmed(
-                .superseded, installed: true, expectedInstalled: true))
-        XCTAssertFalse(
-            MarketplacePluginMutationReconciliation.isConfirmed(
-                .failed, installed: true, expectedInstalled: true))
-        XCTAssertFalse(
-            MarketplacePluginMutationReconciliation.isConfirmed(
-                .applied, installed: nil, expectedInstalled: true))
-        XCTAssertFalse(
-            MarketplacePluginMutationReconciliation.isConfirmed(
-                .applied, installed: false, expectedInstalled: true))
-    }
-
-    func testPluginTransportFailureCanBeConfirmedByMatchingCatalog() {
-        XCTAssertEqual(
-            MarketplacePluginMutationReconciliation.disposition(
-                mutationFailed: true,
-                catalogOutcome: .applied,
-                installed: true,
-                expectedInstalled: true
-            ),
-            .confirmed
-        )
-    }
-
-    func testPluginTransportFailureWithUnchangedCatalogRemainsFailed() {
-        XCTAssertEqual(
-            MarketplacePluginMutationReconciliation.disposition(
-                mutationFailed: true,
-                catalogOutcome: .applied,
-                installed: false,
-                expectedInstalled: true
-            ),
-            .mutationFailed
-        )
-    }
-
-    func testPluginRefreshFailureNeverConfirmsMutation() {
-        XCTAssertEqual(
-            MarketplacePluginMutationReconciliation.disposition(
-                mutationFailed: false,
-                catalogOutcome: .failed,
-                installed: true,
-                expectedInstalled: true
-            ),
-            .refreshFailed
-        )
-        XCTAssertEqual(
-            MarketplacePluginMutationReconciliation.disposition(
-                mutationFailed: true,
-                catalogOutcome: .failed,
-                installed: true,
-                expectedInstalled: true
-            ),
-            .refreshFailed
-        )
     }
 
     func testModelRequestCoordinatorRejectsOlderGetAfterMutationBegins() throws {

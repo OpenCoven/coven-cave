@@ -596,6 +596,7 @@ async function postAdmittedChat(
   const warmCodexAppServerEligible =
     warmCodexAppServerEnabled() &&
     codexDirect &&
+    codexRouting.report?.capabilities.appServer !== false &&
     !sshRuntime &&
     !metaRun &&
     localRuntimePlan?.runner === "codex" &&
