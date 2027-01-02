@@ -135,6 +135,57 @@ final class DrawerNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatsKeepsItsHeaderAfterSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-empty-chat", "--ui-preview-chats-home"]
+        app.launch()
+        visitSettingsRepeatedly(app, controls: [
+            app.buttons["Status filter menu"],
+            app.textFields["Search chats…"],
+        ])
+    }
+
+    /// A missed switch shows only now and then, so go back and forth.
+    /// `controls` must be in reach in Chats and gone from Settings.
+    @MainActor
+    private func visitSettingsRepeatedly(_ app: XCUIApplication, controls: [XCUIElement]) {
+        let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertTrue(control.isHittable)
+        }
+        for visit in 1...6 {
+            menus.firstMatch.tap()
+            XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+            app.buttons["Profile and settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+            guard menus.count == 1, controls.allSatisfy({ !$0.exists }) else {
+                attachScreen(app, name: "Settings with Chats controls")
+                return XCTFail("visit \(visit): Settings still lists controls from Chats")
+            }
+            menus.firstMatch.tap()
+            XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+            app.buttons["Chats"].tap()
+            guard controls.allSatisfy({ $0.waitForExistence(timeout: 10) && $0.isHittable }) else {
+                attachScreen(app, name: "Chats without its controls")
+                return XCTFail("visit \(visit): Chats came back without its controls")
+            }
+        }
+    }
+
+    @MainActor
+    private func attachScreen(_ app: XCUIApplication, name: String) {
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = name
+        screen.lifetime = .keepAlways
+        add(screen)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "\(name), hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+    }
+
+    @MainActor
     func testChatsIncludesBothProjectsWithoutAGlobalFilter() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-design-closeout", "--ui-preview-chats-home"]
