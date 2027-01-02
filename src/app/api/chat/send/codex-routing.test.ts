@@ -39,11 +39,10 @@ let sshProbeCalls = 0;
 const sshRouting = await prepareCodexChatRouting({
   harness: "codex",
   isSshRuntime: true,
-  probe: async () => {
+  discover: async () => {
     sshProbeCalls += 1;
-    return { version: "0.145.0", capabilities: fullCapabilities };
+    return { report: { version: "0.145.0", capabilities: fullCapabilities }, sources: null };
   },
-  resolveSources: async () => null,
 });
 assert.equal(sshRouting.mode, "fallback", "SSH Codex keeps the remote Coven routing");
 assert.equal(sshRouting.compatibilityDiagnostic, null, "the expected SSH fallback is not a compatibility notice");
@@ -58,8 +57,7 @@ assert.equal(otherHarness.compatibilityDiagnostic, null);
 const unprobed = await prepareCodexChatRouting({
   harness: "codex",
   isSshRuntime: false,
-  probe: async () => null,
-  resolveSources: async () => null,
+  discover: async () => null,
 });
 assert.equal(unprobed.mode, "fallback");
 assert.equal(unprobed.diagnosticCode, "probe-unavailable");
@@ -103,12 +101,15 @@ assert.equal(noJson.diagnosticCode, "capability-mismatch");
 const direct = await prepareCodexChatRouting({
   harness: "codex",
   isSshRuntime: false,
-  probe: async () => ({ version: "0.145.0", capabilities: fullCapabilities }),
-  resolveSources: async () => [{ source: "builtin", schemas: CODEX_BOOTSTRAP_SCHEMAS }],
+  discover: async () => ({
+    report: { version: "0.145.0", capabilities: fullCapabilities },
+    sources: [{ source: "builtin", schemas: CODEX_BOOTSTRAP_SCHEMAS }],
+  }),
 });
 assert.equal(direct.mode, "direct");
 assert.equal(direct.schema.id, "codex-jsonl-v1");
 assert.equal(direct.compatibilityDiagnostic, null);
+assert.equal(direct.selfChecked, false, "a shipped entry isn't Cave's own check");
 const legacyDirect = resolveCodexChatRouting({
   harness: "codex",
   isSshRuntime: false,
@@ -117,17 +118,35 @@ const legacyDirect = resolveCodexChatRouting({
 assert.equal(legacyDirect.mode, "direct");
 assert.equal(legacyDirect.schema.id, "codex-jsonl-legacy-v1");
 
-// A failed sources loader degrades to the shipped bootstrap schemas instead
-// of losing the direct path.
+// A version Cave checked itself is used directly, and says so.
+const checked = resolveCodexChatRouting({
+  harness: "codex",
+  isSshRuntime: false,
+  report: { version: "0.180.0", capabilities: fullCapabilities },
+  sources: [
+    { source: "builtin", schemas: CODEX_BOOTSTRAP_SCHEMAS },
+    { source: "self-check", schemas: [{ ...CODEX_BOOTSTRAP_SCHEMAS[0], maxVersionExclusive: undefined, minVersion: "0.180.0", maxVersion: "0.180.0" }] },
+  ],
+});
+assert.equal(checked.mode, "direct");
+assert.equal(checked.selfChecked, true);
+
+// A crash while finding the CLI never blocks the chat.
+const crashed = await prepareCodexChatRouting({
+  harness: "codex",
+  isSshRuntime: false,
+  discover: async () => { throw new Error("no"); },
+});
+assert.equal(crashed.diagnosticCode, "probe-unavailable");
+
+// Missing sources degrade to the shipped bootstrap schemas instead of losing
+// the direct path.
 const sourcelessDirect = await prepareCodexChatRouting({
   harness: "codex",
   isSshRuntime: false,
-  probe: async () => ({ version: "0.145.0", capabilities: fullCapabilities }),
-  resolveSources: async () => {
-    throw new Error("registry offline");
-  },
+  discover: async () => ({ report: { version: "0.145.0", capabilities: fullCapabilities }, sources: null }),
 });
-assert.equal(sourcelessDirect.mode, "direct", "bootstrap schemas remain usable when source loading fails");
+assert.equal(sourcelessDirect.mode, "direct", "bootstrap schemas remain usable without sources");
 
 // Resume gating: `codex exec resume` is a distinct argv contract.
 const resumeCapable = resolveCodexChatRouting({
@@ -408,3 +427,25 @@ console.log("codex-routing tests passed");
     "a resumed local turn stays on the same provider",
   );
 }
+
+// Codex 0.180 lists its own options and calls `-c` deprecated. Resume has no
+// speed option there, so that one value still goes through `-c`.
+const listedOptions = { ...fullCapabilities, effort: true, serviceTier: true, resumeEffort: true, resumeServiceTier: false };
+const controls = { prompt: "go", model: null, readOnly: false, addDirs: [], reasoningEffort: "high", serviceTier: "priority" };
+const freshControls = buildCodexExecArgs({ ...controls, resumeSessionId: null, capabilities: listedOptions });
+assert.deepEqual(freshControls.slice(2, 6), ["--effort", "high", "--service-tier", "priority"]);
+assert.ok(!freshControls.includes("-c"), "no deprecated option when Codex lists its own");
+assert.deepEqual(
+  buildCodexExecArgs({ ...controls, resumeSessionId: "thread-abc123", capabilities: listedOptions }).slice(4, 8),
+  ["--effort", "high", "-c", "service_tier=priority"],
+);
+const withoutConfig = { ...listedOptions, config: false, resumeConfig: false };
+assert.deepEqual(
+  buildCodexExecArgs({ ...controls, resumeSessionId: null, capabilities: withoutConfig }).slice(2, 6),
+  ["--effort", "high", "--service-tier", "priority"],
+  "both still work if Codex removes `-c`",
+);
+assert.ok(
+  !buildCodexExecArgs({ ...controls, resumeSessionId: "thread-abc123", capabilities: withoutConfig }).join(" ").includes("priority"),
+  "a speed Codex can't take is never sent",
+);

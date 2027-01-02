@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { readChatSse as readSse } from "../../../../lib/testing/chat-sse-response.ts";
 import { realpathSync } from "node:fs";
-import { mkdtemp, mkdir, readFile, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, mkdir, readFile, rm, utimes, writeFile } from "node:fs/promises";
 import { createServer } from "node:http";
 import { homedir } from "node:os";
 import path from "node:path";
@@ -159,6 +159,9 @@ async function writeExecutableShim(name, source) {
 
 const codexCurrent = await writeExecutableShim("codex-current", codexShimSource("0.145.0"));
 const codexFuture = await writeExecutableShim("codex-future", codexShimSource("9.9.9"));
+// Cave doesn't check a program written in the last two seconds.
+const aMinuteAgo = new Date(Date.now() - 60_000);
+await utimes(codexFuture, aMinuteAgo, aMinuteAgo);
 const covenShim = await writeExecutableShim("coven", covenShimSource);
 
 
@@ -511,8 +514,18 @@ try {
   );
   assert.equal(
     futureCodexCalls.filter((args) => args[0] === "exec" && !args.includes("--help")).length,
-    directExecCountBeforeFallback,
-    "the unsupported future CLI is probed but never runs a direct exec turn",
+    directExecCountBeforeFallback + 1,
+    "the unsupported future CLI runs once, for Cave's own check (#7388)",
+  );
+  assert.equal(
+    futureCodexCalls.filter((args) => args[0] === "exec" && !args.includes("--help")).at(-1).at(-1),
+    "check",
+    "that run carries a fixed word, never the person's message",
+  );
+  assert.equal(
+    futureCodexCalls.some((args) => args.join(" ").includes("codex fallback fixture prompt")),
+    false,
+    "the unsupported future CLI never runs a direct turn",
   );
   assert.ok(
     (await loggedCalls(covenLog)).some(

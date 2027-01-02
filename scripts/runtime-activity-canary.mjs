@@ -144,10 +144,10 @@ try {
     assert.equal(profile.stale, false);
     report.profile = profile.profile.id;
   } else if (harness === 'codex') {
-    const { discoverCodexRuntime, productionCodexSchemaSources } = await imp('src/lib/codex-compatibility.ts');
+    const { discoverUsableCodexRuntime } = await imp('src/lib/server/codex-version-check.ts');
     const { resolveCodexChatRouting } = await imp('src/app/api/chat/send/codex-routing.ts');
-    const probe = await discoverCodexRuntime();
-    const routing = resolveCodexChatRouting({ harness, isSshRuntime: false, report: probe, sources: await productionCodexSchemaSources() });
+    const { report: probe, sources } = await discoverUsableCodexRuntime({ command: 'codex', fixedArgs: [], env: process.env }, { waitMs: 30_000 });
+    const routing = resolveCodexChatRouting({ harness, isSshRuntime: false, report: probe, sources });
     report.routing = { mode: routing.mode, diagnostic: routing.diagnosticCode, version: probe.version };
   } else if (harness === 'opencode') {
     const { openCodeRunCapabilities } = await imp('src/app/api/chat/send/chat-send-capabilities.ts');

@@ -6,6 +6,7 @@ import {
   CODEX_BOOTSTRAP_SCHEMAS,
   CODEX_SCHEMA_TRUSTED_KEYS,
   CODEX_TEXT_ONLY_FALLBACK_SCHEMA,
+  codexSelfCheckCandidate,
   CodexJsonlDecoder,
   CodexSchemaCache,
   codexProbeEnv,
@@ -47,6 +48,19 @@ assert.ok(resolveCodexSchema({ version: "0.179.12", capabilities: { jsonEvents: 
 for (const unadmitted of ["0.178.9", "0.180.0", "0.179.0-beta.1"]) {
   assert.equal(resolveCodexSchema({ version: unadmitted, capabilities: { jsonEvents: true, resume: true } }).ok, false, `${unadmitted} remains fail-closed outside 0.179.x`);
 }
+// Versions without an entry become candidates for Cave's own check (#7388).
+const shipped = [{ source: "builtin" as const, schemas: CODEX_BOOTSTRAP_SCHEMAS }];
+const candidateFor = (version: string, jsonEvents = true) =>
+  codexSelfCheckCandidate({ version, capabilities: { jsonEvents, resume: true } }, shipped);
+const candidate180 = candidateFor("0.180.0");
+assert.ok(candidate180 && isValidCodexSchema(candidate180));
+assert.deepEqual([candidate180.id, candidate180.minVersion, candidate180.maxVersion], ["codex-jsonl-0.179-v1", "0.180.0", "0.180.0"], "the newest known parser, for exactly this version");
+assert.equal(codexSchemaSupportsReasoning(candidate180), true);
+assert.equal(candidateFor("0.160.0")?.id, "codex-jsonl-v1", "a version between two entries uses the older one");
+for (const [version, why] of [["0.179.0", "has an entry"], ["0.144.1", "older than every entry"], ["0.180.0-alpha.1", "a preview"], ["nonsense", "not a version"]]) {
+  assert.equal(candidateFor(version), null, `${version}: ${why}`);
+}
+assert.equal(candidateFor("0.180.0", false), null, "no JSON output means nothing to check");
 const recorded179 = await readFile(new URL("./fixtures/codex/0.179.0-tool-lifecycle.jsonl", import.meta.url), "utf8");
 const decoder179 = new CodexJsonlDecoder({ trustThreadPreamble: true });
 const events179 = [];
@@ -489,9 +503,28 @@ try {
         resumeModel: false,
         resumeSkipGitRepoCheck: false,
         resumeConfig: false,
+        effort: false,
+        serviceTier: false,
+        resumeEffort: false,
+        resumeServiceTier: false,
       },
     },
     "fresh and resume help contracts are probed independently before direct argv is selected",
+  );
+  // Codex 0.180's own wording. Another option's description mentions `--effort`,
+  // which must not count as offering it.
+  const prose = "      --remote <ADDR>\\n          Use\\n          --model and --effort to update those defaults";
+  await writeFile(probeScript, [
+    "const args = process.argv.slice(2);",
+    "if (args.includes('--version')) console.log('codex-cli 0.180.0');",
+    `else if (args.join(' ') === 'exec --help') console.log('      --json\\n      --service-tier <TIER>\\n      --effort <LEVEL>\\n${prose}');`,
+    `else if (args.join(' ') === 'exec resume --help') console.log('      --json\\n${prose}\\n          --effort on its own line');`,
+  ].join("\n"));
+  const { capabilities: listed } = await discoverCodexRuntime({ command: process.execPath, fixedArgs: [probeScript] });
+  assert.deepEqual(
+    [listed.effort, listed.serviceTier, listed.resumeEffort, listed.resumeServiceTier],
+    [true, true, false, false],
+    "only an option Codex lists with a value counts",
   );
 } finally {
   await rm(codexProbeDir, { recursive: true, force: true });

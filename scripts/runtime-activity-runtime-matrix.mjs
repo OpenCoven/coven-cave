@@ -14,10 +14,12 @@ const report = { schemaVersion: 2, observedAt: new Date().toISOString(), head: e
   classification: 'Passive local launch inventory; no provider turns, daemon starts, trust publication or support promotion.', runtimes: [], scratchRoot: root };
 const { grokProbeEnvironment, probeGrokRunCapabilities, resolveGrokCompatibility } = await import('../src/lib/grok-compatibility.ts');
 const env = grokProbeEnvironment(process.env);
-const { discoverCodexRuntime, productionCodexSchemaSources } = await import('../src/lib/codex-compatibility.ts');
+const { productionCodexSchemaSources } = await import('../src/lib/codex-compatibility.ts');
+const { discoverUsableCodexRuntime } = await import('../src/lib/server/codex-version-check.ts');
 const { resolveCodexChatRouting } = await import('../src/app/api/chat/send/codex-routing.ts');
-const codex = await discoverCodexRuntime('codex', undefined, env);
-const sources = await productionCodexSchemaSources({ cachePath: path.join(root, 'codex-schema.json'), registryUrl: '' });
+const { report: codex, sources } = await discoverUsableCodexRuntime({ command: 'codex', fixedArgs: [], env }, {
+  sources: () => productionCodexSchemaSources({ cachePath: path.join(root, 'codex-schema.json'), registryUrl: '' }), waitMs: 30_000,
+});
 const routing = resolveCodexChatRouting({ harness: 'codex', isSshRuntime: false, report: codex, sources });
 report.runtimes.push({ runtime: 'codex', version: codex.version, path: routing.mode === 'direct' ? 'direct-jsonl' : 'coven-fallback',
   schema: routing.schema?.id ?? null, diagnostic: routing.diagnosticCode, model: null, qualification: 'unverified-provider', approvalAuthority: 'unavailable' });

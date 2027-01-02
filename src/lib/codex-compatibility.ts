@@ -53,6 +53,14 @@ export type CodexCapabilities = {
   resumeModel?: boolean;
   resumeSkipGitRepoCheck?: boolean;
   resumeConfig?: boolean;
+  /** Codex 0.180 added its own options for what `-c` used to carry, and now
+   *  calls `-c` deprecated. `exec resume` has `--effort` but no speed option. */
+  effort?: boolean;
+  serviceTier?: boolean;
+  resumeEffort?: boolean;
+  resumeServiceTier?: boolean;
+  /** False only when Cave's own check found the warm server unreadable. */
+  appServer?: boolean;
 };
 
 export type CodexRuntimeReport = {
@@ -95,8 +103,12 @@ export type CodexSchemaDocument = {
   signature: { keyId: string; value: string };
 };
 
+/** `self-check` is the installed CLI, checked by Cave on this computer
+ *  (`server/codex-version-check.ts`). */
+export type CodexSchemaSource = "builtin" | "cache" | "registry" | "self-check";
+
 export type CodexSchemaResolution =
-  | { ok: true; schema: CodexEventSchema; report: CodexRuntimeReport; source: "builtin" | "cache" | "registry" }
+  | { ok: true; schema: CodexEventSchema; report: CodexRuntimeReport; source: CodexSchemaSource }
   | {
       ok: false;
       report: CodexRuntimeReport;
@@ -114,8 +126,8 @@ export const CODEX_BOOTSTRAP_SCHEMAS: readonly CodexEventSchema[] = [
     schemaVersion: 1,
     minVersion: "0.179.0",
     // Verified against installed `codex-cli 0.179.0` (`exec --json` capture and
-    // `app-server --stdio` JSON-RPC v2 schema). Keep the minor-line ceiling
-    // fail-closed so `>=0.180.0` still requires explicit qualification/registry.
+    // `app-server --stdio` JSON-RPC v2 schema). Newer versions need no entry
+    // here: Cave checks the installed CLI itself (#7388).
     maxVersionExclusive: "0.180.0",
     requiredCapabilities: { jsonEvents: true },
     eventTypes: ["thread.started", "turn.started", "turn.completed", "turn.failed", "item.started", "item.updated", "item.completed", "item.failed", "error"],
@@ -778,7 +790,7 @@ export function codexSchemaSignatureVerifierFromEnv(
   };
 }
 
-export type CodexSchemaSources = Array<{ source: "builtin" | "cache" | "registry"; schemas: readonly CodexEventSchema[] }>;
+export type CodexSchemaSources = Array<{ source: CodexSchemaSource; schemas: readonly CodexEventSchema[] }>;
 
 /**
  * Hydrate LKG synchronously for this turn, then schedule at most one bounded
@@ -843,7 +855,7 @@ function hasCapabilities(report: CodexRuntimeReport, required: Partial<CodexCapa
 
 export function resolveCodexSchema(
   report: CodexRuntimeReport,
-  sources: Array<{ source: "builtin" | "cache" | "registry"; schemas: readonly CodexEventSchema[] }> = [
+  sources: CodexSchemaSources = [
     { source: "builtin", schemas: CODEX_BOOTSTRAP_SCHEMAS },
   ],
 ): CodexSchemaResolution {
@@ -853,7 +865,7 @@ export function resolveCodexSchema(
   // add an explicit prerelease field when that protocol is intentionally
   // conformance-tested; until then, preview clients take the safe fallback.
   if (version.prerelease) return { ok: false, report, reason: "unsupported-version" };
-  const precedence = { builtin: 0, cache: 1, registry: 2 } as const;
+  const precedence = { "self-check": 0, builtin: 1, cache: 2, registry: 3 } as const;
   const compatible = sources.flatMap(({ source, schemas }) => schemas.map((schema) => ({ source, schema })))
     .filter(({ schema }) => compareVersions(report.version!, schema.minVersion) >= 0
       && (!schema.maxVersion || compareVersions(report.version!, schema.maxVersion) <= 0)
@@ -880,6 +892,28 @@ export function resolveCodexSchema(
     return { ok: true, schema: selected.schema, report, source: selected.source };
   }
   return { ok: false, report, reason: sawVersion ? "capability-mismatch" : "unsupported-version" };
+}
+
+/**
+ * The parser to try on a stable version Cave has no entry for: the newest known
+ * one that is not newer than the CLI, narrowed to exactly this version. Null
+ * means there is nothing to check. This is only a candidate; the version is
+ * used once `server/codex-version-check.ts` has checked the installed CLI.
+ */
+export function codexSelfCheckCandidate(
+  report: CodexRuntimeReport,
+  sources: CodexSchemaSources,
+): CodexEventSchema | null {
+  const version = report.version;
+  if (!version || !report.capabilities.jsonEvents || parsedVersion(version)?.prerelease !== null) return null;
+  const resolution = resolveCodexSchema(report, sources);
+  if (resolution.ok || resolution.reason !== "unsupported-version") return null;
+  const base = CODEX_BOOTSTRAP_SCHEMAS
+    .filter((schema) => compareVersions(version, schema.minVersion) >= 0)
+    .sort((left, right) => compareVersions(right.minVersion, left.minVersion))[0];
+  if (!base) return null;
+  const { maxVersionExclusive: _bound, ...shape } = base;
+  return { ...shape, minVersion: version, maxVersion: version };
 }
 
 const PROBE_ENV_KEYS = process.platform === "win32"
@@ -983,6 +1017,12 @@ export async function discoverCodexRuntime(
     // The option names below are fixed literals maintained in this module;
     // none originates in a registry document or request.
     const option = (text: string, name: string) => new RegExp(`(?:^|\\s)${name}(?:\\s|,|$)`, "m").test(text);
+    // Other options' descriptions mention `--effort`, so these must be declared
+    // at the start of a line with a value: `--effort <LEVEL>`.
+    const valueOption = (text: string, name: string) => text.split("\n").some((line) => {
+      const listed = line.trim().replace(/^-\w,\s+/, "");
+      return listed.startsWith(`${name} <`) || listed.startsWith(`${name}=<`);
+    });
     return {
       version,
       capabilities: {
@@ -998,6 +1038,10 @@ export async function discoverCodexRuntime(
         resumeModel: option(resumeHelp, "--model"),
         resumeSkipGitRepoCheck: option(resumeHelp, "--skip-git-repo-check"),
         resumeConfig: option(resumeHelp, "--config"),
+        effort: valueOption(help, "--effort"),
+        serviceTier: valueOption(help, "--service-tier"),
+        resumeEffort: valueOption(resumeHelp, "--effort"),
+        resumeServiceTier: valueOption(resumeHelp, "--service-tier"),
       },
     };
   } catch {
