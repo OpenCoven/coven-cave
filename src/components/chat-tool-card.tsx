@@ -16,7 +16,7 @@ import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
 import { Icon, type IconName } from "@/lib/icon";
 import { isRenderableImageSrc } from "@/lib/image-blocks";
 import { openExternalUrl } from "@/lib/open-external";
-import { APPROVAL_NOT_SHOWN, toolReportedBy } from "@/lib/tool-action";
+import { APPROVAL_NOT_SHOWN, describeToolCall, toolReportedBy } from "@/lib/tool-action";
 import { prettyToolOutput } from "@/lib/tool-readable";
 import { toolCommand, toolRequestFacts, toolResultView, type ToolFact, type ToolFile, type ToolResultBlock, type ToolTable, type ToolValue } from "@/lib/tool-result";
 import type { ToolCategory } from "@/lib/tool-visual";
@@ -42,6 +42,12 @@ export function toolStatusIcon(status: ToolStatus): IconName {
   if (isToolActive(status)) return "ph:clock";
   if (status === "unknown") return "ph:question";
   return status === "cancelled" ? "ph:minus-circle" : "ph:prohibit";
+}
+
+/** The files one call names, or none when it names more than it lists. */
+function toolCallPaths(name: string, input?: string): string[] {
+  const { paths, unnamedFiles } = describeToolCall(name, input);
+  return unnamedFiles ? [] : paths;
 }
 
 /** Why a call has no output to show, in terms of what happened to it. */
@@ -83,10 +89,10 @@ function WebLink({ url }: { url: string }) {
   );
 }
 
-function PathText({ path, projectRoot }: { path: string; projectRoot: string | null }) {
+function PathText({ path, projectRoot, gone = false }: { path: string; projectRoot: string | null; gone?: boolean }) {
   // Inside the open project the start of every path is the same, so it goes.
   const shown = projectRoot && path.startsWith(`${projectRoot}/`) ? path.slice(projectRoot.length + 1) : path;
-  if (!opensAsFile(path, projectRoot)) return <span className="tool-card__mono" title={path}>{shown}</span>;
+  if (gone || !opensAsFile(path, projectRoot)) return <span className="tool-card__mono" title={path}>{shown}</span>;
   return (
     <button type="button" className="tool-card__link tool-card__mono focus-ring" title={`Open ${path}`} onClick={() => openToolFile(path, false, dispatchFileRefEvent)}>
       {shown}
@@ -282,7 +288,7 @@ function PendingOutput({ status, retry }: PendingToolOutput) {
   );
 }
 
-function Section({ label, title, actions, children }: { label: string; title?: string; actions?: ReactNode; children: ReactNode }) {
+function Section({ label, title, actions, children }: { label: string; title?: ReactNode; actions?: ReactNode; children: ReactNode }) {
   return (
     <section className={`tool-card__section${actions && !title ? " tool-card__section--untitled" : ""}`} aria-label={label}>
       {title || actions ? <div className="tool-card__section-head">{title ? <span className="tool-card__title">{title}</span> : null}{actions}</div> : null}
@@ -330,7 +336,22 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
   // A finished edit's diff is its result; "no output" beside it says nothing.
   const quiet = Boolean(diff) && tool.status === "ok" && !hasOutput && !pending;
 
-  const change = diff ? <Section label={diff.title} title={diff.title}><SyntaxBlock text={diff.text} lang="diff" /></Section> : null;
+  // One file: its name is the heading, so the rows that repeat the path are
+  // hidden. They stay in the block, which reads its language from them and
+  // copies the whole patch.
+  const files = diff ? toolCallPaths(tool.name, tool.input) : [];
+  // An empty file's patch is only those rows, so there they stay.
+  const headerRows = files.length === 1 ? /^(?:--- .*\n)?\+\+\+ .*(?=\n)/.exec(diff!.text)?.[0].split("\n").length : undefined;
+  const deleted = Boolean(diff) && tool.status === "ok" && describeToolCall(tool.name, tool.input).kind === "delete";
+  // A proposal still says so: its change was never made.
+  const heading = files.length === 1
+    ? <>{tool.status === "ok" ? null : <><span>{diff!.title}</span>{" · "}</>}<PathText path={files[0]!} projectRoot={projectRoot} gone={deleted} /></>
+    : diff?.title;
+  const change = diff ? (
+    <Section label={diff.title} title={heading}>
+      <div data-hides-diff-header={headerRows}><SyntaxBlock text={diff.text} lang="diff" /></div>
+    </Section>
+  ) : null;
   const readable = (
     <>
       {change}

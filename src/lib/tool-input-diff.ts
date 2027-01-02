@@ -59,9 +59,16 @@ function editPair(record: Rec): [string, string] | null {
   return null;
 }
 
+/** The two lines that name a diff's file. An absolute path already starts with
+ *  a slash, so joining it as it is would read "a//Users/…". */
+const fileHeader = (path: string): [string, string] => {
+  const name = path.replace(/^\/+/, "");
+  return [`--- a/${name}`, `+++ b/${name}`];
+};
+
 /** One file of a Codex change set. */
 function changeDiff(change: ToolFileChange): string[] {
-  return [`--- a/${change.path}`, `+++ b/${change.path}`, ...fileChangeLines(change)];
+  return [...fileHeader(change.path), ...fileChangeLines(change)];
 }
 
 function capLines(lines: string[]): string {
@@ -89,7 +96,7 @@ export function toolInputAsDiff(name: string, input?: string | null): string | n
 
   // Edit-like: { old_string, new_string } → -old/+new with a/b headers.
   const pair = editPair(record);
-  if (pair) return capLines([`--- a/${file}`, `+++ b/${file}`, ...editHunk(...pair)]);
+  if (pair) return capLines([...fileHeader(file), ...editHunk(...pair)]);
 
   // MultiEdit: { edits: [{ old_string, new_string }, …] } → one hunk per edit.
   const list = EDIT_LISTS.map((key) => record[key]).find(Array.isArray);
@@ -99,7 +106,7 @@ export function toolInputAsDiff(name: string, input?: string | null): string | n
       return change ? [change] : [];
     });
     if (!edits.length) return null;
-    const lines = [`--- a/${file}`, `+++ b/${file}`];
+    const lines: string[] = fileHeader(file);
     edits.forEach((edit, i) => {
       lines.push(`@@ edit ${i + 1}/${edits.length} @@`);
       lines.push(...editHunk(...edit));
@@ -110,7 +117,7 @@ export function toolInputAsDiff(name: string, input?: string | null): string | n
   // Write-like: { content } (or NotebookEdit's { new_source }) → all-plus.
   const content = CONTENT_KEYS.map((key) => str(record[key])).find((value) => value !== undefined);
   if (content !== undefined) {
-    return capLines([`+++ b/${file}`, ...prefixLines(content, "+")]);
+    return capLines([fileHeader(file)[1], ...prefixLines(content, "+")]);
   }
 
   return null;

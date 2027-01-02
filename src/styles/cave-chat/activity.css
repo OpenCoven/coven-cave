@@ -555,6 +555,22 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 .cave-tool-block__summary {
   min-height: calc(var(--space-6) + var(--space-1));
 }
+
+/* The open row is already a surface, so its body adds none of its own (§8). */
+.cave-tool-block > .ui-disclosure__body {
+  margin-top: 0;
+  padding: var(--space-2) var(--space-1) 0;
+  border: 0;
+  background: transparent;
+}
+
+/* One file's change is headed by its path, so the patch doesn't show it again.
+   The numbers and the line count would count patch rows, not lines in the file. */
+[data-hides-diff-header] :is(.cave-line[data-line="1"], .cave-ln, .cave-code-lines),
+[data-hides-diff-header="2"] .cave-line[data-line="2"] {
+  display: none;
+}
+
 /* The row shares its header with the open-file button, so it stays inside the
    card instead of bleeding into the padding. */
 .cave-tool-block > .ui-disclosure__header > .cave-tool-block__summary {
