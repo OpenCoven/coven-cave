@@ -82,9 +82,11 @@ test("conversation identity and compact search navigation are explicit", () => {
     assert.match(home.slice(mount.index, mount.index + 100), /ChatView\(thread: thread\)\s*\.id\(thread\.id\)/,
       "switching conversations must recreate only that conversation's draft and attachment state");
   }
-  assert.match(home, /NavigationSplitView\(preferredCompactColumn: \$preferredCompactColumn\)/);
+  assert.match(home, /NavigationSplitView\(columnVisibility: \$columnVisibility, preferredCompactColumn: \$preferredCompactColumn\)/);
   assert.match(home, /private func revealChatSearch\(\) \{\s*if sizeClass == \.compact \{\s*detailPath = \[\]\s*selection = nil\s*preferredCompactColumn = \.sidebar[\s\S]*searchFocused = true/,
     "drawer search clears only compact selection to reveal the sidebar before focusing its field");
+  assert.match(home, /\} else \{\s*columnVisibility = \.all\s*\}\s*focusSearchWhenShown = !searchFocused\s*searchFocused = true/,
+    "search opens a closed list on a wide screen and hands its field the cursor once it is shown (#7392)");
   assert.match(home, /private func consumeThreadRequest\([\s\S]*?preferredCompactColumn = \.detail\s*app\.threadToOpen = nil/,
     "an explicit open must reveal even the already-selected conversation after search");
 });
