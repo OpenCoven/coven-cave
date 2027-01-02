@@ -2,8 +2,10 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  MAX_CACHE_BYTES,
   MAX_CACHE_ENTRIES,
   __resetAuthedImageCacheForTests,
+  isAuthedSourceMissing,
   loadAuthedObjectUrl,
   readCachedAuthedImageUrl,
   retainAuthedImage,
@@ -19,10 +21,11 @@ import {
 /**
  * Stub `fetch` + the object-URL statics for one test.
  * - `failFor`: srcs that respond 404.
+ * - `sizes`: src → bytes in its blob (1 when not given).
  * - `gates`: src → deferred; the fetch for that src stalls until resolved.
  * Restores everything (and resets the shared cache) when the test ends.
  */
-function stubEnv(t, { failFor = new Set(), gates = new Map() } = {}) {
+function stubEnv(t, { failFor = new Set(), gates = new Map(), sizes = new Map() } = {}) {
   const fetchCalls = [];
   const revoked = [];
   let counter = 0;
@@ -37,7 +40,7 @@ function stubEnv(t, { failFor = new Set(), gates = new Map() } = {}) {
     const gate = gates.get(src);
     if (gate) await gate.promise;
     if (failFor.has(src)) return { ok: false, status: 404 };
-    return { ok: true, blob: async () => ({ src }) };
+    return { ok: true, blob: async () => ({ src, size: sizes.get(src) ?? 1 }) };
   };
   URL.createObjectURL = (blob) => {
     const url = `blob:mock-${++counter}`;
@@ -229,6 +232,37 @@ test("an entry resolving while the cache is over-cap with in-flight loads is not
 
   for (const [, gate] of gates) gate.resolve();
   await Promise.all(rest);
+});
+
+// --- #7307: chat video and audio share this cache -------------------------------
+
+test("closed clips are dropped once they pass the size limit, and an open one is kept", async (t) => {
+  const clip = (index) => `/api/chat/attachment?id=clip-${index}`;
+  const sizes = new Map([1, 2, 3, 4].map((index) => [clip(index), MAX_CACHE_BYTES * 0.4]));
+  const { revoked, madeBy } = stubEnv(t, { sizes });
+
+  await loadAuthedObjectUrl(clip(1));
+  const release = retainAuthedImage(clip(1)); // still on screen
+  await loadAuthedObjectUrl(clip(2));
+  assert.deepEqual(revoked, [], "two clips fit");
+  await loadAuthedObjectUrl(clip(3));
+  assert.deepEqual(revoked, [madeBy.get(clip(2))], "the oldest closed clip goes, not the open one");
+  await loadAuthedObjectUrl(clip(4));
+  release();
+  assert.equal(readCachedAuthedImageUrl(clip(4)), madeBy.get(clip(4)), "the newest clip stays");
+  assert.ok(!revoked.includes(madeBy.get(clip(1))), "releasing does not revoke while the rest fits");
+});
+
+test("a deleted file is told apart from a passing failure", async (t) => {
+  const src = "/api/chat/attachment?id=gone";
+  const failFor = new Set([src]);
+  stubEnv(t, { failFor });
+  assert.equal(isAuthedSourceMissing(src), false);
+  await loadAuthedObjectUrl(src);
+  assert.equal(isAuthedSourceMissing(src), true);
+  failFor.clear();
+  await loadAuthedObjectUrl(src);
+  assert.equal(isAuthedSourceMissing(src), false, "a file that comes back is no longer missing");
 });
 
 // --- cave-x63e: state seeding for a (possibly new) src --------------------------

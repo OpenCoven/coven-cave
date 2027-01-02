@@ -94,7 +94,7 @@ test.beforeEach(async ({ page }) => {
   await page.goto("/?mode=chat#chat-s-image-carousel", { waitUntil: "domcontentloaded" });
 });
 
-test("carousel images fill the frame while the lightbox stays uncropped", async ({ page }) => {
+test("carousel pictures share one frame and are never cropped", async ({ page }) => {
   const carousel = page.getByRole("group", { name: "Image carousel, 2 images" });
   await expect(carousel).toBeVisible({ timeout: 30_000 });
   const slide = carousel.locator('button[title^="View"]').first();
@@ -108,7 +108,7 @@ test("carousel images fill the frame while the lightbox stays uncropped", async 
   expect(frame!.width / frame!.height).toBeCloseTo(16 / 9, 1);
   expect(pixels!.width).toBeCloseTo(frame!.width, 0);
   expect(pixels!.height).toBeCloseTo(frame!.height, 0);
-  await expect(image).toHaveCSS("object-fit", "cover");
+  await expect(image).toHaveCSS("object-fit", "scale-down");
 
   await carousel.getByRole("button", { name: "Next image" }).click();
   await expect(carousel.getByText("Portrait", { exact: true })).toBeVisible();

@@ -9,8 +9,11 @@
  * the carousel affordances only appear once there is something to browse.
  *
  * Behaviour that is deliberate, not incidental:
- * - Pictures load through `AuthedImage` so the packaged sidecar's `/api/` auth
- *   gate is satisfied (see src/lib/authed-image.ts).
+ * - Pictures load through `useMediaSource`, so the packaged sidecar's `/api/`
+ *   auth gate is satisfied (see src/lib/authed-image.ts) and a picture that is
+ *   loading or can't be shown says so.
+ * - Every slide shares one 16:9 frame and shows its whole picture: nothing is
+ *   cropped, and small pictures keep their size.
  * - The picture change only animates when the user has not asked for reduced
  *   motion; under `reduce` the change is instant.
  * - Arrow keys move the deck when focus is inside it, and the same keys work
@@ -22,9 +25,10 @@
 import { useCallback, useEffect, useId, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 
-import { AuthedImage } from "@/components/ui/authed-image";
+import { MediaPicture, SaveMediaButton, useMediaSource } from "@/components/chat-media";
 import { IconButton } from "@/components/ui/icon-button";
 import { Icon } from "@/lib/icon";
+import { pictureFileName } from "@/lib/chat-media";
 import { imageLabel, type ImageBlockDescriptor } from "@/lib/image-blocks";
 import { usePrefersReducedMotion } from "@/lib/use-prefers-reduced-motion";
 import { useFocusTrap } from "@/lib/use-focus-trap";
@@ -55,6 +59,7 @@ function ImageLightbox({
   useFocusTrap(true, dialogRef, { onEscape: onClose });
   const image = images[index];
   const total = images.length;
+  const source = useMediaSource(image?.src ?? null);
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
@@ -108,6 +113,7 @@ function ImageLightbox({
               {index + 1} / {total}
             </span>
           ) : null}
+          {source.saveUrl ? <SaveMediaButton url={source.saveUrl} name={pictureFileName(imageLabel(image, index, total), image.src)} size="lg" /> : null}
           <IconButton icon="ph:x" size="lg" aria-label="Close" onClick={onClose} />
         </div>
         <div className="flex flex-1 items-center justify-center overflow-hidden p-4">
@@ -121,16 +127,15 @@ function ImageLightbox({
               <Icon name="ph:caret-left" width={14} />
             </button>
           ) : null}
-          <AuthedImage
-            src={image.src}
-            alt={imageLabel(image, index, total)}
-            fallback={
-              <span className="flex h-40 w-full items-center justify-center text-[var(--text-muted)]">
-                <Icon name="ph:image-bold" width={24} />
-              </span>
-            }
-            className="rounded-lg object-contain block [max-height:75vh]! [max-width:min(85vw,_100%)]! [width:auto]! [height:auto]!"
-          />
+          <div className="chat-media-viewer chat-media-viewer--flush">
+            <MediaPicture
+              key={image.src}
+              source={source}
+              alt={imageLabel(image, index, total)}
+              name={imageLabel(image, index, total)}
+              className="chat-media-viewer__picture"
+            />
+          </div>
           {total > 1 ? (
             <button
               type="button"
@@ -148,10 +153,50 @@ function ImageLightbox({
   );
 }
 
+function CarouselSlide({ image, label, active, lazy, reducedMotion, slideRef, onOpen }: {
+  image: ImageBlockDescriptor;
+  label: string;
+  active: boolean;
+  lazy: boolean;
+  reducedMotion: boolean;
+  slideRef: (element: HTMLElement | null) => void;
+  onOpen: () => void;
+}) {
+  const source = useMediaSource(image.src);
+  const place = `${active ? "relative opacity-100" : "pointer-events-none absolute inset-0 opacity-0"}${
+    reducedMotion ? "" : " transition-opacity duration-[var(--duration-base)] ease-[var(--ease-standard)]"}`;
+  if (source.fault) {
+    // Not a button: there is nothing to enlarge, and Retry sits inside.
+    return (
+      <div ref={slideRef} tabIndex={-1} inert={!active} className={`flex aspect-video w-full items-center justify-center overflow-hidden ${place}`}>
+        <MediaPicture source={source} alt={label} name={label} />
+      </div>
+    );
+  }
+  return (
+    <button
+      ref={slideRef}
+      type="button"
+      // Only the visible slide is reachable — Tab must not walk
+      // through pictures nobody can see.
+      tabIndex={active ? 0 : -1}
+      aria-hidden={active ? undefined : true}
+      className={`focus-ring flex aspect-video w-full cursor-zoom-in items-center justify-center overflow-hidden bg-transparent p-0 ${place}`}
+      title={`View ${label}`}
+      onClick={onOpen}
+    >
+      {/* Out of flow on purpose: an in-flow percentage height here makes
+          WebKit re-lay out every flex box above it, taking each layout of the
+          chat from about 1ms to 300ms. */}
+      <MediaPicture source={source} alt={label} name={label} lazy={lazy} className="absolute inset-0 block h-full w-full object-scale-down" />
+    </button>
+  );
+}
+
 export function ImageCarousel({ images, label }: Props) {
   const [index, setIndex] = useState(0);
   const [zoomed, setZoomed] = useState(false);
-  const slideRefs = useRef<Array<HTMLButtonElement | null>>([]);
+  const slideRefs = useRef<Array<HTMLElement | null>>([]);
   const reducedMotion = usePrefersReducedMotion();
   const trackId = useId();
   const total = images.length;
@@ -193,52 +238,31 @@ export function ImageCarousel({ images, label }: Props) {
   return (
     <>
       <figure
-        className="cave-image-carousel mt-2 mb-0 w-full max-w-2xl overflow-hidden rounded-lg border border-[var(--border-hairline)] bg-[var(--bg-raised)]/40"
+        className="cave-image-carousel chat-media chat-media--deck"
         role={multiple ? "group" : undefined}
         aria-roledescription={multiple ? "carousel" : undefined}
         aria-label={multiple ? label || `Image carousel, ${total} images` : undefined}
         onKeyDown={onKeyDown}
       >
         <div className="relative">
-          <div className="overflow-hidden">
+          <div className="chat-media__deck-stage">
             <div id={trackId} className="relative w-full">
               {images.map((image, i) => (
-                <button
+                <CarouselSlide
                   key={`${image.src}-${i}`}
-                  ref={(element) => {
+                  image={image}
+                  label={imageLabel(image, i, total)}
+                  active={i === safeIndex}
+                  lazy={i !== 0}
+                  reducedMotion={reducedMotion}
+                  slideRef={(element) => {
                     slideRefs.current[i] = element;
                   }}
-                  type="button"
-                  // Only the visible slide is reachable — Tab must not walk
-                  // through pictures nobody can see.
-                  tabIndex={i === safeIndex ? 0 : -1}
-                  aria-hidden={i === safeIndex ? undefined : true}
-                  className={`focus-ring flex aspect-video w-full cursor-zoom-in items-center justify-center overflow-hidden bg-transparent p-0 ${
-                    i === safeIndex
-                      ? "relative opacity-100"
-                      : "pointer-events-none absolute inset-0 opacity-0"
-                  }${reducedMotion ? "" : " transition-opacity duration-[var(--duration-base)] ease-[var(--ease-standard)]"}`}
-                  title={`View ${imageLabel(image, i, total)}`}
-                  onClick={() => {
+                  onOpen={() => {
                     setIndex(i);
                     setZoomed(true);
                   }}
-                >
-                  <AuthedImage
-                    src={image.src}
-                    alt={imageLabel(image, i, total)}
-                    loading={i === 0 ? undefined : "lazy"}
-                    fallback={
-                      <span className="flex h-full w-full items-center justify-center text-[var(--text-muted)]">
-                        <Icon name="ph:image-bold" width={24} />
-                      </span>
-                    }
-                    // Out of flow on purpose: an in-flow percentage height here
-                    // makes WebKit re-lay out every flex box above it, taking
-                    // each layout of the chat from about 1ms to 300ms.
-                    className="absolute inset-0 block h-full w-full object-cover"
-                  />
-                </button>
+                />
               ))}
             </div>
           </div>

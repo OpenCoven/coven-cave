@@ -68,11 +68,18 @@ type CacheEntry = {
   promise: Promise<string | null>;
   /** Mounted consumers of this entry; eviction never revokes while refs > 0. */
   refs: number;
+  /** Size of the resolved blob; 0 while the fetch is in flight. */
+  bytes: number;
 };
 
 /** Exported for tests. */
 export const MAX_CACHE_ENTRIES = 64;
+/** Chat video and audio share this cache at up to 50 MB a file, so a count alone
+ *  would let 64 closed clips hold gigabytes. Exported for tests. */
+export const MAX_CACHE_BYTES = 128 * 1024 * 1024;
 const cache = new Map<string, CacheEntry>();
+/** Sources whose last fetch answered 404: gone, not a passing failure. */
+const missingSources = new Set<string>();
 
 /** Move `entry` to the most-recently-used position. */
 function touch(src: string, entry: CacheEntry): void {
@@ -80,8 +87,15 @@ function touch(src: string, entry: CacheEntry): void {
   cache.set(src, entry);
 }
 
+function cachedBytes(): number {
+  let total = 0;
+  for (const entry of cache.values()) total += entry.bytes;
+  return total;
+}
+
 function evictOldestIfNeeded(protect?: CacheEntry): void {
-  if (cache.size <= MAX_CACHE_ENTRIES) return;
+  let bytes = cachedBytes();
+  if (cache.size <= MAX_CACHE_ENTRIES && bytes <= MAX_CACHE_BYTES) return;
 
   // Never evict: in-flight entries (no URL to revoke yet — losing the entry
   // would leak the eventual object URL), in-use entries (revoking would break
@@ -89,9 +103,10 @@ function evictOldestIfNeeded(protect?: CacheEntry): void {
   // or the entry a resolving fetch is about to hand to its consumer. The cache
   // may transiently exceed the cap; it shrinks back as consumers unmount.
   for (const [key, entry] of cache) {
-    if (cache.size <= MAX_CACHE_ENTRIES) break;
+    if (cache.size <= MAX_CACHE_ENTRIES && bytes <= MAX_CACHE_BYTES) break;
     if (!entry.objectUrl || entry.refs > 0 || entry === protect) continue;
     cache.delete(key);
+    bytes -= entry.bytes;
     URL.revokeObjectURL(entry.objectUrl);
   }
 }
@@ -148,12 +163,15 @@ export function loadAuthedObjectUrl(src: string): Promise<string | null> {
       // Bare `fetch` on purpose: the sidecar auth bridge has patched
       // `window.fetch` to stamp the token onto same-origin `/api/` requests.
       const res = await fetch(src);
+      if (res.status === 404) missingSources.add(src);
+      else missingSources.delete(src);
       if (!res.ok) throw new Error(`image fetch ${res.status}`);
       const blob = await res.blob();
       const objectUrl = URL.createObjectURL(blob);
       const entry = cache.get(src);
       if (entry) {
         entry.objectUrl = objectUrl;
+        entry.bytes = blob.size;
         // Just resolved = just used: make it MRU and shield it from the
         // eviction pass below, which could otherwise revoke the very URL we
         // are about to return (cache over-cap during a burst of loads).
@@ -169,9 +187,15 @@ export function loadAuthedObjectUrl(src: string): Promise<string | null> {
     }
   })();
 
-  cache.set(src, { objectUrl: null, promise, refs: 0 });
+  cache.set(src, { objectUrl: null, promise, refs: 0, bytes: 0 });
   evictOldestIfNeeded();
   return promise;
+}
+
+/** True when the last fetch of `src` said the file no longer exists, so trying
+ *  again can't help. */
+export function isAuthedSourceMissing(src: string | null | undefined): boolean {
+  return Boolean(src && missingSources.has(src));
 }
 
 export type AuthedImageStatus = "idle" | "loading" | "ready" | "error";
@@ -210,9 +234,10 @@ export function seedAuthedImageState(src: string | null | undefined): AuthedImag
  *   (`"error"`, url `null`).
  *
  * The returned state always describes the CURRENT `src` — never a stale
- * status/url left over from a previous one.
+ * status/url left over from a previous one. Raise `attempt` to fetch a failed
+ * source again.
  */
-export function useAuthedImageState(src: string | null | undefined): AuthedImageState {
+export function useAuthedImageState(src: string | null | undefined, attempt = 0): AuthedImageState {
   const passthrough = src && !needsAuthedImageFetch(src) ? src : null;
   const [state, setState] = useState<AuthedImageState>(() => seedAuthedImageState(src));
 
@@ -255,7 +280,7 @@ export function useAuthedImageState(src: string | null | undefined): AuthedImage
       active = false;
       release();
     };
-  }, [src]);
+  }, [src, attempt]);
 
   if (passthrough) return { url: passthrough, status: "ready" };
   return state;
@@ -267,4 +292,5 @@ export function __resetAuthedImageCacheForTests(): void {
     if (entry.objectUrl) URL.revokeObjectURL(entry.objectUrl);
   }
   cache.clear();
+  missingSources.clear();
 }

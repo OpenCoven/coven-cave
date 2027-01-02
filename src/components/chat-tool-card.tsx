@@ -4,6 +4,7 @@ import "@/styles/chat-tool-card.css";
 import { useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
+import { MediaLoading } from "@/components/chat-media";
 import { ImageCarousel } from "@/components/image-carousel";
 import { DisclosurePanel } from "@/components/ui/disclosure";
 import { useAnnouncer } from "@/components/ui/live-region";
@@ -197,7 +198,7 @@ function ToolPicture({ path }: { path: string }) {
     return () => { cancelled = true; };
   }, [path]);
   const name = path.slice(path.lastIndexOf("/") + 1);
-  if (state === "loading") return <div role="status" aria-label="Loading picture…"><Skeleton width="100%" height={160} /></div>;
+  if (state === "loading") return <div className="chat-media chat-media--deck"><div className="chat-media__stage"><MediaLoading noun="picture" /></div></div>;
   if (state === "failed") return <p className="tool-card__note">Cave can’t show {name} now. It may have moved, or be outside this project.</p>;
   return (
     <div className="tool-card__pictures">

@@ -55,7 +55,8 @@ assert.match(
 );
 
 // ── the card: a11y + packaged-app image loading ─────────────────────────────
-assert.match(carousel, /AuthedImage/, "pictures load through AuthedImage (packaged sidecar auth gate)");
+assert.match(carousel, /const source = useMediaSource\(image\.src\);/, "pictures load through the authenticated media source (packaged sidecar auth gate)");
+assert.doesNotMatch(carousel, /<img\b/, "the deck never mounts a native image itself");
 assert.match(carousel, /usePrefersReducedMotion/, "the slide track has a reduced-motion story");
 assert.match(
   carousel,
@@ -65,8 +66,8 @@ assert.match(
 assert.match(carousel, /useFocusTrap\(true, dialogRef/, "the lightbox traps focus and returns it on dismiss");
 assert.match(
   carousel,
-  /<AuthedImage\s+src=\{image\.src\}[\s\S]*?fallback=\{/,
-  "the lightbox preserves an image-load fallback instead of opening an empty dialog",
+  /<MediaPicture\s+key=\{image\.src\}\s+source=\{source\}/,
+  "the lightbox says when a picture is loading or can't be shown instead of opening an empty dialog",
 );
 assert.match(carousel, /aria-roledescription=\{multiple \? "carousel" : undefined\}/, "a multi-image deck announces itself as a carousel");
 assert.match(carousel, /aria-live="polite"/, "slide changes are announced");
@@ -76,7 +77,7 @@ assert.match(carousel, /focus-ring/, "interactive elements carry the focus ring"
 assert.match(carousel, /bg-\[var\(--backdrop-scrim\)\]/, "the lightbox overlay uses the shared backdrop token");
 assert.match(
   carousel,
-  /tabIndex=\{i === safeIndex \? 0 : -1\}/,
+  /tabIndex=\{active \? 0 : -1\}/,
   "Tab must not walk through slides nobody can see",
 );
 assert.match(
