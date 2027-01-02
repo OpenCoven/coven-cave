@@ -155,8 +155,9 @@ function spawnOneShot(
       if (signal.aborted) onAbort();
       signal.addEventListener("abort", onAbort, { once: true });
 
-      child.stdout.on("data", (d: Buffer) => {
-        out += d.toString("utf8");
+      // A chunk can end inside a character; the stream's own decoder joins the halves.
+      child.stdout.setEncoding("utf8").on("data", (text: string) => {
+        out += text;
       });
       child.stderr.on("data", () => {
         /* stderr is progress chatter, not the answer */

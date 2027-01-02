@@ -719,8 +719,9 @@ async function loadOpenClawAgents(): Promise<OpenClawAgentSummary[]> {
       child.kill("SIGTERM");
       finish([]);
     }, 15_000);
-    child.stdout.on("data", (data: Buffer) => {
-      stdout += data.toString("utf8");
+    // A chunk can end inside a character; the stream's own decoder joins the halves.
+    child.stdout.setEncoding("utf8").on("data", (text: string) => {
+      stdout += text;
     });
     child.on("error", () => finish([]));
     child.on("close", (code) => {

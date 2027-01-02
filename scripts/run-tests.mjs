@@ -2113,6 +2113,7 @@ export const SUITES = {
     "src/lib/server/pin-sources.test.ts",
     "src/lib/server/stitch-sew.test.ts",
     "src/lib/server/assist-runner.test.ts",
+    "src/lib/server/coven-oneshot-decoding.test.ts",
     "src/lib/server/coven-oneshot-workspace.test.ts",
     "src/lib/server/memory-file-paths.test.ts",
     "src/lib/server/skill-file-paths.test.ts",
@@ -2524,6 +2525,7 @@ const ALIAS_LOADER = new Set([
   "src/lib/server/opencoven-submissions-retained.test.ts",
   "src/lib/server/opencoven-submissions-runtime.test.ts",
   // imports the one-shot runner, which reaches cave-config through @/ (#6374)
+  "src/lib/server/coven-oneshot-decoding.test.ts",
   "src/lib/server/coven-oneshot-workspace.test.ts",
   // The Research capability route reaches the activation owner through @/lib (#6332).
   "src/app/api/research/capability/route.test.ts",
