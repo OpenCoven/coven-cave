@@ -128,8 +128,8 @@ assert.doesNotMatch(shell, /<a\b[^>]*\bhref="\/\?mode=chat"/, "New chat is not a
 assert.match(shell, /import \{ SidebarSection \}/, "the standalone rail uses the shared section primitive");
 assert.match(
   shell,
-  /<SidebarSection id="navigation" label="Workspace">/,
-  "with the same Workspace heading as the workspace rail",
+  /<SidebarSection id="navigation" label="Daily" labelHidden>/,
+  "with the same unheaded daily rows as the workspace rail",
 );
 assert.match(
   shell,
@@ -161,4 +161,5 @@ assert.doesNotMatch(analyticsView, /<main className="fa-page"/, "familiar analyt
 
 console.log("analytics-page-shell guard passed");
 
-assert.match(shell, /<SidebarSection id="planning" label="Planning">/, "scheduling destinations share a Planning heading");
+assert.doesNotMatch(shell, /<SidebarSection id="planning"/, "Planning rows join the daily run instead of their own heading");
+assert.match(shell, /section === "workspace" \|\| section === "planning"/, "the daily run is Workspace + Planning, in policy order");

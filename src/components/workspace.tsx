@@ -3853,10 +3853,13 @@ export function Workspace() {
   // Chats stopped on you, counted on the sidebar's Chat row from every page.
   // Same list and dismissals as the inbox in the chat list.
   const needsYouSeen = useNeedsYouSeen();
-  const chatNeedsCount = useMemo(
-    () => unseenNeedsYouItems(needsYouItems(sessions), needsYouSeen).length,
+  // One list behind the Chat chip, the sidebar's coven strip and its "now"
+  // card, so the three can never disagree about what is waiting on you.
+  const unseenNeedsYou = useMemo(
+    () => unseenNeedsYouItems(needsYouItems(sessions), needsYouSeen),
     [sessions, needsYouSeen],
   );
+  const chatNeedsCount = unseenNeedsYou.length;
 
   // Mood C three-pane Shell:
   //   nav   = always present (mode switcher + command launchers)
@@ -4085,6 +4088,7 @@ export function Workspace() {
       boardOpenCount={boardTaskCount}
       scheduleNeedsCount={scheduleNeedsCount}
       chatNeedsCount={chatNeedsCount}
+      needsYouItems={unseenNeedsYou}
       contextNotice={null}
     />
   );
