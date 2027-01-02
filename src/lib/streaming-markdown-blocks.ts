@@ -632,3 +632,46 @@ export function partitionStreamingMarkdown(
     committedText: options.settled ? source : committedInternal.map((block) => block.source).join(""),
   };
 }
+
+/** Steps of one list are indented alike and share "1." or "1)". */
+function continuesNumberedList(previous: StreamingListBlock, next: StreamingListBlock): boolean {
+  const marker = (list: StreamingListBlock) => /^( *)\d+([.)])/.exec(list.source);
+  const first = marker(previous);
+  const second = marker(next);
+  return !!first && !!second && first[1] === second[1] && first[2] === second[2];
+}
+
+/** A finished reply joins numbered lists that only blank lines separate, so
+ *  steps spaced apart still count 1, 2, 3. Join them the same way while the
+ *  reply is written. The joined list keeps its first part's id. */
+export function joinNumberedLists(blocks: StreamingContentBlock[]): StreamingContentBlock[] {
+  const joined: StreamingContentBlock[] = [];
+  let gap = "";
+  for (const block of blocks) {
+    const previous = joined.at(-1);
+    if (previous?.kind === "list" && previous.ordered) {
+      if (block.kind === "list" && block.ordered && continuesNumberedList(previous, block)) {
+        joined[joined.length - 1] = {
+          ...previous,
+          committedItems: [...previous.committedItems, ...block.committedItems],
+          activeItem: block.activeItem,
+          source: previous.source + gap + block.source,
+        };
+        gap = "";
+        continue;
+      }
+      if (block.kind === "markdown" && !block.source.trim()) {
+        gap += block.source;
+        continue;
+      }
+    }
+    if (gap && previous) {
+      joined[joined.length - 1] = { ...previous, source: previous.source + gap };
+      gap = "";
+    }
+    joined.push(block);
+  }
+  const last = joined.at(-1);
+  if (gap && last) joined[joined.length - 1] = { ...last, source: last.source + gap };
+  return joined;
+}
