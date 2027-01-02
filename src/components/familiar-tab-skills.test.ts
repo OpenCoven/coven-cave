@@ -72,6 +72,7 @@ test("familiar-empty teach state: marketplace CTA + live directory recommendatio
   assert.match(src, /entry\.installsAllTime > 0\s*\? `\$\{entry\.installsAllTime\.toLocaleString\(\)\} installs`\s*: ""/, "install counts render only when the API provides them");
   assert.match(css, /\.familiar-skills__rec-card--featured \{[^}]*var\(--accent-presence\)/, "first pick is accent-tinted");
   assert.match(src, /Couldn't reach the marketplace directory/, "directory failure is an honest line, not a spinner");
+  assert.match(src, /json\.source !== "unavailable"/, "a directory that didn't answer is a failure, not an empty directory (#7312)");
 });
 
 test("skill detail modal: breadcrumb, file rail on /api/skills/files, default SKILL.md", () => {

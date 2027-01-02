@@ -1,4 +1,3 @@
-import { readFile } from "node:fs/promises";
 import path from "node:path";
 
 import { covenHome } from "@/lib/coven-paths";
@@ -47,12 +46,14 @@ export type SkillDirectoryEntry = {
   hotScore: number;
   registryUrl?: string;
   sourceUrl?: string;
-  source: "registry" | "daemon" | "fallback" | "local";
+  source: "registry" | "daemon" | "local";
 };
 
 export type SkillDirectoryListResponse = {
   ok: boolean;
-  source: "live" | "fallback" | "local";
+  /** "unavailable" means the directory didn't answer: `entries` then holds only
+   *  what is installed on this computer. */
+  source: "live" | "unavailable" | "local";
   reason?: string;
   fetchedAt: string;
   entries: SkillDirectoryEntry[];
@@ -97,16 +98,6 @@ type RawSkillsShEntry = {
   weeklyInstalls?: unknown;
   isOfficial?: unknown;
 };
-
-const DIRECTORY_FALLBACK_PATH = path.join(
-  process.cwd(),
-  "src",
-  "app",
-  "api",
-  "skills",
-  "directory",
-  "fallback.json",
-);
 
 const SKILLS_SH_DIRECTORY_URL = "https://www.skills.sh/";
 const SKILLS_SH_SEARCH_URL = "https://www.skills.sh/api/search";
@@ -377,22 +368,6 @@ function uniqueEntries(entries: SkillDirectoryEntry[]): SkillDirectoryEntry[] {
   return out;
 }
 
-async function readFallbackEntries(): Promise<SkillDirectoryEntry[]> {
-  try {
-    const raw = await readFile(DIRECTORY_FALLBACK_PATH, "utf8");
-    const parsed = JSON.parse(raw) as { entries?: unknown };
-    if (!Array.isArray(parsed?.entries)) return [];
-    const out: SkillDirectoryEntry[] = [];
-    for (const item of parsed.entries) {
-      const normalized = normalizeRawEntry(item as RawDirectoryEntry);
-      if (normalized) out.push(normalized);
-    }
-    return out;
-  } catch {
-    return [];
-  }
-}
-
 async function readLiveEntries(): Promise<SkillDirectoryEntry[]> {
   const endpoint = process.env.SKILLS_DIRECTORY_ENDPOINT?.trim();
   const token = process.env.SKILLS_DIRECTORY_TOKEN?.trim();
@@ -481,9 +456,10 @@ async function readSkillsShEntries(): Promise<SkillDirectoryEntry[]> {
   }
 }
 
-async function readSkillsShSearchEntries(query: string): Promise<SkillDirectoryEntry[]> {
+/** What the search found. Null when it couldn't be read, which is not the same
+ *  as finding nothing. */
+async function readSkillsShSearchEntries(query: string): Promise<SkillDirectoryEntry[] | null> {
   const q = normalizeSearchQuery(query);
-  if (!q) return readSkillsShEntries();
   const key = q.toLowerCase();
   const now = Date.now();
   const cached = skillsShSearchCache.getCached(key, now);
@@ -495,12 +471,13 @@ async function readSkillsShSearchEntries(query: string): Promise<SkillDirectoryE
       headers: { accept: "application/json" },
       signal: AbortSignal.timeout(8_000),
     });
-    if (!response.ok) return [];
-    const entries = parseSkillsShSearchResponse(await response.json());
+    if (!response.ok) return null;
+    const payload = (await response.json()) as { skills?: unknown } | null;
+    const entries = parseSkillsShSearchResponse(payload);
     if (entries.length > 0) skillsShSearchCache.setCached(key, entries, now);
-    return entries;
+    return entries.length > 0 || (Array.isArray(payload?.skills) && payload.skills.length === 0) ? entries : null;
   } catch {
-    return [];
+    return null;
   }
 }
 
@@ -536,22 +513,17 @@ export function localSkillDirectoryEntries(
 
 export async function listSkillDirectoryEntries(query?: string): Promise<SkillDirectoryListResponse> {
   const q = normalizeSearchQuery(query);
-  const live = q ? await readSkillsShSearchEntries(q) : await readLiveEntries();
-  const source: SkillDirectoryListResponse["source"] = live.length > 0 ? "live" : "fallback";
-  const fallback = source === "fallback"
-    ? (q ? (await readFallbackEntries()).filter((entry) => matchesEntryQuery(entry, q)) : await readFallbackEntries())
-    : [];
-  const entries = live.length > 0 ? live : fallback;
-  const reason = source === "fallback"
-    ? (fallback.length > 0 ? "Using bundled fallback directory fixture." : "Directory source unavailable.")
-    : undefined;
+  // A search that finds nothing is still an answer; an empty front page isn't.
+  const found = q ? await readSkillsShSearchEntries(q) : await readLiveEntries();
+  const live = found ?? [];
+  const available = live.length > 0 || Boolean(q && found);
 
   return {
     ok: true,
-    source,
-    reason,
+    source: available ? "live" : "unavailable",
+    reason: available ? undefined : "Directory source unavailable.",
     fetchedAt: new Date().toISOString(),
-    entries: uniqueEntries(entries),
+    entries: uniqueEntries(live),
   };
 }
 
@@ -580,7 +552,7 @@ export async function listSkillDirectoryEntriesWithLocal(query?: string): Promis
   const merged = mergeDirectoryWithLocal(directory.entries, locals);
   return {
     ...directory,
-    entries: q ? merged.filter((entry) => entry.source !== "fallback" || matchesEntryQuery(entry, q)) : merged,
+    entries: q ? merged.filter((entry) => entry.source !== "local" || matchesEntryQuery(entry, q)) : merged,
   };
 }
 
@@ -627,6 +599,15 @@ export function matchDirectoryEntry(
 ): SkillDirectoryEntry | null {
   const match = entries.find((entry) => isDirectoryMatch(entry, key, source));
   return match ?? null;
+}
+
+/** The entry an install request names. Search reaches skills the directory page
+ *  doesn't list, so those are looked up by id, and only under the publisher the
+ *  request names. */
+export async function findDirectoryEntryToInstall(id: string, source: string): Promise<SkillDirectoryEntry | null> {
+  const listed = matchDirectoryEntry(id, (await listSkillDirectoryEntriesWithLocal()).entries, source);
+  if (listed || !source) return listed;
+  return matchDirectoryEntry(id, (await listSkillDirectoryEntriesWithLocal(id)).entries, source);
 }
 
 function isSafeGitHubSegment(value: string | undefined): value is string {

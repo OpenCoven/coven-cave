@@ -1,0 +1,37 @@
+/* Find a skill (imported by skill-dialog.tsx). */
+
+.skill-dialog,
+.skill-dialog__results,
+.skill-dialog__list {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-3);
+}
+.skill-dialog__results { justify-items: start; min-height: 16rem; align-content: start; }
+.skill-dialog__list { width: 100%; gap: 0; margin: 0; padding: 0; list-style: none; }
+.skill-dialog p { margin: 0; text-wrap: pretty; }
+
+.skill-dialog__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: var(--space-3);
+  padding-block: var(--space-3);
+}
+.skill-dialog__row + .skill-dialog__row { border-block-start: 1px solid var(--border-hairline); }
+
+.skill-dialog__about { display: grid; gap: var(--space-1); min-width: 0; overflow-wrap: anywhere; }
+.skill-dialog__name { color: var(--text-primary); font-size: var(--text-sm); font-weight: 600; }
+.skill-dialog__quiet { color: var(--text-muted); font-size: var(--text-xs); }
+.skill-dialog__text {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+.skill-dialog__note { color: var(--text-secondary); font-size: var(--text-sm); }
+.skill-dialog__problem { color: var(--danger-text); font-size: var(--text-xs); }
+
+@media (max-width: 767px), (pointer: coarse) {
+  .skill-dialog button { min-height: var(--touch-target); }
+}

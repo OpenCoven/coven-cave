@@ -12,7 +12,7 @@ import "@/styles/cave-composer.css";
 // Save as template). The old four stacked sections (Context / Linked Work /
 // Improve / Response) fold into this one compact root menu.
 
-import { useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import {
   ComposerContextPickers,
   useComposerContextActions,
@@ -41,6 +41,9 @@ import { Icon } from "@/lib/icon";
 import { NO_PROJECT_ID } from "@/lib/chat-projects";
 import type { SkillOption } from "@/lib/slash-skill";
 import type { EnhanceIntent } from "@/lib/prompt-enhancer";
+
+// Loaded when a person asks for it: a resting message box doesn't need it.
+const SkillDialog = lazy(() => import("@/components/skill-dialog").then((module) => ({ default: module.SkillDialog })));
 
 export type ComposerImproveActions = {
   dictation?: {
@@ -103,6 +106,7 @@ export function ComposerActionsMenu({
   const [open, setOpen] = useState(false);
   const [contextView, setContextView] = useState<ComposerContextView>(null);
   const [connectOpen, setConnectOpen] = useState(false);
+  const [findSkillOpen, setFindSkillOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement | null>(null);
   const context = useComposerContextActions(contextProps);
   usePopoverInitialFocus(open, ".composer-actions__panel");
@@ -204,7 +208,7 @@ export function ComposerActionsMenu({
                 />
               ),
             }}
-            skills={skills}
+            skills={skills ? { ...skills, onFindSkill: () => setFindSkillOpen(true) } : undefined}
             connectors
             legacy={{
               dictation: improve.dictation,
@@ -267,6 +271,8 @@ export function ComposerActionsMenu({
         anchorRef={triggerRef}
         context={context}
       />
+
+      {findSkillOpen && skills ? <Suspense fallback={null}><SkillDialog onClose={() => setFindSkillOpen(false)} onUse={skills.onPickSkill} /></Suspense> : null}
 
       {connectOpen && (
         <ConnectHostDialog

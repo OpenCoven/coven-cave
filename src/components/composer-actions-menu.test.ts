@@ -56,7 +56,7 @@ assert.match(
 assert.match(actions, /<ComposerAddMenu\b/, "the chat menu renders the shared hierarchical add-menu");
 assert.match(
   actions,
-  /attach=\{attach\}[\s\S]*?projects=\{\{[\s\S]*?github=\{\{[\s\S]*?skills=\{skills\}[\s\S]*?connectors[\s\S]*?legacy=\{\{[\s\S]*?footer=\{/,
+  /attach=\{attach\}[\s\S]*?projects=\{\{[\s\S]*?github=\{\{[\s\S]*?skills=\{skills \? \{ \.\.\.skills, onFindSkill:[\s\S]*?connectors[\s\S]*?legacy=\{\{[\s\S]*?footer=\{/,
   "the cascade receives attach, projects, github, skills, connectors, legacy, and the chat footer in order",
 );
 assert.match(
