@@ -64,18 +64,18 @@ pub fn browser_navigate(
     y: f64,
     w: f64,
     h: f64,
-    read_only_url: Option<String>,
     sequence: u64,
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    Url::parse(&url).map_err(|e| e.to_string())?;
-    if let Some(read_only_url) = read_only_url.as_deref() {
-        Url::parse(read_only_url).map_err(|e| e.to_string())?;
+    let target = Url::parse(&url).map_err(|e| e.to_string())?;
+    if let Some(reason) = refuse_requested(&target, crate::pty::trusted_main_port()) {
+        emit_refused(&app, &identity.owner_label, &identity.client_label, reason);
+        return Ok(());
     }
     let bounds = BrowserBoundsIntent::checked(sequence, x, y, w, h)?;
     apply_browser_intent(app, lifecycle, identity, |inner, native_label| {
-        record_navigation_intent(inner, native_label, sequence, url, read_only_url, bounds)
+        record_navigation_intent(inner, native_label, sequence, url, bounds)
     })
 }
 
@@ -202,6 +202,41 @@ pub fn browser_reload(
     })
 }
 
+#[cfg(target_os = "macos")]
+fn page_to_read(app: &AppHandle, identity: &BrowserIdentity) -> Result<tauri::Webview, String> {
+    app.get_webview(&identity.native_label)
+        .ok_or_else(|| "this tab has no page".to_string())
+}
+
+/// The text the person selected on the page. Empty when there is none.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn browser_read_selection(
+    app: AppHandle,
+    lifecycle: State<'_, BrowserLifecycleState>,
+    caller: tauri::Webview,
+    label: Option<String>,
+) -> Result<String, String> {
+    let identity = browser_identity(lifecycle.inner(), &caller, label)?;
+    let page = page_to_read(&app, &identity)?;
+    browser_reading::ask_page(page, browser_reading::webkit::read_selection).await
+}
+
+/// A picture of the part of the page that is on screen.
+#[cfg(target_os = "macos")]
+#[tauri::command]
+pub async fn browser_take_picture(
+    app: AppHandle,
+    lifecycle: State<'_, BrowserLifecycleState>,
+    caller: tauri::Webview,
+    label: Option<String>,
+) -> Result<tauri::ipc::Response, String> {
+    let identity = browser_identity(lifecycle.inner(), &caller, label)?;
+    let page = page_to_read(&app, &identity)?;
+    let picture = browser_reading::ask_page(page, browser_reading::webkit::take_picture).await?;
+    Ok(tauri::ipc::Response::new(picture))
+}
+
 /// Marks the next child-initiated navigation with a generation newer than the
 /// page currently displayed. This is only an attribution hint; the command
 /// grants no navigation or lifecycle authority to the untrusted child page.
@@ -249,47 +284,9 @@ pub fn browser_report_title(
     let url = caller.url().map_err(|error| error.to_string())?;
     let owner = browser_owner(lifecycle.inner(), &native_label)?;
     let sequence = event_sequence_for_label_url(lifecycle.inner(), &native_label, &url);
-    let url = url.to_string();
-    let title = title.chars().take(512).collect::<String>();
-    let owner_window = app
-        .get_webview_window(&owner.window_label)
-        .ok_or_else(|| format!("owner window '{}' is unavailable", owner.window_label))?;
-    let _ = owner_window.emit(
-        "browser:title",
-        BrowserTitleEvent {
-            label: owner.client_label,
-            title,
-            url,
-            sequence,
-        },
-    );
-    Ok(())
-}
-
-#[tauri::command]
-pub fn browser_report_scroll(
-    app: AppHandle,
-    lifecycle: State<'_, BrowserLifecycleState>,
-    caller: tauri::Webview,
-    scroll_y: f64,
-) -> Result<(), String> {
-    let native_label = caller.label().to_string();
-    if !native_label.starts_with(BROWSER_LABEL_PREFIX) {
-        return Err("browser scroll reports require a browser child webview".to_string());
+    // Zero means the page on screen isn't the one the web view names.
+    if sequence != 0 {
+        emit_title(&app, &owner, title, &url, sequence);
     }
-    if !scroll_y.is_finite() {
-        return Err("browser scroll position must be finite".to_string());
-    }
-    let owner = browser_owner(lifecycle.inner(), &native_label)?;
-    let owner_window = app
-        .get_webview_window(&owner.window_label)
-        .ok_or_else(|| format!("owner window '{}' is unavailable", owner.window_label))?;
-    let _ = owner_window.emit(
-        "browser:scroll",
-        BrowserScrollEvent {
-            label: owner.client_label,
-            scroll_y: scroll_y.clamp(0.0, 1_000_000_000.0),
-        },
-    );
     Ok(())
 }

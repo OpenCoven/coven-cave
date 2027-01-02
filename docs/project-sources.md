@@ -21,6 +21,8 @@ is the most permissive of its own grant and its groups' grants.
 A source is a **note** (Markdown you write) or a **link** (an http or https
 URL with an optional note on what it covers). Each one can be turned off
 without removing it; turned-off sources stay on the tab and reach no familiar.
+You can also add the page you are reading from the Browser's menu, with
+**Save to a project** ([`browser.md`](browser.md)).
 A project holds up to 200 sources, each up to 20,000 characters.
 
 ## How familiars receive them

@@ -4,25 +4,18 @@ use super::{browser_bounds_within_client, BrowserBounds};
 #[cfg(not(target_os = "linux"))]
 use tauri::{PhysicalPosition, PhysicalSize, Rect};
 
-// Park the webview offscreen at its CURRENT size. Do not shrink it to 1×1:
-// collapsing the layer lets WKWebView drop its backing surface, and a later
-// browser_set_bounds re-seat can land as an unpainted (black) layer. Keeping
-// the real size while offscreen keeps the layer realized so it repaints
-// immediately when shown again.
+// Hide a page without closing it. The same platforms must show it again in
+// `show_webview_at`, or the page never comes back.
+//
+// Moving it offscreen is not enough. WebView2 can keep a stale input surface
+// there and take Cave's clicks, Linux ignores the position, and WebKit treats
+// the page as visible and keeps drawing it at full speed.
 pub(super) fn hide_webview(webview: &tauri::Webview) -> Result<(), String> {
-    // Offscreen parking is not a visibility guarantee on Windows: WebView2
-    // can retain a stale native input surface and invisibly capture Cave
-    // clicks. Hide the child layer through the platform API instead.
-    //
-    // Linux hides the WebKit widget so a parked tab cannot intercept clicks.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
-    webview.hide().map_err(|e| e.to_string())?;
-
-    // WKWebView may drop its backing surface when hidden, so the remaining
-    // platforms retain the realized layer at its current size and move it
-    // entirely outside the physical client area.
+    // macOS moves the page outside the client area first, at its current size.
+    // Do not shrink it to 1×1: WKWebView can then drop its backing surface, and
+    // the page can come back black.
     #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-    let offscreen_position = {
+    {
         let window = webview.window();
         let client = window.inner_size().map_err(|e| e.to_string())?;
         let child = webview.size().map_err(|e| e.to_string())?;
@@ -32,12 +25,12 @@ pub(super) fn hide_webview(webview: &tauri::Webview) -> Result<(), String> {
             f64::from(child.width),
             f64::from(child.height),
         )?;
-        PhysicalPosition::new(x, y)
-    };
-    #[cfg(not(any(target_os = "windows", target_os = "linux")))]
-    webview
-        .set_position(offscreen_position)
-        .map_err(|e| e.to_string())?;
+        webview
+            .set_position(PhysicalPosition::new(x, y))
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(desktop)]
+    webview.hide().map_err(|e| e.to_string())?;
     Ok(())
 }
 
@@ -79,9 +72,8 @@ pub(super) fn show_webview_at(
             size: PhysicalSize::new(w, h).into(),
         })
         .map_err(|e| e.to_string())?;
-    // Paired with the hide above: any platform that hides the widget must show
-    // it again here, or the browser never comes back from a hidden state.
-    #[cfg(any(target_os = "windows", target_os = "linux"))]
+    // Paired with the hide above.
+    #[cfg(desktop)]
     webview.show().map_err(|e| e.to_string())?;
     Ok(())
 }

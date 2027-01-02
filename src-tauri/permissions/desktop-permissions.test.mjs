@@ -53,6 +53,7 @@ const reliabilityPermissions = readFileSync(new URL("./reliability.toml", import
 const offlineCachePermissions = readFileSync(new URL("./offline-cache.toml", import.meta.url), "utf8");
 const browserRust = readFileSync(new URL("../src/browser.rs", import.meta.url), "utf8");
 const browserCommandsRust = readFileSync(new URL("../src/browser_commands.rs", import.meta.url), "utf8");
+const browserEventsRust = readFileSync(new URL("../src/browser_events.rs", import.meta.url), "utf8");
 const mainWindowRust = readFileSync(new URL("../src/main_window.rs", import.meta.url), "utf8");
 const ptyRust = readFileSync(new URL("../src/pty.rs", import.meta.url), "utf8");
 const sidecarStartupRust = readFileSync(new URL("../src/sidecar_startup.rs", import.meta.url), "utf8");
@@ -83,6 +84,8 @@ const requiredPermissionIds = [
   "allow-browser-deactivate-all",
   "allow-browser-close-all",
   "allow-browser-reload",
+  "allow-browser-read-selection",
+  "allow-browser-take-picture",
   "allow-shell-open",
   "allow-open-x-oauth-url",
   "allow-open-update-release-url",
@@ -124,6 +127,8 @@ const requiredCommands = [
   "browser_deactivate_all",
   "browser_close_all",
   "browser_reload",
+  "browser_read_selection",
+  "browser_take_picture",
   "shell_open",
   "open_x_oauth_url",
   "open_update_release_url",
@@ -306,6 +311,8 @@ test("packaged sidecar loopback origins can use browser commands and main-webvie
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
     "allow-browser-reload",
+    "allow-browser-read-selection",
+    "allow-browser-take-picture",
     "allow-desktop-reachability-status",
     "allow-desktop-reachability-configure",
     "allow-record-daemon-reliability-measurement",
@@ -334,7 +341,6 @@ test("packaged sidecar loopback origins can use browser commands and main-webvie
   assertCapabilityDoesNotGrant(loopbackBrowserCapability, [
     "default",
     "allow-browser-report-title",
-    "allow-browser-report-scroll",
     "allow-browser-report-user-navigation",
     "allow-shell-open",
     "allow-sidecar-startup-status",
@@ -389,10 +395,30 @@ test("secondary main-window authority is granted only to exact native-registered
   }
 });
 
+test("a main window is never looked up in a way an open Browser tab breaks", () => {
+  // Tauri's `get_webview_window` and `webview_windows` skip a window that holds
+  // a second view, so only the single-view auxiliary windows may use them (#7313).
+  const sources = new URL("../src/", import.meta.url);
+  const unsafe = readdirSync(sources)
+    .filter((name) => name.endsWith(".rs"))
+    .flatMap((name) => readFileSync(new URL(name, sources), "utf8")
+      .split("\n")
+      .filter((line) => !line.trimStart().startsWith("//"))
+      .filter((line) => /\.(get_webview_window|webview_windows)\(/.test(line))
+      .map((line) => `${name}: ${line.trim()}`));
+  assert.deepEqual(unsafe.sort(), [
+    // Runs once, while the window is being built and before it can hold a page.
+    'main_window.rs: let window = app.get_webview_window(label).ok_or("main window is missing")?;',
+    "sidecar_startup.rs: let Some(window) = app.get_webview_window(label) else {",
+    "window_geometry.rs: if let Some(window) = app.get_webview_window(CHAT_WINDOW_LABEL) {",
+    "window_geometry.rs: if let Some(window) = app.get_webview_window(QUICK_CHAT_WINDOW_LABEL) {",
+  ]);
+});
+
 test("Windows sidecar startup status reaches every managed main window", () => {
   assert.match(
     sidecarStartupRust,
-    /publish_sidecar_startup_status[\s\S]{0,700}main_webview_windows\(app\)[\s\S]{0,500}window\.emit\(SIDECAR_STARTUP_EVENT, status\.clone\(\)\)/,
+    /publish_sidecar_startup_status[\s\S]{0,700}main_webviews\(app\)[\s\S]{0,500}webview\.emit\(SIDECAR_STARTUP_EVENT, status\.clone\(\)\)/,
     "startup and retry progress must be published to every registered managed-main window",
   );
   assert.doesNotMatch(
@@ -421,13 +447,11 @@ test("native browser children can report metadata but cannot control browser lay
     browserChildReportingCapability.permissions,
     [
       "allow-browser-report-title",
-      "allow-browser-report-scroll",
       "allow-browser-report-user-navigation",
     ],
   );
   for (const [permission, command] of [
     ["allow-browser-report-title", "browser_report_title"],
-    ["allow-browser-report-scroll", "browser_report_scroll"],
     ["allow-browser-report-user-navigation", "browser_report_user_navigation"],
   ]) {
     assert.equal(
@@ -451,6 +475,8 @@ test("native browser children can report metadata but cannot control browser lay
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
     "allow-browser-reload",
+    "allow-browser-read-selection",
+    "allow-browser-take-picture",
     "allow-desktop-reachability-status",
     "allow-desktop-reachability-configure",
   ]);
@@ -468,6 +494,8 @@ test("native browser children can report metadata but cannot control browser lay
     "browser_deactivate_all",
     "browser_close_all",
     "browser_reload",
+    "browser_read_selection",
+    "browser_take_picture",
   ]) {
     assert.match(
       browserCommandsRust,
@@ -476,8 +504,8 @@ test("native browser children can report metadata but cannot control browser lay
     );
   }
   assert.match(browserCommandsRust, /pub fn browser_report_title\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}starts_with\(BROWSER_LABEL_PREFIX\)/);
-  assert.match(browserCommandsRust, /title\.chars\(\)\.take\(512\)/, "untrusted child titles must be bounded");
-  assert.match(browserCommandsRust, /pub fn browser_report_scroll\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}scroll_y\.is_finite\(\)/);
+  assert.match(browserEventsRust, /title\.trim\(\)\.chars\(\)\.take\(512\)/, "untrusted child titles must be bounded");
+  assert.match(browserCommandsRust, /pub fn browser_report_title[\s\S]{0,900}caller\.url\(\)[\s\S]{0,300}emit_title\(/, "the address comes from the web view, never from the page");
   assert.match(
     browserCommandsRust,
     /pub fn browser_report_user_navigation\([\s\S]{0,300}caller: tauri::Webview[\s\S]{0,500}starts_with\(BROWSER_LABEL_PREFIX\)[\s\S]{0,1000}event_tracker_for_label\(lifecycle\.inner\(\), &native_label\)/,
@@ -766,8 +794,8 @@ test("browser event labels use the same native prefix in Rust and React", () => 
   assert.match(browserRust, /const BROWSER_LABEL_PREFIX: &str = "cave-browser-";/);
   assert.match(browserPane, /const NATIVE_BROWSER_LABEL_PREFIX = "cave-browser-";/);
   assert.match(browserPane, /return `\$\{NATIVE_BROWSER_LABEL_PREFIX\}\$\{label\}-tab-`;/);
-  assert.equal(browserPane.match(/startsWith\(eventPrefix\)/g)?.length, 2);
-  assert.equal(browserPane.match(/slice\(eventPrefix\.length\)/g)?.length, 2);
+  assert.equal(browserPane.match(/startsWith\(eventPrefix\)/g)?.length, 3);
+  assert.equal(browserPane.match(/slice\(eventPrefix\.length\)/g)?.length, 3);
 });
 
 test("pty_start only accepts terminal session metadata", () => {

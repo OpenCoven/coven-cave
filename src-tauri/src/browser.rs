@@ -19,9 +19,15 @@
 //   browser_close(label)
 //   browser_deactivate_all(pane_label)
 //   browser_close_all(pane_label)
+//   browser_read_selection(label) -> text, macOS only
+//   browser_take_picture(label) -> JPEG, macOS only
 //
 // Events:
 //   browser:page-load { label, url, phase: "started" | "finished" }
+//   browser:refused { label, reason: "cave" | "not-web" }
+//   browser:new-tab { label, url }
+//   browser:download { label, url, name, path, step: "started" | "saved" | "failed" }
+//   browser:failed { label, url, reason, sequence } (reasons: browser_failures.rs)
 
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
@@ -41,25 +47,43 @@ const OFFSCREEN_Y: f64 = -10000.0;
 const USER_NAVIGATION_MARKER_TTL: Duration = Duration::from_secs(2);
 const MAX_TRACKED_BROWSER_URLS: usize = 64;
 
+#[path = "browser_address.rs"]
+mod browser_address;
 #[path = "browser_bounds.rs"]
 mod browser_bounds;
 #[path = "browser_commands.rs"]
 pub(crate) mod browser_commands;
 #[path = "browser_events.rs"]
 mod browser_events;
+#[path = "browser_failures.rs"]
+mod browser_failures;
+#[path = "browser_leaving.rs"]
+mod browser_leaving;
 #[path = "browser_native.rs"]
 mod browser_native;
+#[cfg(target_os = "macos")]
+#[path = "browser_reading.rs"]
+mod browser_reading;
 #[path = "browser_reconciliation.rs"]
 mod browser_reconciliation;
 #[path = "browser_state.rs"]
 mod browser_state;
 
+use browser_address::{emit_refused, refuse_from_page, refuse_requested};
 use browser_bounds::{
     browser_bounds_within_client, offscreen_browser_creation_bounds, offscreen_browser_position,
     BrowserBounds,
 };
 pub use browser_commands::*;
-use browser_events::BrowserEventTracker;
+use browser_events::{emit_title, BrowserEventTracker};
+#[cfg(target_os = "macos")]
+pub(crate) use browser_failures::page_process_ended;
+use browser_failures::{emit_failed, BrowserFailure};
+#[cfg(target_os = "macos")]
+use browser_failures::{prepare_failure_reports, report_failures, stop_failure_reports};
+#[cfg(target_os = "macos")]
+use browser_leaving::require_a_click_for_new_tabs;
+use browser_leaving::with_new_tabs_and_downloads;
 use browser_native::{hide_webview, show_webview_at};
 pub use browser_state::BrowserLifecycleState;
 use browser_state::{
@@ -99,7 +123,7 @@ pub(crate) fn retire_window_resources(app: &AppHandle, window_label: &str) {
 
 use browser_reconciliation::{
     ensure_browser_controller, event_sequence_for_label_url, event_tracker_for_label,
-    schedule_browser_reconcile, schedule_scope_reconcile, BrowserScrollEvent, BrowserTitleEvent,
+    schedule_browser_reconcile, schedule_scope_reconcile, BrowserTitleEvent,
     EnvironmentCallbackTimeoutAction, EnvironmentCallbackTimeoutRetryState,
 };
 
@@ -136,12 +160,6 @@ fn native_browser_scope_prefix(window_label: &str, client_prefix: &str) -> Strin
         "{}{resource_prefix}",
         native_browser_owner_prefix(window_label)
     )
-}
-
-fn url_without_fragment(url: &Url) -> String {
-    let mut normalized = url.clone();
-    normalized.set_fragment(None);
-    normalized.to_string()
 }
 
 #[cfg(test)]

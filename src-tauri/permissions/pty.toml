@@ -69,6 +69,16 @@ description = "Allows reloading an embedded browser webview."
 commands.allow = ["browser_reload"]
 
 [[permission]]
+identifier = "allow-browser-read-selection"
+description = "Allows reading the text a person selected on an embedded browser page, when they ask."
+commands.allow = ["browser_read_selection"]
+
+[[permission]]
+identifier = "allow-browser-take-picture"
+description = "Allows taking a picture of an embedded browser page, when a person asks."
+commands.allow = ["browser_take_picture"]
+
+[[permission]]
 identifier = "allow-shell-open"
 description = "Allows opening a URL in the system browser."
 commands.allow = ["shell_open"]
@@ -117,11 +127,6 @@ commands.allow = ["open_chat_window"]
 identifier = "allow-browser-report-title"
 description = "Allows child browser webviews to report their document title via Rust."
 commands.allow = ["browser_report_title"]
-
-[[permission]]
-identifier = "allow-browser-report-scroll"
-description = "Allows child browser webviews to report scroll position via Rust."
-commands.allow = ["browser_report_scroll"]
 
 [[permission]]
 identifier = "allow-browser-report-user-navigation"

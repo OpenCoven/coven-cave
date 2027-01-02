@@ -27,6 +27,8 @@
     "allow-browser-deactivate-all",
     "allow-browser-close-all",
     "allow-browser-reload",
+    "allow-browser-read-selection",
+    "allow-browser-take-picture",
     "allow-desktop-reachability-status",
     "allow-desktop-reachability-configure",
     "allow-record-daemon-reliability-measurement",

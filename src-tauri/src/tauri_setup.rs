@@ -142,7 +142,7 @@ async fn open_chat_window(
 /// and brings them back the moment the panel (or its hover-peek) opens.
 #[cfg(desktop)]
 #[tauri::command]
-fn set_traffic_lights_visible(window: tauri::WebviewWindow, visible: bool) {
+fn set_traffic_lights_visible(window: tauri::Window, visible: bool) {
     #[cfg(target_os = "macos")]
     {
         let win = window.clone();
@@ -317,6 +317,10 @@ pub fn run() {
     let reliability_recorder = Arc::new(ReliabilityRecorder::default());
     #[cfg(desktop)]
     let offline_cache = Arc::new(offline_cache::OfflineCacheState::default());
+    #[cfg(target_os = "macos")]
+    let builder = builder.on_web_content_process_terminate(|webview| {
+        crate::browser::page_process_ended(webview.app_handle(), webview.label());
+    });
     #[cfg(desktop)]
     let builder = builder
         .invoke_handler(tauri::generate_handler![
@@ -335,9 +339,12 @@ pub fn run() {
             browser::browser_commands::browser_deactivate_all,
             browser::browser_commands::browser_close_all,
             browser::browser_commands::browser_reload,
+            #[cfg(target_os = "macos")]
+            browser::browser_commands::browser_read_selection,
+            #[cfg(target_os = "macos")]
+            browser::browser_commands::browser_take_picture,
             browser::browser_commands::browser_report_user_navigation,
             browser::browser_commands::browser_report_title,
-            browser::browser_commands::browser_report_scroll,
             shell_open,
             open_tailscale_app,
             open_x_oauth_url,
@@ -815,14 +822,14 @@ pub fn run() {
                 .on_menu_event(move |app, event| match event.id.as_ref() {
                     "open_inbox" => {
                         focus_main_window(app);
-                        if let Some(window) = preferred_main_window(app) {
-                            let _ = window.emit("tray:open-inbox", ());
+                        if let Some(webview) = preferred_main_webview(app) {
+                            let _ = webview.emit("tray:open-inbox", ());
                         }
                     }
                     "new_reminder" => {
                         focus_main_window(app);
-                        if let Some(window) = preferred_main_window(app) {
-                            let _ = window.emit("tray:new-reminder", ());
+                        if let Some(webview) = preferred_main_webview(app) {
+                            let _ = webview.emit("tray:new-reminder", ());
                         }
                     }
                     "quick_chat" => show_quick_chat_from_main(app),
@@ -949,7 +956,7 @@ pub fn run() {
                 // another main window is still open must leave the sidecar and
                 // supervisor running for the windows that remain; the final
                 // close stops them and hands off to the background daemon.
-                if main_webview_windows(window.app_handle()).is_empty() {
+                if main_webviews(window.app_handle()).is_empty() {
                     // Before the stop, never after: the supervisor polls every
                     // couple of seconds, and a flag set afterwards races it
                     // into respawning the sidecar we are deliberately killing.

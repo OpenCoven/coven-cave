@@ -88,24 +88,24 @@ assert.doesNotMatch(source, /forwardRef/, "BrowserPane no longer uses forwardRef
 
 // ── Closing the active tab fully activates the replacement (cave-5hnh) ──────
 // Setting activeTabId alone left the address bar, loading flag, and history
-// pointing at the closed tab; removeTab must route through switchTab (which
+// pointing at the closed tab; closeTab must route through switchTab (which
 // syncs all three) and drop the closed tab's history entry.
 {
-  const removeTabBody = extractFunctionBody("removeTab");
+  const closeTabBody = extractFunctionBody("closeTab");
   assert.match(
-    removeTabBody,
+    closeTabBody,
     /if \(activeTabId === id\) switchTab\(/,
-    "removeTab activates the replacement tab through switchTab, not bare setActiveTabId",
+    "closeTab activates the replacement tab through switchTab, not bare setActiveTabId",
   );
   assert.doesNotMatch(
-    removeTabBody,
+    closeTabBody,
     /setActiveTabId\(/,
-    "removeTab must not set the active id directly — switchTab owns activation sync",
+    "closeTab must not set the active id directly — switchTab owns activation sync",
   );
   assert.match(
-    removeTabBody,
+    closeTabBody,
     /delete historyRef\.current\[id\]/,
-    "removeTab drops the closed tab's navigation history",
+    "closeTab drops the closed tab's navigation history",
   );
 }
 
