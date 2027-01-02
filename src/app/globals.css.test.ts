@@ -151,3 +151,25 @@ assert.match(
 );
 
 console.log("globals.css.test.ts (mode-fade containing block) OK");
+
+// OpenCoven UI draws its accents with Tailwind's `success`, `warning` and
+// `information` colours. A colour the theme block leaves out makes no CSS at
+// all, so the accent is missing instead of wrong (#7377).
+{
+  const { createRequire } = await import("node:module");
+  const load = createRequire(import.meta.url);
+  const accents = { success: "--color-success", warning: "--color-warning", information: "--color-info" };
+  const theme = [...css.matchAll(/^@theme[^{]*\{[^}]*\}/gm)].map((block) => block[0]).join("\n");
+  const classes = Object.keys(accents).flatMap((name) => [`bg-${name}`, `text-${name}`]).join(" ");
+  const source = `@import "tailwindcss/theme.css" layer(theme);\n@import "tailwindcss/utilities.css" source(none);\n@source inline("${classes}");\n${theme}`;
+  const from = new URL("./globals.css", import.meta.url).pathname;
+  const built = (await load("postcss")([load("@tailwindcss/postcss")({ optimize: false })]).process(source, { from })).css;
+  const flat = built.replace(/\s+/g, " ");
+  for (const [name, token] of Object.entries(accents)) {
+    assert.ok(flat.includes(`.bg-${name} { background-color: var(${token}); }`), `bg-${name} paints ${token}`);
+    assert.ok(flat.includes(`.text-${name} { color: var(${token}); }`), `text-${name} paints ${token}`);
+    assert.ok(!flat.includes(`${token}: var(${token})`), `the theme block never redefines ${token} as itself`);
+  }
+}
+
+console.log("globals.css.test.ts (library accent colours) OK");
