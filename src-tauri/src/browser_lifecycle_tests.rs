@@ -300,13 +300,18 @@ fn native_event_generations_distinguish_old_completion_from_new_redirect() {
         0,
         "an unknown redirect after the newest finish is not stamped as newest"
     );
-    assert_eq!(tracker.sequence_for_event(&late_redirect, true, false), 0);
-    assert_eq!(tracker.sequence_for_event(&late_redirect, false, true), 0);
+    assert_eq!(
+        tracker.sequence_for_event(&late_redirect, true, false),
+        23,
+        "once that page is on screen it is the newest one"
+    );
+    assert_eq!(tracker.sequence_for_event(&late_redirect, false, true), 23);
 
     let user_target = Url::parse("https://discord.com/channels/@me").expect("user target URL");
-    assert_eq!(tracker.begin_user_navigation(&user_target, false), 23);
-    assert_eq!(tracker.observe_navigation(&user_target), 23);
-    assert_eq!(tracker.sequence_for_event(&user_target, false, true), 23);
+    assert_eq!(tracker.begin_user_navigation(&user_target, false), 24);
+    assert_eq!(tracker.observe_navigation(&user_target), 24);
+    assert_eq!(tracker.sequence_for_event(&user_target, true, false), 24);
+    assert_eq!(tracker.sequence_for_event(&user_target, false, true), 24);
 
     tracker.expect_navigation(30, docs.as_str());
     assert_eq!(
@@ -385,6 +390,75 @@ fn user_marker_is_destination_bound_expires_and_url_history_is_bounded() {
         Some(&41),
         "pruning retains the active URL generation"
     );
+}
+
+#[test]
+fn a_page_that_moves_itself_becomes_the_current_page() {
+    let mut tracker = BrowserEventTracker::default();
+    let first = Url::parse("https://example.com/start").expect("first URL");
+    let moved = Url::parse("https://example.org/landed").expect("moved URL");
+    tracker.expect_navigation(10, first.as_str());
+    assert_eq!(tracker.sequence_for_event(&first, true, false), 10);
+    assert_eq!(tracker.sequence_for_event(&first, false, true), 10);
+
+    // `location.href = …` after the load finished.
+    assert_eq!(tracker.observe_navigation(&moved), 0);
+    assert_eq!(tracker.sequence_for_event(&moved, true, false), 11);
+    assert_eq!(tracker.sequence_for_event(&moved, false, true), 11);
+    // And back again: a page seen before must not keep its old generation.
+    assert_eq!(tracker.sequence_for_event(&first, true, false), 12);
+    assert_eq!(tracker.sequence_for_event(&first, false, true), 12);
+
+    // A move without a load keeps the generation of the page it happened in.
+    let within = Url::parse("https://example.com/start/next?tab=2").expect("in-page URL");
+    assert_eq!(tracker.sequence_for_report(&within), 12);
+    assert_eq!(tracker.sequence_for_title(&within), Some(12));
+    assert_eq!(tracker.sequence_for_title(&moved), None, "not the page on screen");
+    let elsewhere = Url::parse("https://example.net/").expect("other URL");
+    assert_eq!(tracker.sequence_for_report(&elsewhere), 0);
+}
+
+#[test]
+fn a_page_cannot_speak_for_a_site_that_has_not_arrived() {
+    let mut tracker = BrowserEventTracker::default();
+    let here = Url::parse("https://hostile.example/").expect("page URL");
+    let bank = Url::parse("https://bank.example/").expect("other site URL");
+    tracker.expect_navigation(10, here.as_str());
+    assert_eq!(tracker.sequence_for_event(&here, true, true), 10);
+
+    // The page announces a move to another site and starts it. Until that site
+    // answers, the web view names it while this page is still on screen.
+    tracker.begin_user_navigation(&bank, false);
+    assert_eq!(tracker.observe_navigation(&bank), 11);
+    assert_eq!(tracker.sequence_for_title(&bank), None);
+    assert_eq!(tracker.sequence_for_report(&bank), 0);
+
+    // Once it is on screen it speaks for itself.
+    assert_eq!(tracker.sequence_for_event(&bank, true, false), 11);
+    assert_eq!(tracker.sequence_for_title(&bank), Some(11));
+    assert_eq!(tracker.sequence_for_report(&bank), 11);
+}
+
+#[test]
+fn a_page_cannot_speak_over_a_load_cave_asked_for() {
+    let mut tracker = BrowserEventTracker::default();
+    let old = Url::parse("https://example.com/old").expect("old URL");
+    let late = Url::parse("https://example.com/late").expect("late URL");
+    let asked = Url::parse("https://example.org/asked").expect("asked URL");
+    tracker.expect_navigation(10, old.as_str());
+    assert_eq!(tracker.sequence_for_event(&old, true, false), 10);
+    assert_eq!(tracker.sequence_for_event(&old, false, true), 10);
+
+    tracker.expect_navigation(20, asked.as_str());
+    assert_eq!(tracker.sequence_for_event(&late, true, false), 0);
+    assert_eq!(tracker.sequence_for_report(&late), 0);
+    assert_eq!(tracker.sequence_for_event(&asked, true, false), 20);
+    assert_eq!(tracker.sequence_for_event(&asked, false, true), 20);
+
+    // Refused: the page that stayed can move again.
+    tracker.expect_navigation(30, "http://127.0.0.1:3020/");
+    tracker.forget_pending();
+    assert_eq!(tracker.sequence_for_event(&late, true, false), 21);
 }
 
 #[test]
@@ -486,4 +560,61 @@ fn environment_callback_timeout_prioritizes_a_newer_dirty_intent() {
 
     retry.reset();
     assert_eq!(retry, EnvironmentCallbackTimeoutRetryState::default());
+}
+
+#[test]
+fn a_page_that_fails_to_open_leaves_the_one_on_screen_current() {
+    let mut tracker = BrowserEventTracker::default();
+    let shown = Url::parse("https://one.test/").expect("url");
+    let missing = Url::parse("https://missing.test/").expect("url");
+    tracker.expect_navigation(10, shown.as_str());
+    tracker.observe_navigation(&shown);
+    assert_eq!(tracker.sequence_for_event(&shown, true, false), 10);
+    assert_eq!(tracker.sequence_for_event(&shown, false, true), 10);
+
+    tracker.expect_navigation(20, missing.as_str());
+    tracker.observe_navigation(&missing);
+    assert_eq!(tracker.load_failed(Some(&missing)), 20);
+
+    // The old page is still there, and what it says still counts.
+    assert_eq!(tracker.sequence_for_title(&shown), Some(20));
+    let within = Url::parse("https://one.test/next").expect("url");
+    assert_eq!(tracker.sequence_for_report(&within), 20);
+
+    // Trying again is a new request.
+    tracker.expect_navigation(30, missing.as_str());
+    tracker.observe_navigation(&missing);
+    assert_eq!(tracker.sequence_for_event(&missing, true, false), 30);
+    assert_eq!(tracker.sequence_for_title(&missing), Some(30));
+}
+
+#[test]
+fn a_redirect_ends_on_the_page_that_opened() {
+    let mut tracker = BrowserEventTracker::default();
+    let asked = Url::parse("https://one.test/old").expect("url");
+    let opened = Url::parse("https://two.test/new").expect("url");
+    tracker.expect_navigation(10, asked.as_str());
+    tracker.observe_navigation(&asked);
+    tracker.observe_navigation(&opened);
+    assert_eq!(tracker.sequence_for_event(&opened, true, false), 10);
+    assert_eq!(tracker.sequence_for_title(&opened), Some(10));
+}
+
+#[test]
+fn every_failure_has_a_plain_reason() {
+    use super::browser_failures::{failure_for, BrowserFailure as Why};
+    for (code, reason) in [
+        (-1009, Why::Offline),
+        (-1003, Why::NotFound),
+        (-1004, Why::NoAnswer),
+        (-1005, Why::NoAnswer),
+        (-1001, Why::TooSlow),
+        (-1202, Why::NotPrivate),
+        (-1022, Why::NotSecure),
+        (-1007, Why::Other),
+    ] {
+        assert_eq!(failure_for("NSURLErrorDomain", code), Some(reason), "{code}");
+    }
+    assert_eq!(failure_for("NSURLErrorDomain", -999), None, "replaced by another load");
+    assert_eq!(failure_for("WebKitErrorDomain", 102), Some(Why::Stopped));
 }

@@ -39,9 +39,9 @@ const canvasAddTile = await read("./canvas-add-tile.tsx");
 assert.doesNotMatch(canvasAddTile, /\? "Refine preview \(⌘↵\)"|\? "Create preview \(⌘↵\)"|sketch this · ⌘↵ to run</, "CanvasAddTile no longer hard-codes its ⌘↵ hints");
 assert.match(canvasAddTile, /platformizeHint\("Refine preview \(⌘↵\)", keys\)[\s\S]*platformizeHint\("Create preview \(⌘↵\)", keys\)[\s\S]*platformizeHint\("⌘↵ to run", keys\)/, "CanvasAddTile platformizes every ⌘↵ hint");
 
-const browserPane = await read("./browser-pane.tsx");
-assert.doesNotMatch(browserPane, /title="Address bar \(⌘L\)"|^\s*⌘L address · ⌘K tabs/m, "BrowserPane no longer hard-codes its shortcut strip");
-assert.match(browserPane, /platformizeHint\("Address bar \(⌘L\)", keys\)/, "the address field exposes its platform shortcut");
+const browserBar = await read("./browser-bar.tsx");
+assert.doesNotMatch(browserBar, /title="Address bar \(⌘L\)"|^\s*⌘L address · ⌘K tabs/m, "BrowserBar never hard-codes its shortcut");
+assert.match(browserBar, /platformizeHint\("Address bar \(⌘L\)", keys\)/, "the address field exposes its platform shortcut");
 
 const sidebarMinimal = await read("./sidebar-minimal.tsx");
 assert.doesNotMatch(sidebarMinimal, /newChatTitle="New chat \(⌘N\)"|rail-header__new-kbd">⌘N<|\(\$\{kbd\}\)/, "SidebarMinimal no longer hard-codes ⌘N or the raw destination kbd");
@@ -81,10 +81,6 @@ assert.match(familiarSwitcher, /checkbox or \$\{keys\.mod\}-click multi-selects/
 const boardGantt = await read("./board-gantt.tsx");
 assert.doesNotMatch(boardGantt, /(aria-label|title)=[^\n]*⌘-scroll/, "BoardGantt no longer hard-codes ⌘-scroll in rendered copy");
 assert.match(boardGantt, /pinch \/ \$\{keys\.mod\}-scroll the timeline[\s\S]*pinch \/ \$\{keys\.mod\}-scroll to zoom freely/, "BoardGantt reads the modifier from useKeySymbols");
-
-const browserQuickOpen = await read("./browser-quick-open.tsx");
-assert.doesNotMatch(browserQuickOpen, />⌘<\/span>|>↵<\/span>|>↵ open</, "BrowserQuickOpen no longer hard-codes ⌘ or ↵");
-assert.match(browserQuickOpen, /\{keys\.mod\}<\/span>[\s\S]*\{keys\.enter\}<\/span>[\s\S]*\{keys\.enter\} open</, "BrowserQuickOpen reads its glyphs from useKeySymbols");
 
 const shell = await read("./shell.tsx");
 assert.doesNotMatch(shell, /= labelPanelShortcut\(panelShortcuts\.toggle(Left|Right)Panel\);/, "Shell no longer renders the Mac-canonical panel labels verbatim");
