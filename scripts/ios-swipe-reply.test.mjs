@@ -9,6 +9,10 @@ assert.match(bubble, /var onReply: \(\(DisplayMessage\) -> Void\)\? = nil/, "Mes
 assert.match(bubble, /ReplyPanGesture\(enabled: canReply\)/, "only reply-capable messages should recognize the gesture");
 assert.match(bubble, /pan\.delegate = context\.coordinator/, "install the direction gate on the native pan recognizer");
 assert.match(bubble, /gestureRecognizerShouldBegin[^{]*\{[^}]*\}\s*let velocity = pan\.velocity\(in: pan\.view\)\s*return velocity\.x > abs\(velocity\.y\)/, "reject leftward and vertical drags before the reply pan begins");
+assert.match(bubble, /guard let pan = gestureRecognizer as\? ReplyPan, !pan\.heldStill else \{ return false \}/,
+  "a drag that follows a real press and hold belongs to the long press");
+assert.match(bubble, /func makeUIGestureRecognizer\(context: Context\) -> ReplyPan \{\s*let pan = ReplyPan\(\)/,
+  "use the pan that text selection cannot cancel when the app is busy");
 assert.match(bubble, /\.gesture\(replySwipe\)/, "attach the reply recognizer to the bubble");
 assert.match(bubble, /if let distance, distance > 48/, "only a completed drag past the reply threshold should quote");
 assert.match(bubble, /case \.ended: onEnd\(pan\.translation\(in: pan\.view\)\.x\)\s*case \.cancelled, \.failed: onEnd\(nil\)/,

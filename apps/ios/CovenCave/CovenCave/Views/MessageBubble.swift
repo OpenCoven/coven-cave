@@ -831,7 +831,7 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
 
     final class Coordinator: NSObject, UIGestureRecognizerDelegate {
         func gestureRecognizerShouldBegin(_ gestureRecognizer: UIGestureRecognizer) -> Bool {
-            guard let pan = gestureRecognizer as? UIPanGestureRecognizer else { return false }
+            guard let pan = gestureRecognizer as? ReplyPan, !pan.heldStill else { return false }
             let velocity = pan.velocity(in: pan.view)
             return velocity.x > abs(velocity.y)
         }
@@ -839,19 +839,19 @@ private struct ReplyPanGesture: UIGestureRecognizerRepresentable {
 
     func makeCoordinator(converter: CoordinateSpaceConverter) -> Coordinator { Coordinator() }
 
-    func makeUIGestureRecognizer(context: Context) -> UIPanGestureRecognizer {
-        let pan = UIPanGestureRecognizer()
+    func makeUIGestureRecognizer(context: Context) -> ReplyPan {
+        let pan = ReplyPan()
         pan.delegate = context.coordinator
         pan.maximumNumberOfTouches = 1
         pan.isEnabled = enabled
         return pan
     }
 
-    func updateUIGestureRecognizer(_ pan: UIPanGestureRecognizer, context: Context) {
+    func updateUIGestureRecognizer(_ pan: ReplyPan, context: Context) {
         pan.isEnabled = enabled
     }
 
-    func handleUIGestureRecognizerAction(_ pan: UIPanGestureRecognizer, context: Context) {
+    func handleUIGestureRecognizerAction(_ pan: ReplyPan, context: Context) {
         switch pan.state {
         case .began, .changed: onChange(pan.translation(in: pan.view).x)
         case .ended: onEnd(pan.translation(in: pan.view).x)
