@@ -89,6 +89,20 @@ test("a stored source file is forced to download", async () => {
   assert.deepEqual(Buffer.from(await res.arrayBuffer()), source);
 });
 
+test("a kept PDF comes back whole, and never opens as a page of its own", async () => {
+  const source = Buffer.from("%PDF-1.4 example");
+  const storedId = await saveChatFileAttachment(
+    `data:application/pdf;base64,${source.toString("base64")}`, "application/pdf", "brief.pdf",
+  );
+  assert.ok(storedId, "the store minted a PDF id");
+  const res = await GET(localRequest(`id=${encodeURIComponent(storedId)}`));
+  assert.equal(res.status, 200);
+  assert.equal(res.headers.get("content-type"), "application/pdf");
+  assert.equal(res.headers.get("content-disposition"), "attachment");
+  assert.match(res.headers.get("content-security-policy") ?? "", /sandbox/);
+  assert.deepEqual(Buffer.from(await res.arrayBuffer()), source);
+});
+
 test("a non-local request is refused before the store is touched", async () => {
   const res = await GET(
     new Request("http://cave.example.com/api/chat/attachment?id=x", {

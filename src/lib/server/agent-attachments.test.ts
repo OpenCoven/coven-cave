@@ -194,6 +194,28 @@ try {
     assert.ok(out.attachments[0].storedId, "oversize-for-image audio still stores");
   }
 
+  // --- a PDF is kept like media, so it can be read in Chat after a reload ---
+  {
+    const pdfPath = path.join(allowed, "report.pdf");
+    const bytes = Buffer.concat([Buffer.from("%PDF-1.4\n"), Buffer.alloc(6 * 1024 * 1024, 32)]);
+    await writeFile(pdfPath, bytes);
+    const text = `Done.\n\n\`\`\`coven:attachment\n${JSON.stringify({ path: pdfPath })}\n\`\`\``;
+    const out = parseAgentAttachments(text, { allowedRoots: [allowed] });
+    assert.equal(out.attachments.length, 1, "a PDF over the 5 MB picture limit is admitted");
+    assert.equal(out.attachments[0].mimeType, "application/pdf");
+    assert.equal(out.attachments[0].dataUrl, undefined, "the bytes stay out of the transcript");
+    const { storedId } = out.attachments[0];
+    assert.ok(storedId, "the PDF has a kept copy");
+    const { readChatImageAttachment } = await import("./chat-attachment-store.ts");
+    const read = await readChatImageAttachment(storedId);
+    assert.equal(read.mimeType, "application/pdf");
+    assert.ok(read.data.equals(bytes), "the kept copy holds the exact bytes");
+    const outsidePdf = path.join(outside, "secret.pdf");
+    await writeFile(outsidePdf, "%PDF-1.4 not yours");
+    const refused = parseAgentAttachments(`\`\`\`coven:attachment\n${JSON.stringify({ path: outsidePdf })}\n\`\`\``, { allowedRoots: [allowed] });
+    assert.equal(refused.attachments.length, 0, "a PDF outside the allowed folders is dropped");
+  }
+
   // --- media outside allowed roots → dropped like any other path ---
   {
     const outsideMedia = path.join(outside, "secret.mp4");

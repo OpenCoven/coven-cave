@@ -96,7 +96,7 @@ jobs:
         run: node scripts/build-with-retry.mjs
 
       - name: Pack shared E2E bundle
-        run: tar -czf "$RUNNER_TEMP/candidate-e2e-bundle.tar.gz" .next/standalone .next/static public/sandbox public/pdf.worker.min.mjs server.mjs
+        run: tar -czf "$RUNNER_TEMP/candidate-e2e-bundle.tar.gz" .next/standalone .next/static public/sandbox public/pdf.worker.min.mjs public/pdfjs server.mjs
 
       - name: Upload shared E2E bundle
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2

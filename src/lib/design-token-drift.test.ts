@@ -290,6 +290,10 @@ BASELINES.inlineTsxStyles = 266;
 BASELINES.offScaleFontSizePx = 91;
 BASELINES.offScaleSpacingPx = 1138;
 BASELINES.offScaleRadiusPx = 159;
+// +2 (#7352): the PDF viewer places each page from its own size in the file and
+// the reader's zoom: the column's width and height, and each page's top, width
+// and height. A stylesheet can't know those numbers.
+BASELINES.inlineTsxStyles = 268;
 
 // ── unit sanity for the codemod transform ───────────────────────────────────
 

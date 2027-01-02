@@ -852,6 +852,11 @@ export async function verifySidecarRuntime(root) {
     // and says only "Couldn't render this paper" when it fails. Required here
     // for the same reason as the sandbox runtime below it.
     "public/pdf.worker.min.mjs",
+    // Without these, scans and Chinese, Japanese or Korean text are left out of
+    // a PDF attachment.
+    "public/pdfjs/cmaps.bin",
+    "public/pdfjs/jbig2.wasm",
+    "public/pdfjs/openjpeg.wasm",
     "public/sandbox/react-runtime.js",
     "server.js",
     "server.mjs",

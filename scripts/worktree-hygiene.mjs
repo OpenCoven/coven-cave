@@ -24,6 +24,7 @@ export const DISPOSABLE_ROOTS = Object.freeze([
   "coverage",
   "dist",
   "node_modules",
+  "public/pdfjs",
   "public/sandbox",
   "src-tauri/gen",
   "src-tauri/resources",

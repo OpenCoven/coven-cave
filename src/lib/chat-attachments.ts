@@ -494,6 +494,13 @@ export function attachmentKindLabel(attachment: Pick<ChatAttachment, "name" | "m
   return "File";
 }
 
+/** A PDF by its type, or by its name when the browser gave no useful type. */
+export function isPdfAttachment(attachment: Pick<ChatAttachment, "name" | "mimeType" | "type">): boolean {
+  const mimeType = (attachment.mimeType ?? attachment.type ?? "").toLowerCase();
+  if (mimeType && mimeType !== "application/octet-stream") return mimeType === "application/pdf";
+  return /\.pdf$/i.test(attachment.name);
+}
+
 /** Phosphor glyph for an attachment chip, by mime/type. */
 export function attachmentIcon(attachment: Pick<ChatAttachment, "mimeType" | "type">): IconName {
   const mimeType = attachment.mimeType ?? attachment.type ?? "";

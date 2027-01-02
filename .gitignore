@@ -167,8 +167,9 @@ __verify-chat-detail.mjs
 /native/confirm-project-folder.[0-9]*
 .coven-ui-dev/
 
-# pdf.js worker staged from the pinned dependency
+# pdf.js worker and support files staged from the pinned dependency
 /public/pdf.worker.min.mjs
+/public/pdfjs/
 /.agy-check.1sU3kf
 /.nova-receipts
 /.nova-inbox

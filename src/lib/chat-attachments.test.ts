@@ -6,6 +6,7 @@ import {
   cleanFileDataUrl,
   cleanImageDataUrl,
   fileToAttachment,
+  isPdfAttachment,
   MAX_ATTACHMENT_FILE_BYTES,
   MAX_CHAT_ATTACHMENTS,
   MAX_CHAT_NON_IMAGE_ATTACHMENTS,
@@ -494,3 +495,9 @@ assert.ok(compared > 10_000, `compared ${compared} shapes`);
 }
 
 console.log("chat-attachments: acceptance unchanged across " + compared + " shapes");
+
+assert.equal(isPdfAttachment({ name: "brief", type: "application/pdf" }), true);
+assert.equal(isPdfAttachment({ name: "Brief.PDF" }), true, "the name decides when there is no type");
+assert.equal(isPdfAttachment({ name: "brief.pdf", mimeType: "application/octet-stream" }), true);
+assert.equal(isPdfAttachment({ name: "brief.pdf", type: "text/html" }), false, "a known type wins over the name");
+assert.equal(isPdfAttachment({ name: "notes.md", type: "text/markdown" }), false);

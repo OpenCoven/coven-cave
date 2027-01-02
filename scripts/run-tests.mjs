@@ -1354,6 +1354,7 @@ export const SUITES = {
     "src/lib/cave-project-images.test.ts",
     "src/lib/chat-assistant-filter.test.ts",
     "src/lib/chat-attachments.test.ts",
+    "src/lib/pdf-attachment.test.ts",
     "src/lib/citations.test.ts",
     "src/lib/codex-automations.test.ts",
     "src/lib/coven-spawn-error.test.ts",
