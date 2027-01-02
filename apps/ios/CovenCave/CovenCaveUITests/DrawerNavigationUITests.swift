@@ -135,6 +135,92 @@ final class DrawerNavigationUITests: XCTestCase {
     }
 
     @MainActor
+    func testChatsKeepsItsHeaderAfterSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-empty-chat", "--ui-preview-chats-home"]
+        app.launch()
+        // A portrait iPad mini starts with the chat list closed. Open it once
+        // here; it must then come back by itself after every visit.
+        let filter = app.buttons["Status filter menu"]
+        let showList = app.buttons["Show Sidebar"]
+        let listReady = XCTNSPredicateExpectation(
+            predicate: NSPredicate { _, _ in filter.exists || showList.exists },
+            object: nil
+        )
+        XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 10), .completed)
+        if !filter.exists { showList.tap() }
+        visitSettingsRepeatedly(app, controls: [filter, app.textFields["Search chats…"]])
+    }
+
+    @MainActor
+    func testOpenChatKeepsItsTitleAfterSettings() {
+        let app = XCUIApplication()
+        app.launchArguments = ["--ui-preview-empty-chat"]
+        app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-empty-chat"
+        app.launch()
+        visitSettingsRepeatedly(app, controls: [app.buttons["Session controls"]])
+    }
+
+    /// A missed switch shows only now and then, so go back and forth.
+    /// `controls` must be in reach in Chats and gone from Settings.
+    @MainActor
+    private func visitSettingsRepeatedly(_ app: XCUIApplication, controls: [XCUIElement]) {
+        let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
+        for control in controls {
+            XCTAssertTrue(control.waitForExistence(timeout: 10))
+            XCTAssertTrue(control.isHittable)
+        }
+        // A wide display keeps the rail and its own menu button beside Chats.
+        // Everywhere else Chats must offer exactly one menu.
+        let railMenu = app.buttons["Navigation rail menu"]
+        let hasRail = railMenu.exists
+        let chatMenu = hasRail ? railMenu : menus.element
+        let menuReady = { (hasRail || menus.count == 1) && chatMenu.exists && chatMenu.isHittable }
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: 10))
+        XCTAssertTrue(menuReady(), "Chats offers one menu before the first visit")
+        for visit in 1...6 {
+            chatMenu.tap()
+            XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+            app.buttons["Profile and settings"].tap()
+            XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
+            // The drawer may still be closing. A control left behind stays.
+            let settled = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in menus.count == 1 && controls.allSatisfy { !$0.exists } },
+                object: nil
+            )
+            guard XCTWaiter.wait(for: [settled], timeout: 5) == .completed else {
+                attachScreen(app, name: "Settings with Chats controls")
+                let left = controls.filter(\.exists).count
+                return XCTFail("visit \(visit): Settings lists \(menus.count) menu buttons and \(left) controls from Chats")
+            }
+            openSettingsDrawer(app)
+            app.buttons["Chats"].tap()
+            guard controls.allSatisfy({ $0.waitForExistence(timeout: 10) && $0.isHittable }) else {
+                attachScreen(app, name: "Chats without its controls")
+                return XCTFail("visit \(visit): Chats came back without its controls")
+            }
+            // On a closed Duo the menu can return a moment after the filters.
+            let menuBack = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in menuReady() }, object: nil)
+            guard XCTWaiter.wait(for: [menuBack], timeout: 5) == .completed else {
+                attachScreen(app, name: "Chats without its one menu")
+                return XCTFail("visit \(visit): Chats came back with \(menus.count) menu buttons")
+            }
+        }
+    }
+
+    @MainActor
+    private func attachScreen(_ app: XCUIApplication, name: String) {
+        let screen = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        screen.name = name
+        screen.lifetime = .keepAlways
+        add(screen)
+        let hierarchy = XCTAttachment(string: app.debugDescription)
+        hierarchy.name = "\(name), hierarchy"
+        hierarchy.lifetime = .keepAlways
+        add(hierarchy)
+    }
+
+    @MainActor
     func testChatsIncludesBothProjectsWithoutAGlobalFilter() {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-design-closeout", "--ui-preview-chats-home"]
@@ -265,6 +351,9 @@ final class DrawerNavigationUITests: XCTestCase {
         XCTAssertTrue(navigation.waitForExistence(timeout: 10),
                       "access failure must not replace the chat shell with a global project gate")
         navigation.tap()
+        // The rail has a Settings button with the same name. Wait for the
+        // drawer to replace it, or the tap can land on New chat instead.
+        XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
         app.buttons["Profile and settings"].tap()
 
         XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10),

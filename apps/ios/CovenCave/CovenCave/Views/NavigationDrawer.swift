@@ -440,7 +440,18 @@ private struct CaveNavigationHasRailKey: EnvironmentKey {
     static let defaultValue = false
 }
 
+private struct CaveDestinationActiveKey: EnvironmentKey {
+    static let defaultValue = true
+}
+
 extension EnvironmentValues {
+    /// False inside Chats while Settings covers it. The shell sets this in the
+    /// same update that moves Chats off screen and back.
+    var caveDestinationActive: Bool {
+        get { self[CaveDestinationActiveKey.self] }
+        set { self[CaveDestinationActiveKey.self] = newValue }
+    }
+
     var caveNavigationHasRail: Bool {
         get { self[CaveNavigationHasRailKey.self] }
         set { self[CaveNavigationHasRailKey.self] = newValue }
