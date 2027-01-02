@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import {
   createContext,
   Fragment,
@@ -347,27 +348,27 @@ export function EditCardActions({
         state === "reverted" ? (
           <span className="cave-edit-card__reverted">Reverted</span>
         ) : state === "reverting" ? (
-          <button type="button" className="cave-edit-card__undo focus-ring" disabled>
+          <CovenButton variant="outline" density="compact" type="button" className="cave-edit-card__undo focus-ring" disabled>
             Undoing…
-          </button>
+          </CovenButton>
         ) : state === "armed" ? (
           <>
-            <button type="button" className="cave-edit-card__undo focus-ring" onClick={() => setState("idle")}>
+            <CovenButton variant="outline" density="compact" type="button" className="cave-edit-card__undo focus-ring" onClick={() => setState("idle")}>
               Cancel
-            </button>
-            <button type="button" className="cave-edit-card__undo cave-edit-card__undo--confirm focus-ring" onClick={doUndo}>
+            </CovenButton>
+            <CovenButton variant="destructive-ghost" density="compact" type="button" className="cave-edit-card__undo cave-edit-card__undo--confirm focus-ring" onClick={doUndo}>
               Confirm undo
-            </button>
+            </CovenButton>
           </>
         ) : (
-          <button
+          <CovenButton variant="outline" density="compact"
             type="button"
             className="cave-edit-card__undo focus-ring"
             onClick={() => setState("armed")}
             title="Revert this file to its last committed state (a checkpoint is saved first)"
           >
             Undo
-          </button>
+          </CovenButton>
         )
       ) : null}
     </span>

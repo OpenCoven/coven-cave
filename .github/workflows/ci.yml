@@ -141,6 +141,10 @@ jobs:
           CAVE_POLICY_BASE: ${{ github.event_name == 'pull_request' && 'HEAD^1' || 'origin/main' }}
       - run: pnpm typecheck
       - run: pnpm check:tests-wired
+      # The hourly library sync stops when this fails, so catch it here (#7142).
+      - name: Shared UI styling
+        if: success() || failure()
+        run: pnpm check:ui-consistency
       # Each suite must report its own result even when an earlier step failed:
       # a test:app failure used to silently skip test:api and test:mobile, so a
       # skipped suite and a passed one looked identical (cave-t8p1a).

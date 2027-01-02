@@ -72,6 +72,7 @@
 }
 
 .cave-projects__inline-action {
+  height: auto;
   padding: 0;
   border: 0;
   border-radius: var(--radius-1);

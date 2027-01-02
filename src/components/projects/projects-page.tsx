@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -750,14 +751,14 @@ export function ProjectsPage({
                     {summary.needs > 0 ? (
                       <>
                         {" · "}
-                        <button
+                        <CovenButton variant="link" density="compact"
                           type="button"
                           className="cave-projects__inline-action focus-ring"
                           aria-pressed={filter === "needs"}
                           onClick={() => setFilter("needs")}
                         >
                           {summary.needs} {summary.needs === 1 ? "needs" : "need"} you
-                        </button>
+                        </CovenButton>
                       </>
                     ) : null}
                   </>

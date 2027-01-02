@@ -271,8 +271,8 @@ export function ChartRoomStepSheet({
             {cycle && <DisclosurePanel summary={<>Dependency cycle ({cycle.length})</>}>
               <ol aria-label="Dependency cycle members">
                 {cycle.map(id => <li key={id}>
-                  <button type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
-                    onClick={() => onSelect(id)}>{steps.find(member => member.id === id)?.title ?? id}</button>
+                  <CovenButton variant="ghost" density="compact" type="button" className="cr-conn__jump focus-ring" aria-current={id === step.id ? "step" : undefined}
+                    onClick={() => onSelect(id)}>{steps.find(member => member.id === id)?.title ?? id}</CovenButton>
                 </li>)}
               </ol>
               <p>Each task depends on the next. The last depends on the first.</p>
@@ -293,13 +293,13 @@ export function ChartRoomStepSheet({
             {upstreams.map(({ edge, step: upstream }) => (
               <span key={edge.needs} className="cr-conn__current">
                 {upstream ? (
-                  <button
+                  <CovenButton variant="ghost" density="compact"
                     type="button"
                     className="cr-conn__jump focus-ring"
                     onClick={() => onSelect(edge.needs)}
                   >
                     {upstream.title}
-                  </button>
+                  </CovenButton>
                 ) : (
                   <span className="cr-chain__title">{edge.needs}</span>
                 )}
@@ -377,9 +377,9 @@ export function ChartRoomStepSheet({
                 }
               >
                 <ChartDot color={projectColor(other.project)} />
-                <button type="button" className="cr-conn__jump focus-ring" onClick={() => onSelect(other.id)}>
+                <CovenButton variant="ghost" density="compact" type="button" className="cr-conn__jump focus-ring" onClick={() => onSelect(other.id)}>
                   {other.title}
-                </button>
+                </CovenButton>
                 <StateTag state={other.state} />
                 <span className="cr-mono">Dependency {edge.state}</span>
                 <CovenButton

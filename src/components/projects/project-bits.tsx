@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { forwardRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -213,9 +214,9 @@ export function TaskStrip({
     return (
       <p className="cave-projects__strip-idle">
         No tasks yet.{" "}
-        <button type="button" className="cave-projects__inline-action focus-ring" onClick={onStart}>
+        <CovenButton variant="link" density="compact" type="button" className="cave-projects__inline-action focus-ring" onClick={onStart}>
           Start one
-        </button>
+        </CovenButton>
       </p>
     );
   }

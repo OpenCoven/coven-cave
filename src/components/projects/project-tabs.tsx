@@ -1,5 +1,6 @@
 "use client";
 
+import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 
 import { FamiliarAvatar } from "@/components/familiar-avatar";
@@ -189,9 +190,9 @@ export function ProjectTasksTab({
       {filterLabel ? (
         <p className="cave-projects__filter-note" role="status">
           Showing {filterLabel.toLowerCase()} tasks.{" "}
-          <button type="button" className="cave-projects__inline-action focus-ring" onClick={onClearFilter}>
+          <CovenButton variant="link" density="compact" type="button" className="cave-projects__inline-action focus-ring" onClick={onClearFilter}>
             Show all open tasks
-          </button>
+          </CovenButton>
         </p>
       ) : null}
 

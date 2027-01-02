@@ -47,6 +47,7 @@ test("PR checks is a merge-ref Linux gate that leaves deferred validation to can
     "pnpm lint",
     "pnpm typecheck",
     "pnpm check:tests-wired",
+    "pnpm check:ui-consistency",
     "pnpm test:app",
     "pnpm test:mobile",
   ]);

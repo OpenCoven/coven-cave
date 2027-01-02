@@ -1704,13 +1704,14 @@ button.cave-tool-summary[hidden], .cave-tool-run__list[hidden] {
 }
 .cave-edit-card__undo {
   flex: none;
-  min-height: var(--space-5);
+  height: var(--space-5);
   padding: 0 var(--space-2);
   border: 1px solid var(--border-hairline);
   border-radius: var(--radius-pill);
   background: transparent;
   color: var(--text-secondary, var(--text-primary));
   font-size: var(--text-xs);
+  font-weight: 400;
   cursor: pointer;
 }
 .cave-edit-card__undo:hover:not(:disabled) {
