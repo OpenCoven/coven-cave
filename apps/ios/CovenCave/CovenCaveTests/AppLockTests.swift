@@ -15,8 +15,9 @@ private final class FakeBiometricAuthenticator: BiometricAuthenticating {
     /// deterministically observe `isAuthenticating`/`canBeginAuthentication`
     /// mid-flight.
     var suspendsAuthenticate = false
-    /// Fired synchronously the instant `authenticate` is invoked (before
-    /// suspending), so a test can `await fulfillment(of:)` an expectation
+    /// Fired once `authenticate` is under way. When it suspends, this fires
+    /// only after `resumeSuspendedAuthenticate()` can reach it, so an early
+    /// resume is never lost. A test can `await fulfillment(of:)` an expectation
     /// instead of spin-polling `AppLock` state — a busy-poll loop on the
     /// same `@MainActor` executor as the in-flight call risks starving it.
     var onAuthenticateStart: (() -> Void)?
@@ -28,11 +29,13 @@ private final class FakeBiometricAuthenticator: BiometricAuthenticating {
 
     func authenticate(reason: String) async -> Bool {
         authenticateCallCount += 1
-        onAuthenticateStart?()
         if suspendsAuthenticate {
             await withCheckedContinuation { continuation in
                 pendingContinuation = continuation
+                onAuthenticateStart?()
             }
+        } else {
+            onAuthenticateStart?()
         }
         return authenticateResult
     }
