@@ -29,6 +29,8 @@ process.env.SHELL = path.join(root, "missing-shell");
 process.env.PATH = `${bin}${path.delimiter}${path.dirname(process.execPath)}`;
 process.env.COVEN_BIN = executablePath("coven");
 process.env.CODEX_BIN = executablePath("codex");
+// These tests are about the relay a version uses without Cave's own check (#7388).
+process.env.COVEN_CAVE_CODEX_SELF_CHECK = "0";
 process.env.HERMES_BIN = executablePath("hermes");
 process.env.OPENCLAW_BIN = executablePath("openclaw");
 delete process.env.HERMES_API_URL;

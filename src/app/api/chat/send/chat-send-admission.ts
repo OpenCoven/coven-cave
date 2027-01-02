@@ -37,10 +37,6 @@ import {
 probeGrokRunCapabilities,resolveGrokCompatibility
 } from "@/lib/grok-compatibility";
 import { openCodeAvailabilityProbe,openCodeLaunch,openCodeSpawnEnv } from "@/lib/opencode-bin";
-import {
-codexProbeEnv,discoverCachedCodexRuntime,
-productionCodexSchemaSources
-} from "@/lib/codex-compatibility";
 import { codexLaunchCommand } from "@/lib/codex-bin";
 import { CODEX_STANDARD_SPEED,prepareCodexChatRouting } from "./codex-routing";
 import {
@@ -50,7 +46,8 @@ localCodexBackendInfo,
 type LocalCodexRefusalCode,
 } from "@/lib/local-codex";
 import { applyLocalCodexSpawnEnv,preflightLocalCodex } from "@/lib/server/local-codex-backends";
-import { codexReasoningForwardable } from "@/lib/server/direct-transport-reasoning-gates";
+import { discoverUsableCodexRuntime } from "@/lib/server/codex-version-check";
+import { codexReasoningForwardable, codexSpeedForwardable } from "@/lib/server/direct-transport-reasoning-gates";
 import {
 evaluateCovenBackedRuntimeAvailability,
 evaluateRuntimeAvailability,
@@ -668,16 +665,16 @@ export async function prepareChatSendAdmission(
     isSshRuntime: Boolean(sshRuntime),
     resumeSessionId: codexResumeTarget,
     // TTL-cached, single-flight discovery in the scrubbed probe environment:
-    // provider/vault secrets never reach `codex --version` / `--help`.
-    probe: async () =>
+    // provider/vault secrets never reach the installed CLI. A version Cave has
+    // no entry for is checked once on this computer (#7388).
+    discover: async () =>
       codexDirectLaunch && codexSpawnEnv && codexLaunchAvailability?.state === "ready"
-        ? discoverCachedCodexRuntime(
-            { command: codexDirectLaunch.command, fixedArgs: codexDirectLaunch.fixedArgs },
-            undefined,
-            codexProbeEnv(codexSpawnEnv),
-          )
+        ? discoverUsableCodexRuntime({
+            command: codexDirectLaunch.command,
+            fixedArgs: codexDirectLaunch.fixedArgs,
+            env: codexSpawnEnv,
+          })
         : null,
-    resolveSources: () => productionCodexSchemaSources(),
   });
   const codexDirect = codexRouting.mode === "direct";
   const codexSchema = codexRouting.mode === "direct" ? codexRouting.schema : null;
@@ -1303,7 +1300,7 @@ export async function prepareChatSendAdmission(
     binding.harness === "claude" &&
     ((await probeCovenCapability(covenRunSupportsFastMode)) ?? false);
   // The Thinking control for Codex and Copilot rides their direct transports
-  // (`codex exec -c model_reasoning_effort=…`, `copilot --reasoning-effort`),
+  // (`codex exec --effort …`, `copilot --reasoning-effort`),
   // so it is forwardable exactly when that transport was selected above with
   // the flag in its probed contract (#5905). The model-state route asks the
   // same routing helpers, so the chips it offers match what lands here.
@@ -1311,6 +1308,9 @@ export async function prepareChatSendAdmission(
   const codexReasoningForwardingEnabled =
     codexDirect && !isLocalCodexHarness(binding.harness) &&
     codexReasoningForwardable(codexDirectCapabilities, Boolean(codexResumeTarget));
+  const codexSpeedForwardingEnabled =
+    codexDirect && !isLocalCodexHarness(binding.harness) &&
+    codexSpeedForwardable(codexDirectCapabilities, Boolean(codexResumeTarget));
   const copilotReasoningForwardingEnabled =
     Boolean(copilotStream) && copilotSupportsReasoningEffort(copilotCapability?.version ?? null);
   // Claude's Thinking level rides CLAUDE_CODE_EFFORT_LEVEL on the local
@@ -1322,7 +1322,8 @@ export async function prepareChatSendAdmission(
     ...(claudeEffortForwardingEnabled ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
     ...(speedForwardingEnabled ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
     ...(fastModeForwardingEnabled ? [CLAUDE_FAST_MODE_CONTROL_PARAMETER] : []),
-    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
+    ...(codexReasoningForwardingEnabled ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+    ...(codexSpeedForwardingEnabled ? [CODEX_SPEED_CONTROL_PARAMETER] : []),
     ...(copilotReasoningForwardingEnabled ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
     ...(agyDirect ? [AGY_EFFORT_CONTROL_PARAMETER] : []),
   ]);

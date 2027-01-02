@@ -267,8 +267,8 @@ export async function GET(req: Request) {
       ...(state.harness === "claude" && localBinding ? [CLAUDE_EFFORT_CONTROL_PARAMETER] : []),
       ...(speedForwardable ? [COVEN_SPEED_CONTROL_PARAMETER] : []),
       ...(fastModeForwardable ? [CLAUDE_FAST_MODE_CONTROL_PARAMETER] : []),
-      // Codex takes its speed the same way as its thinking level: `-c`.
-      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER, CODEX_SPEED_CONTROL_PARAMETER] : []),
+      ...(reasoningGates.codex ? [CODEX_REASONING_CONTROL_PARAMETER] : []),
+      ...(reasoningGates.codexSpeed ? [CODEX_SPEED_CONTROL_PARAMETER] : []),
       ...(reasoningGates.copilot ? [COPILOT_REASONING_CONTROL_PARAMETER] : []),
       // AGY chats launch directly on this host (#6852), which forwards --effort.
       ...(state.harness === "agy" && localBinding ? [AGY_EFFORT_CONTROL_PARAMETER] : []),

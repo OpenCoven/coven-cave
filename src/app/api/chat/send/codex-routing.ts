@@ -25,6 +25,8 @@ export type CodexChatRouting =
       mode: "direct";
       schema: CodexEventSchema;
       report: CodexRuntimeReport;
+      /** Cave checked this version itself, so a live turn can still overrule it. */
+      selfChecked: boolean;
       compatibilityDiagnostic: null;
       diagnosticCode: null;
     }
@@ -132,6 +134,7 @@ export function resolveCodexChatRouting(input: {
     mode: "direct",
     schema: resolution.schema,
     report,
+    selfChecked: resolution.source === "self-check",
     compatibilityDiagnostic: null,
     diagnosticCode: null,
   };
@@ -139,7 +142,7 @@ export function resolveCodexChatRouting(input: {
 
 /**
  * Route-level preparation with injectable I/O, mirroring
- * `prepareCopilotChatRouting`: the probe and schema sources stay at this
+ * `prepareCopilotChatRouting`: finding the CLI and its parsers stays at this
  * boundary so the fail-safe launch choice is behaviorally testable without
  * starting a local CLI process. SSH and non-Codex requests never probe.
  */
@@ -147,8 +150,7 @@ export async function prepareCodexChatRouting(input: {
   harness: string;
   isSshRuntime: boolean;
   resumeSessionId?: string | null;
-  probe: () => Promise<CodexRuntimeReport | null>;
-  resolveSources: () => Promise<CodexSchemaSources | null>;
+  discover: () => Promise<{ report: CodexRuntimeReport; sources: CodexSchemaSources | null } | null>;
 }): Promise<CodexChatRouting> {
   if (input.isSshRuntime || !isCodexFamilyHarness(input.harness)) {
     return resolveCodexChatRouting({
@@ -157,15 +159,12 @@ export async function prepareCodexChatRouting(input: {
       report: null,
     });
   }
-  const [report, sources] = await Promise.all([
-    input.probe().catch(() => null),
-    input.resolveSources().catch(() => null),
-  ]);
+  const found = await input.discover().catch(() => null);
   return resolveCodexChatRouting({
     harness: input.harness,
     isSshRuntime: false,
-    report,
-    sources,
+    report: found?.report ?? null,
+    sources: found?.sources,
     resumeSessionId: input.resumeSessionId,
   });
 }
@@ -174,6 +173,17 @@ export async function prepareCodexChatRouting(input: {
  * intentionally selected no service tier, so model catalog defaults should not
  * apply" (codex-rs/protocol/src/config_types.rs). */
 export const CODEX_STANDARD_SPEED = "default";
+
+/** Prefer Codex's own option; `-c` is for versions that don't list one. */
+function codexControlArgs(
+  value: string | null,
+  option: { listed: boolean | undefined; flag: string },
+  config: { listed: boolean | undefined; key: string },
+): string[] {
+  if (!value) return [];
+  if (option.listed) return [option.flag, value];
+  return config.listed ? ["-c", `${config.key}=${value}`] : [];
+}
 
 /**
  * Direct `codex exec` argv. Every flag is gated on the exact capability the
@@ -217,8 +227,10 @@ export function buildCodexExecArgs(input: {
   if (resumeSessionId) {
     const a = ["exec", "resume", resumeSessionId, "--json"];
     if (input.model && caps.resumeModel) a.push("--model", input.model);
-    if (reasoningEffort && caps.resumeConfig) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
-    if (serviceTier && caps.resumeConfig) a.push("-c", `service_tier=${serviceTier}`);
+    a.push(
+      ...codexControlArgs(reasoningEffort, { listed: caps.resumeEffort, flag: "--effort" }, { listed: caps.resumeConfig, key: "model_reasoning_effort" }),
+      ...codexControlArgs(serviceTier, { listed: caps.resumeServiceTier, flag: "--service-tier" }, { listed: caps.resumeConfig, key: "service_tier" }),
+    );
     if (input.localConfigArgs?.length && caps.resumeConfig) a.push(...input.localConfigArgs);
     if (caps.resumeSkipGitRepoCheck) a.push("--skip-git-repo-check");
     a.push("--", input.prompt);
@@ -226,8 +238,10 @@ export function buildCodexExecArgs(input: {
   }
   const a = ["exec", "--json"];
   if (input.model && caps.model) a.push("--model", input.model);
-  if (reasoningEffort && caps.config) a.push("-c", `model_reasoning_effort=${reasoningEffort}`);
-  if (serviceTier && caps.config) a.push("-c", `service_tier=${serviceTier}`);
+  a.push(
+    ...codexControlArgs(reasoningEffort, { listed: caps.effort, flag: "--effort" }, { listed: caps.config, key: "model_reasoning_effort" }),
+    ...codexControlArgs(serviceTier, { listed: caps.serviceTier, flag: "--service-tier" }, { listed: caps.config, key: "service_tier" }),
+  );
   if (input.localConfigArgs?.length && caps.config) a.push(...input.localConfigArgs);
   // Cave's Read-only chip maps onto Codex's native sandbox exactly like
   // `coven run --permission read-only` does; "full" stays implicit so the
