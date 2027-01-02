@@ -38,6 +38,8 @@ Patch release on top of v0.5.28. Headline: **setup and start-up recover on their
 - Saved chats show their messages when you reload directly into a conversation (#7335).
 - Cave checks for the expected journal entry before reporting that a reflection succeeded (#7381).
 - On iOS, Settings exposes a single navigation button while the chat stays open behind it (#7382).
+- On a closed iPhone Duo, the message you just sent stays in view while you wait for a reply. At the largest text size, the waiting tip can still hide it when the keyboard is open (#7385).
+- Four iPhone and iPad tests now give more reliable results (#7383).
 - **Coven after a slow launch** (#7290, #7299). Cave keeps trying to start Coven when the computer is too busy for the first check or start.
 - **Coven updates on slow computers** (#7291). A slow answer is no longer taken for an unsupported version, so the update can finish.
 - **Retry after repeated crashes** (#7266). Cave watches its server again as soon as Retry works, not after a 15-minute wait.
