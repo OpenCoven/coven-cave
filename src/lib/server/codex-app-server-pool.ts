@@ -269,6 +269,8 @@ export class CodexAppServerWorker {
   state: "busy" | "idle" | "closed" = "busy";
   lastUsedAt: number;
   idleTimer: ReturnType<typeof setTimeout> | null = null;
+  /** Codex's settings changed since it started, so it isn't kept after this turn. */
+  retired = false;
   loadedThreadId: string | null = null;
 
   private readonly stdoutDecoder = new StringDecoder("utf8");
@@ -943,7 +945,7 @@ export class CodexAppServerPool {
     conversationKeys: ReadonlyArray<string | null | undefined>,
   ): boolean {
     const keys = normalizeKeys(conversationKeys);
-    if (this.closing || worker.isClosed || keys.length === 0 || !this.workers.has(worker)) {
+    if (this.closing || worker.isClosed || worker.retired || keys.length === 0 || !this.workers.has(worker)) {
       this.destroy(worker, false);
       return false;
     }
@@ -978,6 +980,18 @@ export class CodexAppServerPool {
   destroy(worker: CodexAppServerWorker, force = true): void {
     this.detachWorker(worker);
     worker.terminate(force);
+  }
+
+  /** Codex reads its settings once, when it starts. After a change, idle workers
+   *  end now and busy ones finish their reply first, so the next message of
+   *  every chat sees it and no reply is cut off. */
+  retireAll(): void {
+    for (const worker of [...this.workers]) {
+      if (worker.state === "idle") {
+        this.evictions += 1;
+        this.destroy(worker, false);
+      } else worker.retired = true;
+    }
   }
 
   async drainAll(timeoutMs = SHUTDOWN_DRAIN_BUDGET_MS): Promise<void> {
@@ -1055,6 +1069,10 @@ export function getSharedCodexAppServerPool(): CodexAppServerPool {
     }
   }
   return globalThis.__covenCaveWarmCodexAppServerPool;
+}
+
+export function retireWarmCodexWorkers(): void {
+  globalThis.__covenCaveWarmCodexAppServerPool?.retireAll();
 }
 
 export function drainWarmCodexWorkers(timeoutMs = SHUTDOWN_DRAIN_BUDGET_MS): Promise<void> {

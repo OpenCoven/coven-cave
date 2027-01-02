@@ -31,6 +31,7 @@ import {
 import { deriveCraftDisplayName, type CraftDraft } from "@/lib/craft-draft";
 import { KnowledgePackDetail } from "@/components/marketplace/knowledge-pack-detail";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
+import { openFamiliarConnectors } from "@/lib/familiar-connectors-events";
 import { LaunchChangeNote } from "@/components/marketplace/launch-change-note";
 
 type PackPrompt = PromptOption;
@@ -477,6 +478,12 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
     [onClose],
   );
   const state = plugin.unlisted ? "added" : pluginBadgeState(plugin);
+  // Adding records a choice. Connecting is what lets a familiar use it.
+  const connectable = plugin.kind === "mcp" && !plugin.unlisted && !plugin.withdrawn && state !== "unavailable";
+  const connect = () => {
+    onClose();
+    openFamiliarConnectors({ connect: plugin.id });
+  };
   const kind = pluginKindPresentation(plugin.kind, "detail");
   const kindLabel = plugin.unlisted ? "Installed item" : kind.label;
   const decisionItems = detailDecisionItems(plugin);
@@ -520,20 +527,20 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
             <p className="text-[length:var(--text-sm)] text-[var(--text-primary)]">{plugin.withdrawn.reason}</p>
             {plugin.installed ? (
               <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-                Removing it here clears Cave’s record only. If you copied its command into a runtime’s MCP config, delete that entry too.
+                Removing it here clears Cave’s record only. If a familiar has it connected, remove it in Familiar › Connectors too.
               </p>
             ) : null}
           </Section>
         ) : null}
 
         {plugin.launchChange ? (
-          <Section title="Copy its command again">
+          <Section title="An update is ready">
             <LaunchChangeNote change={plugin.launchChange} />
             <p className="text-[length:var(--text-sm)] text-[var(--text-muted)]">
-              Cave never edits a runtime’s MCP config. In Familiar › MCP, pick this server under “Copy these commands again”, choose Copy config, and paste it over the old entry. Then update it here to clear this note.
+              A familiar that has this connected keeps running the old version until you update it there.
             </p>
             <div>
-              <Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" loading={busy} onClick={onAdd}>
+              <Button variant="secondary" size="sm" leadingIcon="ph:arrows-clockwise" onClick={connect}>
                 Update to {plugin.launchChange.to}
               </Button>
             </div>
@@ -667,13 +674,16 @@ function StandardMarketplaceDetail({ plugin, busy, onClose, onAdd, onRemove }: P
           </Section>
         ) : null}
 
-        <div className="mt-auto pt-2">
+        <div className="mt-auto flex flex-col gap-2 pt-2">
+          {connectable ? (
+            <Button variant="primary" fullWidth leadingIcon="ph:plugs" onClick={connect}>Connect to a familiar</Button>
+          ) : null}
           {state === "added" ? (
             <Button variant="secondary" fullWidth leadingIcon="ph:check" loading={busy} onClick={onRemove}>Added — remove</Button>
           ) : state === "unavailable" ? (
             <Button variant="ghost" fullWidth disabled>Unavailable</Button>
           ) : (
-            <Button variant="primary" fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
+            <Button variant={connectable ? "secondary" : "primary"} fullWidth leadingIcon="ph:plus" loading={busy} onClick={onAdd}>Add to Cave</Button>
           )}
         </div>
       </DialogSurface>

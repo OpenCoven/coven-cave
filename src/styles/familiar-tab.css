@@ -189,7 +189,7 @@
 
 /* Brand marks are drawn for a light ground, so they sit on a light plate in
    either mode, as they do in the Marketplace. */
-.familiar-tab .marketplace-logo {
+:is(.familiar-tab, .connector-dialog__summary) .marketplace-logo {
   display: inline-grid;
   flex: none;
   place-items: center;
@@ -200,9 +200,9 @@
   background: var(--bg-raised);
   color: var(--text-secondary);
 }
-.familiar-tab .marketplace-logo[data-marketplace-logo-kind="brand"] { background: oklch(0.97 0.003 240); }
-.familiar-tab .marketplace-logo__brand { width: 60%; height: 60%; object-fit: contain; }
-.familiar-tab .marketplace-logo__monogram { font-size: var(--text-xs); font-weight: 600; line-height: 1; }
+:is(.familiar-tab, .connector-dialog__summary) .marketplace-logo[data-marketplace-logo-kind="brand"] { background: oklch(0.97 0.003 240); }
+:is(.familiar-tab, .connector-dialog__summary) .marketplace-logo__brand { width: 60%; height: 60%; object-fit: contain; }
+:is(.familiar-tab, .connector-dialog__summary) .marketplace-logo__monogram { font-size: var(--text-xs); font-weight: 600; line-height: 1; }
 
 .familiar-tab__count {
   display: inline-flex;

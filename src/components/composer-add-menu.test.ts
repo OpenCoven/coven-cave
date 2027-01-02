@@ -54,7 +54,7 @@ assert.match(
 );
 assert.match(
   menu,
-  /useComposerConnectors\(open && Boolean\(connectors\)\)/,
+  /useConnectedServers\(connectors\?\.harnessId, open\)/,
   "connectors fetch lazily on first open, only when the section renders",
 );
 assert.match(
@@ -84,11 +84,11 @@ assert.match(
 );
 assert.match(
   menu,
-  /label="Manage connectors"[\s\S]*?openMarketplace\(\)/,
-  "Manage connectors routes to the Marketplace",
+  /label="Find a connector…"[\s\S]*?connectors\.onFind\(\)[\s\S]*?label="Manage connectors"[\s\S]*?openFamiliarConnectors\(\)/,
+  "finding a connector stays over the chat; managing them opens Familiar › Connectors (#7312)",
 );
 assert.match(menu, /No skills installed yet\./, "skills flyout has an empty state");
-assert.match(menu, /No connectors configured yet\./, "connectors flyout has an empty state");
+assert.match(menu, /Nothing connected yet\./, "connectors flyout has an empty state");
 
 // ── Legacy utilities keep their gates through the relocation ────────────────
 assert.match(

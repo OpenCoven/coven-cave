@@ -273,6 +273,10 @@ const contracts: RouteContract[] = [
   { route: "/mobile-token/refresh", methods: ["POST"], kind: "json" },
   { route: "/mcp", methods: ["GET"], kind: "json" },
   { route: "/mcp/health", methods: ["GET"], kind: "json" },
+  // Changing a runtime's connectors is for Cave's own window only (#7172).
+  { route: "/mcp/servers", methods: ["GET", "POST", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
+  { route: "/mcp/servers/check", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
+  { route: "/mcp/servers/sign-in", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded", localOriginGuard: true },
   { route: "/marketplace", methods: ["GET"], kind: "json" },
   { route: "/marketplace/config", methods: ["GET", "POST", "DELETE"], kind: "json", readsJson: true, invalidJson: "guarded" },
   { route: "/marketplace/config/validate", methods: ["POST"], kind: "json", readsJson: true, invalidJson: "guarded" },
@@ -1115,10 +1119,15 @@ for (const contract of contracts) {
     // ticket proves the sidecar credential instead (#4634).
     assert.match(
       effectiveSource,
-      /isLocalOrigin|rejectNonLocalRequest|rejectResearchMediaRequest/,
+      /isLocalOrigin|rejectNonLocalRequest|rejectResearchMediaRequest|caveWindowOnly/,
       `${contract.route} must preserve local-origin guard`,
     );
-    if (effectiveSource.includes("rejectResearchMediaRequest")) {
+    if (effectiveSource.includes("caveWindowOnly")) {
+      // Narrower still: the local-origin guard first, then the launch token.
+      const bodies = contract.methods.filter((method) => method !== "GET").map((method) => source.split(`export async function ${method}(`)[1] ?? "");
+      for (const body of bodies) assert.match(body, /^req: Request\) \{\n {2}const forbidden = caveWindowOnly\(req\);\n {2}if \(forbidden\) return forbidden;/, `${contract.route} must check the window before anything else`);
+      assert.match(readFileSync(path.join(root, "src/lib/server/mcp-access.ts"), "utf8"), /const remote = rejectNonLocalRequest\(req\);\n {2}if \(remote\) return remote;/, "caveWindowOnly must still start from the local-origin guard");
+    } else if (effectiveSource.includes("rejectResearchMediaRequest")) {
       assert.match(
         effectiveSource,
         /await\s+rejectResearchMediaRequest\(\s*[A-Za-z_$][\w$]*\s*\)/,

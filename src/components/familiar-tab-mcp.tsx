@@ -1,146 +1,137 @@
 "use client";
 
 /**
- * Familiar tab · MCP & plugins section (design-handoff rebuild).
+ * Familiar tab · Connectors (#7172).
  *
- * One card: header (count + scan freshness), a status band with Rescan +
- * "Connect custom server", the live plugin/MCP rows from the capability
- * manifest, and a "Well-known servers" catalog fed by /api/mcp (the marketplace
- * registry — id/transport/target only; the registry carries no descriptions
- * and we do not invent any). "Check servers" runs the MCP doctor
- * (/api/mcp/health) on demand and pins an honest verdict on each registry row:
- * ready / needs config / unavailable, with unmet requirement names in the
- * tooltip — never values.
- *
- * The connect modal is honest about what the cave can do: there is no backend
- * that persists an MCP server connection, so the primary action copies a
- * ready-to-paste `mcpServers` config snippet for the user's runtime config —
- * picked up by the next Rescan.
+ * What this familiar's runtime can reach, read from the runtime's own settings,
+ * and a directory to connect more from. Connecting, signing in, checking and
+ * removing all happen here; `connector-dialog.tsx` owns the connecting. A
+ * runtime Cave can't change shows what the last scan found, and its dialog hands
+ * over setup text instead.
  */
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
-import { Button } from "@/components/ui/button";
-import { Modal } from "@/components/ui/modal";
-import { Field } from "@/components/ui/field";
-import { DisclosureButton } from "@/components/ui/disclosure";
-import { SearchInput } from "@/components/ui/search-input";
-import { TextInput } from "@/components/ui/text-input";
-import { TextArea } from "@/components/ui/text-area";
+import { useCallback, useEffect, useId, useMemo, useRef, useState } from "react";
+import { ConnectorDialog, type ConnectorChoice } from "@/components/connector-dialog";
 import { MarketplaceLogo } from "@/components/marketplace/marketplace-logo";
+import { Button } from "@/components/ui/button";
+import { useConfirm } from "@/components/ui/confirm-dialog";
+import { DisclosureButton } from "@/components/ui/disclosure";
+import { useAnnouncer } from "@/components/ui/live-region";
+import { OverflowMenu } from "@/components/ui/overflow-menu";
+import { PopoverItem, PopoverSeparator } from "@/components/ui/popover";
+import { SearchInput } from "@/components/ui/search-input";
+import {
+  checkMcpServerNow,
+  removeMcpServer,
+  signInToMcpServer,
+  useConnectedServers,
+  type ConnectedServer,
+  type McpCheck,
+  serverIsConnected,
+} from "@/lib/connected-servers";
+import { consumeConnectorsRequest, FAMILIAR_OPEN_CONNECTORS_EVENT, type ConnectorsRequest } from "@/lib/familiar-connectors-events";
+import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import { Icon } from "@/lib/icon";
 import { resolveMarketplaceLogo } from "@/lib/marketplace-logo";
-import { relativeTime } from "@/lib/relative-time";
-import type { FamiliarSectionData } from "@/lib/familiar-tab-section-model";
 import type { CapabilitiesResponse, HarnessCapabilityManifest, HarnessPlugin } from "@/app/api/capabilities/route";
 import type { McpServerInfo, WithdrawnMcpServer } from "@/app/api/mcp/route";
-import type { McpHealthResponse, McpServerHealth } from "@/app/api/mcp/health/route";
 import "@/styles/familiar-tab-mcp.css";
 
-// ── Config-snippet helpers (exported for reuse; pure) ────────────────────────
-
-/** Parse "KEY=value, one per line" into an env record. Lines without a key are skipped. */
-export function parseEnvLines(text: string): Record<string, string> {
-  const env: Record<string, string> = {};
-  for (const line of text.split(/\r?\n/)) {
-    const trimmed = line.trim();
-    if (!trimmed) continue;
-    const eq = trimmed.indexOf("=");
-    if (eq <= 0) continue;
-    env[trimmed.slice(0, eq).trim()] = trimmed.slice(eq + 1).trim();
-  }
-  return env;
-}
-
-/**
- * Build the ready-to-paste `mcpServers` JSON for a runtime MCP config.
- * URLs become an http-transport entry; anything else is split on whitespace
- * into command + args.
- */
-export function buildMcpConfigSnippet(name: string, commandOrUrl: string, envText: string): string {
-  const key = name.trim() || "my-server";
-  const target = commandOrUrl.trim();
-  const env = parseEnvLines(envText);
-  const server: Record<string, unknown> = /^https?:\/\//i.test(target)
-    ? { type: "http", url: target }
-    : (() => {
-        const parts = target.split(/\s+/).filter(Boolean);
-        return { command: parts[0] ?? "", args: parts.slice(1) };
-      })();
-  if (Object.keys(env).length > 0) server.env = env;
-  return JSON.stringify({ mcpServers: { [key]: server } }, null, 2);
-}
-
-function splitPlugins(manifest: HarnessCapabilityManifest): { mcp: HarnessPlugin[]; plugins: HarnessPlugin[] } {
-  const all = manifest.plugins ?? [];
-  return {
-    mcp: all.filter((p) => p.kind?.toLowerCase() === "mcp"),
-    plugins: all.filter((p) => p.kind?.toLowerCase() !== "mcp"),
-  };
-}
-
-function pluginCommandLine(p: HarnessPlugin): string {
-  return [p.command ?? "", ...(p.args ?? [])].join(" ").trim();
-}
+const PAGE = 8;
 
 /** The Marketplace knows how a server writes its own name; the id is the key. */
-function serverTitle(id: string): string {
-  return resolveMarketplaceLogo(id, id).title;
+const titleFor = (id: string, listed?: McpServerInfo) => listed?.title ?? resolveMarketplaceLogo(id, id).title;
+
+function whereFor(transport: string, target?: string): string {
+  if (transport === "stdio") return "Runs on this computer";
+  try {
+    return `Hosted at ${new URL(target ?? "").hostname}`;
+  } catch {
+    return "Hosted";
+  }
 }
 
-/** Where the server runs, in words. The raw transport is in the details. */
-function transportLabel(transport: string): string {
-  return transport === "stdio" ? "Runs locally" : "Hosted";
-}
+type RowState = { busy: "check" | "sign-in" | "remove" | null; check?: McpCheck; error?: string };
 
-// ── Rows ─────────────────────────────────────────────────────────────────────
-
-function HealthPill({ h }: { h: McpServerHealth }) {
-  const label = h.status === "needs-config" ? "Needs setup" : h.status === "ready" ? "Ready" : "Unavailable";
-  const title = h.requires.length > 0 ? `${h.detail} — requires ${h.requires.join(", ")}` : h.detail;
+function ConnectedRow({
+  server,
+  title,
+  state,
+  canChange,
+  canSignIn,
+  onCheck,
+  onSignIn,
+  onRemove,
+}: {
+  server: ConnectedServer;
+  title: string;
+  state: RowState | undefined;
+  canChange: boolean;
+  canSignIn: boolean;
+  onCheck: () => void;
+  onSignIn: () => void;
+  onRemove: () => void;
+}) {
+  const busy = state?.busy ?? null;
+  const needsSignIn = state?.check ? state.check.status === "sign-in" : server.signIn === "needed";
+  const problem = state?.error ?? (state?.check?.status === "failed" ? state.check.detail : null);
+  const status = busy === "check" ? "Checking…"
+    : busy === "sign-in" ? "Finish signing in in your browser"
+      : busy === "remove" ? "Removing…"
+        : !server.enabled ? "Turned off in the runtime’s settings"
+          : needsSignIn ? "Needs you to sign in"
+            : state?.check?.status === "connected" ? state.check.detail.replace(/\.$/, "") : null;
   return (
-    <span className={`familiar-mcp__pill familiar-mcp__health familiar-mcp__health--${h.status}`} title={title}>
-      {label}
-    </span>
-  );
-}
-
-function PluginRow({ p }: { p: HarnessPlugin }) {
-  const cmd = pluginCommandLine(p);
-  return (
-    <li className={`familiar-mcp__row${p.enabled ? "" : " familiar-mcp__row--disabled"}`}>
-      <span className="familiar-mcp__logo"><MarketplaceLogo id={p.id} displayName={p.name} /></span>
-      <span className="familiar-mcp__row-name">{p.name === p.id ? serverTitle(p.id) : p.name}</span>
-      <span className="familiar-mcp__pill">{p.kind?.toLowerCase() === "mcp" ? "Server" : "Plugin"}</span>
-      {p.enabled ? null : <span className="familiar-mcp__disabled-marker">disabled</span>}
-      {cmd ? (
-        <span className="familiar-mcp__row-cmd" title={cmd}>
-          {cmd}
-        </span>
+    <li className="familiar-mcp__row" data-off={server.enabled ? undefined : "true"}>
+      <span className="familiar-mcp__logo"><MarketplaceLogo id={server.name} displayName={title} /></span>
+      <div className="familiar-mcp__row-text">
+        <p className="familiar-mcp__row-name">{title}</p>
+        <p className="familiar-mcp__row-where" title={server.target}>
+          {whereFor(server.transport, server.target)}
+          {status ? <span data-tone={needsSignIn && !busy ? "warning" : undefined}> · {status}</span> : null}
+        </p>
+        {problem && !busy ? <p className="familiar-mcp__row-problem" role="alert">{problem}</p> : null}
+      </div>
+      {canChange ? (
+        <div className="familiar-mcp__row-actions">
+          {needsSignIn && canSignIn && server.enabled ? (
+            <Button variant="secondary" size="xs" loading={busy === "sign-in"} disabled={busy !== null} onClick={onSignIn} aria-label={`Sign in to ${title}`}>
+              Sign in
+            </Button>
+          ) : null}
+          <OverflowMenu ariaLabel={`More for ${title}`} disabled={busy !== null}>
+            <PopoverItem icon="ph:arrows-clockwise" onSelect={onCheck}>Check again</PopoverItem>
+            {server.transport !== "stdio" && canSignIn && !needsSignIn ? (
+              <PopoverItem icon="ph:key" onSelect={onSignIn}>Sign in again</PopoverItem>
+            ) : null}
+            <PopoverSeparator />
+            <PopoverItem icon="ph:trash" danger onSelect={onRemove}>Remove</PopoverItem>
+          </OverflowMenu>
+        </div>
       ) : null}
     </li>
   );
 }
 
-// ── Section ──────────────────────────────────────────────────────────────────
+/** What a scan found, for a runtime Cave can't change, and any plugins. */
+function ScannedRow({ plugin }: { plugin: HarnessPlugin }) {
+  const isServer = plugin.kind?.toLowerCase() === "mcp";
+  return (
+    <li className="familiar-mcp__row" data-off={plugin.enabled ? undefined : "true"}>
+      <span className="familiar-mcp__logo"><MarketplaceLogo id={plugin.id} displayName={plugin.name} /></span>
+      <div className="familiar-mcp__row-text">
+        <p className="familiar-mcp__row-name">{plugin.name === plugin.id ? titleFor(plugin.id) : plugin.name}</p>
+        <p className="familiar-mcp__row-where">{isServer ? "Connector" : "Plugin"}{plugin.enabled ? null : " · Turned off"}</p>
+      </div>
+    </li>
+  );
+}
 
-type CopiedState = { field: "config"; value: string } | null;
-type Draft = { name: string; command: string; env: string };
-
-const EMPTY_DRAFT: Draft = { name: "", command: "", env: "" };
-
-function CatalogServerRow({
-  server,
-  verdict,
-  onConnect,
-}: {
-  server: McpServerInfo;
-  verdict?: McpServerHealth;
-  onConnect: (server: McpServerInfo) => void;
-}) {
+function DirectoryRow({ server, connected, onConnect }: { server: McpServerInfo; connected: boolean; onConnect: () => void }) {
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
-  const title = serverTitle(server.id);
-
+  const title = titleFor(server.id, server);
+  const needs = server.needs ?? [];
   return (
     <li className="familiar-mcp__server" data-expanded={expanded || undefined}>
       <DisclosureButton
@@ -159,39 +150,27 @@ function CatalogServerRow({
           <span className="familiar-mcp__logo"><MarketplaceLogo id={server.id} displayName={title} /></span>
           <span className="familiar-mcp__server-identity">
             <span className="familiar-mcp__server-name">{title}</span>
-            <span className="familiar-mcp__server-transport">{transportLabel(server.transport)}</span>
-            {server.launchChange ? (
-              <span className="familiar-mcp__server-change">
-                {server.launchChange.known ? "New command" : "May have changed"}
-              </span>
-            ) : null}
+            <span className="familiar-mcp__server-transport">
+              {server.transport === "stdio" ? "Runs on this computer" : "Hosted"}
+              {needs.length === 1 ? ` · Needs ${needs[0]!.secret ? "a key" : "a value"}` : needs.length ? ` · Needs ${needs.length} values` : null}
+            </span>
           </span>
-          {verdict ? <HealthPill h={verdict} /> : null}
         </span>
       </DisclosureButton>
-      <Button
-        className="familiar-mcp__server-connect"
-        variant="secondary"
-        size="xs"
-        leadingIcon="ph:plus"
-        onClick={() => onConnect(server)}
-        aria-label={`Connect ${title}`}
-      >
-        Connect
-      </Button>
+      {connected ? (
+        <span className="familiar-mcp__server-connected"><Icon name="ph:check" width={12} aria-hidden /> Connected</span>
+      ) : (
+        <Button className="familiar-mcp__server-connect" variant="secondary" size="xs" onClick={onConnect} aria-label={`Connect ${title}`}>
+          Connect
+        </Button>
+      )}
       <div className="familiar-mcp__server-details" id={detailsId} hidden={!expanded}>
         <dl className="familiar-mcp__facts" aria-label={`${title} details`}>
           <div>
-            <dt>{server.transport === "stdio" ? "Command" : "Address"}</dt>
+            <dt>{server.transport === "stdio" ? "Command" : "Link"}</dt>
             <dd>{server.target ? <code className="familiar-mcp__server-target">{server.target}</code> : "Unavailable"}</dd>
           </div>
-          <div>
-            <dt>Name in config</dt>
-            <dd><code>{server.id}</code> over {server.transport}</dd>
-          </div>
-          {server.launchChange ? <div><dt>Installed</dt><dd>{server.launchChange.from}, now {server.launchChange.to}</dd></div> : null}
-          {verdict ? <div><dt>Health</dt><dd>{verdict.detail}</dd></div> : null}
-          {verdict?.requires.length ? <div><dt>Needs</dt><dd><code>{verdict.requires.join(", ")}</code></dd></div> : null}
+          {needs.length ? <div><dt>Needs</dt><dd>{needs.map((need) => need.label).join(", ")}</dd></div> : null}
         </dl>
       </div>
     </li>
@@ -199,386 +178,280 @@ function CatalogServerRow({
 }
 
 export function FamiliarMcpSection({ data }: { data: FamiliarSectionData }) {
-  // After a Rescan, the freshly fetched manifest overrides the prop snapshot
-  // until the hub refetches on its own. Dropped when the familiar's harness
-  // changes so a stale override never bleeds across familiars.
-  const [freshManifest, setFreshManifest] = useState<HarnessCapabilityManifest | null>(null);
-  const [rescanning, setRescanning] = useState(false);
-  const [rescanError, setRescanError] = useState<string | null>(null);
-  const [serverLimit, setServerLimit] = useState(8);
-  const [catalogQuery, setCatalogQuery] = useState("");
+  const { harnessId } = data;
+  const connected = useConnectedServers(harnessId);
+  const access = connected.data;
+  const runtimeLabel = access?.runtimeName ?? data.harnessReport?.label ?? harnessId;
+  const confirm = useConfirm();
+  const { announce } = useAnnouncer();
+
   const [catalog, setCatalog] = useState<McpServerInfo[] | null>(null);
+  const [catalogFailed, setCatalogFailed] = useState(false);
   const [withdrawn, setWithdrawn] = useState<WithdrawnMcpServer[]>([]);
-  const [health, setHealth] = useState<Record<string, McpServerHealth> | null>(null);
-  const [checking, setChecking] = useState(false);
-  const [healthError, setHealthError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [limit, setLimit] = useState(PAGE);
+  const [rows, setRows] = useState<Record<string, RowState>>({});
+  const [choice, setChoice] = useState<ConnectorChoice | null>(null);
+  const [request, setRequest] = useState<ConnectorsRequest | null>(null);
+  const [rescanned, setRescanned] = useState<{ harnessId: string; manifest: HarnessCapabilityManifest } | null>(null);
+  const harness = useRef(harnessId);
 
-  const [modalOpen, setModalOpen] = useState(false);
-  const [draft, setDraft] = useState<Draft>(EMPTY_DRAFT);
-  const [draftChange, setDraftChange] = useState<McpServerInfo["launchChange"]>(undefined);
-  const [copied, setCopied] = useState<CopiedState>(null);
-  const copyTimer = useRef<number | null>(null);
-  // Bumped on harness change and on each rescan start so a slow response for
-  // a previous harness (or a superseded click) can't apply a stale manifest.
-  const rescanGeneration = useRef(0);
-
+  // One familiar's answers must never show under another's runtime.
   useEffect(() => {
-    rescanGeneration.current += 1;
-    setFreshManifest(null);
-    setRescanError(null);
-  }, [data.harnessId]);
+    harness.current = harnessId;
+    setRows({});
+    setChoice(null);
+  }, [harnessId]);
 
+  const loadCatalog = useCallback(async () => {
+    try {
+      const body = (await (await fetch("/api/mcp")).json()) as { servers?: McpServerInfo[]; withdrawn?: WithdrawnMcpServer[] };
+      if (!Array.isArray(body.servers)) throw new Error("no directory");
+      setCatalog(body.servers);
+      setWithdrawn(Array.isArray(body.withdrawn) ? body.withdrawn : []);
+      setCatalogFailed(false);
+    } catch {
+      setCatalogFailed(true);
+    }
+  }, []);
+  useEffect(() => { void loadCatalog(); }, [loadCatalog]);
+
+  const listed = useMemo(() => new Map((catalog ?? []).map((server) => [server.id, server])), [catalog]);
+  const servers = useMemo(() => access?.servers ?? [], [access]);
+  const isConnected = useCallback((server: McpServerInfo) => serverIsConnected(servers, server), [servers]);
+
+  const open = useCallback((server?: McpServerInfo, replace = false) => {
+    setChoice(server?.spec
+      ? { server: { ...server, spec: server.spec }, title: titleFor(server.id, server), replace }
+      : {});
+  }, []);
+
+  // A request from the Marketplace waits for the directory.
   useEffect(() => {
-    let cancelled = false;
-    fetch("/api/mcp")
-      .then((res) => res.json())
-      .then((body: { ok?: boolean; servers?: McpServerInfo[]; withdrawn?: WithdrawnMcpServer[] }) => {
-        if (cancelled) return;
-        setCatalog(Array.isArray(body?.servers) ? body.servers : []);
-        setWithdrawn(Array.isArray(body?.withdrawn) ? body.withdrawn : []);
+    const take = () => { const next = consumeConnectorsRequest(); if (next) setRequest(next); };
+    take();
+    window.addEventListener(FAMILIAR_OPEN_CONNECTORS_EVENT, take);
+    return () => window.removeEventListener(FAMILIAR_OPEN_CONNECTORS_EVENT, take);
+  }, []);
+  useEffect(() => {
+    if (!request || (request.connect && !catalog) || !(access || connected.error)) return;
+    setRequest(null);
+    const server = request.connect ? listed.get(request.connect) : undefined;
+    if (server && (server.launchChange || !isConnected(server))) open(server, Boolean(server.launchChange));
+    else if (request.connect) setQuery(server ? titleFor(server.id, server) : request.connect);
+  }, [request, catalog, access, connected.error, listed, isConnected, open]);
+
+  const setRow = useCallback((name: string, state: RowState | undefined) => {
+    setRows((current) => {
+      const next = { ...current };
+      if (state) next[name] = state;
+      else delete next[name];
+      return next;
+    });
+  }, []);
+
+  const check = useCallback(async (name: string, title: string) => {
+    setRow(name, { busy: "check" });
+    const answer = await checkMcpServerNow(harnessId, name);
+    if (harness.current !== harnessId) return;
+    setRow(name, answer.ok ? { busy: null, check: answer.check } : { busy: null, error: answer.error });
+    if (answer.ok) announce(`${title}: ${answer.check.detail}`);
+  }, [announce, harnessId, setRow]);
+
+  const signIn = useCallback(async (name: string, title: string) => {
+    setRow(name, { busy: "sign-in" });
+    const answer = await signInToMcpServer(harnessId, name);
+    if (harness.current !== harnessId) return;
+    setRow(name, answer.ok
+      ? { busy: null, check: { status: "connected", detail: "Connected and signed in." } }
+      : { busy: null, error: answer.error });
+    if (answer.ok) announce(`Signed in to ${title}.`);
+    void connected.refresh();
+  }, [announce, connected, harnessId, setRow]);
+
+  const remove = useCallback(async (name: string, title: string) => {
+    if (!(await confirm({
+      title: `Remove ${title}?`,
+      body: `Every familiar that uses ${runtimeLabel} on this computer stops using it. Any key saved with it is removed too.`,
+      confirmLabel: "Remove",
+      danger: true,
+    }))) return;
+    setRow(name, { busy: "remove" });
+    const answer = await removeMcpServer(harnessId, name);
+    if (harness.current !== harnessId) return;
+    if (!answer.ok) return setRow(name, { busy: null, error: answer.error });
+    await connected.refresh();
+    setRow(name, undefined);
+    announce(`${title} removed.`);
+  }, [announce, confirm, connected, harnessId, runtimeLabel, setRow]);
+
+  const onConnected = useCallback((name: string, result: McpCheck) => {
+    setRow(name, { busy: null, check: result });
+    void connected.refresh();
+    // The update is in place, so the Marketplace's record of it moves too.
+    const plugin = choice?.replace ? choice.server?.launchChange?.plugin : undefined;
+    if (!plugin) return;
+    void fetch("/api/marketplace/install", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ id: plugin }),
+    }).then(loadCatalog).catch(() => { /* the notice stays, and Update can be pressed again */ });
+  }, [choice, connected, loadCatalog, setRow]);
+
+  const [refreshing, setRefreshing] = useState(false);
+  const refresh = useCallback(async () => {
+    setRefreshing(true);
+    setRows({});
+    // The scan covers plugins, and runtimes Cave can't read itself.
+    const scan = fetch(`/api/capabilities?harness=${encodeURIComponent(harnessId)}&refresh=1`, { cache: "no-store" })
+      .then(async (response) => {
+        const manifest = ((await response.json()) as CapabilitiesResponse).harness_capabilities?.[0];
+        if (manifest && harness.current === harnessId) setRescanned({ harnessId, manifest });
       })
-      .catch(() => {
-        if (!cancelled) setCatalog([]);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, []);
+      .catch(() => { /* what was known stays on screen */ });
+    await Promise.all([connected.refresh(), scan, catalogFailed ? loadCatalog() : null]);
+    setRefreshing(false);
+  }, [catalogFailed, connected, harnessId, loadCatalog]);
 
-  useEffect(
-    () => () => {
-      if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
-    },
-    [],
-  );
+  const scanned = rescanned?.harnessId === harnessId
+    ? rescanned.manifest.plugins ?? []
+    : [...data.mcpPlugins, ...data.nonMcpPlugins];
+  // Cave reads these runtimes' connectors itself, so a scan adds only plugins.
+  const own = access?.runtimeName ? scanned.filter((plugin) => plugin.kind?.toLowerCase() !== "mcp") : scanned;
+  const count = servers.length + own.length;
 
-  const manifest = freshManifest ?? data.manifest;
-  const { mcp: mcpPlugins, plugins: nonMcpPlugins } = freshManifest
-    ? splitPlugins(freshManifest)
-    : { mcp: data.mcpPlugins, plugins: data.nonMcpPlugins };
-  const hasPlugins = mcpPlugins.length + nonMcpPlugins.length > 0;
-
-  // /api/capabilities?harness=… forwards refresh=1 to the daemon's per-harness
-  // scanner, so this is a genuine rescan — not just a cache-busting refetch.
-  const rescan = useCallback(async () => {
-    const generation = ++rescanGeneration.current;
-    setRescanning(true);
-    setRescanError(null);
-    try {
-      const res = await fetch(`/api/capabilities?harness=${encodeURIComponent(data.harnessId)}&refresh=1`, {
-        cache: "no-store",
-      });
-      const body = (await res.json()) as CapabilitiesResponse;
-      if (rescanGeneration.current !== generation) return; // superseded — drop stale result
-      const next = body?.harness_capabilities?.[0];
-      if (next) {
-        setFreshManifest(next);
-      } else {
-        setRescanError("Rescan returned no capability data — is the daemon running?");
-      }
-    } catch {
-      if (rescanGeneration.current === generation) {
-        setRescanError("Rescan failed — daemon unreachable. Showing the last snapshot.");
-      }
-    } finally {
-      if (rescanGeneration.current === generation) setRescanning(false);
-    }
-  }, [data.harnessId]);
-
-  // The MCP doctor probes remote endpoints and checks stdio launchers on the
-  // machine running the cave server — on demand only, never on mount.
-  const checkServers = useCallback(async () => {
-    setChecking(true);
-    setHealthError(null);
-    try {
-      const res = await fetch("/api/mcp/health", { cache: "no-store" });
-      const body = (await res.json()) as McpHealthResponse;
-      const next: Record<string, McpServerHealth> = {};
-      for (const server of Array.isArray(body?.servers) ? body.servers : []) next[server.id] = server;
-      if (Object.keys(next).length === 0) {
-        setHealthError("Health check returned no servers — is the marketplace registry present?");
-      } else {
-        setHealth(next);
-      }
-    } catch {
-      setHealthError("Health check failed — the cave server did not respond.");
-    } finally {
-      setChecking(false);
-    }
-  }, []);
-
-  const copyText = useCallback((value: string, field: "config") => {
-    if (!value) return;
-    let write: Promise<void>;
-    try {
-      write = navigator.clipboard.writeText(value);
-    } catch {
-      return; // Clipboard unavailable (permissions, insecure context) — don't claim success.
-    }
-    write.then(
-      () => {
-        if (copyTimer.current !== null) window.clearTimeout(copyTimer.current);
-        setCopied({ field, value });
-        copyTimer.current = window.setTimeout(() => setCopied(null), 2000);
-      },
-      () => {
-        // Write rejected — leave the UI untouched rather than show a false "Copied".
-      },
-    );
-  }, []);
-
-  const openConnect = useCallback((server?: McpServerInfo) => {
-    setDraft(server ? { name: server.id, command: server.target ?? "", env: "" } : EMPTY_DRAFT);
-    setDraftChange(server?.launchChange);
-    setCopied(null);
-    setModalOpen(true);
-  }, []);
-
-  const closeConnect = useCallback(() => {
-    setModalOpen(false);
-    setCopied(null);
-  }, []);
-
-  // Installed servers whose command changed since it was copied (#7149). Shown
-  // first, because the command in a runtime's config keeps running as it was.
-  const changedServers = catalog?.filter((server) => server.launchChange) ?? [];
-
-  const query = catalogQuery.trim().toLowerCase();
-  const visibleServers = (catalog?.filter((server) =>
-    [server.id, server.transport, serverTitle(server.id)].some((value) => value.toLowerCase().includes(query)),
-  ) ?? [])
-    // Changed servers lead the directory, so their rows sit under the notice.
-    .sort((a, b) => Number(Boolean(b.launchChange)) - Number(Boolean(a.launchChange)));
-
-  // Only a search names withdrawn servers: they explain an absence, and the
-  // directory itself stays a list of what can be connected.
-  const withdrawnMatches = query
-    ? withdrawn.filter((server) => [server.id, server.displayName].some((value) => value.toLowerCase().includes(query)))
-    : [];
-
-  const scannedNote = manifest?.scanned_at ? `Checked ${relativeTime(manifest.scanned_at) || "just now"}` : "Not checked yet";
-
-  const snippet = draft.command.trim() ? buildMcpConfigSnippet(draft.name, draft.command, draft.env) : null;
-  const copiedConfig = copied?.field === "config";
+  // Connected servers whose command changed in the directory since (#7149).
+  const changed = (catalog ?? []).filter((server) => server.launchChange);
+  const term = query.trim().toLowerCase();
+  const matches = (catalog ?? []).filter((server) =>
+    [server.id, titleFor(server.id, server)].some((value) => value.toLowerCase().includes(term)));
+  const gone = term ? withdrawn.filter((server) => [server.id, server.displayName].some((value) => value.toLowerCase().includes(term))) : [];
+  const canSignIn = access?.runtimeName !== "Copilot";
 
   return (
-    <section className="familiar-tab__card familiar-mcp" aria-label="MCP & plugins">
+    <section className="familiar-tab__card familiar-mcp" aria-label="Connectors">
       <header className="familiar-mcp__head">
-        <span className="familiar-tab__tile" aria-hidden><Icon name="ph:plug" width={16} /></span>
+        <span className="familiar-tab__tile" aria-hidden><Icon name="ph:plugs" width={16} /></span>
         <div className="familiar-mcp__head-text">
-          <h2 className="familiar-tab__card-title">MCP &amp; plugins</h2>
+          <h2 className="familiar-tab__card-title">Connectors</h2>
           <p className="familiar-mcp__status-copy">
-            {rescanError ? (
-              <span className="familiar-mcp__status-error" role="alert">
-                {rescanError}
-              </span>
-            ) : hasPlugins ? (
-              "Rescan after changing your runtime configuration."
-            ) : (
-              "Choose a server below or connect a custom server."
-            )}
+            Apps and tools {data.familiar.display_name} can use. Shared by every familiar on {runtimeLabel}.
           </p>
         </div>
-        <span className="familiar-mcp__scanned">{scannedNote}</span>
         <div className="familiar-mcp__status-actions">
-          <Button
-            variant="ghost"
-            size="sm"
-            leadingIcon="ph:arrows-clockwise"
-            onClick={rescan}
-            disabled={rescanning}
-            aria-label="Rescan capabilities"
-          >
-            {rescanning ? "Rescanning…" : "Rescan"}
+          <Button variant="ghost" size="sm" leadingIcon="ph:arrows-clockwise" loading={refreshing} onClick={() => void refresh()}>
+            Refresh
           </Button>
-          <Button variant="secondary" size="sm" leadingIcon="ph:plus" onClick={() => openConnect()}>
-            Connect custom server
+          <Button variant="primary" size="sm" leadingIcon="ph:plus" onClick={() => open()}>
+            Add your own
           </Button>
         </div>
       </header>
 
-      {hasPlugins ? (
-        <section aria-label="Installed capabilities">
-          <h3 className="familiar-mcp__catalog-title familiar-mcp__installed-title">
-            Installed <span className="familiar-tab__count">{nonMcpPlugins.length + mcpPlugins.length}</span>
-          </h3>
+      <section className="familiar-mcp__connected" aria-label="Connected">
+        <h3 className="familiar-mcp__catalog-title">
+          Connected {count ? <span className="familiar-tab__count">{count}</span> : null}
+        </h3>
+        {connected.error ? (
+          <p className="familiar-mcp__catalog-note familiar-mcp__status-error" role="alert">{connected.error}</p>
+        ) : null}
+        {count ? (
           <ul className="familiar-mcp__rows">
-            {nonMcpPlugins.map((p) => (
-              <PluginRow key={p.id} p={p} />
-            ))}
-            {mcpPlugins.map((p) => (
-              <PluginRow key={p.id} p={p} />
-            ))}
+            {servers.map((server) => {
+              const title = titleFor(server.name, listed.get(server.name));
+              return (
+                <ConnectedRow
+                  key={server.name}
+                  server={server}
+                  title={title}
+                  state={rows[server.name]}
+                  canChange={Boolean(access?.canChange)}
+                  canSignIn={canSignIn}
+                  onCheck={() => void check(server.name, title)}
+                  onSignIn={() => void signIn(server.name, title)}
+                  onRemove={() => void remove(server.name, title)}
+                />
+              );
+            })}
+            {own.map((plugin) => <ScannedRow key={`${plugin.kind}:${plugin.id}`} plugin={plugin} />)}
           </ul>
-        </section>
-      ) : null}
+        ) : connected.error ? null : (
+          <p className="familiar-mcp__catalog-note" role="status">
+            {!access ? "Loading connectors…" : "Nothing connected yet. Choose one below, or add your own."}
+          </p>
+        )}
+      </section>
 
       <div className="familiar-mcp__catalog">
-        <div className="familiar-mcp__catalog-title-row">
-          <h3 className="familiar-mcp__catalog-title">
-            Server directory {catalog?.length ? <span className="familiar-tab__count">{catalog.length}</span> : null}
-          </h3>
-          <Button
-            variant="ghost"
-            size="xs"
-            leadingIcon="ph:heartbeat"
-            onClick={checkServers}
-            disabled={checking || !catalog || catalog.length === 0}
-            aria-label="Check server health"
-          >
-            {checking ? "Checking…" : "Check servers"}
-          </Button>
-        </div>
-        {healthError ? (
+        <h3 className="familiar-mcp__catalog-title">
+          Directory {catalog?.length ? <span className="familiar-tab__count">{catalog.length}</span> : null}
+        </h3>
+        {catalogFailed && !catalog ? (
           <p className="familiar-mcp__catalog-note familiar-mcp__status-error" role="alert">
-            {healthError}
+            The directory couldn’t be loaded. You can still add your own.{" "}
+            <Button variant="ghost" size="xs" onClick={() => void loadCatalog()}>Try again</Button>
           </p>
-        ) : null}
-        {catalog === null ? (
-          <p className="familiar-mcp__catalog-note">Loading registry…</p>
-        ) : catalog.length === 0 ? (
-          <p className="familiar-mcp__catalog-note">No servers in the marketplace registry yet.</p>
+        ) : catalog === null ? (
+          <p className="familiar-mcp__catalog-note">Loading the directory…</p>
         ) : (
           <>
-            {changedServers.length > 0 ? (
+            {changed.length > 0 ? (
               <div className="familiar-mcp__launch-changes" role="status">
                 <p className="familiar-mcp__launch-changes-copy">
-                  <strong>Copy these commands again.</strong> Cave updated {changedServers.length === 1 ? "a server" : "servers"} you
-                  added, and a command you copied before keeps running as it was.
+                  <strong>{changed.length === 1 ? "An update is ready." : `${changed.length} updates are ready.`}</strong>{" "}
+                  Connectors you added keep running their old version until you update them.
                 </p>
                 <div className="familiar-mcp__launch-changes-actions">
-                  {changedServers.map((server) => (
-                    <Button
-                      key={server.id}
-                      variant="secondary"
-                      size="xs"
-                      leadingIcon="ph:copy"
-                      onClick={() => openConnect(server)}
-                      aria-label={`Copy ${serverTitle(server.id)} again`}
-                    >
-                      {serverTitle(server.id)}
+                  {changed.map((server) => (
+                    <Button key={server.id} variant="secondary" size="xs" onClick={() => open(server, true)}>
+                      Update {titleFor(server.id, server)}
                     </Button>
                   ))}
                 </div>
               </div>
             ) : null}
             <SearchInput
-              aria-label="Search well-known servers"
-              placeholder="Search servers…"
-              value={catalogQuery}
-              onValueChange={value => { setCatalogQuery(value); setServerLimit(8); }}
+              aria-label="Search the directory"
+              placeholder="Search connectors…"
+              value={query}
+              onValueChange={(value) => { setQuery(value); setLimit(PAGE); }}
               clearable
             />
-            {withdrawnMatches.map((server) => (
+            {gone.map((server) => (
               <p key={server.id} className="familiar-mcp__catalog-note" role="status">
                 <strong>{server.displayName} was withdrawn.</strong> {server.reason}
               </p>
             ))}
-            {visibleServers.length === 0 ? (
-              withdrawnMatches.length === 0 ? (
-                <p className="familiar-mcp__catalog-note" role="status">No servers match “{catalogQuery.trim()}”.</p>
-              ) : null
-            ) : (
-              <>
+            {matches.length ? (
               <ul className="familiar-mcp__catalog-rows">
-                {visibleServers.slice(0, serverLimit).map((server) => (
-                  <CatalogServerRow
-                    key={server.id}
-                    server={server}
-                    verdict={health?.[server.id]}
-                    onConnect={openConnect}
-                  />
+                {matches.slice(0, limit).map((server) => (
+                  <DirectoryRow key={server.id} server={server} connected={isConnected(server)} onConnect={() => open(server)} />
                 ))}
               </ul>
-              {visibleServers.length > serverLimit ? (
-                <Button size="sm" variant="ghost" onClick={() => setServerLimit(limit => limit + 8)}>
-                  Show more servers ({visibleServers.length - serverLimit})
-                </Button>
-              ) : null}
-              </>
+            ) : gone.length ? null : (
+              <p className="familiar-mcp__catalog-note" role="status">
+                {term ? `Nothing here matches “${query.trim()}”. ` : "The directory is empty. "}
+                <Button variant="ghost" size="xs" onClick={() => open()}>Add your own</Button>
+              </p>
             )}
+            {matches.length > limit ? (
+              <Button size="sm" variant="ghost" onClick={() => setLimit((shown) => shown + PAGE)}>
+                Show more ({matches.length - limit})
+              </Button>
+            ) : null}
           </>
         )}
       </div>
 
-      <Modal
-        open={modalOpen}
-        onClose={closeConnect}
-        breadcrumb={[data.familiar.display_name, "Connect an MCP server"]}
-        footerActions={
-          <>
-            <Button variant="secondary" size="sm" onClick={closeConnect}>
-              Cancel
-            </Button>
-            <Button
-              variant="primary"
-              size="sm"
-              leadingIcon={copiedConfig ? "ph:check" : "ph:copy"}
-              onClick={() => copyText(buildMcpConfigSnippet(draft.name, draft.command, draft.env), "config")}
-              disabled={!snippet}
-            >
-              Copy config
-            </Button>
-          </>
-        }
-      >
-        <div className="familiar-mcp__form">
-          <Field label="Server name" description="How this server shows up in capability scans.">
-            <TextInput
-              placeholder="e.g., grimoire-search"
-              value={draft.name}
-              onChange={(e) => setDraft((d) => ({ ...d, name: e.target.value }))}
-            />
-          </Field>
-
-          <Field
-            label="Command or URL"
-            description="What your runtime runs to start this server, or the address of a hosted one."
-          >
-            <TextInput
-              placeholder="e.g., npx @coven/mcp-grimoire"
-              value={draft.command}
-              onChange={(e) => setDraft((d) => ({ ...d, command: e.target.value }))}
-            />
-          </Field>
-
-          <Field label="Environment" description="KEY=value, one per line." optional>
-            <TextArea
-              placeholder="e.g., GRIMOIRE_TOKEN=…"
-              rows={3}
-              value={draft.env}
-              onChange={(e) => setDraft((d) => ({ ...d, env: e.target.value }))}
-            />
-          </Field>
-
-          {draftChange ? (
-            <p className="familiar-mcp__hint familiar-mcp__hint--change">
-              This replaces the command you copied for {draftChange.from}: paste it over that entry. Then update{" "}
-              {draftChange.plugin} to {draftChange.to} in the Marketplace to clear its notice.
-            </p>
-          ) : null}
-
-          <div className="familiar-mcp__preview">
-            <div className="familiar-mcp__preview-head">
-              <span>Your config</span>
-              <span role="status" className="familiar-mcp__copied">
-                {copiedConfig ? (
-                  <span className="familiar-mcp__copy-ok familiar-mcp__copy-pop">
-                    <Icon name="ph:check" width={12} aria-hidden /> Copied
-                  </span>
-                ) : null}
-              </span>
-            </div>
-            {snippet
-              ? <pre tabIndex={0} aria-label="Config preview">{snippet}</pre>
-              : <p>Add a command or URL to see the config.</p>}
-          </div>
-
-          <p className="familiar-mcp__hint">
-            Cave doesn&apos;t save this. Copy the config into your runtime&apos;s MCP settings, then Rescan to pick it up.
-          </p>
-        </div>
-      </Modal>
+      <ConnectorDialog
+        choice={choice}
+        harnessId={harnessId}
+        runtimeLabel={runtimeLabel}
+        access={access}
+        accessFailed={Boolean(connected.error)}
+        onClose={() => setChoice(null)}
+        onConnected={onConnected}
+      />
     </section>
   );
 }
