@@ -1444,16 +1444,20 @@ struct ThreadRow: View {
 }
 
 /// Shows its content except while Settings is the selected destination. It
-/// reads `selectedTab` in its own body, so a destination switch re-renders only
-/// this inset. Reading it in `ChatsHomeView.body` re-ran the list projection
-/// and SwiftUI's diff of every chat row on each switch, even though Chats
-/// stays mounted behind Settings (#5651).
+/// reads the destination in its own body, so a switch re-renders only this
+/// inset. Reading it in `ChatsHomeView.body` re-ran the list projection and
+/// SwiftUI's diff of every chat row on each switch, even though Chats stays
+/// mounted behind Settings (#5651).
+///
+/// The shell hands the destination down. When this read `selectedTab` itself,
+/// it sometimes did not run again after a switch, so Chats came back with no
+/// title, menu or filters (#7242).
 private struct HiddenUnderSettings<Content: View>: View {
-    @Environment(AppModel.self) private var app
+    @Environment(\.caveDestinationActive) private var isActive
     @ViewBuilder var content: Content
 
     var body: some View {
-        if app.selectedTab != .settings { content }
+        if isActive { content }
     }
 }
 
