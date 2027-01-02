@@ -108,7 +108,7 @@ To verify a cold start, run the Chat landing and Quick Chat cases in `tests/chat
 
 Use the public `SearchField` for filters with a magnifier or shortcut hint. Projects, Weaves, the shipped-work report, Journal, the event inspector and the Memories graph use it. Keep each screen’s query, filter and shortcut handlers in Cave. The two command-palette launchers use the public `Input` inside their existing search forms so clicking or submitting opens the palette and restoring focus keeps it closed. GitHub activity and Memories Recall use Cave’s `SearchInput` adapter for the clear button and Escape handling. The palette also uses the public input for its combobox and the shared icon button to clear it. The desktop and web UI consistency check flags new raw search fields. Run `pnpm exec playwright test --grep @canonical-search --project=desktop --project=canonical-search-iphone` to verify filtering, shortcut focus, clear actions, and palette recovery and tab order on package updates.
 
-The Chats session filter and linked-task picker use the public SearchField. The session list owns its slash shortcut, filtered results and clear action. Clearing returns focus to the input. The linked-task picker retains the query after a rejected link so the user can retry. Both flows run in the desktop and iPhone search checks.
+The Chats filter and linked-task picker use the public SearchField. The Chats list owns its slash shortcut, filtered results and clear action. Clearing returns focus to the input. The linked-task picker retains the query after a rejected link so the user can retry. Both flows run in the desktop and iPhone search checks.
 
 ## Radio choice inventory
 
