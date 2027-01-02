@@ -74,23 +74,42 @@ final class ChatScrollingUITests: XCTestCase {
 
     // An XCTWaiter timeout can interrupt a remote accessibility query. Finish
     // each synchronous sample and take a final one at or after the deadline.
+    @MainActor
     private func staysVisible(
-        for duration: TimeInterval,
-        now: () -> TimeInterval = { ProcessInfo.processInfo.systemUptime },
+        for duration: Duration,
+        now: () -> ContinuousClock.Instant = { .now },
+        waitUntil: (ContinuousClock.Instant) async throws -> Void = { try await ContinuousClock().sleep(until: $0) },
         sample: () -> Bool
-    ) -> Bool {
+    ) async throws -> Bool {
         let deadline = now() + duration
         while now() < deadline {
+            // Match the predicate's one-second cadence without queuing extra
+            // snapshots when the previous accessibility read was slow.
+            let next = min(now() + .seconds(1), deadline)
             guard sample() else { return false }
+            if now() < next { try await waitUntil(next) }
         }
         return sample()
     }
 
-    func testScrollObservationFinishesSlowReadsAndRejectsAnyDisplacement() {
+    @MainActor
+    func testScrollObservationFinishesSlowReadsAndRejectsAnyDisplacement() async throws {
+        let start = ContinuousClock.now
+        var time = start
+        var samples: [Duration] = []
+        let visible = try await staysVisible(for: .seconds(3), now: { time }, waitUntil: { time = $0 }) {
+            samples.append(start.duration(to: time))
+            time += .milliseconds(100)
+            return true
+        }
+        XCTAssertTrue(visible)
+        XCTAssertEqual(samples, [.zero, .seconds(1), .seconds(2), .seconds(3)])
+
         // The second read starts before the deadline and finishes after it.
         for failure in [nil, 1, 2, 3] as [Int?] {
             var reads = 0
-            let stable = staysVisible(for: 3, now: { Double(reads * 2) }) {
+            let stable = try await staysVisible(for: .seconds(3), now: { start + .seconds(reads * 2) },
+                                                waitUntil: { _ in XCTFail("slow reads need no delay") }) {
                 reads += 1
                 return reads != failure
             }
@@ -100,7 +119,7 @@ final class ChatScrollingUITests: XCTestCase {
     }
 
     @MainActor
-    func testLatestReplyRemainsStableAfterJump() {
+    func testLatestReplyRemainsStableAfterJump() async throws {
         let app = launch(["--ui-preview-long-chat-scroll-jump"],
                          openThread: "ui-preview-long-chat-scroll-jump")
         _ = waitForLatest(app)
@@ -112,7 +131,7 @@ final class ChatScrollingUITests: XCTestCase {
         _ = waitForLatest(app)
         let link = app.links["Scroll fixture link"].firstMatch
         let initialY = link.frame.midY
-        let stable = staysVisible(for: 8) {
+        let stable = try await staysVisible(for: .seconds(8)) {
             link.isHittable && abs(link.frame.midY - initialY) <= 24
         }
         let screenshot = XCTAttachment(screenshot: app.screenshot())
@@ -150,7 +169,7 @@ final class ChatScrollingUITests: XCTestCase {
     }
 
     @MainActor
-    func testScrollToLatestFromOlderContentShowsNewestReply() {
+    func testScrollToLatestFromOlderContentShowsNewestReply() async throws {
         let app = launch(
             ["--ui-preview-long-chat-scroll-jump"],
             openThread: "ui-preview-long-chat-scroll-jump"
@@ -173,8 +192,8 @@ final class ChatScrollingUITests: XCTestCase {
                 if top.exists && top.isHittable { break }
             }
             XCTAssertTrue(top.isHittable, "the reader can reach older messages")
-            XCTAssertTrue(staysVisible(for: 3) { top.isHittable },
-                          "a settled reader of older messages is not pulled back to latest")
+            let stayed = try await staysVisible(for: .seconds(3)) { top.isHittable }
+            XCTAssertTrue(stayed, "a settled reader of older messages is not pulled back to latest")
 
             let jump = app.buttons["Scroll to latest"].firstMatch
             XCTAssertTrue(jump.waitForExistence(timeout: 5), "jump control appears after an intentional scroll up")
