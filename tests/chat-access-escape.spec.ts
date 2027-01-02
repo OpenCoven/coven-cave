@@ -544,7 +544,7 @@ test("the write-access grant works from the keyboard and keeps focus in the chat
   await expect.poll(() => grantWrites.length).toBe(1);
   await expect.poll(() => sends.length).toBe(2);
   try {
-    await expect(chat.locator(".cave-composer-input")).toHaveAttribute("placeholder", /Streaming/);
+    await expect(chat.getByRole("button", { name: "Stop response" })).toBeVisible();
     const undo = chat.getByRole("button", { name: "Undo write access" });
     await expect(undo).toBeEnabled();
     await expect(undo).toBeFocused();

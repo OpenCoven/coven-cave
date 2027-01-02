@@ -39,8 +39,13 @@ assert.match(
 
 assert.match(
   source,
-  /<div className="cave-mobile-action-strip"[\s\S]*Auto[\s\S]*Retry[\s\S]*Stop[\s\S]*Summarize[\s\S]*Attach/s,
-  "Mobile composer should provide thumb-friendly Auto, retry, stop, summarize, and attach actions",
+  /<div className="cave-mobile-action-strip"[\s\S]*Auto[\s\S]*Summarize[\s\S]*Attach/s,
+  "Mobile composer should provide thumb-friendly Auto, summarize, and attach actions",
+);
+assert.doesNotMatch(
+  source,
+  /<div className="cave-mobile-action-strip"[\s\S]*?cave-mobile-action-chip">\s*<Icon name="ph:x-bold"/,
+  "Stop stays in the message box, once (#7312)",
 );
 
 assert.match(

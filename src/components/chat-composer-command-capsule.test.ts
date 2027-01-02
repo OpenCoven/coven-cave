@@ -23,7 +23,7 @@ assert.match(
 assert.doesNotMatch(source, /cave-composer-mode-switch|cave-composer-mode-option/, "access mode should not consume the composer command rail");
 assert.match(
   source,
-  /variant="destructive"\s+className="cave-composer-stop"[\s\S]*?esc · stop\s+<\/CovenButton>/,
+  /variant="destructive"\s+className="cave-composer-stop"[\s\S]*?Stop\s+<\/CovenButton>/,
   "streaming uses the reference-style labelled stop control",
 );
 assert.match(

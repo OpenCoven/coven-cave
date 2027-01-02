@@ -357,7 +357,7 @@
 /* ============================================================
    Worldclass primitives — Button, IconButton, EmptyState,
    Skeleton, ViewHeader, SearchInput, Popover, Tooltip,
-   SeparatorHandle, ThinkingIndicator.
+   SeparatorHandle.
    Class prefix `.ui-` continues the issue-#22 convention.
    ============================================================ */
 
@@ -1431,41 +1431,6 @@ html[data-backdrop-on] .glass-overlay {
    the 10px label floor rather than 37.5% of the tile, which was 6px (#6781). */
 .project-avatar__monogram--initial {
   font-size: var(--text-2xs);
-}
-
-/* ---- ThinkingIndicator ------------------------------------- */
-.ui-thinking {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-2);
-  color: var(--text-secondary);
-  font-size: var(--text-sm);
-}
-.ui-thinking-dots {
-  display: inline-flex;
-  align-items: center;
-  gap: 3px;
-}
-.ui-thinking-dot {
-  width: 4px;
-  height: 4px;
-  border-radius: 50%;
-  background: var(--accent-presence);
-  animation: ui-thinking-bounce 1.2s ease-in-out infinite;
-}
-.ui-thinking-dot:nth-child(2) { animation-delay: 0.15s; }
-.ui-thinking-dot:nth-child(3) { animation-delay: 0.3s; }
-@keyframes ui-thinking-bounce {
-  0%, 80%, 100% { transform: scale(0.6); opacity: 0.4; }
-  40% { transform: scale(1); opacity: 1; }
-}
-@media (prefers-reduced-motion: reduce) {
-  .ui-thinking-dot { animation: none; opacity: 0.8; }
-}
-.ui-thinking-timer {
-  font-family: var(--font-mono), ui-monospace, monospace;
-  font-size: var(--text-2xs);
-  color: var(--text-muted);
 }
 
 /* Native filter inputs that retain surface-specific keyboard/combobox behavior. */
