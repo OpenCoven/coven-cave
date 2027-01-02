@@ -184,6 +184,39 @@ final class ChatResponseControlsTests: XCTestCase {
         XCTAssertEqual(attention(state: "applied", rejected: ["effort", "speed"]), "2 settings not used")
     }
 
+    func testNothingSitsUnderAReplyUntilItHasSomethingToShow() {
+        let identity = ChatRuntimeIdentity(schemaVersion: 1, harness: "claude", version: "2.1.280", model: "claude-opus-5-5")
+        var reply = DisplayMessage(role: .assistant, text: "", streaming: true)
+        XCTAssertEqual(ReplyFooter(reply), .none, "a waiting reply leaves the room to the message you just sent")
+        reply.runtimeIdentity = identity
+        XCTAssertEqual(ReplyFooter(reply), .none, "hearing which model answers does not move that message")
+        reply.activity = [ActivityStep(id: "p", kind: .progress, title: "Starting", status: .running)]
+        XCTAssertEqual(ReplyFooter(reply), .none)
+
+        reply.activity = [ActivityStep(id: "t", kind: .tool, title: "Read", status: .running)]
+        XCTAssertEqual(ReplyFooter(reply), .details, "a working reply can already say what is running it")
+        reply.activity = nil
+        let attempt = UUID().uuidString
+        reply.reasoningBlocks = [ChatReasoningBlock(
+            schemaVersion: 1, id: "\(attempt):summary", representation: "provider-summary",
+            phase: "complete", text: "Looking at the build log", disclosure: "display-safe",
+            observation: .init(runId: UUID().uuidString, attemptId: attempt,
+                source: "runtime-report", producer: .init(harness: "claude", version: "2.1.288"),
+                firstObservedAt: 1, updatedAt: 2, completedAt: 2, binding: "unavailable"))]
+        XCTAssertEqual(ReplyFooter(reply), .details, "reasoning you can read counts as something to show")
+        reply.reasoningBlocks = nil
+        reply.text = "First words"
+        XCTAssertEqual(ReplyFooter(reply), .details)
+        reply.runtimeIdentity = nil
+        XCTAssertEqual(ReplyFooter(reply), .room, "the line's room is kept while the words arrive")
+
+        reply.streaming = false
+        XCTAssertEqual(ReplyFooter(reply), .details)
+        reply.text = ""
+        XCTAssertEqual(ReplyFooter(reply), .details, "a finished reply always ends in its line")
+        XCTAssertEqual(ReplyFooter(DisplayMessage(role: .user, text: "Hello")), .none)
+    }
+
     func testRuntimeIdentitySeparatesReportsFromSelectedModelsAndSurvivesHistory() throws {
         let identity = ChatRuntimeIdentity(schemaVersion: 1, harness: "claude", version: "2.1.280", model: "claude-opus-5-5")
         let metadata = ChatTurnResponseMetadata(harness: "claude", desiredModel: "anthropic/opus", runtimeIdentity: identity)

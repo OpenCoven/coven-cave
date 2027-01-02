@@ -113,7 +113,8 @@ final class ChatSendVisibilityUITests: XCTestCase {
         let sent = transcript.staticTexts.matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
         let visible = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
                                                 object: sent)
-        let result = XCTWaiter.wait(for: [visible], timeout: 8)
+        // One look at a long chat can take a busy Mac over 7 s.
+        let result = XCTWaiter.wait(for: [visible], timeout: 30)
         attach(app, name: name)
         if result != .completed {
             let hierarchy = XCTAttachment(string: app.debugDescription)
@@ -127,6 +128,8 @@ final class ChatSendVisibilityUITests: XCTestCase {
         let movedAway = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == false"), object: sent)
         XCTAssertEqual(XCTWaiter.wait(for: [movedAway], timeout: 2), .timedOut,
                        "the sent message stays on screen")
+        // On a busy Mac that wait can end before its first look does.
+        XCTAssertTrue(sent.isHittable, "the sent message is still on screen")
         XCTAssertFalse(dayChip(in: app).exists, "no day chip once scrolling is idle")
     }
 

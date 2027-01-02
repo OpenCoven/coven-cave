@@ -370,9 +370,9 @@ struct MessageBubble: View {
 
                 // One line under a finished reply: the time, its run details
                 // (#6045) and its actions (#7362).
-                // A reply still running shows it too, once its runtime has said
-                // what it is.
-                if !isUser, !message.streaming || message.runtimeIdentity?.validated() != nil {
+                // `ReplyFooter` says when a reply still running shows it too.
+                let footer = ReplyFooter(message)
+                if footer == .details {
                     ResponseRunDetailsView(message: message, sentAt: timestampText) {
                         if !message.streaming { replyActions(projection) }
                     } check: {
@@ -382,10 +382,9 @@ struct MessageBubble: View {
                                 .id(ReplySourceKey(scope: replySource.source, turn: replySource.turn, text: message.text))
                         }
                     }
-                } else if !isUser {
-                    // Room for that line while the reply runs: the newest text
-                    // stays clear of the message box as it lands, and nothing
-                    // moves when the reply finishes.
+                } else if footer == .room {
+                    // The newest text stays clear of the message box as it
+                    // lands, and nothing moves when the reply finishes.
                     VStack(alignment: .leading, spacing: 4) {
                         if dynamicTypeSize.isAccessibilitySize {
                             Text(timestampText).font(.caption).padding(.top, 6)
@@ -564,6 +563,25 @@ private struct MessageAttachmentImage: View {
             }
             ContentZoom.image(image)
         }
+    }
+}
+
+/// What sits under a message: a reply's run details line, the room that line
+/// will need, or nothing.
+enum ReplyFooter: Equatable {
+    case details, room, none
+
+    init(_ message: DisplayMessage) {
+        guard message.role != .user else { self = .none; return }
+        guard message.streaming else { self = .details; return }
+        // Until the reply has something to show, the room belongs to the message
+        // you just sent: on a closed Duo with the keyboard up, one more line
+        // here pushes it behind the title.
+        let started = !message.text.isEmpty
+            || message.activitySteps.contains { $0.kind == .tool }
+            || message.reasoningBlocks?.contains { $0.validated != nil } == true
+        guard started else { self = .none; return }
+        self = message.runtimeIdentity?.validated() == nil ? .room : .details
     }
 }
 
