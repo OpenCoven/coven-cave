@@ -402,3 +402,21 @@ test.describe("familiar memory timeline", () => {
     await expect(studio.locator(".fm-timeline")).toHaveCount(0);
   });
 });
+
+test("the Skills tab says when the directory can't be reached, and trying again lists real skills (#7312)", async ({ page }) => {
+  await installFixtures(page);
+  let reachable = false;
+  await page.route("**/api/skills/directory", (route) => route.fulfill({ json: reachable
+    ? { ok: true, source: "live", entries: [{ id: "find-skills", name: "find-skills", owner: "vercel-labs", repo: "skills", source: "registry", installsAllTime: 12 }] }
+    : { ok: true, source: "unavailable", reason: "Directory source unavailable.", entries: [] } }));
+  await page.goto("/?mode=chat", { waitUntil: "domcontentloaded" });
+  await openPrimaryDestination(page, "Familiar");
+  await page.getByRole("tablist", { name: "Familiar sections" }).getByRole("tab", { name: /^Skills/ }).click();
+  const skills = page.getByRole("region", { name: "Skills", exact: true });
+  await skills.locator("button, [role=radio]").filter({ hasText: /^Familiar/ }).click();
+  await expect(skills.getByText("Couldn't reach the marketplace directory.")).toBeVisible();
+  await expect(skills.getByText("No uninstalled skills in the directory right now.")).toHaveCount(0);
+  reachable = true;
+  await skills.getByRole("button", { name: "Try again" }).click();
+  await expect(skills.getByRole("button", { name: "Install find-skills" })).toBeVisible();
+});

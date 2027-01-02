@@ -1,8 +1,8 @@
 /**
  * GET /api/skills/directory
  *
- * Merges a local directory feed (registry or fallback fixture) with locally
- * installed skills from /api/skills/local. This is the Skills tab data source for
+ * Merges the skill directory with locally installed skills. When the directory
+ * can't be read, only the installed ones are returned, marked "unavailable". This is the Skills tab data source for
  * discovery and installation state.
  */
 
