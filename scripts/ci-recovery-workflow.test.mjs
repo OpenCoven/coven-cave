@@ -369,6 +369,7 @@ assert.deepEqual(prCommands, [
   "pnpm lint",
   "pnpm typecheck",
   "pnpm check:tests-wired",
+  "pnpm check:ui-consistency",
   "pnpm test:app",
   "pnpm test:mobile",
 ]);
