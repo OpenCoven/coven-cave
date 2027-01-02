@@ -795,12 +795,12 @@ pub(super) fn node_arg_path(path: &Path) -> PathBuf {
 /// history. Both first startup and later supervisor revivals use this exact
 /// path so URL escaping and the native-navigation fallback cannot drift.
 #[cfg(desktop)]
-fn navigate_sidecar_window(window: &tauri::WebviewWindow, url: Url) -> Result<(), String> {
+fn navigate_sidecar_window(webview: &tauri::Webview, url: Url) -> Result<(), String> {
     let escaped = url.to_string().replace('"', "%22");
-    window
+    webview
         .eval(format!("window.location.replace(\"{escaped}\");"))
-        .or_else(|_| window.navigate(url))
-        .map_err(|error| format!("could not navigate the {} window: {error}", window.label()))
+        .or_else(|_| webview.navigate(url))
+        .map_err(|error| format!("could not navigate the {} window: {error}", webview.label()))
 }
 
 #[cfg(desktop)]
@@ -874,16 +874,16 @@ mod tests {
 
 #[cfg(desktop)]
 pub(super) fn replace_main_window_url(app: &tauri::AppHandle, url: Url) -> Result<(), String> {
-    let main_windows = main_webview_windows(app);
-    if main_windows.is_empty() {
+    let main_views = main_webviews(app);
+    if main_views.is_empty() {
         return Err("main window is unavailable".to_string());
     }
-    for main_window in main_windows {
-        let target = match main_window.url() {
+    for main_view in main_views {
+        let target = match main_view.url() {
             Ok(current) => refreshed_sidecar_window_url(&url, &current),
             Err(_) => url.clone(),
         };
-        navigate_sidecar_window(&main_window, target)?;
+        navigate_sidecar_window(&main_view, target)?;
     }
 
     for label in [QUICK_CHAT_WINDOW_LABEL, CHAT_WINDOW_LABEL] {
@@ -900,7 +900,7 @@ pub(super) fn replace_main_window_url(app: &tauri::AppHandle, url: Url) -> Resul
                 continue;
             }
         };
-        if let Err(error) = navigate_sidecar_window(&window, target) {
+        if let Err(error) = navigate_sidecar_window(window.as_ref(), target) {
             log::warn!("[cave] {error}; closing the stale auxiliary window");
             let _ = window.close();
         }
@@ -1448,8 +1448,8 @@ pub(super) fn publish_sidecar_startup_status(
     }
     control.set_status(status.clone())?;
     let mut first_error = None;
-    for window in main_webview_windows(app) {
-        if let Err(error) = window.emit(SIDECAR_STARTUP_EVENT, status.clone()) {
+    for webview in main_webviews(app) {
+        if let Err(error) = webview.emit(SIDECAR_STARTUP_EVENT, status.clone()) {
             if first_error.is_none() {
                 first_error = Some(format!("could not publish sidecar startup status: {error}"));
             }

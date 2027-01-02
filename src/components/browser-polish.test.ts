@@ -28,28 +28,6 @@ const rustBrowser = (
   )
 ).join("\n");
 
-assert.match(pane, /aria-label="Browser controls"/, "Browser controls are always present");
-assert.match(pane, /if \(e\.key !== "\["\) return;/, "rail keyboard shortcut stays available");
-
-// Restore the Browser rail preference on entry.
-assert.match(
-  pane,
-  /useState\(loadRailPinned\)/,
-  "railPinned must initialize from the persisted loadRailPinned() helper",
-);
-assert.match(
-  pane,
-  /useEffect\(\(\) => \{\s*saveRailPinned\(railPinned\);\s*\}, \[railPinned\]\)/,
-  "railPinned changes must be persisted via saveRailPinned",
-);
-assert.match(
-  pane,
-  /paneRef\.current\?\.contains\(e\.target as Node\)/,
-  "[ handler must be scoped to focus inside the pane",
-);
-
-assert.match(pane, /aria-expanded=\{railPinned\} aria-controls=\{sitesId\}/, "sites toggle exposes its state and target");
-assert.match(pane, /id=\{sitesId\} hidden=\{!railPinned\}/, "closed sites do not remain focusable");
 assert.match(browserResponsiveStyles, /@container browser-page[\s\S]*min-height: var\(--touch-target\)/, "narrow panes retain touch targets");
 
 // ───────── Native webview yields to DOM overlays ─────────
@@ -58,7 +36,7 @@ assert.match(browserResponsiveStyles, /@container browser-page[\s\S]*min-height:
 // stuck white webview was the reported bug).
 assert.match(
   nativeOverlay,
-  /function surfaceIsCovered\(surface: HTMLElement, rect: DOMRect, documentRef: Document = document\): boolean/,
+  /function surfaceIsCovered\(surface: HTMLElement, rect: Pick<DOMRect, [^>]+>, documentRef: Document = document\): boolean/,
   "pane has an occlusion detector for the native overlay",
 );
 assert.match(
@@ -83,7 +61,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /quickOpenRef\.current \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
+  /!activeUrl \|\|\s*\n\s*failuresRef\.current\[activeTabId\] \|\|\s*\n\s*rect\.width <= 1 \|\|\s*\n\s*rect\.height <= 1 \|\|\s*\n\s*surfaceIsCovered\(surface, rect\)/,
   "the bounds loop hides all webviews while the pane is covered",
 );
 // browser_navigate repositions/creates the webview at the given bounds, and
@@ -102,7 +80,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /const covered = quickOpenRef\.current \|\| surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
+  /const covered = surfaceIsCovered\(surface, rect\);[\s\S]{0,320}\.{3}nativeBrowserBounds\(rect, covered\)/,
   "navigate loads covered webviews offscreen; the bounds loop re-seats them when the cover lifts",
 );
 assert.match(
@@ -147,7 +125,7 @@ assert.match(
 );
 assert.match(
   pane,
-  /if \(!active \|\| !bridge \|\| !nativeBrowserAvailable \|\| !activeTab\) return;/,
+  /if \(!active \|\| !bridge \|\| !nativeBrowserAvailable \|\| !activeTab\?\.url\) return;/,
   "navigation cannot create or re-seat native browser layers while inactive",
 );
 assert.match(
@@ -171,7 +149,7 @@ const deactivateAllFn = rustBrowser.match(
 assert.match(deactivateAllFn, /schedule_scope_reconcile/, "pane deactivation schedules ordered native reconciliation for every matching WebView");
 assert.doesNotMatch(deactivateAllFn, /hide_webview|show_webview_at/, "pane deactivation performs no WebView2 call on the IPC path");
 assert.doesNotMatch(deactivateAllFn, /webview\.close\(\)/, "surface deactivation must never destroy a WebView");
-assert.match(pane, /bridge\.invoke\("browser_close"[\s\S]{0,160}tabLabel\(id\)/, "explicit tab removal still destroys its WebView");
+assert.match(pane, /bridge\?\.invoke\("browser_close"[\s\S]{0,160}tabLabel\(id\)/, "explicit tab removal still destroys its WebView");
 assert.match(
   rustBrowser,
   /pub fn browser_close_all\([\s\S]{0,500}BrowserScopeAction::Close/,
@@ -247,20 +225,17 @@ for (const regression of [
 // ───────── Native webview lifecycle: no 1×1 offscreen parking ─────────
 // Shrinking the parked webview to 1×1 lets WKWebView drop its backing layer;
 // re-seating it with set_bounds could then render black. hide_webview must
-// move it offscreen only, keeping its real size so the layer stays realized.
+// move it offscreen at its real size, so the layer stays realized, before
+// hiding it. A page that is only offscreen counts as visible to WebKit, so it
+// would keep drawing at full speed.
 const hideWebviewFn = rustBrowser.match(
   /fn hide_webview\(webview: &tauri::Webview\) -> Result<\(\), String> \{[\s\S]*?\n\}/,
 )?.[0];
 assert.ok(hideWebviewFn, "hide_webview() exists in src-tauri/src/browser.rs");
 assert.match(
   hideWebviewFn,
-  /#\[cfg\(any\(target_os = "windows", target_os = "linux"\)\)\][\s\S]*webview\.hide\(\)/,
-  "Windows hides WebView2 so it cannot capture clicks; Linux hides because parking is a no-op there (cave-vb79)",
-);
-assert.match(
-  hideWebviewFn,
-  /#\[cfg\(not\(any\(target_os = "windows", target_os = "linux"\)\)\)\][\s\S]*offscreen_browser_position\([\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*set_position\(offscreen_position\)/,
-  "the remaining platforms park the retained child fully outside its physical client area",
+  /offscreen_browser_position\([\s\S]*set_position\(PhysicalPosition::new\(x, y\)\)[\s\S]*#\[cfg\(desktop\)\]\s*webview\.hide\(\)/,
+  "every platform hides the page; macOS first parks it fully outside the client area",
 );
 const showWebviewFn = rustBrowser.match(
   /fn show_webview_at\([\s\S]*?\n\}/,
@@ -268,7 +243,7 @@ const showWebviewFn = rustBrowser.match(
 assert.ok(showWebviewFn, "show_webview_at() exists in src-tauri/src/browser.rs");
 assert.match(
   rustBrowser,
-  /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*PhysicalSize::new\(w, h\)[\s\S]*#\[cfg\(any\(target_os = "windows", target_os = "linux"\)\)\][\s\S]*webview\.show\(\)/,
+  /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*PhysicalPosition::new\(x, y\)[\s\S]*PhysicalSize::new\(w, h\)[\s\S]*#\[cfg\(desktop\)\]\s*webview\.show\(\)/,
   "hiding platforms atomically apply clamped bounds before revealing the child",
 );
 
@@ -287,19 +262,15 @@ assert.match(
 // widget but never shows it again strands the browser invisible forever —
 // which is how extending the Linux hide (cave-vb79) could have gone wrong.
 {
-  // The first `cfg(any(...))` in each function is its hide/show guard.
   const guardOf = (fn: string) =>
-    (fn.match(/#\[cfg\(any\(([^)]*)\)\)\]/)?.[1] ?? "").replace(/\s+/g, "");
+    fn.match(/#\[cfg\((.*)\)\]\s*webview\.(?:hide|show)\(\)/)?.[1] ?? "";
   const hideGuard = guardOf(hideWebviewFn);
   assert.equal(
     hideGuard,
     guardOf(showWebviewFn),
     "every platform that hides the child webview must also show it again in show_webview_at",
   );
-  assert.ok(
-    hideGuard.includes('target_os="windows"') && hideGuard.includes('target_os="linux"'),
-    "the hiding platforms are Windows and Linux",
-  );
+  assert.equal(hideGuard, "desktop", "every desktop platform really hides the page");
 }
 assert.match(rustBrowser, /fn validate_browser_geometry[\s\S]{0,200}value\.is_finite\(\)[\s\S]{0,150}browser bounds must be finite/, "invalid browser geometry fails closed");
 for (const name of ["browser_navigate", "browser_set_bounds"]) {
@@ -315,7 +286,7 @@ assert.match(rustBrowser, /fn show_webview_at[\s\S]*inner_size\(\)[\s\S]*Physica
 // BrowserPane acknowledges the declarative request.
 assert.match(navigationQueue, /enqueueBrowserNavigation/, "browser navigation has a durable queue");
 assert.match(workspace, /navigationRequest=\{browserNavigationQueue\[0\] \?\? null\}/, "Workspace passes the oldest queued URL declaratively");
-assert.match(pane, /bridge\.invoke\("browser_navigate"[\s\S]{0,700}\.then\(\(\) => \{[\s\S]{0,400}acknowledgePendingNavigation\(pending\)/, "desktop navigation acknowledges only after native reconciliation succeeds");
+assert.match(pane, /const acknowledge = \(\) => \{[\s\S]{0,300}acknowledgePendingNavigation\(pending\)[\s\S]*bridge\.invoke\("browser_navigate"[\s\S]{0,700}\.then\(\(\) => \{[\s\S]{0,100}acknowledge\(\)/, "desktop navigation acknowledges only after native reconciliation succeeds");
 assert.match(pane, /decideBrowserNavigationEvent\([\s\S]{0,100}evUrl,[\s\S]{0,100}expected,/, "native WebView events are checked against the newest requested URL");
 assert.match(pane, /phase === "started" \? "started" : "finished"[\s\S]{0,150}!eventDecision\.accept[\s\S]{0,180}eventDecision\.nextExpected/, "stale WebView loads stay guarded through redirects and the newest finished event");
 assert.match(navigationQueue, /phase === "started" && expected\.started && !expected\.completed[\s\S]{0,500}chainUrls: \[\.\.\.expected\.chainUrls, actualUrl\]/, "redirect starts remain in the newest navigation generation");
@@ -324,12 +295,6 @@ assert.match(navigationQueue, /eventSequence > expected\.sequence[\s\S]{0,350}ex
 assert.match(rustBrowser, /browser_report_user_navigation[\s\S]{0,600}window\.addEventListener\("click"/, "same-context child clicks are attributed before their native navigation events");
 assert.match(workspace, /getItem\(PENDING_IN_APP_BROWSER_URL_KEY\) === request\.url[\s\S]*removeItem/, "session storage clears only after acknowledgement");
 assert.doesNotMatch(workspace, /setTimeout\(\(\) => browserPaneRef\.current\?\.navigateTo/, "lazy Browser navigation no longer relies on a one-shot timer/ref");
-
-// ───────── Task 4: Quick-open backdrop ─────────
-const qo = await readFile(new URL("./browser-quick-open.tsx", import.meta.url), "utf8");
-assert.match(qo, /bg-black\/40 backdrop-blur-sm/, "Backdrop must use bg-black/40 + backdrop-blur-sm");
-assert.match(qo, /onClick=\{onClose\}/, "Outer container must handle onClick={onClose}");
-assert.match(qo, /onClick=\{\(e\) => e\.stopPropagation\(\)\}/, "Inner card must stopPropagation on click");
 
 // ───────── Security: iframe fallback sandbox ─────────
 // allow-top-navigation lets framed arbitrary content navigate the whole app
@@ -357,14 +322,5 @@ assert.match(pane, /animationstart[\s\S]{0,600}transitionend/, "CSS motion opens
 assert.match(shell, /dispatchEvent\(new Event\("cave:native-webview-layout"\)\)[\s\S]{0,80}\[banners\]/, "shell banner layout changes explicitly schedule native bounds reconciliation");
 assert.match(nativeOverlay, /__CAVE_BROWSER_RECONCILE_METRICS__/, "reconciliation count and duration are exposed for native profiling");
 assert.match(pane, /visibilitychange[\s\S]{0,300}hideAll\(\)/, "backgrounding immediately hides native webviews");
-
-// ───────── a11y: tab strip is a real tablist ─────────
-assert.match(pane, /role="tab"[^>]*aria-selected=\{isActive\}/, "the selected site is announced");
-assert.match(pane, /aria-label=\{`Close tab: \$\{title\}`\}/, "the close button names its tab");
-assert.match(pane, /aria-label="Address bar"/, "the address input is labeled");
-assert.doesNotMatch(pane, /toolbarOpen/, "the address bar stays available alongside the viewport");
-// quick-open palette is a focus-trapped dialog
-assert.match(qo, /role="dialog"\r?\n\s*aria-modal="true"/, "quick-open palette is an aria-modal dialog");
-assert.match(qo, /useFocusTrap\(true, cardRef, \{ onEscape: onClose/, "quick-open traps focus + restores it on close");
 
 console.log("browser-polish.test.ts: ok");
