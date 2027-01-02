@@ -470,7 +470,7 @@ fn pty_start_blocking(
                         "pty_start[{}]: emit pty:data {} bytes (total {})",
                         tid_read, n, total
                     );
-                    if let Some(owner) = app_read.get_webview_window(&owner_read) {
+                    if let Some(owner) = app_read.get_window(&owner_read) {
                         let _ = owner.emit(
                             "pty:data",
                             PtyDataEvent {
@@ -497,7 +497,7 @@ fn pty_start_blocking(
             .and_then(|status| status.exit_code().try_into().ok());
         warn!("pty_start[{}]: child exited code={:?}", tid_wait, code);
         SESSIONS.lock().remove(&key_wait);
-        if let Some(owner) = app_wait.get_webview_window(&owner_wait) {
+        if let Some(owner) = app_wait.get_window(&owner_wait) {
             let _ = owner.emit(
                 "pty:exit",
                 PtyExitEvent {
