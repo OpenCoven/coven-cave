@@ -1230,7 +1230,7 @@ export const SUITES = {
     "src/components/browser-pane-hooks.test.ts",
     "src/components/browser-pane-save.test.ts",
     "src/components/browser-polish.test.ts",
-    "src/components/browser-quick-open.test.ts",
+    "src/components/browser-bar.test.ts",
     "src/components/opencoven-submission-panel.test.ts",
     "src/components/opencoven-submissions-navigation.test.ts",
     "src/components/opencoven-submissions-absent-page.test.ts",

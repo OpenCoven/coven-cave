@@ -19,7 +19,7 @@ import { WORKSPACE_SHORTCUT_ITEMS } from "./workspace-navigation.ts";
  *     marketplace-view, chat-list); "⌘F" sessions search: chat-list.tsx
  *   - split chat panes (⌥↵ / ⌥⌘arrows / ⌥⌘W): chat-project-sidebar.tsx row
  *     keydown + the chat-router.tsx split-keyboard effect
- *   - browser pane: src/components/browser-pane.tsx (⌘L / ⌘K / [)
+ *   - browser pane: src/components/browser-pane.tsx (⌘L / ⌘K)
  *   - terminal & panes: src/components/code-terminal-workspace.tsx onKeyDown,
  *     resolved through src/lib/code-room-shortcuts.ts
  *   - ⌘S save: familiar-daily-notes.tsx;
@@ -88,9 +88,9 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
     id: "browser",
     label: "Browser",
     entries: [
-      { keys: "⌘L", description: "Focus the address bar" },
-      { keys: "⌘K", description: "Open quick-open" },
-      { keys: "[", description: "Toggle the rail pin" },
+      { keys: "⌘L", description: "Go to the address bar" },
+      { keys: "⌘K", description: "Find an open tab" },
+      { keys: "↓", description: "Move from the address bar to the open tabs" },
     ],
   },
   {

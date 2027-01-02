@@ -947,7 +947,7 @@ test("macOS tray exposes quick chat as a separate floating window", async () => 
   );
   assert.match(
     launcher,
-    /if main_webview_windows\(window\.app_handle\(\)\)\.is_empty\(\)[\s\S]*try_state::<SidecarState>/,
+    /if main_webviews\(window\.app_handle\(\)\)\.is_empty\(\)[\s\S]*try_state::<SidecarState>/,
     "the desktop sidecar must be stopped only once no live main window remains (quick chat is not a main window)",
   );
 });
