@@ -745,7 +745,11 @@ struct ChatsHomeView: View {
                     .textInputAutocapitalization(.never)
                     .autocorrectionDisabled()
                     .focused($searchFocused)
-                    .onAppear { if focusSearchWhenShown { searchFocused = true } }
+                    .onAppear {
+                        guard focusSearchWhenShown else { return }
+                        focusSearchWhenShown = false
+                        searchFocused = true
+                    }
                     .onChange(of: searchFocused) { _, focused in
                         if focused { focusSearchWhenShown = false }
                     }

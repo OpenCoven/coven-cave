@@ -87,6 +87,8 @@ test("conversation identity and compact search navigation are explicit", () => {
     "drawer search clears only compact selection to reveal the sidebar before focusing its field");
   assert.match(home, /\} else \{\s*columnVisibility = \.all\s*\}\s*focusSearchWhenShown = !searchFocused\s*searchFocused = true/,
     "search opens a closed list on a wide screen and hands its field the cursor once it is shown (#7392)");
+  assert.match(home, /\.onAppear \{\s*guard focusSearchWhenShown else \{ return \}\s*focusSearchWhenShown = false\s*searchFocused = true\s*\}\s*\.onChange\(of: searchFocused\) \{ _, focused in\s*if focused \{ focusSearchWhenShown = false \}/,
+    "the search field takes the cursor once when it appears, and never again unasked (#7392)");
   assert.match(home, /private func consumeThreadRequest\([\s\S]*?preferredCompactColumn = \.detail\s*app\.threadToOpen = nil/,
     "an explicit open must reveal even the already-selected conversation after search");
 });
