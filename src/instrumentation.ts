@@ -2,7 +2,7 @@ export async function register() {
   if (process.env.NEXT_RUNTIME !== "nodejs") return;
   let caveHomeReady: Promise<unknown> = Promise.resolve();
   // Load independent startup modules in parallel so Next route registration
-  // avoids a serial waterfall of 12 dynamic imports on cold boot.
+  // avoids a serial waterfall of 13 dynamic imports on cold boot.
   const [
     migrationResult,
     resourcesResult,
@@ -16,6 +16,7 @@ export async function register() {
     watcherResult,
     backupSyncResult,
     eventPlaneProtocolResult,
+    routineScriptsResult,
   ] = await Promise.allSettled([
     import("@/lib/server/cave-home-migration"),
     import("@/lib/server/research-resource-recovery"),
@@ -29,6 +30,7 @@ export async function register() {
     import("@/lib/github-watcher"),
     import("@/lib/server/backup-sync"),
     import("@/lib/cave-event-plane-protocol"),
+    import("@/lib/server/routine-scripts"),
   ]);
 
   // Move legacy ~/.coven/cave-*.json state into ~/.coven/cave/ before anything
@@ -65,6 +67,19 @@ export async function register() {
       });
   } catch (error) {
     console.warn("[instrumentation] abandoned Claude authority sweep could not start:", error);
+  }
+  try {
+    // Saved routines run a script Cave installed. Put the current one back, so
+    // an update's fix reaches them and an edited copy is repaired (#6583).
+    if (routineScriptsResult.status === "rejected") throw routineScriptsResult.reason;
+    const routineScripts = routineScriptsResult.value;
+    void caveHomeReady
+      .then(() => routineScripts.refreshRoutineScripts())
+      .catch((error) => {
+        console.warn("[instrumentation] routine script refresh failed:", error);
+      });
+  } catch (error) {
+    console.warn("[instrumentation] routine script refresh could not start:", error);
   }
   if (shutdownResult.status === "rejected") throw shutdownResult.reason;
   const shutdown = shutdownResult.value;

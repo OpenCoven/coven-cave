@@ -6,10 +6,11 @@ const jobs = vi.hoisted(() => ({
   migration: vi.fn(), restore: vi.fn(), media: vi.fn(), xCache: vi.fn(), xRuntime: vi.fn(),
   inbox: vi.fn(), scheduled: vi.fn(), github: vi.fn(), backup: vi.fn(),
   stopScheduled: vi.fn(), stopBackup: vi.fn(), stopInbox: vi.fn(), stopResearch: vi.fn(),
-  daemon: vi.fn(), familiars: vi.fn(), board: vi.fn(),
+  scripts: vi.fn(), daemon: vi.fn(), familiars: vi.fn(), board: vi.fn(),
 }));
 vi.mock("@/lib/server/cave-home-migration", () => ({ migrateCaveHomeOnce: jobs.migration }));
 vi.mock("@/lib/server/research-resource-recovery", () => ({ recoverInterruptedResearchResourceRestore: jobs.restore }));
+vi.mock("@/lib/server/routine-scripts", () => ({ refreshRoutineScripts: jobs.scripts }));
 vi.mock("@/lib/server/research-package", () => ({ startOptionalResearch: jobs.media, stopOptionalResearchForShutdown: jobs.stopResearch }));
 vi.mock("@/lib/server/x-sources", () => ({ sweepExpiredXCache: jobs.xCache }));
 vi.mock("@/lib/server/research-runtime-privacy", () => ({ sweepResearchMissionXRuntime: jobs.xRuntime }));
@@ -35,7 +36,7 @@ afterEach(() => {
 
 test("starts background services without importing route entries", async () => {
   await register();
-  for (const key of ["migration", "restore", "media", "xCache", "xRuntime", "inbox", "scheduled", "github", "backup"] as const) {
+  for (const key of ["migration", "restore", "media", "xCache", "xRuntime", "inbox", "scheduled", "github", "backup", "scripts"] as const) {
     expect(jobs[key], key).toHaveBeenCalledOnce();
   }
   for (const key of ["daemon", "familiars", "board"] as const) expect(jobs[key]).not.toHaveBeenCalled();
@@ -46,10 +47,12 @@ test("resource recovery waits for migration without blocking service registratio
   jobs.migration.mockReturnValue(new Promise<void>(resolve => { finish = resolve; }));
   await register();
   expect(jobs.restore).not.toHaveBeenCalled();
+  expect(jobs.scripts).not.toHaveBeenCalled();
   expect(jobs.scheduled).toHaveBeenCalledOnce();
   finish();
   await Promise.resolve();
   expect(jobs.restore).toHaveBeenCalledOnce();
+  expect(jobs.scripts).toHaveBeenCalledOnce();
 });
 
 test("starts event watchers only when enabled", async () => {

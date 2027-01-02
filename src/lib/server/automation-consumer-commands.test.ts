@@ -127,6 +127,19 @@ test("flat definitions with unmappable metadata are refused instead of losing fi
   assert.equal(commands.length, 0);
 });
 
+// The rich coven.automations.v1 document has no postcondition member (its
+// schema is closed and rich_definition::project maps none), so a routine that
+// declares one must be refused here, never sent without it: a routine stored
+// without its postcondition would look checked while nothing checks its output.
+test("a postcondition is refused on rich create and revise instead of being dropped", async () => {
+  const { commands, transport } = wire();
+  const postcondition = { kind: "file", path: "{cwd}/{localYesterday}.md", mustMatchLines: ["^generatedAt: *\\S"], modifiedDuringRun: true };
+  const checked = { ...routine, postcondition } as typeof routine;
+  await assert.rejects(createRoutineDraft(checked, { adoptionKey: "create-checked-123" }, transport), { code: "unsupported_definition_mapping" });
+  await assert.rejects(reviseRoutineDefinition({ routine: checked, revision: 4 }, { name: "Edited" }, { expectedRevision: 4, adoptionKey: "checked-edit-123" }, transport), { code: "unsupported_definition_mapping" });
+  assert.equal(commands.length, 0, "nothing reaches the daemon");
+});
+
 test("retrying an uncertain edit with its original snapshot sends the identical command", async () => {
   const { transport, commands } = wire({ lost: true });
   const reviewed = source();
