@@ -599,3 +599,33 @@ test("refuses a planted credential file a foreign Windows principal can write", 
     );
   });
 });
+
+test("revoking one installation preserves the control client across reload", async () => {
+  await withCredentialRoot(async (parent) => {
+    const root = join(parent, "target");
+    const owner = createCredentialStore({ root });
+    const reader = createCredentialStore({ root });
+    const other = createCredentialStore({ root: join(parent, "other") });
+    const first = await owner.issue(credentialInput);
+    const control = await owner.issue({
+      ...credentialInput,
+      installationId: "79083c41-e5f2-4db5-a2a2-42e51a0cb4e1",
+    });
+    await other.issue(credentialInput);
+
+    assert.ok(await reader.verify(first.credential.id, first.bearer));
+    assert.ok(await reader.verify(control.credential.id, control.bearer));
+    assert.equal(await reader.verify(first.credential.id, control.bearer), false);
+    assert.equal(await other.findByBearer(first.bearer), null);
+
+    await owner.revoke(first.credential.id, "user_requested");
+    for (const view of [reader, createCredentialStore({ root })]) {
+      assert.equal(await view.findByBearer(first.bearer), null);
+      assert.equal(await view.verify(first.credential.id, first.bearer), false);
+      const retained = await view.findByBearer(control.bearer);
+      assert.ok(retained);
+      assert.equal(retained.id, control.credential.id);
+      assert.deepEqual(retained.scopes, ["chat:read"]);
+    }
+  });
+});
