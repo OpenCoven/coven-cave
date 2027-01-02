@@ -32,12 +32,15 @@ final class DrawerNavigationUITests: XCTestCase {
 
     @MainActor
     private func roundTripThroughSettings(_ app: XCUIApplication, returningTo title: String) {
-        // The rail owns the menu when the selected conversation occupies
-        // the detail column. In Settings count every menu across the app.
+        // The folded Duo moves the leading buttons outside the title bar.
+        // Without a persistent rail, Chat must expose exactly one menu.
         let chatBar = app.navigationBars[title]
         let railMenu = app.buttons["Navigation rail menu"]
-        let chatMenu = railMenu.exists ? railMenu : chatBar.buttons["Open navigation"]
+        let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
+        let hasRail = railMenu.exists
+        let chatMenu = hasRail ? railMenu : menus.element
         XCTAssertTrue(chatMenu.waitForExistence(timeout: 10))
+        if !hasRail { XCTAssertEqual(menus.count, 1) }
         XCTAssertTrue(chatMenu.isHittable)
         chatMenu.tap()
         XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
@@ -56,9 +59,15 @@ final class DrawerNavigationUITests: XCTestCase {
         openSettingsDrawer(app)
         app.buttons["Chats"].tap()
 
-        XCTAssertTrue(chatBar.waitForExistence(timeout: 10),
+        // On folded Duo the menu can return separately from the title bar.
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
+        let chatRemaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        XCTAssertTrue(chatBar.waitForExistence(timeout: chatRemaining),
                       "Settings does not remount Chats or select a different conversation")
         XCTAssertFalse(app.navigationBars["Settings"].exists)
+        let menuRemaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: menuRemaining))
+        if !hasRail { XCTAssertEqual(menus.count, 1) }
         XCTAssertTrue(chatMenu.isHittable)
         XCTAssertTrue(chatBar.buttons["Session controls"].isHittable)
         let restored = XCTAttachment(string: app.debugDescription)
