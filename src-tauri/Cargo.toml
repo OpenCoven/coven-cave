@@ -129,6 +129,12 @@ keyring = { version = "3", default-features = false, features = ["apple-native"]
 gtk = "0.18"
 keyring = { version = "3", default-features = false, features = ["linux-native"] }
 
+# The mock runtime, for tests that need real window and web view lookups. It
+# imports a control library that a Windows test program cannot load without an
+# app manifest, so those tests run on macOS and Linux.
+[target.'cfg(not(target_os = "windows"))'.dev-dependencies]
+tauri = { version = "2.12.5", features = ["test"] }
+
 # Unix lifecycle tests hard-kill exact owned process groups. Keep libc
 # test-only on Linux while reusing the macOS runtime dependency above.
 [target.'cfg(unix)'.dev-dependencies]
