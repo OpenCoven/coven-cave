@@ -162,7 +162,7 @@ final class ChatScrollBounceUITests: XCTestCase {
     }
 
     @MainActor
-    func testHorizontalDragOnLatestRichReplyQuotesIt() {
+    func testHorizontalDragOnLatestRichReplyQuotesIt() async throws {
         let (app, transcript) = openRich("--ui-preview-rich-chat-scroll",
                                          thread: "ui-preview-rich-chat-scroll", needle: bottomMarker)
         // Drag across the reply's own last line: on a wide screen the chat's
@@ -171,10 +171,10 @@ final class ChatScrollBounceUITests: XCTestCase {
         // paragraphs picks another one while older messages load, and the drag
         // then ends past the top edge, where iOS switches apps.
         let lastLine = transcript.staticTexts.matching(NSPredicate(format: "label ENDSWITH %@", bottomMarker)).firstMatch
-        let onScreen = XCTNSPredicateExpectation(predicate: NSPredicate(format: "exists == true AND hittable == true"),
-                                                 object: lastLine)
-        XCTAssertEqual(XCTWaiter.wait(for: [onScreen], timeout: 10), .completed,
-                       "the latest reply's last line is on screen")
+        let onScreen = try await ScrollObservation.eventually.check(for: .seconds(10)) {
+            lastLine.exists && lastLine.isHittable
+        }
+        XCTAssertTrue(onScreen, "the latest reply's last line is on screen")
         let line = lastLine.frame.offsetBy(dx: -app.frame.minX, dy: -app.frame.minY)
         let start = app.coordinate(withNormalizedOffset: .zero)
             .withOffset(CGVector(dx: line.minX + 40, dy: line.midY))
