@@ -522,10 +522,10 @@ console.log("marketplace-catalog.test.ts: ok");
 }
 assert.match(marketplaceInstallRoute, /marketplaceInstallRefusal\(catalogPlugin\);\s*if \(refusal\) return/, "the install route refuses withdrawn entries before recording anything");
 
-// A copied command that is out of date says so plainly, and hedges only when
+// A connected server that is out of date says so plainly, and hedges only when
 // Cave could not compare the two commands (#7149).
 assert.deepEqual(launchChangeCopy({ from: "0.1.1", to: "0.1.2", known: true }), {
-  title: "Command changed in 0.1.2",
-  detail: "A command you copied for 0.1.1 still runs the old one. Copy it again from Familiar › MCP.",
+  title: "Changed in 0.1.2",
+  detail: "If you connected 0.1.1, it still runs the old version. Update it in Familiar › Connectors.",
 });
 assert.match(launchChangeCopy({ from: "0.1.0", to: "0.1.2", known: false }).detail, /may have changed since 0\.1\.0/);

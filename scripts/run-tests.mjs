@@ -247,6 +247,11 @@ export const SUITES = {
     "src/components/x-surface-gating.test.ts",
     "src/components/composer-model-promote.test.ts",
     "src/lib/mcp-doctor.test.ts",
+    "src/lib/mcp-connect.test.ts",
+    "src/lib/server/mcp-runtimes.test.ts",
+    "src/lib/server/mcp-check.test.ts",
+    "src/lib/server/mcp-access.test.ts",
+    "src/app/api/mcp/servers/route.integration.test.ts",
     "src/lib/settings-profile-form.test.ts",
     "src/lib/user-profile-shared.test.ts",
     "src/lib/user-profile.test.ts",
@@ -2499,6 +2504,7 @@ export const SUITE_PREFLIGHTS = {
 };
 
 const ALIAS_LOADER = new Set([
+  "src/app/api/mcp/servers/route.integration.test.ts",
     "src/lib/tool-block-parity.test.ts",
   "src/app/api/projects/[id]/sources/route.integration.test.ts",
   "src/lib/agy-bin.test.ts",

@@ -3,7 +3,6 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   loadList,
-  parseConnectorsPayload,
   parseSkillsPayload,
   resetComposerAddMenuCache,
 } from "./composer-add-menu-data.ts";
@@ -39,31 +38,6 @@ test("skills: rejects malformed payloads and rows", () => {
   assert.deepEqual(
     parseSkillsPayload({ ok: true, skills: [null, 4, { name: "no-id" }, { id: "ok" }] }).map((s) => s.id),
     ["ok"],
-  );
-});
-
-// ── parseConnectorsPayload ───────────────────────────────────────────────────
-
-test("connectors: maps id/transport/target, defaults transport, sorts by id", () => {
-  const out = parseConnectorsPayload({
-    ok: true,
-    servers: [
-      { id: "vercel", transport: "http", target: "https://mcp.vercel.dev" },
-      { id: "chrome", target: "npx chrome-mcp" },
-    ],
-  });
-  assert.deepEqual(out, [
-    { id: "chrome", transport: "stdio", target: "npx chrome-mcp" },
-    { id: "vercel", transport: "http", target: "https://mcp.vercel.dev" },
-  ]);
-});
-
-test("connectors: rejects malformed payloads and rows", () => {
-  assert.deepEqual(parseConnectorsPayload(undefined), []);
-  assert.deepEqual(parseConnectorsPayload({ ok: true }), []);
-  assert.deepEqual(
-    parseConnectorsPayload({ ok: true, servers: [{}, { id: "a" }] }),
-    [{ id: "a", transport: "stdio", target: undefined }],
   );
 });
 
@@ -166,5 +140,4 @@ test("hooks share a module-level cache so remounts can't strand loading or refet
   assert.match(src, /listCache\.delete\(url\);/, "first-load failures clear the entry for retry");
   assert.match(src, /const cached = lastItems\.get\(url\) as T\[\] \| undefined;/, "remounts render synchronously from the last list");
   assert.match(src, /useLazyList\(active, "\/api\/skills\/local", parseSkillsPayload\)/, "skills hook hits /api/skills/local");
-  assert.match(src, /useLazyList\(active, "\/api\/mcp", parseConnectorsPayload\)/, "connectors hook hits /api/mcp");
 });

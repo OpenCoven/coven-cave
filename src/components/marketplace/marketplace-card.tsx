@@ -34,7 +34,7 @@ type Props = {
 function addHelp(kind: MarketplacePlugin["kind"]) {
   if (kind === "knowledge-pack") return "Preview the pack manifest, choose a seed target, and install bundled skills";
   if (kind === "craft") return "Preview the exact Codex install and Role capability plan";
-  if (kind === "mcp") return "Add this MCP server to your Cave — familiars can call its tools";
+  if (kind === "mcp") return "Add this connector to Cave, then open it to connect it to a familiar";
   if (kind === "api") return "Connect this API so your familiars can use it";
   if (kind === "prompt") return "Add this prompt pack — its templates join the / menu";
   return "Install this skill — familiars load it while they work";
