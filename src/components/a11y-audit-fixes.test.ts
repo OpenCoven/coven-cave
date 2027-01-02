@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 const read = (name: string) => readFile(new URL(name, import.meta.url), "utf8");
 
 test("browser tabs are a tablist exposing name + selected state", async () => {
-  const src = await read("./browser-pane.tsx");
+  const src = await read("./browser-bar.tsx");
   assert.match(src, /aria-label=\{title\}/);
   assert.match(src, /role="tablist" aria-orientation="vertical"/);
   assert.match(src, /role="tab"/);
