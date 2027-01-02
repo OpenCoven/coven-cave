@@ -139,8 +139,17 @@ final class DrawerNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-empty-chat", "--ui-preview-chats-home"]
         app.launch()
-        // A portrait iPad mini starts with the chat list closed. Open it once
-        // here; it must then come back by itself after every visit.
+        // Once is enough: the list must come back by itself after every visit.
+        openListIfClosed(app)
+        visitSettingsRepeatedly(app, controls: [
+            app.buttons["Status filter menu"],
+            app.textFields["Search chats…"],
+        ])
+    }
+
+    /// A portrait iPad mini starts with the chat list closed.
+    @MainActor
+    private func openListIfClosed(_ app: XCUIApplication) {
         let filter = app.buttons["Status filter menu"]
         let showList = app.buttons["Show Sidebar"]
         let listReady = XCTNSPredicateExpectation(
@@ -149,7 +158,6 @@ final class DrawerNavigationUITests: XCTestCase {
         )
         XCTAssertEqual(XCTWaiter.wait(for: [listReady], timeout: 10), .completed)
         if !filter.exists { showList.tap() }
-        visitSettingsRepeatedly(app, controls: [filter, app.textFields["Search chats…"]])
     }
 
     @MainActor
@@ -225,6 +233,7 @@ final class DrawerNavigationUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-design-closeout", "--ui-preview-chats-home"]
         app.launch()
+        openListIfClosed(app)
 
         let nyx = app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"].firstMatch
         let lyra = app.descendants(matching: .any)["Chat row local:ui-preview-lyra-chat"].firstMatch
@@ -257,6 +266,54 @@ final class DrawerNavigationUITests: XCTestCase {
         XCTAssertFalse(app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"].firstMatch.exists)
         XCTAssertFalse(app.buttons["Tasks"].exists)
         XCTAssertFalse(app.buttons["Projects"].exists)
+    }
+
+    /// A portrait iPad mini keeps the chat list closed. Search must open it and
+    /// put the cursor in the box, wherever it is asked for.
+    @MainActor
+    func testSearchOpensTheListReadyToTypeFromEveryScreen() {
+        for start in ["empty screen", "open chat", "Settings"] {
+            let app = XCUIApplication()
+            app.launchArguments = ["--ui-preview-design-closeout"]
+            switch start {
+            case "empty screen": app.launchArguments.append("--ui-preview-chats-home")
+            case "Settings": app.launchArguments += ["--ui-tab", "settings"]
+            default: app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-empty-chat"
+            }
+            app.launch()
+
+            let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
+            XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 10))
+            let railSearch = app.buttons["Navigation rail search"]
+            if railSearch.exists {
+                railSearch.tap()
+            } else {
+                XCTAssertEqual(menus.count, 1)
+                menus.element.tap()
+                XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
+                app.buttons["Search chats"].tap()
+            }
+
+            let field = app.textFields["Search chats…"]
+            let ready = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in
+                    field.exists && field.isHittable
+                        && field.value(forKey: "hasKeyboardFocus") as? Bool == true
+                },
+                object: nil
+            )
+            guard XCTWaiter.wait(for: [ready], timeout: 10) == .completed else {
+                attachScreen(app, name: "Search from \(start)")
+                XCTFail("\(start): the search box is \(field.exists ? "shown without the cursor" : "not shown")")
+                continue
+            }
+            // No tap on the box first: the cursor must already be there.
+            app.typeText("Lyra")
+            XCTAssertTrue(app.descendants(matching: .any)["Chat row local:ui-preview-lyra-chat"]
+                .firstMatch.waitForExistence(timeout: 5), start)
+            XCTAssertFalse(app.descendants(matching: .any)["Chat row local:ui-preview-empty-chat"]
+                .firstMatch.exists, start)
+        }
     }
 
     @MainActor
