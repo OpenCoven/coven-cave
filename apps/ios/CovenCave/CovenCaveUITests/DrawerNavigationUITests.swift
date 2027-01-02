@@ -284,12 +284,18 @@ final class DrawerNavigationUITests: XCTestCase {
 
             let menus = app.buttons.matching(NSPredicate(format: "label == %@", "Open navigation"))
             XCTAssertTrue(menus.firstMatch.waitForExistence(timeout: 10))
+            if start == "open chat" {
+                XCTAssertTrue(app.navigationBars["Chat with Nyx on Jul 26"].waitForExistence(timeout: 10))
+            }
+            // An iPad has Search in the rail and in the menu. Settings uses the
+            // rail; the other two use the menu.
             let railSearch = app.buttons["Navigation rail search"]
-            if railSearch.exists {
+            if start == "Settings", railSearch.exists {
                 railSearch.tap()
             } else {
-                XCTAssertEqual(menus.count, 1)
-                menus.element.tap()
+                let railMenu = app.buttons["Navigation rail menu"]
+                if !railMenu.exists { XCTAssertEqual(menus.count, 1) }
+                (railMenu.exists ? railMenu : menus.element).tap()
                 XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
                 app.buttons["Search chats"].tap()
             }
