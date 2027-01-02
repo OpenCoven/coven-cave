@@ -168,9 +168,15 @@ final class DrawerNavigationUITests: XCTestCase {
             XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
             app.buttons["Profile and settings"].tap()
             XCTAssertTrue(app.navigationBars["Settings"].waitForExistence(timeout: 10))
-            guard menus.count == 1, controls.allSatisfy({ !$0.exists }) else {
+            // The drawer may still be closing. A control left behind stays.
+            let settled = XCTNSPredicateExpectation(
+                predicate: NSPredicate { _, _ in menus.count == 1 && controls.allSatisfy { !$0.exists } },
+                object: nil
+            )
+            guard XCTWaiter.wait(for: [settled], timeout: 5) == .completed else {
                 attachScreen(app, name: "Settings with Chats controls")
-                return XCTFail("visit \(visit): Settings still lists controls from Chats")
+                let left = controls.filter(\.exists).count
+                return XCTFail("visit \(visit): Settings lists \(menus.count) menu buttons and \(left) controls from Chats")
             }
             menus.firstMatch.tap()
             XCTAssertTrue(app.buttons["Close menu"].waitForExistence(timeout: 5))
