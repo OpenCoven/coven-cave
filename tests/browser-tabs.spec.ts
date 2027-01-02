@@ -37,3 +37,23 @@ test("the Browser rail remembers its visibility and lets the keyboard switch bet
   await page.getByRole("button", { name: "Show sites" }).click();
   await expect(tabs).toHaveCount(2);
 });
+
+test("the Browser stays on its page when asked to open Cave itself", async ({ page }) => {
+  await installCompletedFirstUse(page, {
+    project: { id: "browser-project", name: "Workspace", root: "/tmp/browser-project" },
+    familiarIds: ["nova"],
+    actingFamiliarId: "nova",
+  });
+  await page.goto("/?mode=browser");
+  const address = page.getByRole("textbox", { name: "Address bar" });
+  await expect(address).not.toHaveValue("");
+  const before = await address.inputValue();
+  await address.fill(new URL("/settings", page.url()).toString());
+  await address.press("Enter");
+  const message = page.getByRole("status").filter({ hasText: "The Browser can't open Cave itself" });
+  await expect(message).toBeVisible();
+  await expect(address).toHaveValue(before);
+  await expect(page.getByTitle("Browser", { exact: true })).not.toHaveAttribute("src", /\/settings$/);
+  await message.getByRole("button", { name: "Dismiss message" }).click();
+  await expect(message).toHaveCount(0);
+});
