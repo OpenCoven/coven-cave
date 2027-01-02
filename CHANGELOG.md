@@ -7,6 +7,56 @@ breaking config changes; patch releases stay additive.
 
 ## [Unreleased]
 
+## [0.5.29] - 2026-12-29
+
+> Coven starts and stays running more reliably, tool results in Chat are easy to read, and an available update shows in a bar on every page.
+
+Patch release on top of v0.5.28. Headline: **setup and start-up recover on their own**. Cave starts Coven after a slow launch, offers **Start Coven** when it is stopped, and closing Cave on Windows leaves Coven running (#7269, #7290, #7293, #7299). **Tool results come first and in plain words** (#7267, #7271), and **updates show in a bar across the top of every page** (#7246).
+
+### Added
+- **Tool results you can read** (#7267, #7271). Commands show their exit code and output, lists become tables, and files and pictures open from the card. Raw shows the saved text.
+- **Start Coven** (#7269, #7290). When Coven is stopped, Cave offers a button to start it instead of a terminal command.
+- **Confidence over time** (#6761). A familiar's analytics page charts confidence, tool reliability, memory recall and file-finding.
+
+### Changed
+- On iPhone, the message box stays visible at larger text sizes (#7363). Replies use the available width and respect your text size (#7364). Finished replies show fewer distractions (#7365).
+- Loading, empty and error screens now look consistent on iPhone (#7366). The chat list highlights conversations that need attention (#7367).
+- Empty chats offer a starting suggestion (#7368). You can start your usual chat in one tap (#7369).
+- iPhone Settings groups related options (#7370) and explains how to pair by scanning a code (#7371). The retired Tasks, Projects, Plugins and Familiar hub screens have been removed (#7379).
+- **Update bar** (#7246). An available update has its own row at the top of every page, from download to install. Dismissing it stops the repeated checks.
+- **Closing Cave on Windows** (#7293). Coven keeps running, so Chat and terminals stay connected. This matches macOS.
+- **New setups install Coven 0.5.3** (#7268). An existing Coven is not changed.
+- **Your place in a chat** (#7286). If you scrolled up, switched chats and came back, the same message is still in view. **Latest** takes you to the end.
+- **Run details** (#7298). A finished reply has one line for its activity and run facts, not two.
+- **Access questions** (#7288). Confirming write access or Build takes the place of the bar that asked, so you see one question at a time.
+- **Claude Build** (#7279). On a Mac, Chat offers the Coven update that Build needs. On Windows and Linux it says Claude can't change files there yet.
+- **Claude's locked folders** (#7276). A familiar is told which subfolders stay locked, so it asks you instead of failing there.
+- **Familiar avatars** (#7274). A familiar with an Order shows its Order's emblem everywhere, even if it has a portrait or a glyph you picked.
+- **iPhone chat** (#6537). Chat has a black background, pill-shaped controls and a calmer drawer.
+
+### Fixed
+- Saved chats show their messages when you reload directly into a conversation (#7335).
+- Cave checks for the expected journal entry before reporting that a reflection succeeded (#7381).
+- On iOS, Settings exposes a single navigation button while the chat stays open behind it (#7382).
+- On a closed iPhone Duo, the message you just sent stays in view while you wait for a reply. At the largest text size, the waiting tip can still hide it when the keyboard is open (#7385).
+- Four iPhone and iPad tests now give more reliable results (#7383).
+- **Coven after a slow launch** (#7290, #7299). Cave keeps trying to start Coven when the computer is too busy for the first check or start.
+- **Coven updates on slow computers** (#7291). A slow answer is no longer taken for an unsupported version, so the update can finish.
+- **Retry after repeated crashes** (#7266). Cave watches its server again as soon as Retry works, not after a 15-minute wait.
+- **Following a reply** (#7285, #7296). Chat stops following when you move up the page, and keeps following when a finished step folds away.
+- **Message box in narrow windows** (#7278). Tools and the mode tabs sit inside the box, and Create task lines up with Send.
+
+### Security
+- **Read-only access requests stay read-only** (#7272). A request made for another familiar could be saved as write access. The approval row now names the level.
+- **Long secrets stay hidden** (#7261). A secret longer than about 4 KB could show in part when program output was shortened.
+
+### Internal
+- Split chat rendering and message handling into smaller modules (#7305, #7314, #7320). Tightened size limits for builds and source files (#7349).
+- **Smaller modules** (#7265, #7270, #7273, #7277, #7280, #7284, #7287, #7289, #7292, #7294, #7295, #7297). Splits large chat, GitHub, board, research, conversation, desktop and iPhone files without changing behaviour.
+- **Claude Fast speed** (#7238). Stays hidden until a Coven release supports it.
+- **Attachment test** (#7303). Looks for the file input where it now sits.
+- **Release and docs** (#7247, #7249, #7283). Fixes the notes for a release with a missing installer, refreshes the README and records the v0.5.28 check.
+
 ## [0.5.28] - 2026-12-25
 
 > Chats say plainly what ran, why it stopped and what to do next. You can open files, see diffs and commit without leaving a chat, and projects get shared Sources.
