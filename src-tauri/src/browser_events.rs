@@ -1,5 +1,28 @@
 use super::*;
 
+/// Tell Cave's own view what a tab's page is called and where it is. A page
+/// without a title says nothing, so the tab keeps the site's name.
+pub(super) fn emit_title(
+    app: &AppHandle,
+    owner: &BrowserOwner,
+    title: String,
+    url: &Url,
+    sequence: u64,
+) {
+    let Some(window) = app.get_window(&owner.window_label) else {
+        return;
+    };
+    let _ = window.emit(
+        "browser:title",
+        BrowserTitleEvent {
+            label: owner.client_label.clone(),
+            title: title.trim().chars().take(512).collect(),
+            url: url.to_string(),
+            sequence,
+        },
+    );
+}
+
 pub(super) struct PendingUserNavigation {
     pub(super) sequence: u64,
     pub(super) target: String,
@@ -14,6 +37,8 @@ pub(super) struct BrowserEventTracker {
     active_sequence: u64,
     active_url: Option<String>,
     active_completed: bool,
+    /// The page on screen. While another one loads, that is still the old one.
+    shown_url: Option<String>,
     pub(super) sequence_by_url: HashMap<String, u64>,
 }
 
@@ -123,13 +148,70 @@ impl BrowserEventTracker {
         0
     }
 
+    /// The page on screen changed. If neither Cave nor a known click asked for
+    /// it, the page moved itself, for example with a script. That is a new
+    /// generation, so the address follows it instead of showing the old one.
+    fn start_page(&mut self, url: &Url) -> u64 {
+        self.shown_url = Some(Self::normalized_url(url.as_str()));
+        let known = self.observe_navigation(url);
+        if self.pending.is_some() || (known != 0 && known == self.active_sequence) {
+            return known;
+        }
+        let sequence = self.active_sequence.saturating_add(1);
+        self.activate(sequence, Self::normalized_url(url.as_str()))
+    }
+
+    /// While a page loads, the web view already names it although the old one is
+    /// still on screen and running. The old one must not speak for it, or it
+    /// could show itself under another site's address.
+    fn is_from_page_on_screen(&self, url: &Url) -> bool {
+        self.shown_url
+            .as_deref()
+            .and_then(|shown| Url::parse(shown).ok())
+            .is_some_and(|shown| shown.origin() == url.origin())
+    }
+
+    /// A live page reported its title or a move within itself. The address is
+    /// read from the web view, so it is always the one on screen.
+    pub(super) fn sequence_for_report(&mut self, url: &Url) -> u64 {
+        if !self.is_from_page_on_screen(url) {
+            return 0;
+        }
+        let normalized = Self::normalized_url(url.as_str());
+        let same_site = self
+            .active_url
+            .as_deref()
+            .and_then(|active| Url::parse(active).ok())
+            .is_some_and(|active| active.origin() == url.origin());
+        if self.pending.is_none() && same_site {
+            self.remember_sequence(normalized.clone(), self.active_sequence);
+            self.active_url = Some(normalized.clone());
+            self.shown_url = Some(normalized);
+            return self.active_sequence;
+        }
+        self.sequence_by_url.get(&normalized).copied().unwrap_or(0)
+    }
+
+    /// A title changed. Around a load the web view can already name the next
+    /// page, so only the page on screen counts.
+    pub(super) fn sequence_for_title(&self, url: &Url) -> Option<u64> {
+        let on_screen = self.active_url.as_deref() == Some(&Self::normalized_url(url.as_str()));
+        (on_screen && self.pending.is_none() && self.is_from_page_on_screen(url))
+            .then_some(self.active_sequence)
+    }
+
+    /// Cave's request was refused, so the page that was there stays current.
+    pub(super) fn forget_pending(&mut self) {
+        self.pending = None;
+    }
+
     pub(super) fn sequence_for_event(&mut self, url: &Url, started: bool, finished: bool) -> u64 {
         let normalized = Self::normalized_url(url.as_str());
         // Only a NavigationStarting signal may claim a pending generation or
         // extend its redirect chain. A delayed Finished/title callback from a
         // previous visit to the same URL must remain on its old generation.
         let sequence = if started {
-            self.observe_navigation(url)
+            self.start_page(url)
         } else {
             self.sequence_by_url.get(&normalized).copied().unwrap_or(0)
         };

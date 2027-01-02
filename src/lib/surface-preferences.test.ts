@@ -103,9 +103,9 @@ test("every remounting surface opts into the registry while searches remain tran
     "an explicit GitHub deep link wins over restored selection",
   );
   assert.match(sources.board, /const activeTab = deepLinkTab \?\? storedActiveTab/, "an explicit Board deep link wins without replacing the saved tab");
-  assert.match(sources.browser, /if \(transientNavigationUrlRef\.current \|\| returnedToPageRef\.current\) return;/, "a queued Browser URL wins when preferences hydrate after its navigation request");
-  assert.match(sources.browser, /if \(restored\.restoredTabExists && storedAddress\)/, "Browser only restores an address when its saved tab still exists");
-  assert.match(sources.browser, /if \(persist && updatedActiveTab\) \{\s*savePinnedTabs\(nextTabs\);/, "one-visit Browser navigation does not overwrite pinned-tab storage");
+  assert.match(sources.browser, /if \(visitedFirstRef\.current \|\| returnedToPageRef\.current\) return;/, "a queued Browser URL wins when preferences hydrate after its navigation request");
+  assert.match(sources.browser, /if \(restored\.restoredTabExists && restored\.address\)/, "Browser only restores an address when its saved tab still exists");
+  assert.match(sources.browser, /!isVisit\(tab\.id, tab\.url\) \? tab\s*: before\.find\([\s\S]{0,80}savePinnedTabs\(savedTabsRef\.current\)/, "one-visit Browser navigation does not overwrite pinned-tab storage");
   assert.match(sources.marketplace, /initialSection === "roles" \|\| initialSection === "capabilities"\s*\? "browse"/, "Marketplace aliases override a saved section for the current visit");
   assert.match(sources.workspaceShell, /setBoardViewMode\(intent\.view\);[\s\S]{0,120}setMode\("board"\)/, "command-palette board view choices are saved before a fresh BoardView mounts");
   assert.match(sources.grimoire, /useSurfacePreference\(surfacePreferenceSpecs\.grimoire\.selected\)/, "Grimoire restores its durable selected document through the registry");
