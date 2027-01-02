@@ -48,6 +48,30 @@ export function normalizeBrowserUrl(raw: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(trimmed)}`;
 }
 
+function isThisComputer(hostname: string): boolean {
+  const name = hostname.toLowerCase().replace(/\.$/, "");
+  return name === "localhost" || name.endsWith(".localhost") || name === "0.0.0.0"
+    || /^127(?:\.\d+){3}$/.test(name) || name === "[::1]" || name === "[::]" || /^\[::ffff:(?:7f|0:0\])/.test(name);
+}
+
+/**
+ * Whether an address is Cave itself. A page must never sit inside Cave's own
+ * interface, so the Browser refuses these. The desktop app checks again in Rust
+ * for moves a page starts itself.
+ */
+export function isCaveAddress(raw: string, here: Pick<Location, "origin" | "hostname" | "port"> = window.location): boolean {
+  let url: URL;
+  try { url = new URL(raw); } catch { return false; }
+  if (url.origin === here.origin) return true;
+  return url.port === here.port && isThisComputer(url.hostname) && isThisComputer(here.hostname);
+}
+
+/** What the Browser says when it refuses to leave the page it is on. */
+export const BROWSER_REFUSALS = {
+  cave: "The Browser can't open Cave itself, so it stayed on this page.",
+  "not-web": "That link opens an app or a file, not a web page, so the Browser stayed here.",
+} as const;
+
 export function browserTabTitle(url: string, title: string): string {
   if (title && title !== url) return title.slice(0, 22);
   try {

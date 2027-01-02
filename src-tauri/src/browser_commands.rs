@@ -69,7 +69,11 @@ pub fn browser_navigate(
 ) -> Result<(), String> {
     let lifecycle = lifecycle.inner().clone();
     let identity = browser_identity(&lifecycle, &caller, label)?;
-    Url::parse(&url).map_err(|e| e.to_string())?;
+    let target = Url::parse(&url).map_err(|e| e.to_string())?;
+    if let Some(reason) = refuse_requested(&target, crate::pty::trusted_main_port()) {
+        emit_refused(&app, &identity.owner_label, &identity.client_label, reason);
+        return Ok(());
+    }
     if let Some(read_only_url) = read_only_url.as_deref() {
         Url::parse(read_only_url).map_err(|e| e.to_string())?;
     }
