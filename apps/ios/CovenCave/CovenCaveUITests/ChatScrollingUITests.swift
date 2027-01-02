@@ -1,5 +1,36 @@
 import XCTest
 
+// A waiter timeout can interrupt a remote WebKit accessibility query.
+// Finish the current read even when it crosses the observation deadline.
+enum ScrollObservation {
+    case eventually
+    case throughout
+
+    @MainActor
+    func check(
+        for duration: Duration,
+        now: () -> ContinuousClock.Instant = { .now },
+        waitUntil: (ContinuousClock.Instant) async throws -> Void = { try await ContinuousClock().sleep(until: $0) },
+        sample: () -> Bool
+    ) async throws -> Bool {
+        let deadline = now() + duration
+        while now() < deadline {
+            // Match the predicate's one-second cadence without queuing extra
+            // snapshots when the previous accessibility read was slow.
+            let next = min(now() + .seconds(1), deadline)
+            let matches = sample()
+            switch self {
+            case .eventually where matches: return true
+            case .throughout where !matches: return false
+            default: break
+            }
+            if now() < next { try await waitUntil(next) }
+        }
+        // Stability needs a final sample. Never start a new search after expiry.
+        return self == .throughout && sample()
+    }
+}
+
 final class ChatScrollingUITests: XCTestCase {
     private let latestRichReply = "Latest rich reply bottom marker p7h8u"
     private let topMarker = "Top scroll marker p7h8u"
@@ -73,7 +104,53 @@ final class ChatScrollingUITests: XCTestCase {
     }
 
     @MainActor
-    func testLatestReplyRemainsStableAfterJump() {
+    func testScrollObservationFinishesSlowReadsAndRejectsAnyDisplacement() async throws {
+        let start = ContinuousClock.now
+        var time = start
+        var samples: [Duration] = []
+        let visible = try await ScrollObservation.throughout.check(for: .seconds(3), now: { time }, waitUntil: { time = $0 }) {
+            samples.append(start.duration(to: time))
+            time += .milliseconds(100)
+            return true
+        }
+        XCTAssertTrue(visible)
+        XCTAssertEqual(samples, [.zero, .seconds(1), .seconds(2), .seconds(3)])
+
+        // The second read starts before the deadline and finishes after it.
+        for failure in [nil, 1, 2, 3] as [Int?] {
+            var reads = 0
+            let stable = try await ScrollObservation.throughout.check(
+                for: .seconds(3),
+                now: { start + .seconds(reads * 2) },
+                waitUntil: { _ in XCTFail("slow reads need no delay") }
+            ) {
+                reads += 1
+                return reads != failure
+            }
+            XCTAssertEqual(stable, failure == nil)
+            XCTAssertEqual(reads, failure ?? 3)
+        }
+    }
+
+    @MainActor
+    func testScrollTargetSearchFinishesAnInFlightReadWithoutStartingAnother() async throws {
+        for hittable in [true, false] {
+            var time = ContinuousClock.now
+            var reads = 0
+            let found = try await ScrollObservation.eventually.check(
+                for: .seconds(10), now: { time }, waitUntil: { time = $0 }
+            ) {
+                reads += 1
+                time += .seconds(11)
+                return hittable
+            }
+            XCTAssertEqual(found, hittable)
+            XCTAssertEqual(reads, 1)
+        }
+    }
+
+    @MainActor
+    func testLatestReplyRemainsStableAfterJump() async throws {
         let app = launch(["--ui-preview-long-chat-scroll-jump"],
                          openThread: "ui-preview-long-chat-scroll-jump")
         _ = waitForLatest(app)
@@ -85,16 +162,15 @@ final class ChatScrollingUITests: XCTestCase {
         _ = waitForLatest(app)
         let link = app.links["Scroll fixture link"].firstMatch
         let initialY = link.frame.midY
-        let displaced = XCTNSPredicateExpectation(predicate: NSPredicate { _, _ in
-            !link.isHittable || abs(link.frame.midY - initialY) > 24
-        }, object: nil)
-        let result = XCTWaiter.wait(for: [displaced], timeout: 8)
+        let stable = try await ScrollObservation.throughout.check(for: .seconds(8)) {
+            link.isHittable && abs(link.frame.midY - initialY) <= 24
+        }
         let screenshot = XCTAttachment(screenshot: app.screenshot())
         screenshot.name = "Latest reply stability"
         screenshot.lifetime = .keepAlways
         add(screenshot)
-        XCTAssertEqual(result, .timedOut,
-                       "a completed reply remains readable without repeated viewport corrections")
+        XCTAssertTrue(stable,
+                      "a completed reply remains readable without repeated viewport corrections")
     }
 
     @MainActor
@@ -124,7 +200,7 @@ final class ChatScrollingUITests: XCTestCase {
     }
 
     @MainActor
-    func testScrollToLatestFromOlderContentShowsNewestReply() {
+    func testScrollToLatestFromOlderContentShowsNewestReply() async throws {
         let app = launch(
             ["--ui-preview-long-chat-scroll-jump"],
             openThread: "ui-preview-long-chat-scroll-jump"
@@ -147,11 +223,8 @@ final class ChatScrollingUITests: XCTestCase {
                 if top.exists && top.isHittable { break }
             }
             XCTAssertTrue(top.isHittable, "the reader can reach older messages")
-            let pulledBack = XCTNSPredicateExpectation(
-                predicate: NSPredicate(format: "hittable == false"), object: top
-            )
-            XCTAssertEqual(XCTWaiter.wait(for: [pulledBack], timeout: 3), .timedOut,
-                           "a settled reader of older messages is not pulled back to latest")
+            let stayed = try await ScrollObservation.throughout.check(for: .seconds(3)) { top.isHittable }
+            XCTAssertTrue(stayed, "a settled reader of older messages is not pulled back to latest")
 
             let jump = app.buttons["Scroll to latest"].firstMatch
             XCTAssertTrue(jump.waitForExistence(timeout: 5), "jump control appears after an intentional scroll up")

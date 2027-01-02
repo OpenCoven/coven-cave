@@ -8,8 +8,14 @@ final class TranscriptAccessibilityUITests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["--ui-preview-large-rich-chat-scroll", "--performance-instrumentation", "--timeline-performance-rich"]
         app.launchEnvironment["CAVE_OPEN_THREAD"] = "ui-preview-large-rich-chat-scroll"
+        // Use the same shutdown order as the rich scroll fixture. Terminating
+        // the foreground app can stall after reading the full hierarchy.
+        addTeardownBlock { @MainActor in
+            if app.state == .runningForeground { app.sendToBackground() }
+            if app.state != .notRunning { app.terminate() }
+            XCTAssertTrue(app.wait(for: .notRunning, timeout: 5), "the transcript fixture must stop before the next launch")
+        }
         app.launch()
-        defer { app.terminate() }
         XCTAssertTrue(app.scrollViews["Chat transcript"].firstMatch.waitForExistence(timeout: 30))
         let hierarchy = app.debugDescription
         let attachment = XCTAttachment(string: hierarchy)
