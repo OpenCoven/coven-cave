@@ -69,23 +69,21 @@ assert.doesNotMatch(
 // The linkedContextRow always rides the footer band regardless of placement.
 assert.match(
   source,
-  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextChips/,
-  "ComposerContextChips is constructed once as chatContextControls",
+  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextMenu/,
+  "ComposerContextMenu is constructed once as chatContextControls",
 );
 assert.doesNotMatch(
   source,
-  /<MetaLine[\s>][\s\S]*?<ComposerContextChips/,
+  /<MetaLine[\s>][\s\S]*?<ComposerContextMenu/,
   "the shared node should prevent duplicate picker state in the header",
 );
-// cave-zfmqm: the footer band is the ONE home for the context controls, for
-// new and active chats alike. The old `inlineComposer` gate paired with a copy
-// in the session header; that copy is gone, so the gate would now strand an
-// active chat with no picker at all.
+// cave-zfmqm: an active chat has no other project or model control, so this must
+// not be gated on `inlineComposer`.
 assert.match(
   source,
-  /cave-composer-footer-band__cluster[\s\S]{0,200}\{chatContextControls\}/,
-  "the footer band cluster carries chatContextControls for every composable chat",
-)
+  /className="cave-composer-utility-row">[\s\S]*?\{!composerOnEdge && !offlineReadOnly \? chatContextControls : null\}[\s\S]*?className="cave-composer-footer-band">\s*\{composerOnEdge && !offlineReadOnly \? chatContextControls : null\}/,
+  "the project and model button is in the control row, and on the line below the message on phones, for new and active chats alike (#7312)",
+);
 // The context section label flips with placement: "New chat context" when the
 // composer is inline (new-chat), "Session context" when docked to an active chat.
 assert.match(

@@ -42,7 +42,7 @@ import { ChatSendLater } from "@/components/chat-send-later";
 import { ChatSpeedResetNotice } from "@/components/chat-speed-reset-notice";
 import { ComposerActionsMenu } from "@/components/composer-actions-menu";
 import { ComposerAttachmentFeedback } from "@/components/composer-attachment-feedback";
-import { ComposerContextChips } from "@/components/composer-context-pill";
+import { ComposerContextMenu } from "@/components/composer-context-pill";
 import { EnhanceControl, EnhanceStrip } from "@/components/composer-enhance";
 import { LinkedContextRow } from "@/components/composer-linked-work-actions";
 import { ComposerMarkdownLayer } from "@/components/composer-markdown-layer";
@@ -402,8 +402,13 @@ export function ChatComposerDock({
   const composerPopoverPlacement = inlineComposer ? "bottom-start" : undefined;
   const composerAutocompletePosition = inlineComposer ? "top-full mt-2" : "bottom-full mb-2";
 
+  const hasLinkedWork = Boolean(linkedContext?.task || linkedContext?.tasks?.length || linkedContext?.github?.length);
+  // One row of controls (#7312): the band below it is for linked work, and for
+  // the phone, whose controls share the message line.
+  const showFooterBand = composerOnEdge || hasLinkedWork;
   const linkedContextRow = (
     <LinkedContextRow
+      createOnly={!showFooterBand}
       linkedContext={linkedContext}
       onOpenTask={onOpenTask}
       sessionId={sessionId}
@@ -417,7 +422,7 @@ export function ChatComposerDock({
   );
 
   const chatContextControls = (
-    <ComposerContextChips
+    <ComposerContextMenu
       projects={projects}
       allowNoProject={false}
       projectValue={resolvedProjectId}
@@ -1061,8 +1066,13 @@ export function ChatComposerDock({
                       <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
                     ) : composerActionsMenu}
                     {!composerOnEdge && composerModeTabs}
+                    {!composerOnEdge && !offlineReadOnly ? chatContextControls : null}
                   </div>
                   <div className="cave-composer-submit-row">
+                    {!composerOnEdge && !offlineReadOnly ? (
+                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
+                    ) : null}
+                    {!showFooterBand ? linkedContextRow : null}
                     {!isMobile && sessionId && !flowBackedSession && composerMode === "chat" ? (
                       <ChatSendLater
                         key={sessionId}
@@ -1148,27 +1158,14 @@ export function ChatComposerDock({
                   </div>
                 </div>
               </div>
-              {/* Footer band — carries linked work and the context controls.
-                  They used to ride here for new chats ONLY, with active chats
-                  showing them in the session header; the header is a title and
-                  the verbs that act on the conversation now (cave-zfmqm), so
-                  this is their one home. That is also where they belong: you
-                  pick a project or a model at the moment you are composing, not
-                  while reading back a transcript.
-
-                  Gating this on `inlineComposer` again would silently strand an
-                  active chat with no way to change either. */}
-              <div className="cave-composer-footer-band">
-                {!offlineReadOnly ? (
-                  <div className="cave-composer-footer-band__cluster">
-                    {chatContextControls}
-                    {!composerOnEdge ? (
-                      <ComposerContextMeter usage={lastSettledAssistantTurn?.usage} model={contextRowModel ?? undefined} />
-                    ) : null}
-                  </div>
-                ) : null}
-                {linkedContextRow}
-              </div>
+              {/* The project and model stay with the message, never in the
+                  header: you pick them while you write (cave-zfmqm). */}
+              {showFooterBand ? (
+                <div className="cave-composer-footer-band">
+                  {composerOnEdge && !offlineReadOnly ? chatContextControls : null}
+                  {linkedContextRow}
+                </div>
+              ) : null}
             </div>
           </div>
         </>

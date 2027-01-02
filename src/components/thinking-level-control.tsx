@@ -226,18 +226,3 @@ export function ThinkingLevelControl({
     </div>
   );
 }
-
-/** A three-bar glyph for the composer chip: how much of the scale is in use. */
-export function ThinkingMeter({ capability, value }: { capability: ModelControlCapability; value: string | undefined }) {
-  const stops = thinkingStops(capability);
-  const index = value ? Math.max(0, stops.indexOf(value)) : 0;
-  const fraction = stops.length > 1 ? index / (stops.length - 1) : 0;
-  const lit = index === 0 ? 0 : Math.max(1, Math.round(fraction * 3));
-  return (
-    <span className="thinking-meter" data-auto={index === 0 ? "" : undefined} aria-hidden>
-      {[1, 2, 3].map((bar) => (
-        <span key={bar} className="thinking-meter__bar" data-lit={bar <= lit ? "" : undefined} />
-      ))}
-    </span>
-  );
-}

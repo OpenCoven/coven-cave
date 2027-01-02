@@ -1,7 +1,8 @@
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { contextButton, openContext } from "./fixtures/composer-context";
 import { expect, test, type Page } from "@playwright/test";
 
-// Stage, unstage and commit from the chat's git chip (#7104 part 6). /api is
+// Stage, unstage and commit from the message box's Branch row (#7104 part 6). /api is
 // mocked by a small pretend repository; route-staged.test.ts drives the real
 // one. In MOBILE_SURFACE_SPECS, so the same journeys run on a phone.
 
@@ -130,8 +131,7 @@ async function seed(page: Page, git: FakeGit) {
 
 const sheet = (page: Page) => page.getByRole("dialog", { name: /^(Commit changes|Check this commit|Committed)$/ });
 
-/** From the chat's git chip to the sheet, by keyboard: a tap on a phone rests
- *  the composer before the chip can be reached. */
+/** From the message box's Branch row to the sheet. */
 async function openSheet(page: Page, git: FakeGit) {
   await seed(page, git);
   await page.goto(`/?mode=chat#chat-${SESSION.id}`);
@@ -139,24 +139,17 @@ async function openSheet(page: Page, git: FakeGit) {
   const input = main.getByRole("textbox", { name: "Message", exact: true });
   await expect(input).toBeVisible({ timeout: 30_000 });
   await input.focus();
-  const more = main.getByRole("button", { name: "More composer options", exact: true });
-  await expect(more).toBeVisible({ timeout: 20_000 });
-  await more.focus();
-  await page.keyboard.press("Enter");
-  const chip = main.getByRole("button", { name: /^Branch: .* — open environment$/ });
-  await expect(chip).toBeVisible();
-  await chip.focus();
-  await page.keyboard.press("Enter");
+  await openContext(page, main, "Branch");
   await page.getByRole("dialog", { name: "Environment", exact: true }).getByRole("button", { name: "Commit…", exact: true }).click();
   await expect(sheet(page)).toBeVisible();
-  return { dialog: sheet(page), chip };
+  return { dialog: sheet(page), button: contextButton(main) };
 }
 const message = (page: Page) => sheet(page).getByRole("textbox", { name: "Commit message" });
 const button = (page: Page, name: string | RegExp) => sheet(page).getByRole("button", { name, exact: typeof name === "string" });
 
 test("stage a file, check the commit, and commit it", async ({ page, isMobile }) => {
   const git = fakeGit();
-  const { dialog, chip } = await openSheet(page, git);
+  const { dialog, button: contextTrigger } = await openSheet(page, git);
   const staged = dialog.getByRole("region", { name: "Staged", exact: true });
   const rest = dialog.getByRole("region", { name: "Not staged", exact: true });
   await expect(rest.getByRole("listitem")).toHaveCount(2);
@@ -202,8 +195,8 @@ test("stage a file, check the commit, and commit it", async ({ page, isMobile })
   await expect(message(page)).toHaveValue("");
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
-  // A phone's composer is back at rest by now, with its chips folded away (#5546).
-  if (!isMobile) await expect(chip).toBeFocused();
+  // A phone's composer is back at rest by now, with its button folded away (#5546).
+  if (!isMobile) await expect(contextTrigger).toBeFocused();
 });
 
 test("files that changed since the confirmation opened are said, and nothing is lost", async ({ page }) => {

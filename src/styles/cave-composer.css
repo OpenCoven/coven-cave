@@ -298,13 +298,11 @@
 }
 
 /* ── Footer band ─────────────────────────────────────────────────────────────
- * The darker strip attached to the panel's underside (home composer's
- * hc-footer-band, same grammar): the chat's session metadata — project ·
- * runtime/model · git context on the left, linked tasks/GitHub on the right —
- * moved OUT of the input's control row so the write surface above stays
- * minimal. Last child of .cave-composer-panel, so the panel's overflow clips
- * it into the rounded bottom corners; it reads as the card, one tone deeper.
- * The latest assistant options span the row below this context when present. */
+ * The darker strip attached to the panel's underside: linked tasks and GitHub
+ * items, shown only when there are some (#7312). On phones it also holds the
+ * project and model button, on the line below the message. Last child of
+ * .cave-composer-panel, so the panel's overflow clips it into the rounded
+ * bottom corners; it reads as the card, one tone deeper. */
 .cave-composer-footer-band {
   display: flex;
   flex-wrap: wrap;
@@ -316,14 +314,6 @@
   border-top: 1px solid var(--border-hairline);
   border-radius: 0 0 var(--radius-panel) var(--radius-panel);
   background: color-mix(in oklch, var(--bg-base) 62%, transparent);
-}
-
-.cave-composer-footer-band__context {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  flex: 1 1 auto;
 }
 
 .cave-composer-icon-button {
@@ -868,67 +858,6 @@
   .composer-plus__icon--live { animation: none; }
 }
 
-/* Shared adaptive context controls (cave-g21f): project · worktree · branch · model
-   appear as independent picker chips in new-chat footer band and active-chat header;
-   each opens its own picker anchored to the chip. */
-.cave-composer-footer-band__cluster {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-  min-width: 0;
-  /* Fill the row from a zero basis (#6014): the band wraps, and an auto
-     basis claimed the chips' full width, which pushed "Create task" onto its
-     own line on a narrow pane even though the chips scroll inside
-     .cave-context-controls. */
-  flex: 1 1 0;
-}
-
-/* The package owns compact button styling. Cave bounds long context labels. */
-.cave-context-chip {
-  max-width: 13rem;
-  min-width: 0;
-}
-
-.cave-context-chip__lead {
-  display: inline-flex;
-  align-items: center;
-  flex-shrink: 0;
-  color: var(--text-muted);
-}
-
-.cave-context-chip__text {
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.cave-context-chip__chevron {
-  flex-shrink: 0;
-  color: var(--text-muted);
-  opacity: 0.7;
-}
-
-/* Shared adaptive context controls: a single horizontally scrollable row for
-   project · worktree · branch · model chips in both footer-band and header. */
-.cave-context-controls {
-  display: flex;
-  align-items: center;
-  gap: var(--space-1);
-  min-width: 0;
-  max-width: 100%;
-  overflow-x: auto;
-  overflow-y: hidden;
-  padding-block: calc(var(--ring-offset) + var(--ring-width));
-  white-space: nowrap;
-  scrollbar-width: thin;
-  overscroll-behavior-inline: contain;
-}
-
-.cave-context-controls > .cave-context-chip {
-  flex: 0 0 auto;
-}
-
 /* Submit and Stop use the public button treatments. Layout owns their touch target. */
 .cave-composer-send {
   width: var(--space-8);
@@ -1202,13 +1131,6 @@
     display: inline-flex;
     order: 6;
     flex: 1 0 100%;
-  }
-
-  .cave-context-chip {
-    height: var(--touch-target);
-    min-height: var(--touch-target);
-    max-width: 9rem;
-    -webkit-tap-highlight-color: transparent;
   }
 
   .composer-actions__panel {

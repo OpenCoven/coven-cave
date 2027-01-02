@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton, contextRow, expectContext, openContext, openContextMenu } from "./fixtures/composer-context";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 import {
   runtimeModelInventoryAvailability,
@@ -9,19 +10,15 @@ import {
 
 test.use({ serviceWorkers: "block" });
 
-// Verifies the composer runtime · model · control chips (cave-yq5l / cave-v25g
-// / cave-bfwk, split-chip grammar since cave-g21f, Runtime and Model split into
-// separate chips plus a capability-driven Thinking chip in #5896): the
-// chat composer footer always shows the active runtime and the effective model
-// as separately labelled chips, each opening its own radio menu; picking a
-// runtime rebinds the familiar through /api/config — flipping the Runtime chip,
-// chaining straight into the Model menu (the pick isn't complete until a model
-// is chosen), refetching the familiar roster (cave:familiars-refresh), and
-// catching the new-chat landing's identity line up without a reload. A model
-// pick then closes the menu. Once the model-state report carries controls for
-// the new runtime, the Thinking chip appears on its own, a pick rides the next
-// send's typed modelControls, and a runtime without controls shows no such chip
-// at all. Speed has its own spec, chat-speed.spec.ts (#7104).
+// Verifies the message box's harness, model and thinking controls (cave-yq5l,
+// cave-bfwk, #5896). One button names the harness and model (#7312); its menu
+// has a row for each, opening its own radio menu. Picking a harness rebinds the
+// familiar through /api/config and leads straight into the Model menu (the pick
+// isn't complete until a model is chosen), and refetches the familiar roster
+// (cave:familiars-refresh). A model pick then closes the menu. Once the
+// model-state report carries controls for the new harness, the Thinking row
+// appears, a pick rides the next send's typed modelControls, and a harness
+// without controls has no such row. Speed has its own spec, chat-speed.spec.ts.
 //
 // Desktop and phone recovery use the same composer controls. All APIs are mocked;
 // the config mock is stateful so the roster refetch observably changes what
@@ -254,19 +251,17 @@ async function openModelChat(page: Page, isMobile: boolean) {
 }
 
 test.describe("composer runtime picker (context chips)", () => {
-  test("runtime and model are separate chips, each with its own radio menu", async ({ page }) => {
+  test("harness and model are separate rows, each with its own radio menu", async ({ page }) => {
     await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
-    const modelChip = main.getByRole("button", { name: /change model/ });
-    await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
-    await expect(runtimeChip).toContainText("Codex");
+    const button = contextButton(main);
+    await expect(button).toBeVisible({ timeout: 45_000 });
+    await expect(button).toHaveAccessibleName(/, Codex, /);
     // toContainText retries — the chip settles once model-state hydrates.
-    await expect(modelChip).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
-    await expect(modelChip).not.toContainText("Codex");
+    await expect(button).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
 
-    await runtimeChip.click();
+    await openContext(page, main, "Harness");
     const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await expect(runtimeMenu).toBeVisible();
     for (const name of ["Codex", "Claude Code", "Hermes", "OpenClaw"]) {
@@ -278,22 +273,25 @@ test.describe("composer runtime picker (context chips)", () => {
     await page.keyboard.press("Escape");
     await expect(runtimeMenu).not.toBeVisible();
 
-    await modelChip.click();
+    await openContext(page, main, "Model");
     const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(modelMenu).toBeVisible();
     await expect(modelMenu.getByRole("menuitemradio", { name: `${CODEX_MODEL.label} · ${CODEX_MODEL.id}`, exact: true })).toHaveAttribute("aria-checked", "true");
     await expect(modelMenu.getByRole("menuitemradio", { name: "Codex", exact: true })).toHaveCount(0);
 
-    // Codex reports no selected-model controls, so no Thinking chip.
-    await expect(main.getByRole("button", { name: /change thinking/ })).toHaveCount(0);
-    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
+    // Codex reports no selected-model controls, so there is no Thinking row.
+    await page.keyboard.press("Escape");
+    await openContextMenu(page, main);
+    await expect(contextRow(page, "Model")).toBeVisible();
+    await expect(contextRow(page, "Thinking")).toHaveCount(0);
+    await expect(contextRow(page, "Speed")).toHaveCount(0);
   });
 
   test("the harness picker is singular, and its Tools row says it opens a picker (#6772)", async ({ page }) => {
     await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    await expect(main.getByRole("button", { name: /Choose harness, current selection/ })).toContainText("Codex", { timeout: 45_000 });
+    await expect(contextButton(main)).toHaveAccessibleName(/, Codex, /, { timeout: 45_000 });
     await main.getByRole("button", { name: "Tools" }).click();
     const tools = page.getByRole("menu", { name: "Tools" });
     const harnessRow = tools.getByRole("menuitem", { name: /^Harness…/ });
@@ -307,19 +305,18 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(runtimeMenu.getByRole("menuitemradio", { name: "Codex", exact: true })).toHaveAttribute("aria-checked", "true");
   });
 
-  test("picking a runtime rebinds via /api/config, chains into the Model menu, refreshes the roster, and reveals the reported control chips", async ({ page }) => {
+  test("picking a runtime rebinds via /api/config, chains into the Model menu, refreshes the roster, and reveals the reported controls", async ({ page }) => {
     const state = await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
-    const modelChip = main.getByRole("button", { name: /change model/ });
-    await expect(runtimeChip).toBeVisible({ timeout: 45_000 });
-    await expect(modelChip).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
-    await expect(runtimeChip).toContainText("Codex");
+    const button = contextButton(main);
+    await expect(button).toBeVisible({ timeout: 45_000 });
+    await expect(button).toContainText(CODEX_MODEL.id, { timeout: 15_000 });
+    await expect(button).toHaveAccessibleName(/, Codex, /);
     const servedBefore = state.familiarsServed;
     const modelStateGetsBefore = state.modelStateServed;
 
-    await runtimeChip.click();
+    await openContext(page, main, "Harness");
     const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await runtimeMenu.getByRole("menuitemradio", { name: "Claude Code", exact: true }).click();
 
@@ -343,7 +340,7 @@ test.describe("composer runtime picker (context chips)", () => {
     }).toPass({ timeout: 10_000 });
 
     // Runtime chip flips (optimistic, then reconciled by the model-state refetch).
-    await expect(runtimeChip).toContainText("Claude Code", { timeout: 10_000 });
+    await expect(button).toHaveAccessibleName(/, Claude Code, /, { timeout: 10_000 });
 
     // cave:familiars-refresh refetched the roster…
     await expect(() => expect(state.familiarsServed).toBeGreaterThan(servedBefore)).toPass({ timeout: 10_000 });
@@ -356,25 +353,22 @@ test.describe("composer runtime picker (context chips)", () => {
     // Picking a model completes the runtime→model switch and closes the menu.
     await modelMenu.getByRole("menuitemradio", { name: `${CLAUDE_MODEL.label} · ${CLAUDE_MODEL.id}`, exact: true }).click();
     await expect(modelMenu).not.toBeVisible();
-    await expect(modelChip).toContainText(CLAUDE_MODEL.id, { timeout: 10_000 });
+    await expect(button).toContainText(CLAUDE_MODEL.id, { timeout: 10_000 });
 
-    await modelChip.click();
+    await openContext(page, main, "Model");
     await expect(modelMenu.getByRole("menuitemradio", { name: new RegExp(CLAUDE_MODEL.label) })).toHaveAttribute("aria-checked", "true");
     await page.keyboard.press("Escape");
 
     // The model-state report for Claude carries a control, so the Thinking
     // chip appears on its own, unset (Auto) until picked. Its levels were once
     // called Speed: no speed is offered for a model that lists none (#7104).
-    await main.getByRole("button", { name: "More composer options", exact: true }).click();
-    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
     const thinkingPanel = page.getByRole("dialog", { name: "Thinking", exact: true });
     const slider = thinkingPanel.getByRole("slider", { name: "Thinking", exact: true });
-    await expect(thinkingChip).toBeVisible({ timeout: 10_000 });
-    await expect(thinkingChip).toContainText("Thinking · Auto");
-    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
-    await expect(main.getByRole("button", { name: /speed/i })).toHaveCount(0);
-
-    await thinkingChip.click();
+    await openContextMenu(page, main);
+    await expect(contextRow(page, "Thinking")).toHaveAccessibleName("Thinking: Auto", { timeout: 10_000 });
+    await expect(contextRow(page, "Thinking")).toHaveAttribute("title", /Applied by the runtime/);
+    await expect(contextRow(page, "Speed")).toHaveCount(0);
+    await contextRow(page, "Thinking").click();
     await expect(slider).toHaveAttribute("aria-valuemax", "3");
     await expect(slider).toHaveAttribute("aria-valuetext", /^Auto/);
     await expect(thinkingPanel.getByText(/speed|thorough|balanced/i)).toHaveCount(0);
@@ -382,7 +376,7 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(slider).toHaveAttribute("aria-valuetext", /^High/);
     await page.keyboard.press("Escape");
     await expect(thinkingPanel).not.toBeVisible();
-    await expect(thinkingChip).toContainText("Thinking · High");
+    await expectContext(page, main, "Thinking", "High");
 
     // The pick rides the next send as a typed control, nothing else.
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
@@ -405,44 +399,45 @@ test.describe("composer runtime picker (context chips)", () => {
     const main = page.getByTestId("chat-main");
     const draft = main.locator("textarea:visible").first();
     await draft.fill("Keep this draft while inspecting context");
-    const runtime = main.getByRole("button", { name: /Choose harness, current selection/ });
-    await expect(runtime).toBeVisible();
-    await expect(runtime).toHaveAttribute("data-slot", "button");
-    await expect(runtime).toHaveAttribute("data-variant", "ghost");
-    await expect(runtime).toHaveAttribute("data-density", "compact");
-    const project = main.getByRole("button", { name: /change project/ });
-    await expect(project).toContainText("Nova workspace");
-    await project.click();
+    const button = contextButton(main);
+    await expect(button).toBeVisible();
+    await expect(button).toHaveAttribute("data-slot", "button");
+    await expect(button).toHaveAttribute("data-variant", "ghost");
+    await expect(button).toHaveAttribute("data-density", "compact");
+    await expect(button).toContainText("Nova workspace");
+    await openContext(page, main, "Project");
     const filter = page.getByRole("textbox", { name: "Filter projects" });
     await expect(filter).toBeFocused();
     await page.keyboard.type("Cave");
     await expect(filter).toHaveValue("Cave");
     await filter.press("Enter");
-    await expect(project).toContainText("Cave");
-    await expect(project).toBeFocused();
+    await expect(button).toContainText("Cave");
+    await expect(button).toBeFocused();
     // Chat stores drafts per familiar and project. Moving to Cave loads
     // its draft; returning to the familiar workspace restores the first.
     await expect(draft).toHaveValue("");
     await draft.fill("Project-specific draft");
-    await runtime.focus();
-    await runtime.press("Enter");
+    await openContext(page, main, "Harness");
     const menu = page.getByRole("menu", { name: "Harness", exact: true });
-    await expect(menu.getByRole("menuitemradio", { checked: true })).toBeVisible();
+    // Focus starts on the current choice, so Enter changes nothing by surprise.
+    await expect(menu.getByRole("menuitemradio", { checked: true })).toBeFocused();
+    await page.keyboard.press("Escape");
+    await openContext(page, main, "Model");
+    await expect(page.getByRole("menu", { name: "Model", exact: true }).getByRole("menuitemradio", { checked: true })).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(menu).toBeHidden();
-    await expect(runtime).toBeFocused();
+    await expect(button).toBeFocused();
     if (isMobile) {
-      const target = await runtime.boundingBox();
+      const target = await button.boundingBox();
       expect(target).not.toBeNull();
       expect(Math.round(target!.height * 1000) / 1000).toBeGreaterThanOrEqual(44);
     }
     await expect(draft).toHaveValue("Project-specific draft");
-    await project.focus();
-    await project.press("Enter");
+    await openContext(page, main, "Project");
     await expect(filter).toBeFocused();
     await page.keyboard.press("Escape");
-    await expect(project).toBeFocused();
-    await project.press("Enter");
+    await expect(button).toBeFocused();
+    await openContext(page, main, "Project");
     await expect(filter).toBeFocused();
     await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
     await expect(draft).toHaveValue("Keep this draft while inspecting context");
@@ -493,9 +488,9 @@ test.describe("composer runtime picker (context chips)", () => {
   test("unavailable inventory preserves the stored ID without offering it as a model", async ({ page }) => {
     await seed(page, false);
     await page.goto("/?mode=chat");
-    const chip = page.getByTestId("chat-main").getByRole("button", { name: /change model/ });
-    await expect(chip).toContainText(CODEX_MODEL.id, { timeout: 45_000 });
-    await chip.click();
+    const main = page.getByTestId("chat-main");
+    await expect(contextButton(main)).toContainText(CODEX_MODEL.id, { timeout: 45_000 });
+    await openContext(page, main, "Model");
     const menu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(menu.getByText(/Couldn’t load Codex models/)).toBeVisible();
     const selection = menu.getByRole("menuitemradio", {
@@ -512,11 +507,10 @@ test.describe("composer runtime picker (context chips)", () => {
     const state = await seed(page);
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const runtimeChip = main.getByRole("button", { name: /Choose harness, current selection/ });
-    const modelChip = main.getByRole("button", { name: /change model/ });
-    await expect(runtimeChip).toContainText("Codex", { timeout: 45_000 });
+    const button = contextButton(main);
+    await expect(button).toHaveAccessibleName(/, Codex, /, { timeout: 45_000 });
 
-    await runtimeChip.click();
+    await openContext(page, main, "Harness");
     const runtimeMenu = page.getByRole("menu", { name: "Harness", exact: true });
     await runtimeMenu.getByRole("menuitemradio", { name: "Antigravity CLI", exact: true }).click();
     const modelMenu = page.getByRole("menu", { name: "Model", exact: true });
@@ -526,7 +520,7 @@ test.describe("composer runtime picker (context chips)", () => {
       expect(fam?.nova?.harness).toBe("agy");
       expect(fam?.nova?.model).toBe("");
     }).toPass({ timeout: 10_000 });
-    await expect(runtimeChip).toContainText("Antigravity CLI", { timeout: 10_000 });
+    await expect(button).toHaveAccessibleName(/, Antigravity CLI, /, { timeout: 10_000 });
 
     // Each family appears once: no effort-suffixed ids in the menu.
     for (const family of AGY_MODELS) {
@@ -534,15 +528,13 @@ test.describe("composer runtime picker (context chips)", () => {
     }
     await expect(modelMenu.getByRole("menuitemradio", { name: /gemini-4-neon-low/ })).toHaveCount(0);
     await modelMenu.getByRole("menuitemradio", { name: "Gemini 4 Neon · gemini-4-neon", exact: true }).click();
-    await expect(modelChip).toContainText("gemini-4-neon", { timeout: 10_000 });
+    await expect(button).toContainText("gemini-4-neon", { timeout: 10_000 });
 
-    await main.getByRole("button", { name: "More composer options", exact: true }).click();
-    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
-    await expect(thinkingChip).toBeVisible({ timeout: 10_000 });
-    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    await openContextMenu(page, main);
+    await expect(contextRow(page, "Thinking")).toHaveAttribute("title", /Applied by the runtime/, { timeout: 10_000 });
     // AGY has no Speed control.
-    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
-    await thinkingChip.click();
+    await expect(contextRow(page, "Speed")).toHaveCount(0);
+    await contextRow(page, "Thinking").click();
     // The slider's stops are Auto plus only this family's efforts: End lands
     // on Extra high, never a Max the family does not list.
     const slider = page.getByRole("slider", { name: "Thinking", exact: true });
@@ -550,10 +542,10 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(slider).toHaveAttribute("aria-valuemax", "4");
     await slider.press("End");
     await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
-    await expect(thinkingChip).toContainText("Thinking · Extra high");
     await slider.press("Enter");
     await expect(slider).toHaveCount(0);
-    await expect(thinkingChip).toBeFocused();
+    await expect(button).toBeFocused();
+    await expectContext(page, main, "Thinking", "Extra high");
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Plan the release");
@@ -601,13 +593,10 @@ test.describe("composer runtime picker (context chips)", () => {
     }));
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    await main.getByRole("button", { name: "More composer options", exact: true }).click();
-    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
-    await expect(thinkingChip).toBeVisible({ timeout: 45_000 });
-    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
-    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
-
-    await thinkingChip.click();
+    await openContextMenu(page, main);
+    await expect(contextRow(page, "Thinking")).toHaveAttribute("title", /Applied by the runtime/, { timeout: 45_000 });
+    await expect(contextRow(page, "Speed")).toHaveCount(0);
+    await contextRow(page, "Thinking").click();
     const slider = page.getByRole("slider", { name: "Thinking", exact: true });
     await expect(slider).toHaveAttribute("aria-valuemax", "5");
     // A pointer drag across the bars picks the stop under the pointer.
@@ -619,12 +608,12 @@ test.describe("composer runtime picker (context chips)", () => {
     await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
     await expect(page.getByText("Deeper reasoning, slower replies")).toBeVisible();
     await page.keyboard.press("Escape");
-    await expect(thinkingChip).toContainText("Thinking · Extra high");
+    await expectContext(page, main, "Thinking", "Extra high");
 
     // Sonnet 4.6 has no Extra high: the pick moves to High, never up to Max.
-    await main.getByRole("button", { name: /change model/ }).click();
+    await openContext(page, main, "Model");
     await page.getByRole("menuitemradio", { name: /Claude Sonnet 4\.6/ }).click();
-    await expect(thinkingChip).toContainText("Thinking · High", { timeout: 10_000 });
+    await expectContext(page, main, "Thinking", "High");
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Think hard");
@@ -633,28 +622,25 @@ test.describe("composer runtime picker (context chips)", () => {
     expect((state.sendBodies.at(-1) as { modelControls?: Record<string, string> }).modelControls).toEqual({ reasoning: "high" });
   });
 
-  test("Codex gets a Thinking chip when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
+  test("Codex gets a Thinking row when its direct transport reports the control, and the pick rides the send (#5905)", async ({ page }) => {
     const state = await seed(page);
     state.codexControls = true;
     await page.goto("/?mode=chat");
     const main = page.getByTestId("chat-main");
-    const thinkingChip = main.getByRole("button", { name: /change thinking/ });
-    await main.getByRole("button", { name: "More composer options", exact: true }).click();
-    await expect(thinkingChip).toBeVisible({ timeout: 45_000 });
-    await expect(thinkingChip).toContainText("Thinking · Auto");
-    await expect(thinkingChip).toHaveAttribute("title", /Applied by the runtime/);
+    await openContextMenu(page, main);
+    await expect(contextRow(page, "Thinking")).toHaveAccessibleName("Thinking: Auto", { timeout: 45_000 });
+    await expect(contextRow(page, "Thinking")).toHaveAttribute("title", /Applied by the runtime/);
     // This Codex model lists no speed, so none is offered.
-    await expect(main.getByRole("button", { name: /change speed/ })).toHaveCount(0);
-
-    await thinkingChip.click();
+    await expect(contextRow(page, "Speed")).toHaveCount(0);
+    await contextRow(page, "Thinking").click();
     const slider = page.getByRole("slider", { name: "Thinking", exact: true });
     await expect(slider).toHaveAttribute("aria-valuetext", /^Auto/);
     await slider.press("End");
     await expect(slider).toHaveAttribute("aria-valuetext", /^Extra high/);
     await slider.press("ArrowLeft");
     await expect(slider).toHaveAttribute("aria-valuetext", /^High/);
-    await expect(thinkingChip).toContainText("Thinking · High");
     await page.keyboard.press("Escape");
+    await expectContext(page, main, "Thinking", "High");
 
     const composer = main.getByRole("textbox", { name: "Message", exact: true });
     await composer.fill("Think it through");
@@ -696,8 +682,8 @@ for (const [runtime, modelId] of [
     const main = page.getByTestId("chat-main");
     const draft = main.getByRole("textbox", { name: "Message", exact: true });
     await draft.fill("Preserve this draft while recovering models");
-    const chip = main.getByRole("button", { name: /change model/ });
-    await chip.click();
+    const chip = contextButton(main);
+    await openContext(page, main, "Model");
     const menu = page.getByRole("menu", { name: "Model", exact: true });
     await expect(menu.getByText(/Couldn’t load .* models/)).toBeVisible();
     if (runtime === "codex") {
@@ -737,7 +723,7 @@ test("OpenClaw explains managed models without claiming local discovery", async 
   await seed(page, false, "openclaw");
   await openModelChat(page, isMobile);
   if (isMobile) await page.getByTestId("chat-main").getByRole("textbox", { name: "Message", exact: true }).fill("Keep runtime default");
-  await page.getByTestId("chat-main").getByRole("button", { name: /change model/ }).click();
+  await openContext(page, page.getByTestId("chat-main"), "Model");
   const menu = page.getByRole("menu", { name: "Model", exact: true });
   await expect(menu.getByText(/OpenClaw manages its own models/)).toBeVisible();
   await expect(menu.getByRole("menuitem", { name: "Retry model discovery" })).toHaveCount(0);
@@ -747,7 +733,7 @@ test("OpenClaw explains managed models without claiming local discovery", async 
 test("refresh retains scoped models on transport failure and accepts an authoritative empty list", async ({ page }) => {
   await seed(page);
   await openModelChat(page, false);
-  await page.getByTestId("chat-main").getByRole("button", { name: /change model/ }).click();
+  await openContext(page, page.getByTestId("chat-main"), "Model");
   const menu = page.getByRole("menu", { name: "Model", exact: true });
   const model = menu.getByRole("menuitemradio", { name: CODEX_MODEL.label, exact: false });
   await expect(model).toBeVisible();
@@ -782,7 +768,7 @@ test("refresh retains scoped models on transport failure and accepts an authorit
   await expect(menu.locator(":scope > p:not([role=status])")).toHaveCount(0);
   await expect(model).toHaveCount(0);
   await page.keyboard.press("Escape");
-  const chip = page.getByRole("button", { name: /change model/ });
+  const chip = contextButton(page);
   await expect(chip).toHaveAccessibleDescription(/still selected for the next message/);
   // aria-describedby to visually hidden text, not the draft aria-description.
   await expect(chip).not.toHaveAttribute("aria-description", /.*/);
@@ -801,19 +787,18 @@ test("switching back during discovery keeps the current harness and model option
   });
   await openModelChat(page, false);
   const main = page.getByTestId("chat-main");
-  const harness = main.getByRole("button", { name: /Choose harness, current selection/ });
   const menu = page.getByRole("menu", { name: "Model", exact: true });
   try {
-    await harness.click();
+    await openContext(page, main, "Harness");
     await page.getByRole("menuitemradio", { name: "Claude Code", exact: true }).click();
     await expect(menu.getByRole("status")).toContainText("Loading");
     await page.keyboard.press("Escape");
-    await harness.click();
+    await openContext(page, main, "Harness");
     await page.getByRole("menuitemradio", { name: "Codex", exact: true }).click();
     await expect(menu.getByRole("menuitemradio", { name: new RegExp(CODEX_MODEL.label) })).toBeVisible();
   } finally {
     release();
   }
-  await expect(harness).toHaveAccessibleName("Choose harness, current selection Codex");
+  await expect(contextButton(main)).toHaveAccessibleName(/, Codex, /);
   await expect(menu.getByRole("menuitemradio", { name: new RegExp(CLAUDE_MODEL.label) })).toHaveCount(0);
 });

@@ -1,4 +1,5 @@
 import { writeFile } from "node:fs/promises";
+import { contextButton, openContext } from "./fixtures/composer-context";
 import { expect, test, type Page, type TestInfo } from "@playwright/test";
 import { advanceFirstUse, createFirstUseState, createQuickStartState, type FirstUseState } from "../src/lib/first-use";
 import { NO_CHAT_ATTENTION } from "../src/lib/chat-attention";
@@ -464,7 +465,7 @@ test("Full requires an explicit choice and opens Chat with the reviewed mode", a
   await expect.poll(() => f.getState().step).toBe("complete");
   expect(f.getState().permissionMode).toBe("full");
   await guide.getByRole("button", { name: "Open in Chat", exact: true }).click();
-  await expect(page.getByTestId("chat-main").getByRole("button", { name: /Project: Practice garden.*Full/ })).toBeVisible();
+  await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Practice garden · Full, /);
   expect(f.sends).toEqual([]);
 });
 
@@ -480,7 +481,7 @@ test("reopened Read setup overrides a conflicting Full preference only for the n
   await expect(guide).toContainText("Read only");
   await guide.getByRole("button", { name: "Open in Chat", exact: true }).click();
   const chat = page.getByTestId("chat-main");
-  await expect(chat.getByRole("button", { name: /Project: Practice garden.*Full/ })).toBeVisible();
+  await expect(contextButton(chat)).toHaveAccessibleName(/^Project and model: Practice garden · Full, /);
   await expect(chat.locator("[data-access-mode]")).toHaveAttribute("data-access-mode", "read");
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem("cave:chat-composer-controls:v1")!).permissionMode)).toBe("full");
   await chat.getByRole("textbox", { name: "Message", exact: true }).fill("Explain the entry point without changing files");
@@ -523,7 +524,8 @@ for (const destination of ["project", "session"] as const) {
     await expect(chat.getByRole("textbox", { name: "Message", exact: true })).toHaveValue("Original project A draft");
     await expect(chat.getByRole("button", { name: "Use starter request", exact: true })).toBeVisible();
     if (destination === "project") {
-      await chat.getByRole("button", { name: /Project: Practice garden.*change project/ }).click();
+      await expect(contextButton(chat)).toHaveAccessibleName(/^Project and model: Practice garden/);
+      await openContext(page, chat, "Project");
       await page.getByRole("menuitemradio", { name: /^Other project Read/ }).click();
     } else {
       await page.evaluate((sessionId) => window.dispatchEvent(new CustomEvent("cave:agents-open-session", { detail: { sessionId, familiarId: "nova" } })), session.id);

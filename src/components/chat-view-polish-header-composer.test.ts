@@ -173,24 +173,19 @@ assert.match(
   "the grouped menu receives Context, Linked Work, Improve, and Response contracts in visual order",
 );
 // Context controls are constructed once and rendered in exactly ONE place:
-// the composer footer band, for new and active chats alike (cave-zfmqm). The
+// the message box, for new and active chats alike (cave-zfmqm). The
 // session header is a title and its verbs now, so the adaptive header/footer
-// split is gone — gating the footer on inlineComposer again would strand an
+// split is gone — gating the button on inlineComposer again would strand an
 // active chat with no way to change project or model.
 assert.match(
   source,
-  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextChips/,
-  "chatContextControls is the single ComposerContextChips construction",
+  /const chatContextControls = \([\s\S]{0,50}\n\s*<ComposerContextMenu/,
+  "chatContextControls is the single ComposerContextMenu construction",
 );
 assert.match(
   source,
-  /cave-composer-footer-band__cluster[\s\S]{0,200}\{chatContextControls\}/,
-  "the composer footer band carries chatContextControls for new and active chats alike (cave-zfmqm)",
-);
-assert.doesNotMatch(
-  source,
-  /inlineComposer[\s\S]{0,200}cave-composer-footer-band__cluster[\s\S]{0,200}\{chatContextControls\}/,
-  "footer placement is no longer gated on inlineComposer — the header strip moved the controls home",
+  /className="cave-composer-utility-row">[\s\S]*?\{!composerOnEdge && !offlineReadOnly \? chatContextControls : null\}[\s\S]*?className="cave-composer-footer-band">\s*\{composerOnEdge && !offlineReadOnly \? chatContextControls : null\}/,
+  "the project and model button is in the control row, and on the line below the message on phones, for new and active chats alike (#7312)",
 );
 assert.doesNotMatch(
   source,
@@ -210,7 +205,7 @@ assert.match(
 assert.doesNotMatch(source, /<ComposerPlusMenu/, "legacy plus-menu composition should be gone");
 // "Both" reconciliation updated: context chips still construct exactly once.
 assert.equal(
-  source.match(/<ComposerContextChips/g)?.length,
+  source.match(/<ComposerContextMenu/g)?.length,
   1,
   "the context chips construct exactly once — as chatContextControls",
 );

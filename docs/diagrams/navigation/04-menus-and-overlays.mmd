@@ -65,6 +65,9 @@ flowchart TB
     CROW --> CTRANS["Rename · Move to project"]:::action
     CROW --> CDEBUG["Inspect · Changes / Git"]:::action
     CROW --> CDELETE["Delete"]:::danger
+    UI --> CHATCONTEXT["Message box · Project and model"]:::menu
+    CHATCONTEXT --> CCPICK["Project · Harness · Model · Thinking / Speed"]:::submenu
+    CHATCONTEXT --> CCGIT["Worktree · Branch → Environment"]:::submenu
     UI --> CODERAIL["Code rail sheet / panel"]:::panel
     CODERAIL --> CRFULL["Pin · Fullscreen · Collapse"]:::action
     CODERAIL --> CRTABS["Changes · Files · Terminal"]:::group

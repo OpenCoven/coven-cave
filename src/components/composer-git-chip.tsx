@@ -14,6 +14,7 @@ import {
 import { usePausablePoll } from "@/lib/use-pausable-poll";
 import { isSafeBranchName } from "@/lib/issue-worktree";
 import {
+  focusChosenRow,
   Popover,
   PopoverBody,
   PopoverItem,
@@ -186,6 +187,17 @@ export function GitBranchMenuPopover({
       cancelled = true;
     };
   }, [menuOpen, root]);
+
+  // Focus waits on the button until the branches arrive, then moves to one.
+  const listed = rows !== null;
+  useEffect(() => {
+    if (!menuOpen || !listed) return;
+    const frame = requestAnimationFrame(() => {
+      const active = document.activeElement;
+      if (active === document.body || active === anchorRef.current) focusChosenRow(document.querySelector(".ui-popover"));
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [menuOpen, listed, anchorRef]);
 
   const closeMenu = () => {
     onOpenChange(false);

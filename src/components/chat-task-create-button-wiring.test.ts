@@ -18,7 +18,7 @@ assert.match(
 );
 assert.match(
   linkedWork,
-  /const createTaskFromConversation = async \(\) => \{\s*if \(!handoff \|\| !sessionId \|\| creatingTask\) return;/,
+  /const createTaskFromConversation = async \(\) => \{\s*if \(!handoff \|\| !sessionId \|\| creatingTask \|\| creatingFor\.has\(sessionId\)\) return;/,
   "creation requires a handoff context and session, and is re-entry guarded",
 );
 assert.match(

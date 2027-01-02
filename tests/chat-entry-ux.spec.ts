@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton, openContext } from "./fixtures/composer-context";
 import { installCompletedFirstUse } from "./fixtures/first-use";
 
 // These journeys mock API responses, including after a full navigation.
@@ -255,7 +256,8 @@ test("new chat keeps the composer, project default and existing work reachable i
   expect(composerBox).not.toBeNull();
   expect(workBox).not.toBeNull();
   expect(workBox!.y).toBeGreaterThanOrEqual(composerBox!.y + composerBox!.height);
-  await dash.getByRole("button", { name: /^Project: Cave/ }).click();
+  await expect(contextButton(dash)).toHaveAccessibleName(/^Project and model: Cave/);
+  await openContext(page, dash, "Project");
   await page.getByRole("menuitemradio", { name: /Nova workspace/ }).click();
   const defaults = dash.getByRole("button", { name: "Use project by default" });
   await defaults.scrollIntoViewIfNeeded();
@@ -593,19 +595,12 @@ test("chat rail resizes with pointer and keyboard, persists, and keeps composer 
   await expect.poll(width).toBe(440);
   await grip.dblclick();
   await expect.poll(width).toBe(280);
-  const context = page.getByTestId("chat-main").locator('.cave-context-controls');
-  const more = context.getByRole("button", { name: "More composer options", exact: true });
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(context.getByRole("button", { name: /^Choose harness, current selection / })).toBeVisible();
-  await expect(context.getByRole("button", { name: /^Selected model:/ })).toBeVisible();
-  await expect(context.getByRole("button", { name: /^Branch:/ })).toBeHidden();
-  await more.click();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await expect(context.getByRole("button", { name: /^Branch:/ })).toBeVisible();
-  // #5958: the branch chip opens the Environment popover; its Branch row
-  // chains into the branch list on the same anchor. Escape returns focus to
-  // the chip, and a second Escape folds the disclosure.
-  await context.getByRole("button", { name: /^Branch:/ }).click();
+  // #7312: one button names the project and model; the branch is in its menu.
+  // #5958: the Branch row opens the Environment popover, whose own Branch row
+  // chains into the branch list on the same button. Escape returns focus there.
+  const main = page.getByTestId("chat-main");
+  await expect(main.locator(".cave-context-controls").getByRole("button")).toHaveCount(1);
+  await openContext(page, main, "Branch");
   const environment = page.getByRole("dialog", { name: "Environment", exact: true });
   await expect(environment).toBeVisible();
   await expect(page.locator("[data-chat-env-panel]")).toHaveCount(0);
@@ -614,11 +609,7 @@ test("chat rail resizes with pointer and keyboard, persists, and keeps composer 
   await expect(page.getByRole("menu", { name: "Branches", exact: true })).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(page.getByRole("menu", { name: "Branches", exact: true })).toBeHidden();
-  await expect(context.getByRole("button", { name: /^Branch:/ })).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  await page.keyboard.press("Escape");
-  await expect(more).toHaveAttribute("aria-expanded", "false");
-  await expect(more).toBeFocused();
+  await expect(contextButton(main)).toBeFocused();
   await page.screenshot({ animations: "disabled", path: testInfo.outputPath("chat-minimal-dark.png") });
   for (const [theme, mode] of [["coven", "light"], ["claymorphism", "dark"]]) {
     await page.evaluate(({ theme, mode }) => {

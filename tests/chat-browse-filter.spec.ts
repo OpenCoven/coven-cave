@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton } from "./fixtures/composer-context";
 import { setup, openThread, now } from "./chat-context-fixture";
 import { chatFilterAtAllChats, chooseFamiliar, columnFamiliar, familiarColumn, openChatFilter } from "./fixtures/chat-filter";
 
@@ -59,13 +60,13 @@ test("Chat's filter is the familiar column at desktop widths, uses shared All sc
   const composer = page.getByTestId("chat-main").locator("textarea").first();
   await composer.fill("Draft belongs to B");
   const hash = await page.evaluate(() => location.hash);
-  await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
+  await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Context beta/);
   await filterFamiliar(page, "Sage", true);
   await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "true");
   // Every familiar stays one click away while the filter narrows the list.
   await expect(columnFamiliar(page, "Cody")).toHaveAttribute("aria-pressed", "false");
   await expect(columnFamiliar(page, "All familiars")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
+  await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Context beta/);
   await expect(composer).toHaveValue("Draft belongs to B");
   expect(await page.evaluate(() => location.hash)).toBe(hash);
   await expect(page.getByTestId("chat-main").locator('[data-turn-id="context-b-999"]')).toBeAttached();
@@ -77,7 +78,7 @@ test("Chat's filter is the familiar column at desktop widths, uses shared All sc
   await chooseFamiliar(page, "All familiars");
   await expect(columnFamiliar(page, "All familiars")).toHaveAttribute("aria-pressed", "true");
   await expect(columnFamiliar(page, "Sage")).toHaveAttribute("aria-pressed", "false");
-  await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
+  await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Context beta/);
   await expect(composer).toHaveValue("Draft belongs to B");
   expect(await page.evaluate(() => location.hash)).toBe(hash);
 });
@@ -130,7 +131,7 @@ for (const appearance of ["dark", "light", "claymorphism"] as const) {
     await page.keyboard.press("Escape");
     await expect(page.getByRole("dialog", { name: "Chat threads", exact: true })).toHaveCount(0);
     await expect(composer).toHaveValue("Phone draft belongs to B");
-    await expect(page.getByTestId("chat-main").getByRole("button", { name: /^Project: Context beta/ })).toBeVisible();
+    await expect(contextButton(page.getByTestId("chat-main"))).toHaveAccessibleName(/^Project and model: Context beta/);
     expect(await page.evaluate(() => location.hash)).toBe(hash);
     await page.screenshot({ path: test.info().outputPath(`phone-draft-${appearance}.png`) });
   });

@@ -1,4 +1,5 @@
 import { expect, test, type Page } from "@playwright/test";
+import { contextButton, expectContext, openContext } from "./fixtures/composer-context";
 import { createOnboardingBootstrapState, ONBOARDING_BOOTSTRAP_BOUNDARIES } from "../src/lib/onboarding-bootstrap";
 import {
   runtimeModelInventoryAvailability,
@@ -104,21 +105,12 @@ async function openChat(page: Page, options: { chat?: string | null; thinking?: 
   };
   await visit(opened);
   const chat = page.getByTestId("chat-main");
-  const chip = chat.getByRole("button", { name: thinking ? /change thinking/ : /change speed/ });
-  return { chat, sends, visit, chip };
+  return { chat, sends, visit };
 }
 type Chat = ReturnType<Page["getByTestId"]>;
 
-/** The chip's row. On a phone it rests hidden until the message box is used. */
-async function showChips(chat: Chat) {
-  await chat.locator(".cave-composer-input").focus();
-  const more = chat.getByRole("button", { name: "More composer options", exact: true });
-  await expect(more).toBeVisible({ timeout: 20_000 });
-  if (await more.getAttribute("aria-expanded") !== "true") {
-    await more.focus();
-    await more.press("Enter");
-  }
-}
+/** On a phone the project and model button rests hidden until the message box is used. */
+const useMessageBox = (chat: Chat) => chat.locator(".cave-composer-input").focus();
 
 async function setMode(page: Page, mode: "dark" | "light") {
   await page.evaluate((next) => {
@@ -127,10 +119,9 @@ async function setMode(page: Page, mode: "dark" | "light") {
   }, mode);
 }
 
-async function openPanel(page: Page, chat: Chat, chip: ReturnType<Page["getByRole"]>) {
-  await showChips(chat);
-  await chip.focus();
-  await chip.press("Enter");
+async function openPanel(page: Page, chat: Chat, row: "Thinking and speed" | "Thinking" | "Speed" = "Thinking and speed") {
+  await useMessageBox(chat);
+  await openContext(page, chat, row);
   return page.getByRole("dialog", { name: /^(Thinking|Speed)/ });
 }
 
@@ -143,8 +134,8 @@ async function send(chat: Chat, sends: Send[], text: string) {
 }
 
 test("the cost comes before the first use, the choice rides each message, and it belongs to one chat", async ({ page }) => {
-  const { chat, sends, visit, chip } = await openChat(page);
-  const panel = await openPanel(page, chat, chip);
+  const { chat, sends, visit } = await openChat(page);
+  const panel = await openPanel(page, chat);
   await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeVisible();
   const speed = panel.getByRole("radiogroup", { name: "Speed", exact: true });
   await expect(speed.getByRole("radio")).toHaveText(["Standard", "Fast"]);
@@ -171,24 +162,23 @@ test("the cost comes before the first use, the choice rides each message, and it
   await expect(fast).toBeFocused();
   await expect(panel.getByText(COST), "the cost stays in view while it is on").toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(chip).toContainText("Thinking · Auto · Fast");
-  await expect(chip).toHaveAccessibleName("Thinking: Auto, Speed: Fast — change thinking and speed");
+  await expectContext(page, chat, "Thinking and speed", "Auto · Fast");
   expect((await send(chat, sends, "Quickly")).modelControls).toEqual({ performance: "priority" });
 
   // The same chat keeps it after a reload. Another chat never had it.
   await visit("one");
-  await expect((await openPanel(page, chat, chip)).getByRole("radio", { name: "Fast", exact: true })).toHaveAttribute("aria-checked", "true");
+  await expect((await openPanel(page, chat)).getByRole("radio", { name: "Fast", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await visit("two");
-  const other = await openPanel(page, chat, chip);
+  const other = await openPanel(page, chat);
   await expect(other.getByRole("radio", { name: "Standard", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   expect((await send(chat, sends, "At the usual speed")).modelControls ?? {}).toEqual({});
 });
 
 test("Claude's Fast says it uses credits before it is turned on, in light and dark", async ({ page }) => {
-  const { chat, sends, chip } = await openChat(page, { harness: "claude" });
-  const panel = await openPanel(page, chat, chip);
+  const { chat, sends } = await openChat(page, { harness: "claude" });
+  const panel = await openPanel(page, chat);
   await panel.getByRole("radio", { name: "Fast", exact: true }).click();
   const cost = panel.getByText(CLAUDE_FAST_COST_NOTE);
   await expect(cost).toBeVisible();
@@ -210,7 +200,7 @@ test("Claude's Fast says it uses credits before it is turned on, in light and da
   await use.click();
   await expect(cost, "the cost stays in view while it is on").toBeVisible();
   await page.keyboard.press("Escape");
-  await expect(chip).toContainText("Fast");
+  await expectContext(page, chat, "Thinking and speed", "Auto · Fast");
   expect((await send(chat, sends, "Quickly")).modelControls).toEqual({ performance: "fast-mode" });
 });
 
@@ -237,24 +227,24 @@ test("a reply Claude couldn't run at Fast says so, and what to do", async ({ pag
 
 test("switching chats in the list switches speed with them", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "the list sits beside the chat on desktop");
-  const { chat, sends, chip } = await openChat(page);
-  const panel = await openPanel(page, chat, chip);
+  const { chat, sends } = await openChat(page);
+  const panel = await openPanel(page, chat);
   await panel.getByRole("radio", { name: "Fast", exact: true }).click();
   await panel.getByRole("button", { name: "Use Fast" }).click();
   await page.keyboard.press("Escape");
-  await expect(chip).toContainText("Fast");
+  await expectContext(page, chat, "Thinking and speed", "Auto · Fast");
 
   const list = page.getByRole("complementary").or(page.getByRole("navigation"));
   await list.getByText("Chat two", { exact: true }).first().click();
   await expect(page).toHaveURL(/#chat-two$/);
-  await showChips(chat);
-  await expect(chip).toHaveAccessibleName(/Speed: Standard/);
+  await useMessageBox(chat);
+  await expectContext(page, chat, "Thinking and speed", "Auto · Standard");
   expect((await send(chat, sends, "At the usual speed")).modelControls ?? {}).toEqual({});
 
   await list.getByText("Chat one", { exact: true }).first().click();
   await expect(page).toHaveURL(/#chat-one$/);
-  await showChips(chat);
-  await expect(chip).toHaveAccessibleName(/Speed: Fast/);
+  await useMessageBox(chat);
+  await expectContext(page, chat, "Thinking and speed", "Auto · Fast");
   const quick = await send(chat, sends, "Quickly");
   expect(quick.sessionId).toBe("one");
   expect(quick.modelControls).toEqual({ performance: "priority" });
@@ -265,20 +255,20 @@ test("a model that lacks the chosen speed goes back to Standard and says so", as
     if (!sessionStorage.getItem("seeded")) localStorage.setItem("cave:chat-speed:one", JSON.stringify({ value: "priority", label: "Fast" }));
     sessionStorage.setItem("seeded", "1");
   });
-  const { chat, sends, chip } = await openChat(page);
-  await showChips(chat);
-  await expect(chip).toContainText("Fast");
+  const { chat, sends } = await openChat(page);
+  await useMessageBox(chat);
+  await expectContext(page, chat, "Thinking and speed", "Auto · Fast");
   await expect(chat.getByRole("region", { name: "Speed changed" })).toHaveCount(0);
 
-  await chat.getByRole("button", { name: /change model/ }).press("Enter");
+  await openContext(page, chat, "Model");
   await page.getByRole("menuitemradio", { name: /GPT Plain/ }).click();
   const notice = chat.getByRole("region", { name: "Speed changed" });
   await expect(notice).toContainText(RESET);
   await expect(notice.getByRole("button", { name: "Change model" })).toBeVisible();
-  await expect(chip).not.toContainText("Fast");
+  await expectContext(page, chat, "Thinking", "Auto");
   expect((await send(chat, sends, "Carry on")).modelControls ?? {}).toEqual({});
 
-  const panel = await openPanel(page, chat, chip);
+  const panel = await openPanel(page, chat, "Thinking");
   await expect(panel.getByRole("slider", { name: "Thinking", exact: true })).toBeVisible();
   await expect(panel.getByRole("radiogroup", { name: "Speed" }), "a speed the model lacks isn't offered").toHaveCount(0);
   await page.keyboard.press("Escape");
@@ -287,11 +277,11 @@ test("a model that lacks the chosen speed goes back to Standard and says so", as
 });
 
 test("a new chat keeps its speed once its first message starts it", async ({ page }) => {
-  const { chat, sends, chip } = await openChat(page, { chat: null });
-  await showChips(chat);
-  await chat.getByRole("button", { name: /change project/ }).press("Enter");
+  const { chat, sends } = await openChat(page, { chat: null });
+  await useMessageBox(chat);
+  await openContext(page, chat, "Project");
   await page.getByRole("option", { name: /Notes project/ }).or(page.getByRole("menuitemradio", { name: /Notes project/ })).first().click();
-  const panel = await openPanel(page, chat, chip);
+  const panel = await openPanel(page, chat);
   await panel.getByRole("radio", { name: "Fast", exact: true }).click();
   await panel.getByRole("button", { name: "Use Fast" }).click();
   await page.keyboard.press("Escape");
@@ -304,9 +294,8 @@ test("a new chat keeps its speed once its first message starts it", async ({ pag
 
 test("the keyboard alone can choose a speed, for a model with no thinking levels too", async ({ page }) => {
   test.skip(test.info().project.name !== "desktop", "a hardware keyboard");
-  const { chat, sends, chip } = await openChat(page, { thinking: false });
-  const panel = await openPanel(page, chat, chip);
-  await expect(chip).toContainText("Speed · Standard");
+  const { chat, sends } = await openChat(page, { thinking: false });
+  const panel = await openPanel(page, chat, "Speed");
   await expect(panel.getByRole("slider")).toHaveCount(0);
   await expect(panel.getByRole("radio", { name: "Standard", exact: true })).toBeFocused();
   await page.keyboard.press("ArrowRight");
@@ -316,6 +305,7 @@ test("the keyboard alone can choose a speed, for a model with no thinking levels
   await page.keyboard.press("Enter");
   await expect(panel.getByRole("radio", { name: "Fast", exact: true })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
-  await expect(chip).toBeFocused();
+  await expect(contextButton(chat)).toBeFocused();
+  await expectContext(page, chat, "Speed", "Fast");
   expect((await send(chat, sends, "Quickly")).modelControls).toEqual({ performance: "priority" });
 });

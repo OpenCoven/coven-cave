@@ -354,7 +354,7 @@ assert.match(
 // Both picker hosts (composer chips + session kebab) surface the register row.
 assert.match(
   source,
-  /<ComposerContextChips[\s\S]*?registerCurrentRoot=\{setupCandidateRoot \?\? undefined\}/,
+  /<ComposerContextMenu[\s\S]*?registerCurrentRoot=\{setupCandidateRoot \?\? undefined\}/,
   "composer chips carry the register-current-folder affordance",
 );
 assert.match(
@@ -374,7 +374,7 @@ assert.match(
 );
 assert.match(
   source,
-  /<ComposerContextChips[\s\S]*?createProject=\{createProject\}[\s\S]*?createProjectOrThrow=\{createProjectOrThrow\}/,
+  /<ComposerContextMenu[\s\S]*?createProject=\{createProject\}[\s\S]*?createProjectOrThrow=\{createProjectOrThrow\}/,
   "the primary chat composer picker receives the throwing creator",
 );
 assert.match(

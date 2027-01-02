@@ -1,12 +1,8 @@
 // @ts-nocheck
-// Source pins for the chat composer's context grammar after the 2026-07-22
-// split (cave-g21f) and the adaptive-placement refactor: context chips
-// (ComposerContextChips — project · worktree · branch · model) are constructed once as
-// chatContextControls and placed adaptively: footer-band cluster for new chats
-// (inlineComposer), session-header div for active chats (!inlineComposer).
-// The linked-work strip always lives in the footer band regardless of
-// placement. The grouped ComposerActionsMenu keeps its four groups. The write
-// surface stays minimal: textarea, then attach · voice · grouped menu · send.
+// Source pins for the message box's controls: one row on desktop (#7312), with
+// the project and model in one button (ComposerContextMenu), and a footer band
+// that appears for linked work and on phones. The write surface stays minimal:
+// textarea, then tools, project and model, voice and send.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -76,16 +72,15 @@ assert.doesNotMatch(
   "the standalone attach button is gone from the control row (it lives in the + menu now)",
 );
 assert.doesNotMatch(controlRow, /<ComposerPlusMenu/, "the composer actions should no longer expose the legacy plus menu");
-assert.doesNotMatch(controlRow, /<ComposerContextChips/, "the context chips are placed adaptively (footer band for inlineComposer, session header for !inlineComposer) — never in the control row");
+assert.match(controlRow, /\{!composerOnEdge && !offlineReadOnly \? chatContextControls : null\}/, "desktop has the project and model button in its one row (#7312)");
 assert.doesNotMatch(controlRow, /<ComposerOptionsMenu/, "the composer actions should no longer expose the legacy options menu");
 assert.doesNotMatch(source, /<ComposerLinkedWorkActions\b/, "ChatView should not mount the menu-row linked-work actions directly — the band uses the chip strip");
 
-// Desktop's context meter rides the chips row (#5954 E-b2), so the empty
-// composer loses the floating tab's reserved line.
+// Desktop's context meter sits beside Send.
 assert.match(
-  source,
-  /className="cave-composer-footer-band__cluster">\s*\{chatContextControls\}\s*\{!composerOnEdge \? \(\s*<ComposerContextMeter/,
-  "desktop's context meter sits in the chips row",
+  controlRow,
+  /className="cave-composer-submit-row">\s*\{!composerOnEdge && !offlineReadOnly \? \(\s*<ComposerContextMeter[\s\S]*?\{!showFooterBand \? linkedContextRow : null\}/,
+  "desktop's context meter and Create task lead the send side of the row",
 );
 // The edge tabs are phone geometry: a narrow desktop window or a tablet
 // (768–1023px) has room for the desktop action row and gets it.
@@ -111,19 +106,15 @@ assert.match(
 // chatContextControls is constructed once with all runtime/model picker props preserved
 assert.match(
   source,
-  /const chatContextControls = \([\s\S]*?<ComposerContextChips[\s\S]*?runtime=\{modelHarness\}[\s\S]*?modelValue=\{composerModelValue\}[\s\S]*?onPickRuntime=\{handleSelectRuntime\}[\s\S]*?onPickModel=\{handleSelectModel\}/,
-  "chatContextControls is constructed once as ComposerContextChips with preserved runtime/model picker props",
+  /const chatContextControls = \([\s\S]*?<ComposerContextMenu[\s\S]*?runtime=\{modelHarness\}[\s\S]*?modelValue=\{composerModelValue\}[\s\S]*?onPickRuntime=\{handleSelectRuntime\}[\s\S]*?onPickModel=\{handleSelectModel\}/,
+  "chatContextControls is constructed once as ComposerContextMenu with preserved runtime/model picker props",
 );
-// The band carries the context cluster for new AND active chats (cave-zfmqm).
-// It was gated on `inlineComposer`, with active chats getting the controls in
-// the session header instead; the header is a title and its verbs now, so
-// re-introducing that gate would strand an active chat with no way to change
-// project or model. Read-only offline transcripts are the one exclusion —
-// there is nothing to compose.
+// Phones keep the button on the line below the message, for new AND active
+// chats (cave-zfmqm). Read-only offline transcripts are the one exclusion.
 assert.match(
   source,
-  /className="cave-composer-footer-band">[\s\S]*?\{!offlineReadOnly \? \([\s\S]*?<div className="cave-composer-footer-band__cluster">[\s\S]*?\{chatContextControls\}[\s\S]*?<\/div>[\s\S]*?\) : null\}[\s\S]*?\{linkedContextRow\}/,
-  "the band mounts the context cluster for every composable chat, plus linked work",
+  /\{showFooterBand \? \(\s*<div className="cave-composer-footer-band">\s*\{composerOnEdge && !offlineReadOnly \? chatContextControls : null\}\s*\{linkedContextRow\}/,
+  "the band holds the phone's button, plus linked work",
 );
 assert.doesNotMatch(source, /<FollowUpCards|cave-chat-followups/, "the footer has no recommendation section");
 // The session header carries NO context controls (cave-zfmqm) — neither the
@@ -149,12 +140,12 @@ assert.doesNotMatch(
 // ── Split chips (cave-g21f): project · worktree · branch · model as separate controls ──
 assert.match(
   source,
-  /<ComposerContextChips\s*\n\s*projects=\{projects\}\s*allowNoProject=\{false\}\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
+  /<ComposerContextMenu\s*\n\s*projects=\{projects\}\s*allowNoProject=\{false\}\s*projectValue=\{resolvedProjectId\}\s*\n\s*onProjectChange=\{setProjectIdDraft\}/,
   "the chips show the resolved authorized project selection and write the draft",
 );
 assert.match(
   source,
-  /<ComposerContextChips[\s\S]{0,260}\ballowNoProject=\{false\}/,
+  /<ComposerContextMenu[\s\S]{0,260}\ballowNoProject=\{false\}/,
   "the fresh draft picker only offers registered projects",
 );
 assert.match(
@@ -174,8 +165,8 @@ assert.match(
 );
 assert.match(
   source,
-  /<ComposerContextChips[\s\S]*?popoverPlacement=\{composerPopoverPlacement\}[\s\S]*?\/>/,
-  "the individual context chips receive the new-session placement",
+  /<ComposerContextMenu[\s\S]*?popoverPlacement=\{composerPopoverPlacement\}[\s\S]*?\/>/,
+  "the project and model button receives the new-session placement",
 );
 assert.match(
   source,
@@ -184,47 +175,18 @@ assert.match(
 );
 assert.doesNotMatch(
   source,
-  /cave-composer-footer-band__context|<ProjectPicker\b|<ComposerRuntimeChip|<ComposerGitChip|<ComposerContextPill\b/,
-  "neither the legacy picker cluster nor the combined pill render — the chips are the band's context grammar",
+  /<ProjectPicker\b|<ComposerRuntimeChip|<ComposerGitChip|<ComposerContextPill\b/,
+  "the legacy picker cluster and combined pill stay gone",
 );
 
-// ── Each chip opens its own picker; the hub popover is gone ─────────────────
-// Project, runtime and model stay primary; git and tuning live in the disclosure.
-assert.match(pill, /aria-label=\{`Project:[\s\S]*?aria-label=\{`Choose harness, current selection[\s\S]*?aria-label=\{!context\.modelReported \? `Selected model: \$\{modelLabel\}[^`]+` : `Selected model:[\s\S]*?aria-label="More composer options"/, "primary choices remain independently labelled (the model as the selection for the next message, #5954)");
-assert.match(pill, /className="cave-context-controls__secondary" hidden=\{!optionsOpen\}[\s\S]*?aria-label=\{`Worktree:[\s\S]*?aria-label=\{`Branch:[\s\S]*?ref=\{tuningRef\}[\s\S]*?aria-label=\{tuning\.name\}/, "secondary options retain independent pickers behind the disclosure");
-assert.match(pill, /const worktreeRef = useRef/, "worktree has its own independent ref anchor");
-assert.match(pill, /const branchRef = useRef/, "branch has its own independent ref anchor");
-assert.match(pill, /name="ph:tree-structure"/, "the worktree chip uses the tree-structure icon");
-assert.doesNotMatch(
-  pill,
-  /aria-label=\{`Branch:[\s\S]{0,200}?context\.worktree[\s\S]{0,50}?`\}/,
-  "worktree is no longer folded into the branch chip's accessible name",
-);
-assert.match(
-  pill,
-  /<GitBranchMenuPopover\s*\n\s*open=\{menu === "worktree"\}[\s\S]*?anchorRef=\{worktreeRef\}[\s\S]*?<ComposerEnvironmentPopover\s*\n\s*open=\{menu === "branch"\}[\s\S]*?anchorRef=\{branchRef\}[\s\S]*?<GitBranchMenuPopover\s*\n\s*open=\{menu === "branch-list"\}[\s\S]*?anchorRef=\{branchRef\}/,
-  "the worktree chip keeps its own GitBranchMenuPopover; the branch chip opens the Environment popover (#5958) whose Branch row chains into the branch list on the same anchor",
-);
-assert.match(
-  pill,
-  /open=\{menu === "worktree"\}[\s\S]*?ariaLabel="Worktree actions"[\s\S]*?menuLabel="Worktree actions"/,
-  "the worktree chip opens a menu whose accessible labels match the trigger",
-);
-assert.match(
-  pill,
-  /ComposerContextView\s*=\s*\|?\s*null\s*\|[\s\S]*?"worktree"/,
-  "ComposerContextView supports the worktree picker state",
-);
-assert.match(pill, /context\.hasGit \? \(/, "the branch chip elides for git-less composers (home, no-project chats)");
-assert.doesNotMatch(
-  pill,
-  /"hub"|<PopoverLabel>|ComposerContextActionRows|splitControls/,
-  "the combined pill's hub popover, action rows, and the splitControls flag are retired",
-);
+// ── One menu, and each row opens its own picker on the button (#7312) ───────
+assert.match(pill, /<Popover\s*\n\s*open=\{view === "menu"\}[\s\S]*?anchorRef=\{buttonRef\}[\s\S]*?<PopoverBody role="menu" ariaLabel="Project and model"/, "the button opens one labelled menu");
+assert.match(pill, /open=\{view === "branch" \|\| view === "worktree"\}[\s\S]*?ariaLabel=\{view === "worktree" \? "Worktree actions" : undefined\}/, "worktree actions keep their own name");
+assert.match(pill, /context\.hasGit && context\.worktree \? \([\s\S]*?context\.hasGit \? \(/, "the git rows go away for git-less chats");
 assert.match(
   pill,
   /<GitBranchMenuPopover[\s\S]*?\{\.\.\.branchPopoverExtras\(context\)\}/,
-  "the branch chip's menu carries the PR + Git-changes rows (hub parity)",
+  "the branch menu carries the PR + Git-changes rows (hub parity)",
 );
 assert.match(
   pill,
@@ -264,15 +226,13 @@ assert.match(
   "the band is the darker hairline-topped strip clipped into the panel's bottom corners",
 );
 
-// ── Chip chrome: shared quiet 28px chips in the composer sheet ──────────────
-assert.match(
-  css,
-  /\.cave-composer-footer-band__cluster \{[\s\S]{0,200}?min-width: 0;[\s\S]{0,400}?flex: 1 1 0;/,
-  "the band's chip cluster fills the row from a zero basis, so its chips scroll inside it instead of pushing the linked strip onto its own line (#6014)",
-);
+// ── The button: names shorten, the access level never does ─────────────────
+const contextCss = read("../styles/composer-context-controls.css");
+assert.match(contextCss, /\.cave-context-button__project,\s*\.cave-context-button__model \{[\s\S]*?text-overflow: ellipsis;/);
+assert.match(contextCss, /\.cave-context-button__access \{ flex: none;/);
 assert.match(pill, /import \{ Button \} from "@opencoven\/ui\/components\/ui\/button";/);
 assert.doesNotMatch(pill, /<button\b/, "context controls use the shared button for popup semantics, focus and states");
-assert.doesNotMatch(css, /\.cave-context-chip(?::hover|:disabled|\[aria-expanded)/, "context controls inherit the package button states");
+assert.doesNotMatch(contextCss, /\.cave-context-button(?::hover|:disabled|\[aria-expanded)/, "the button inherits the package's states");
 assert.doesNotMatch(css, /\.cave-context-pill/, "the combined pill's CSS is retired with it");
 
 // ── The reading measure stays on content while the composer uses the full dock
@@ -385,14 +345,14 @@ assert.match(
 
 // ── Adaptive context overflow + header containment + mobile touch targets ────
 assert.match(
-  css,
-  /\.cave-context-controls \{[\s\S]*?display: flex;[\s\S]*?overflow-x: auto;[\s\S]*?white-space: nowrap;/,
-  "shared context controls should remain one horizontally scrollable line",
+  contextCss,
+  /\.cave-context-button__project,\n\.cave-context-button__model \{\n  min-width: 0;\n  overflow: hidden;\n  text-overflow: ellipsis;\n  white-space: nowrap;/,
+  "the project and model shorten on one line instead of wrapping",
 );
 assert.match(
-  css,
-  /\.cave-context-controls \{[^}]*padding-block: calc\(var\(--ring-offset\) \+ var\(--ring-width\)\);/,
-  "context controls need padding-block so overflow-y clip preserves the full focus-ring outline",
+  contextCss,
+  /\.cave-composer-footer-band \.cave-context-button:focus-visible \{ outline-offset: var\(--ring-offset-inset\); \}/,
+  "the phone's band clips, so the button's focus ring sits inside it",
 );
 
 console.log("chat-composer-footer-band.test.ts: ok");

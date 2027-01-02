@@ -3,14 +3,14 @@
 import "@/styles/cave-composer.css";
 import "@/styles/composer-context-controls.css";
 
-// Primary context stays in view. Branch/worktree and capability-reported
-// Thinking/Speed controls live in a quiet disclosure, retaining their own
-// labelled pickers, values and focus-return anchors on every composer.
+// One button names the project, access level and model. Its menu holds every
+// other choice (harness, thinking, speed, worktree, branch) and each row opens
+// its own picker on that button, which gets focus back (#7312).
 
-import { useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type RefObject } from "react";
 import dynamic from "next/dynamic";
 import { Button } from "@opencoven/ui/components/ui/button";
-import { speedPickFor, type ChatSpeed } from "@/lib/chat-speed";
+import type { ChatSpeed } from "@/lib/chat-speed";
 import { Icon } from "@/lib/icon";
 import { chatProjectName, NO_PROJECT_ID } from "@/lib/chat-projects";
 import { ProjectAvatar } from "@/components/project-avatar";
@@ -27,7 +27,8 @@ import {
   thinkingControl,
 } from "@/components/composer-runtime-chip";
 import { chatSpeedLabel } from "@/components/chat-speed-switch";
-import { ThinkingMeter } from "@/components/thinking-level-control";
+import { AddMenuRow } from "@/components/composer-add-menu";
+import { focusChosenRow, Popover, PopoverBody, usePopoverInitialFocus } from "@/components/ui/popover";
 import { GitBranchMenuPopover, useBranchPr } from "@/components/composer-git-chip";
 import { ComposerEnvironmentPopover } from "@/components/composer-environment-popover";
 import { localCodexBackendInfo } from "@/lib/local-codex";
@@ -47,14 +48,15 @@ import type {
 
 export type ComposerContextView =
   | null
+  | "menu"
   | "project"
   | "runtime"
   | "model"
   | "branch"
   | "worktree"
-  // The branch chip's Environment popover chains into the branch list on the
-  // same anchor (#5958) — a sibling view, never a nested popover.
-  | "branch-list"
+  // Its Branch row chains into "branch" on the same anchor (#5958): a sibling
+  // view, never a nested popover.
+  | "environment"
   | "tuning";
 
 import type { RuntimeModelInventoryResult } from "@/lib/use-runtime-model-options";
@@ -66,14 +68,11 @@ export type ComposerContextProps = {
   /** Project id or an empty selection. */
   projectValue: string | null;
   onProjectChange: (id: string) => void;
-  showProject?: boolean;
   allowNoProject?: boolean;
-  projectOpenRequest?: number;
   /** A new object opens the Model menu from another control in the chat. The
-   *  menu sits by that control when the model chip is folded away. With
+   *  menu sits by that control when the context button is folded away. With
    *  `menu: "runtime"` it opens the runtime menu, which leads into it. */
   modelMenuRequest?: { from: HTMLElement; menu?: "runtime" } | null;
-  onRequestProjectActor?: () => void;
   familiarId?: string | null;
   /** From the caller's useProjects(); either creator enables the "Add project…" row. */
   createProject?: (
@@ -99,9 +98,8 @@ export type ComposerContextProps = {
   promotableModel?: string | null;
   onPromoteModelToDefault?: () => void;
   /** Selected-model controls reported by /api/chat/model-state (#5896). The
-   *  thinking control and the model's speeds share one chip, shown only while
-   *  the active runtime/model reports either. Callers without capability
-   *  resolution (Home) omit these and render no chip. */
+   *  thinking control and the model's speeds share one menu row, shown only
+   *  while the active runtime/model reports either. */
   modelCapabilities?: readonly ModelControlCapability[];
   modelControls?: ModelControlValues;
   onModelControlChange?: (family: ModelControlFamily, value: string | null) => void;
@@ -111,8 +109,8 @@ export type ComposerContextProps = {
   onSpeedChange?: (value: string | null) => void;
   /** Chat disables model switching while streaming (runtime-chip parity). */
   modelDisabled?: boolean;
-  /** Enables the branch chip for repo-rooted chats (undefined/non-repo
-   *  roots elide it, git-chip parity). */
+  /** Enables the branch row for repo-rooted chats (undefined/non-repo
+   *  roots elide it). */
   projectRoot?: string;
   /** Opens the branch PR in the app's browser pane; falls back to window.open. */
   onOpenUrl?: (url: string) => void;
@@ -234,6 +232,14 @@ export function ComposerContextPickers({
   anchorRef: RefObject<HTMLElement | null>;
   context: ComposerContextController;
 }) {
+  // These open from a menu row that has just gone, so focus moves in with them,
+  // to the current choice where it can be chosen.
+  // The project picker focuses its own filter, the branch list its own rows.
+  useEffect(() => {
+    if (view !== "runtime" && view !== "model") return;
+    const frame = requestAnimationFrame(() => focusChosenRow(document.querySelector(".ui-popover")));
+    return () => cancelAnimationFrame(frame);
+  }, [view]);
   return (
     <>
       <ProjectPickerPopover
@@ -306,324 +312,141 @@ export function ComposerContextPickers({
   );
 }
 
-export function ComposerContextChips(props: ComposerContextProps) {
-  const [optionsOpen, setOptionsOpen] = useState(false);
-  const optionsId = useId();
-  const optionsRef = useRef<HTMLButtonElement | null>(null);
-  useLayoutEffect(() => {
-    const trigger = optionsRef.current;
-    // Collapsing reflows the phone row after focus has returned. Keep the
-    // focused trigger visible in that row without scrolling to an unfocused one.
-    if (!optionsOpen && trigger && document.activeElement === trigger) {
-      trigger.scrollIntoView({ block: "nearest", inline: "nearest" });
-    }
-  }, [optionsOpen]);
-  const [menu, setMenu] = useState<ComposerContextView>(null);
-  // Keyboard activation of the branch chip (Enter / Space → click.detail 0)
-  // moves focus into the Environment popover; a pointer leaves it on the chip.
-  const [branchOpenedWithKeyboard, setBranchOpenedWithKeyboard] = useState(false);
-  const showProject = props.showProject ?? true;
-  const projectRef = useRef<HTMLButtonElement | null>(null);
-  const worktreeRef = useRef<HTMLButtonElement | null>(null);
-  const branchRef = useRef<HTMLButtonElement | null>(null);
+/** Requests already answered. The button is drawn in another place on a phone,
+ *  so turning a phone draws it anew: an old request must not open the menu. */
+const answeredRequests = new WeakSet<object>();
+
+/** One button for where a message goes: the project and access level, then the
+ *  harness and model. Its menu opens each picker on the same button. */
+export function ComposerContextMenu(props: ComposerContextProps) {
+  const [view, setView] = useState<ComposerContextView>(null);
+  const buttonRef = useRef<HTMLButtonElement | null>(null);
+  // Another control can ask for the model menu while this button is folded away
+  // on a phone. The menus then stay beside that control.
+  const requestedFromRef = useRef<HTMLElement | null>(null);
+  const [requested, setRequested] = useState(false);
+  const anchorRef = requested ? requestedFromRef : buttonRef;
   // Null until first asked for, so a chat loads the sheet only when it commits.
   const [commitOpen, setCommitOpen] = useState<boolean | null>(null);
-  const runtimeRef = useRef<HTMLButtonElement | null>(null);
-  const modelRef = useRef<HTMLButtonElement | null>(null);
-  const modelMenuFromRef = useRef<HTMLElement | null>(null);
-  const [modelMenuRequested, setModelMenuRequested] = useState(false);
-  const tuningRef = useRef<HTMLButtonElement | null>(null);
   const context = useComposerContextActions(props);
   const { thinking } = context;
+  usePopoverInitialFocus(view === "menu", ".cave-context-menu");
+  useLayoutEffect(() => {
+    const request = props.modelMenuRequest;
+    if (!request || answeredRequests.has(request)) return;
+    answeredRequests.add(request);
+    const button = buttonRef.current;
+    const shown = Boolean(button?.getClientRects().length);
+    if (shown) button?.focus();
+    requestedFromRef.current = shown ? button : request.from;
+    setRequested(true);
+    setView(request.menu ?? "model");
+  }, [props.modelMenuRequest]);
+
   const speed = props.speed ?? null;
   const thinkingValue = thinking ? props.modelControls?.[thinking.family] : undefined;
   const speedLabel = chatSpeedLabel(speed, props.speedValue);
-  const fasterLabel = speedPickFor(speed, props.speedValue)?.label ?? null;
   const tuning = thinking
     ? {
-        text: ["Thinking", controlValueLabel(thinking, thinkingValue), ...(fasterLabel ? [fasterLabel] : [])].join(" · "),
-        name: `Thinking: ${controlValueLabel(thinking, thinkingValue)}${speedLabel ? `, Speed: ${speedLabel}` : ""} — change thinking${speed ? " and speed" : ""}`,
-        title: `Thinking: ${controlValueLabel(thinking, thinkingValue)} · ${controlDeliveryNote(thinking)}${speedLabel ? ` · Speed: ${speedLabel}` : ""}`,
+        label: speedLabel ? "Thinking and speed" : "Thinking",
+        value: [controlValueLabel(thinking, thinkingValue), speedLabel].filter(Boolean).join(" · "),
+        title: controlDeliveryNote(thinking),
       }
     : speed
-      ? { text: `Speed · ${speedLabel}`, name: `Speed: ${speedLabel} — change speed`, title: `Speed: ${speedLabel}` }
+      ? { label: "Speed", value: speedLabel ?? "", title: undefined }
       : null;
-  useLayoutEffect(() => {
-    if (props.projectOpenRequest) {
-      projectRef.current?.focus();
-      setMenu("project");
-    }
-  }, [props.projectOpenRequest]);
-  useLayoutEffect(() => {
-    const from = props.modelMenuRequest?.from;
-    if (!from) return;
-    const runtimeMenu = props.modelMenuRequest?.menu === "runtime";
-    const chip = runtimeMenu ? runtimeRef.current : modelRef.current;
-    if (chip?.getClientRects().length) chip.focus();
-    modelMenuFromRef.current = chip?.getClientRects().length ? chip : from;
-    setModelMenuRequested(true);
-    setMenu(runtimeMenu ? "runtime" : "model");
-  }, [props.modelMenuRequest]);
-  const projectLabel = context.selectedProjectLabel;
-  const projectAccess = context.selectedProject?.access
-    ? projectAccessLabel(context.selectedProject.access)
-    : null;
-  const modelLabel = context.modelLabel ?? context.runtimeName;
-  const savedModelMissing = selectedModelMissingFromInventory(props.modelValue, props.modelOptions, props.modelInventory);
-  const modelWarning = savedModelMissing ? `${modelLabel} is still selected for the next message but is no longer listed by this harness.` : undefined;
+  // A picker whose row has gone is closed, and stays closed if the row returns.
+  if ((view === "tuning" && !tuning) || (view === "environment" && !context.hasGit)) setView(null);
+  const { modelLabel, runtimeName, selectedProject, selectedProjectLabel } = context;
+  const modelMissing = selectedModelMissingFromInventory(props.modelValue, props.modelOptions, props.modelInventory);
+  const modelWarning = modelMissing ? `${modelLabel} is still selected for the next message but is no longer listed by this harness.` : undefined;
   const modelWarningId = useId();
+  const modelLocked = props.disabled || props.modelDisabled;
 
   return (
-    <div
-      className="cave-context-controls cave-context-controls--minimal"
-      role="group"
-      aria-label={props.ariaLabel ?? "Chat context"}
-      onKeyDown={(event) => {
-        // Picker portals and the commit sheet own their first Escape. A second
-        // Escape folds the row.
-        if (event.key === "Escape" && optionsOpen && !menu && !commitOpen && !event.defaultPrevented) {
-          event.preventDefault();
-          event.stopPropagation();
-          setOptionsOpen(false);
-          optionsRef.current?.focus();
-        }
-      }}
-    >
-      {showProject ? (
-        <Button
-          variant="ghost"
-          density="compact"
-          ref={projectRef}
-          type="button"
-          className="cave-context-chip text-muted-foreground"
-          disabled={props.disabled && !props.onRequestProjectActor}
-          aria-haspopup="dialog"
-          aria-expanded={menu === "project"}
-          aria-label={`Project: ${projectLabel} — change project`}
-          title={
-            context.selectedProject
-              ? `${context.selectedProject.root}${projectAccess ? ` · ${projectAccess} access` : ""}`
-              : context.emptyProjectLabel
-          }
-          onClick={(event) => {
-            event.currentTarget.focus();
-            if (props.onRequestProjectActor) props.onRequestProjectActor();
-            else setMenu(current => current === "project" ? null : "project");
-          }}
-        >
-          <span className="cave-context-chip__lead" aria-hidden>
-            {context.selectedProject ? (
-              <ProjectAvatar
-                name={context.selectedProject.name}
-                root={context.selectedProject.root}
-                color={context.selectedProject.color}
-                size="sm"
-              />
-            ) : (
-              <Icon name="ph:folder" width={13} aria-hidden />
-            )}
-          </span>
-          <span className="cave-context-chip__text">{projectLabel}</span>
-          <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </Button>
-      ) : null}
+    <div className="cave-context-controls" role="group" aria-label={props.ariaLabel ?? "Chat context"}>
       <Button
         variant="ghost"
         density="compact"
-        ref={runtimeRef}
+        ref={buttonRef}
         type="button"
-        className="cave-context-chip cave-context-chip--runtime text-muted-foreground"
-        disabled={props.disabled || context.config.modelDisabled}
+        className="cave-context-button text-muted-foreground"
+        disabled={props.disabled}
         aria-haspopup="menu"
-        aria-expanded={menu === "runtime"}
-        aria-label={`Choose harness, current selection ${context.runtimeName}`}
-        title={`Choose harness, current selection ${context.runtimeName}`}
-        onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "runtime" ? null : "runtime")); }}
-      >
-        <span className="cave-context-chip__lead cave-runtime-chip__logo" aria-hidden>
-          <RuntimeLogo runtime={context.config.runtime} size={13} neutral={props.neutralRuntimeIcon} />
-        </span>
-        <span className="cave-context-chip__text">{context.runtimeName}</span>
-        <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-      </Button>
-      <Button
-        variant="ghost"
-        density="compact"
-        ref={modelRef}
-        type="button"
-        className="cave-context-chip cave-context-chip--model text-muted-foreground"
-        disabled={props.disabled || context.config.modelDisabled}
-        aria-haspopup="menu"
-        aria-expanded={menu === "model"}
-        aria-label={!context.modelReported ? `Selected model: ${modelLabel} (not reported yet) — change model` : `Selected model: ${modelLabel} — change model`}
+        aria-expanded={view !== null}
+        aria-label={`Project and model: ${selectedProjectLabel}, ${runtimeName}, ${modelLabel}`}
         aria-describedby={modelWarning ? modelWarningId : undefined}
-        title={modelWarning ?? (!context.modelReported ? "The harness has not reported a model yet" : `Selected for the next message: ${modelLabel}`)}
-        onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "model" ? null : "model")); }}
+        title={modelWarning ?? `${selectedProjectLabel} · ${runtimeName} · ${modelLabel}`}
+        onClick={(event) => {
+          event.currentTarget.focus();
+          setRequested(false);
+          setView((current) => (current === null ? "menu" : null));
+        }}
       >
-        <span className="cave-context-chip__lead" aria-hidden>
-          <Icon name={savedModelMissing ? "ph:warning-circle" : "ph:cube"} width={13} aria-hidden />
+        <span className="cave-context-button__mark" aria-hidden>
+          {selectedProject
+            ? <ProjectAvatar name={selectedProject.name} root={selectedProject.root} color={selectedProject.color} size="sm" />
+            : <Icon name="ph:folder" width={13} aria-hidden />}
         </span>
-        <span className="cave-context-chip__text">{modelLabel}</span>
-        <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
+        <span className="cave-context-button__project">{selectedProject?.name ?? context.emptyProjectLabel}</span>
+        {selectedProject?.access ? <span className="cave-context-button__access">{projectAccessLabel(selectedProject.access)}</span> : null}
+        <span className="cave-context-button__mark cave-runtime-chip__logo" aria-hidden>
+          {modelMissing
+            ? <Icon name="ph:warning-circle" width={13} aria-hidden />
+            : <RuntimeLogo runtime={props.runtime} size={13} neutral={props.neutralRuntimeIcon} />}
+        </span>
+        <span className="cave-context-button__model">{modelLabel}</span>
+        <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-button__caret" />
       </Button>
       {modelWarning ? <span id={modelWarningId} className="sr-only">{modelWarning}</span> : null}
-      {(context.hasGit || tuning) ? (
-        <Button
-          variant="ghost"
-          density="compact"
-          ref={optionsRef}
-          type="button"
-          className="cave-context-chip cave-context-chip--options text-muted-foreground"
-          aria-label="More composer options"
-          title="Branch, thinking and speed"
-          aria-expanded={optionsOpen}
-          aria-controls={optionsId}
-          onClick={(event) => { event.currentTarget.focus(); setMenu(null); setOptionsOpen((open) => !open); }}
-        >
-          <Icon name="ph:sliders-horizontal" width={14} aria-hidden />
-        </Button>
-      ) : null}
-      <div id={optionsId} className="cave-context-controls__secondary" hidden={!optionsOpen}>
-      {context.hasGit && context.worktree ? (
-        <Button
-          variant="ghost"
-          density="compact"
-          ref={worktreeRef}
-          type="button"
-          className="cave-context-chip text-muted-foreground"
-          disabled={props.disabled}
-          aria-haspopup="menu"
-          aria-expanded={menu === "worktree"}
-          aria-label={`Worktree: ${context.worktree} — open worktree actions`}
-          title={`Worktree: ${context.worktree} · ${context.dirtyLabel}`}
-          onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "worktree" ? null : "worktree")); }}
-        >
-          <span className="cave-context-chip__lead" aria-hidden>
-            <Icon name="ph:tree-structure" width={13} aria-hidden />
-          </span>
-          <span className="cave-context-chip__text">{context.worktree}</span>
-          <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </Button>
-      ) : null}
-      {context.hasGit ? (
-        <Button
-          variant="ghost"
-          density="compact"
-          ref={branchRef}
-          type="button"
-          className="cave-context-chip text-muted-foreground"
-          disabled={props.disabled}
-          aria-haspopup="dialog"
-          aria-expanded={menu === "branch"}
-          aria-label={`Branch: ${context.branch} — open environment`}
-          title={`Branch: ${context.branch} · ${context.dirtyLabel}`}
-          onClick={(event) => {
-            event.currentTarget.focus();
-            setBranchOpenedWithKeyboard(event.detail === 0);
-            setMenu((c) => (c === "branch" ? null : "branch"));
-          }}
-        >
-          <span className="cave-context-chip__lead" aria-hidden>
-            <Icon name="ph:git-branch" width={13} aria-hidden />
-          </span>
-          <span className="cave-context-chip__text">
-            {context.branch}
-            {context.count > 0 ? ` · +${context.count}` : ""}
-          </span>
-          <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </Button>
-      ) : null}
-      {/* Thinking and speed share a chip (#7104). It comes and goes with the
-          capability report, and names the speed only when it isn't Standard. */}
-      {tuning ? (
-        <Button
-          variant="ghost"
-          density="compact"
-          ref={tuningRef}
-          type="button"
-          className="cave-context-chip cave-context-chip--control text-muted-foreground"
-          data-control={thinking ? "reasoning" : "performance"}
-          disabled={props.disabled || context.config.modelDisabled}
-          aria-haspopup="dialog"
-          aria-expanded={menu === "tuning"}
-          aria-label={tuning.name}
-          title={tuning.title}
-          onClick={(event) => { event.currentTarget.focus(); setMenu((c) => (c === "tuning" ? null : "tuning")); }}
-        >
-          <span className="cave-context-chip__lead" aria-hidden>
-            {thinking && !fasterLabel
-              ? <ThinkingMeter capability={thinking} value={thinkingValue} />
-              : <Icon name="ph:lightning-fill" width={13} aria-hidden />}
-          </span>
-          <span className="cave-context-chip__text">{tuning.text}</span>
-          <Icon name="ph:caret-down" width={9} aria-hidden className="cave-context-chip__chevron" />
-        </Button>
-      ) : null}
 
-      </div>
+      <Popover
+        open={view === "menu"}
+        onOpenChange={(open) => setView(open ? "menu" : null)}
+        anchorRef={buttonRef}
+        placement={props.popoverPlacement ?? "top-start"}
+        minWidth={260}
+        ariaLabel="Project and model"
+        className="composer-actions__panel cave-context-menu"
+      >
+        <PopoverBody role="menu" ariaLabel="Project and model" className="composer-actions__body">
+          <AddMenuRow icon="ph:folder" label="Project" hint={selectedProjectLabel} ariaLabel={`Project: ${selectedProjectLabel}`} title={selectedProject?.root} onSelect={() => setView("project")} />
+          <AddMenuRow icon="ph:terminal-window" label="Harness" hint={runtimeName} ariaLabel={`Harness: ${runtimeName}`} disabled={modelLocked} onSelect={() => setView("runtime")} />
+          <AddMenuRow
+            icon={modelMissing ? "ph:warning-circle" : "ph:cube"}
+            label="Model"
+            hint={modelLabel}
+            ariaLabel={`Model: ${modelLabel}${context.modelReported ? "" : " (not reported yet)"}`}
+            title={modelWarning ?? (context.modelReported ? undefined : "The harness has not reported a model yet")}
+            disabled={modelLocked}
+            onSelect={() => setView("model")}
+          />
+          {tuning ? (
+            <AddMenuRow icon={thinking ? "ph:brain" : "ph:lightning"} label={tuning.label} hint={tuning.value} ariaLabel={`${tuning.label}: ${tuning.value}`} title={tuning.title} disabled={modelLocked} onSelect={() => setView("tuning")} />
+          ) : null}
+          {context.hasGit && context.worktree ? (
+            <AddMenuRow icon="ph:tree-structure" label="Worktree" hint={context.worktree} ariaLabel={`Worktree: ${context.worktree}`} title={context.dirtyLabel} onSelect={() => setView("worktree")} />
+          ) : null}
+          {context.hasGit ? (
+            <AddMenuRow
+              icon="ph:git-branch"
+              label="Branch"
+              hint={`${context.branch}${context.count > 0 ? ` · +${context.count}` : ""}`}
+              ariaLabel={`Branch: ${context.branch}`}
+              title={context.dirtyLabel}
+              onSelect={() => setView("environment")}
+            />
+          ) : null}
+        </PopoverBody>
+      </Popover>
 
-      {showProject ? (
-        <ProjectPickerPopover
-          open={menu === "project"}
-          onOpenChange={(open) => setMenu(open ? "project" : null)}
-          anchorRef={projectRef}
-          projects={context.config.projects}
-          value={context.config.projectValue}
-          onChange={context.config.onProjectChange}
-          defaultToFirst={false}
-          allowNoProject={context.config.allowNoProject}
-          preferenceFamiliarId={context.config.familiarId}
-          onAddProject={context.canAddProject ? context.addFlow.beginAddProject : undefined}
-          addingProject={context.addFlow.adding}
-          registerCurrentRoot={context.config.registerCurrentRoot}
-          onRegisterCurrentRoot={context.config.onRegisterCurrentRoot}
-          placement={context.config.popoverPlacement === "bottom-start" ? "bottom-start" : undefined}
-          ariaLabel="Choose project"
-        />
-      ) : null}
-      <ComposerRuntimePopover
-        open={menu === "runtime"}
-        onOpenChange={(open) => {
-          setMenu(open ? "runtime" : null);
-          if (!open) setModelMenuRequested(false);
-        }}
-        anchorRef={modelMenuRequested ? modelMenuFromRef : runtimeRef}
-        placement={context.config.popoverPlacement}
-        runtime={context.config.runtime}
-        executionRuntime={context.config.executionRuntime}
-        neutralRuntimeIcon={context.config.neutralRuntimeIcon}
-        disabled={context.config.disabled || context.config.modelDisabled}
-        onPickRuntime={(runtime) => {
-          context.config.onPickRuntime(runtime);
-          // The switch completes with a model pick (cave-bfwk): open the
-          // Model chip's menu so the new runtime's inventory is one step away.
-          setMenu("model");
-          // Opened from a card while the chips are folded away: stay by it.
-          if (modelMenuFromRef.current?.isConnected && !modelRef.current?.getClientRects().length) setModelMenuRequested(true);
-        }}
-      />
-      <ComposerModelPopover
-        open={menu === "model"}
-        onOpenChange={(open) => {
-          setMenu(open ? "model" : null);
-          if (!open) setModelMenuRequested(false);
-        }}
-        anchorRef={modelMenuRequested ? modelMenuFromRef : modelRef}
-        placement={context.config.popoverPlacement}
-        runtime={context.config.runtime}
-        modelValue={context.config.modelValue}
-        modelOptions={context.config.modelOptions}
-        modelInventory={context.config.modelInventory}
-        onPickModel={context.config.onPickModel}
-        promotableModel={context.config.promotableModel ?? null}
-        onPromoteModelToDefault={context.config.onPromoteModelToDefault}
-      />
+      <ComposerContextPickers view={view} onViewChange={setView} anchorRef={anchorRef} context={context} />
       {tuning ? (
         <ComposerTuningPopover
-          open={menu === "tuning"}
-          onOpenChange={(open) => setMenu(open ? "tuning" : null)}
-          anchorRef={tuningRef}
-          placement={context.config.popoverPlacement}
+          open={view === "tuning"}
+          onOpenChange={(open) => setView(open ? "tuning" : null)}
+          anchorRef={buttonRef}
+          placement={props.popoverPlacement}
           thinking={thinking}
           thinkingValue={thinkingValue}
           onThinkingChange={(value) => props.onModelControlChange?.("reasoning", value)}
@@ -632,27 +455,13 @@ export function ComposerContextChips(props: ComposerContextProps) {
           onSpeedChange={props.onSpeedChange}
         />
       ) : null}
-      {context.hasGit && context.worktree ? (
-        <GitBranchMenuPopover
-          open={menu === "worktree"}
-          onOpenChange={(open) => setMenu(open ? "worktree" : null)}
-          anchorRef={worktreeRef}
-          placement={context.config.popoverPlacement}
-          projectRoot={context.root}
-          onSwitched={context.reload}
-          ariaLabel="Worktree actions"
-          menuLabel="Worktree actions"
-          {...branchPopoverExtras(context)}
-        />
-      ) : null}
       {context.hasGit ? (
         <ComposerEnvironmentPopover
-          open={menu === "branch"}
-          onOpenChange={(open) => setMenu(open ? "branch" : null)}
-          anchorRef={branchRef}
-          placement={context.config.popoverPlacement}
-          openedWithKeyboard={branchOpenedWithKeyboard}
-          executionRuntime={context.config.executionRuntime}
+          open={view === "environment"}
+          onOpenChange={(open) => setView(open ? "environment" : null)}
+          anchorRef={buttonRef}
+          placement={props.popoverPlacement}
+          executionRuntime={props.executionRuntime}
           summary={{
             totals: context.totals,
             count: context.count,
@@ -662,22 +471,9 @@ export function ComposerContextChips(props: ComposerContextProps) {
             notARepo: context.notARepo,
           }}
           onReload={context.reload}
-          // The Branch row chains into the branch list on the SAME anchor
-          // (runtime → model parity): the row closes this popover, then the
-          // list's open state wins the batch.
-          onOpenBranchMenu={() => setMenu("branch-list")}
+          // The Branch row closes this popover, then the list's open state wins.
+          onOpenBranchMenu={() => setView("branch")}
           onOpenCommit={() => setCommitOpen(true)}
-          {...branchPopoverExtras(context)}
-        />
-      ) : null}
-      {context.hasGit ? (
-        <GitBranchMenuPopover
-          open={menu === "branch-list"}
-          onOpenChange={(open) => setMenu(open ? "branch-list" : null)}
-          anchorRef={branchRef}
-          placement={context.config.popoverPlacement}
-          projectRoot={context.root}
-          onSwitched={context.reload}
           {...branchPopoverExtras(context)}
         />
       ) : null}
@@ -690,19 +486,10 @@ export function ComposerContextChips(props: ComposerContextProps) {
             context.reload();
           }}
           projectRoot={context.root}
-          familiarId={context.config.familiarId ?? null}
-          returnFocusTo={branchRef}
+          familiarId={props.familiarId ?? null}
+          returnFocusTo={buttonRef}
         />
       ) : null}
-      {context.addFlow.addError ? (
-        <ProjectRootWorkspaceNotice
-          as="span"
-          className="cave-project-picker__error"
-          code={context.addFlow.addErrorCode}
-          error={context.addFlow.addError}
-        />
-      ) : null}
-      {context.canAddProject ? context.addFlow.addProjectModal : null}
     </div>
   );
 }

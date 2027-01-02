@@ -1,4 +1,5 @@
 import { expect, type Page } from "@playwright/test";
+import { openContext } from "./fixtures/composer-context";
 import { chooseFamiliar } from "./fixtures/chat-filter.ts";
 import { installCompletedFirstUse } from "./fixtures/first-use.ts";
 import {
@@ -143,6 +144,6 @@ export async function filterByFamiliar(page: Page, name: "Cody" | "Sage" | "All 
 }
 
 export async function switchComposeProject(page: Page, projectId: "alpha" | "beta") {
-  await page.getByTestId("chat-main").getByRole("button", { name: /^Project:/ }).click();
+  await openContext(page, page.getByTestId("chat-main"), "Project");
   await page.locator(".cave-project-picker__row").filter({ hasText: `Context ${projectId}` }).first().locator(".ui-popover-item").click();
 }

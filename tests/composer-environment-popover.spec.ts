@@ -1,14 +1,15 @@
 import { installCompletedFirstUse } from "./fixtures/first-use";
+import { contextButton, contextRow, openContext } from "./fixtures/composer-context";
 import { expect, test, type Page } from "@playwright/test";
 
-// The composer's Environment popover (#5958): the branch chip opens the chat's
+// The composer's Environment popover (#5958): the Branch row opens the chat's
 // environment card — Changes `+N −N`, Local/ssh + worktree, Branch ▸, Commit…,
 // and the branch's pull request — at EVERY width. It replaced the
 // floating HUD that sat at the transcript's top-right on panes ≥1536px.
 //
 // Lives at the root (not tests/mobile/) and is listed in the config's
 // MOBILE_SURFACE_SPECS so the same journeys run on desktop, pixel-5 and
-// iphone-13: the phone cases (rest-state chips, viewport containment, 44px
+// iphone-13: the phone cases (the button at rest, viewport containment, 44px
 // rows) only exist there. Daemon-less: onboarding dismissed, APIs mocked.
 
 test.use({ serviceWorkers: "block" });
@@ -19,7 +20,7 @@ const FAMILIARS = [
 const PROJECT = { id: "p1", name: "Cave", root: "/repo/cave", access: "write" };
 const SESSION = {
   id: "env-recent",
-  title: "Open the environment from the chip",
+  title: "Open the environment from the message box",
   familiarId: "nova",
   project_root: PROJECT.root,
   runtime: `local:${PROJECT.root}`,
@@ -93,30 +94,17 @@ async function seed(page: Page) {
 
 async function openThread(page: Page) {
   // `#chat-<sessionId>` is the chat deep link (CHAT-D9-01): the thread opens
-  // with its docked composer, where the branch chip carries session context.
+  // with its docked composer, where the Branch row carries session context.
   await page.goto(`/?mode=chat#chat-${SESSION.id}`);
   const main = page.getByTestId("chat-main");
   await expect(main.getByRole("textbox", { name: "Message", exact: true })).toBeVisible({ timeout: 30_000 });
-  // Attached, not visible: on a phone the chips rest hidden until the
+  // Attached, not visible: on a phone the button rests hidden until the
   // composer is engaged (#5546), which the phone journey below exercises.
   await expect(main.getByRole("group", { name: "Session context", exact: true, includeHidden: true })).toBeAttached({ timeout: 30_000 });
   return main;
 }
 
-/** Unfolds "More composer options" and returns the branch chip. */
-async function revealBranchChip(main: ReturnType<Page["getByTestId"]>) {
-  const context = main.locator(".cave-context-controls");
-  const more = context.getByRole("button", { name: "More composer options", exact: true });
-  await expect(more).toBeVisible({ timeout: 20_000 });
-  if ((await more.getAttribute("aria-expanded")) !== "true") await more.click();
-  const chip = context.getByRole("button", { name: /^Branch: main — open environment$/ });
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-haspopup", "dialog");
-  await expect(chip).toHaveAttribute("aria-expanded", "false");
-  return { context, more, chip };
-}
-
-test("pointer opening keeps focus on the chip; keyboard opening lands on the first row and arrows rove", async ({ page, isMobile }) => {
+test("opening from the menu lands on the first row and arrows rove", async ({ page, isMobile }) => {
   test.skip(isMobile, "phone journeys are below");
   await seed(page);
   await page.setViewportSize({ width: 1600, height: 1000 });
@@ -124,12 +112,14 @@ test("pointer opening keeps focus on the chip; keyboard opening lands on the fir
   // The HUD is gone at the width that used to show it.
   await expect(page.locator("[data-chat-env-panel]")).toHaveCount(0);
 
-  const { chip } = await revealBranchChip(main);
-  await chip.click();
+  // By pointer first, then by keyboard: both put focus on the first row.
+  const button = contextButton(main);
+  await button.click();
+  await contextRow(page, "Branch").click();
   const environment = page.getByRole("dialog", { name: "Environment", exact: true });
   await expect(environment).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-expanded", "true");
-  await expect(chip).toBeFocused();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
+  await expect(environment.getByRole("button", { name: /^Changes/ })).toBeFocused();
 
   const changes = environment.getByRole("button", { name: /^Changes/ });
   await expect(changes).toHaveText(/\+17\s*−4/);
@@ -140,11 +130,10 @@ test("pointer opening keeps focus on the chip; keyboard opening lands on the fir
 
   await page.keyboard.press("Escape");
   await expect(environment).toBeHidden();
-  await expect(chip).toBeFocused();
-  await expect(chip).toHaveAttribute("aria-expanded", "false");
+  await expect(button).toBeFocused();
+  await expect(button).toHaveAttribute("aria-expanded", "false");
 
-  // Keyboard: Enter on the focused chip opens with focus on the first row.
-  await page.keyboard.press("Enter");
+  await openContext(page, main, "Branch");
   await expect(environment).toBeVisible();
   await expect(changes).toBeFocused();
   await page.keyboard.press("ArrowDown");
@@ -157,41 +146,40 @@ test("pointer opening keeps focus on the chip; keyboard opening lands on the fir
   await expect(environment.getByRole("button", { name: "Pull request #42", exact: true })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(environment).toBeHidden();
-  await expect(chip).toBeFocused();
+  await expect(contextButton(main)).toBeFocused();
 });
 
-test("rows launch the Changes rail, the pull request and the branch list; Escape returns to the chip", async ({ page, isMobile }) => {
+test("rows launch the Changes rail, the pull request and the branch list; Escape returns to the button", async ({ page, isMobile }) => {
   test.skip(isMobile, "phone journeys are below");
   await seed(page);
   await page.setViewportSize({ width: 1600, height: 1000 });
   const main = await openThread(page);
-  const { chip, more } = await revealBranchChip(main);
   const environment = page.getByRole("dialog", { name: "Environment", exact: true });
 
   // Changes → cave:changes-open → the code rail opens on its Changes tab.
   // Commit… opens its own sheet, which chat-commit.spec.ts covers.
-  await chip.click();
+  await openContext(page, main, "Branch");
   await environment.getByRole("button", { name: /^Changes/ }).click();
   await expect(environment).toBeHidden();
   const rail = page.locator(".workspace-rail");
   await expect(rail).toBeVisible({ timeout: 60_000 });
   await expect(rail.getByRole("button", { name: "Changes", exact: true })).toHaveAttribute("aria-pressed", "true");
 
-  // Branch row → Branches menu on the same anchor → Escape returns to the chip.
-  await chip.click();
+  // Branch row → Branches menu on the same anchor → Escape returns to the button.
+  await openContext(page, main, "Branch");
   await expect(environment).toBeVisible();
   await environment.getByRole("button", { name: "main", exact: true }).click();
   await expect(environment).toBeHidden();
   const branches = page.getByRole("menu", { name: "Branches", exact: true });
   await expect(branches).toBeVisible();
   await expect(branches.getByRole("menuitemradio", { name: "feat/env-popover" })).toBeVisible();
+  await expect(branches.getByRole("menuitemradio").and(page.locator(":focus"))).toHaveCount(1);
   await page.keyboard.press("Escape");
   await expect(branches).toBeHidden();
-  await expect(chip).toBeFocused();
-  await expect(more).toHaveAttribute("aria-expanded", "true");
+  await expect(contextButton(main)).toBeFocused();
 
   // PR row → the open pull request, in the app's browser pane.
-  await chip.click();
+  await openContext(page, main, "Branch");
   await expect(environment).toBeVisible();
   await environment.getByRole("button", { name: "Pull request #42", exact: true }).click();
   await expect(environment).toBeHidden();
@@ -207,37 +195,26 @@ test("on a phone the popover opens from the engaged composer, stays in the viewp
   const input = main.getByRole("textbox", { name: "Message", exact: true });
   const context = main.locator(".cave-context-controls");
 
-  // #5546: at rest the chips are hidden; focusing the input brings them back.
+  // #5546: at rest the button is hidden; focusing the input brings it back.
   await expect(chat).toHaveAttribute("data-composer-rest", "true");
   await expect(context).toBeHidden();
   await input.focus();
   await expect(chat).not.toHaveAttribute("data-composer-rest", "true");
   await expect(context).toBeVisible();
 
-  // Driven by focus + Enter rather than taps: WebKit does not focus a button
-  // on click, so a tap blurs the textarea with no relatedTarget and the
-  // composer rests before the chip can be reached (the existing phone specs
-  // stage a draft or move focus directly for the same reason). Enter is also
-  // the keyboard-open path, which puts the first row in the body portal —
-  // the focus move the composer must NOT read as leaving it.
-  const more = context.getByRole("button", { name: "More composer options", exact: true });
-  await more.focus();
-  await page.keyboard.press("Enter");
-  await expect(more).toHaveAttribute("aria-expanded", "true");
-  const chip = context.getByRole("button", { name: /^Branch: main — open environment$/ });
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-haspopup", "dialog");
-  await chip.focus();
-  await page.keyboard.press("Enter");
+  // Focus moves into the body portal twice here (the menu, then the popover);
+  // the composer must NOT read either as leaving it.
+  const button = contextButton(main);
+  await openContext(page, main, "Branch");
   const environment = page.getByRole("dialog", { name: "Environment", exact: true });
   await expect(environment).toBeVisible();
   const changes = environment.getByRole("button", { name: /^Changes/ });
   await expect(changes).toBeFocused();
   await expect(changes).toHaveText(/\+17\s*−4/);
-  // Focus is in the portal with an empty draft: still engaged, chip still there.
+  // Focus is in the portal with an empty draft: still engaged, button still there.
   await expect(chat).not.toHaveAttribute("data-composer-rest", "true");
-  await expect(chip).toBeVisible();
-  await expect(chip).toHaveAttribute("aria-expanded", "true");
+  await expect(button).toBeVisible();
+  await expect(button).toHaveAttribute("aria-expanded", "true");
 
   const viewport = page.viewportSize()!;
   const box = (await environment.boundingBox())!;
@@ -254,14 +231,14 @@ test("on a phone the popover opens from the engaged composer, stays in the viewp
     expect(Math.round(rowBox.height), `row "${await row.innerText()}" is a touch target`).toBeGreaterThanOrEqual(44);
   }
 
-  // Escape closes and hands focus back to the chip, composer still engaged.
+  // Escape closes and hands focus back to the button, composer still engaged.
   await page.keyboard.press("Escape");
   await expect(environment).toBeHidden();
-  await expect(chip).toBeFocused();
+  await expect(contextButton(main)).toBeFocused();
   await expect(chat).not.toHaveAttribute("data-composer-rest", "true");
 
   // Changes opens the code rail as the phone's slide-over sheet.
-  await page.keyboard.press("Enter");
+  await openContext(page, main, "Branch");
   await expect(environment).toBeVisible();
   await environment.getByRole("button", { name: /^Changes/ }).click();
   await expect(environment).toBeHidden();

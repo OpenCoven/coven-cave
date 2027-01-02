@@ -51,11 +51,11 @@ assert.match(
 );
 assert.match(popover, /environmentLabel\(executionRuntime\)/, "Local / ssh host row from the EXECUTION runtime");
 
-// Keyboard: keyboard-opened popovers focus the first row; arrows rove.
+// Keyboard: the first row takes focus; arrows rove.
 assert.match(
   popover,
-  /usePopoverInitialFocus\(open && openedWithKeyboard, `\.\$\{COMPOSER_ENVIRONMENT_PANEL_CLASS\}`\)/,
-  "keyboard opening moves focus to the first row (select.tsx pattern); pointer opening leaves it on the chip",
+  /usePopoverInitialFocus\(open, `\.\$\{COMPOSER_ENVIRONMENT_PANEL_CLASS\}`\)/,
+  "opening moves focus to the first row: the menu row that opened it is gone",
 );
 assert.match(popover, /COMPOSER_ENVIRONMENT_PANEL_CLASS = "composer-environment__panel"/, "panel class is the focus selector");
 assert.match(popover, /\["ArrowDown", "ArrowUp", "Home", "End"\]\.includes\(event\.key\)/, "ArrowUp/ArrowDown/Home/End rove between rows");
@@ -76,29 +76,24 @@ assert.match(css, /\.composer-environment__branch \{[\s\S]*?font-family: var\(--
 assert.match(css, /@media \(pointer: coarse\) \{[\s\S]*?min-height: var\(--touch-target\);/, "phone rows are 44px touch targets");
 assert.match(popover, /import "@\/styles\/composer-environment-popover\.css";/, "the popover imports its own sheet (not globals.css)");
 
-// ── The branch chip ──────────────────────────────────────────────────────────
+// ── The Branch row ──────────────────────────────────────────────────────────
 assert.match(
   pill,
-  /aria-haspopup="dialog"\s*\n\s*aria-expanded=\{menu === "branch"\}\s*\n\s*aria-label=\{`Branch: \$\{context\.branch\} — open environment`\}/,
-  "the branch chip announces a dialog and names the environment",
-);
-assert.match(pill, /setBranchOpenedWithKeyboard\(event\.detail === 0\)/, "keyboard vs pointer opening recorded from click.detail");
-assert.match(
-  pill,
-  /<ComposerEnvironmentPopover\s*\n\s*open=\{menu === "branch"\}[\s\S]*?anchorRef=\{branchRef\}[\s\S]*?openedWithKeyboard=\{branchOpenedWithKeyboard\}[\s\S]*?executionRuntime=\{context\.config\.executionRuntime\}/,
-  "the branch chip mounts the Environment popover on its own anchor",
+  /label="Branch"[\s\S]*?ariaLabel=\{`Branch: \$\{context\.branch\}`\}[\s\S]*?onSelect=\{\(\) => setView\("environment"\)\}/,
+  "the menu's Branch row opens the environment",
 );
 assert.match(
   pill,
-  /onOpenBranchMenu=\{\(\) => setMenu\("branch-list"\)\}/,
-  "the Branch row chains into the branch-list view",
+  /<ComposerEnvironmentPopover\s*\n\s*open=\{view === "environment"\}[\s\S]*?anchorRef=\{buttonRef\}[\s\S]*?executionRuntime=\{props\.executionRuntime\}/,
+  "it hangs from the project and model button",
 );
+assert.match(pill, /onOpenBranchMenu=\{\(\) => setView\("branch"\)\}/, "the Branch row chains into the branch list");
 assert.match(
   pill,
-  /<GitBranchMenuPopover\s*\n\s*open=\{menu === "branch-list"\}[\s\S]*?anchorRef=\{branchRef\}/,
-  "the branch list mounts on the SAME anchor as a sibling view, never nested",
+  /<ComposerContextPickers view=\{view\} onViewChange=\{setView\} anchorRef=\{anchorRef\} context=\{context\} \/>/,
+  "the branch list mounts on the SAME button as a sibling view, never nested",
 );
-assert.match(pill, /\| "branch-list"/, "ComposerContextView carries the chained view");
+assert.match(pill, /\| "environment"/, "ComposerContextView carries the chained view");
 assert.match(pill, /executionRuntime\?: string \| null;/, "executionRuntime is its own prop (runtime is the model harness)");
 assert.match(pill, /const \{ loaded, notARepo, branch, count, totals, worktree, reload \} = useChangesSummary\(/, "totals ride the chip's existing summary poll");
 
@@ -108,7 +103,7 @@ for (const gone of ["ChatEnvironmentPanel", "ENV_PANEL_", "resolveEnvPanelVisibl
 }
 assert.match(
   chatView,
-  /<ComposerContextChips[\s\S]*?ariaLabel=\{inlineComposer \? "New chat context" : "Session context"\}\s*\n\s*executionRuntime=\{runtimeHost && runtimeHost !== LOCAL_HOST_ID\s*\n\s*\? `ssh:\$\{runtimeHost\}`\s*\n\s*: modelState\?\.runtime \?\? session\?\.runtime \?\? \(modelState \? "local" : null\)\}\s*\n\s*\/>/,
+  /<ComposerContextMenu[\s\S]*?ariaLabel=\{inlineComposer \? "New chat context" : "Session context"\}\s*\n\s*executionRuntime=\{runtimeHost && runtimeHost !== LOCAL_HOST_ID\s*\n\s*\? `ssh:\$\{runtimeHost\}`\s*\n\s*: modelState\?\.runtime \?\? session\?\.runtime \?\? \(modelState \? "local" : null\)\}\s*\n\s*\/>/,
   "the chips receive the execution runtime as the last prop: a remote host first, then the model state's runtime, then the session's (#6098)",
 );
 // Phone engagement (#5546): focus moving into the body-portaled popover must
