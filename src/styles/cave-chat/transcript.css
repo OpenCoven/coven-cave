@@ -158,6 +158,11 @@
   outline-offset: 2px;
 }
 
+/* The photo keeps its own round crop, so on touch the button can reach past it. */
+@media (pointer: coarse) {
+  :is(.cave-user-chat-avatar, .cave-linear-turn-avatar--human) { overflow: visible; }
+}
+
 .cave-user-chat-avatar__image {
   width: 100%;
   height: 100%;
@@ -373,6 +378,10 @@
   min-height: var(--space-10);
 }
 
+@media (pointer: coarse) {
+  .cave-chat-linear .cave-composer-input { min-height: var(--touch-target); }
+}
+
 .cave-chat-linear .cave-composer-controls {
   container: chat-controls / inline-size;
   padding: 0 var(--space-2) var(--space-1);
@@ -506,6 +515,7 @@
   }
 }
 
+.cave-mobile-offline,
 .cave-mobile-header-identity,
 .cave-mobile-header-task,
 .cave-mobile-action-strip,
@@ -613,35 +623,43 @@
     margin: -8px -6px -8px -4px;
   }
 
-  .cave-mobile-daemon-pill {
-    display: inline-flex;
-    min-height: 28px;
-    max-width: 76px;
-    flex: 0 0 auto;
+  .cave-mobile-offline {
+    display: flex;
+    min-width: 0;
     align-items: center;
-    gap: 5px;
-    border-radius: var(--radius-pill);
-    padding: 0 9px;
-    font-size: var(--text-2xs);
-    font-weight: 650;
-    white-space: nowrap;
+    gap: var(--space-2);
+    color: var(--text-secondary);
+    font-size: var(--text-sm);
   }
 
-  .cave-mobile-daemon-pill > span {
-    width: 6px;
-    height: 6px;
-    border-radius: var(--radius-pill);
-    background: currentColor;
+  .cave-mobile-offline__text {
+    min-width: 0;
+    flex: 1 1 auto;
   }
 
-  .cave-mobile-daemon-pill--ready {
-    background: color-mix(in oklch, var(--color-success) 14%, transparent);
-    color: var(--color-success);
+  .cave-mobile-offline .cave-chat-meta-setup {
+    min-height: var(--touch-target);
   }
 
-  .cave-mobile-daemon-pill--offline {
-    background: color-mix(in oklch, var(--color-danger) 16%, transparent);
-    color: var(--color-danger);
+  /* Offline and the last run share a line where there is room, so a short
+     phone keeps its space for the chat and its error card. */
+  .cave-chat-linear-header:has(> .cave-mobile-offline) {
+    flex-flow: row wrap;
+    align-items: center;
+    column-gap: var(--space-2);
+  }
+
+  .cave-chat-linear-header:has(> .cave-mobile-offline) > * {
+    flex: 1 1 100%;
+  }
+
+  .cave-chat-linear-header > .cave-mobile-offline {
+    flex: 1 1 auto;
+  }
+
+  .cave-chat-linear-header > .cave-mobile-offline ~ .cave-chat-header-row {
+    flex: 0 1 auto;
+    width: auto;
   }
 
   /* Linked-task chip — full-width row directly under the identity line, so the

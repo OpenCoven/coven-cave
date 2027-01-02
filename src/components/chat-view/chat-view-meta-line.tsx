@@ -404,7 +404,7 @@ export function MetaLine({
           >
             {provenanceSegments.map((seg, i) => (
               <Fragment key={i}>
-                {i > 0 || state === "complete" ? " · " : null}
+                {i > 0 || state === "complete" || state === "offline" ? " · " : null}
                 {typeof seg === "string" ? (
                   seg
                 ) : "gaps" in seg ? (
