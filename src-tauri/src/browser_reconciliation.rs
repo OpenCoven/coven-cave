@@ -16,13 +16,6 @@ struct BrowserPageLoadEvent {
     sequence: u64,
 }
 
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-pub(super) struct BrowserScrollEvent {
-    pub(super) label: String,
-    pub(super) scroll_y: f64,
-}
-
 #[derive(Debug)]
 enum EnsureBrowserError {
     WebView2EnvironmentCallbackTimedOut,
@@ -54,7 +47,6 @@ fn ensure_browser(
     w: f64,
     h: f64,
     url: &str,
-    read_only_url: Option<&str>,
 ) -> Result<bool, EnsureBrowserError> {
     if !is_registered_main_window(app, &owner.window_label) {
         return Err(format!("owner window '{}' was retired", owner.window_label).into());
@@ -73,11 +65,8 @@ fn ensure_browser(
         offscreen_browser_position(f64::from(client.width), f64::from(client.height), w, h)?;
 
     let parsed_url = Url::parse(url).map_err(|e| e.to_string())?;
-    let read_only_target = read_only_url.and_then(|raw| Url::parse(raw).ok());
-    let initial_load_finished = Arc::new(AtomicBool::new(false));
     let client_label = owner.client_label.clone();
     let owner_window_for_load = owner_window.clone();
-    let load_finished_for_event = Arc::clone(&initial_load_finished);
     let tracker_for_load = Arc::clone(&event_tracker);
     let builder = WebviewBuilder::new(label, WebviewUrl::External(parsed_url))
         // Tauri defaults child WebViews to focused. A cold tab would therefore
@@ -113,13 +102,8 @@ fn ensure_browser(
                 },
             );
             if matches!(payload.event(), PageLoadEvent::Finished) {
-                load_finished_for_event.store(true, Ordering::SeqCst);
-                // Emit title event from Rust so it reaches the main window's
-                // event bus. Child webview JS → main window event propagation
-                // is unreliable in Tauri v2; Rust-side emit is the safe path.
                 let label_json = serde_json::to_string(&client_label)
                     .unwrap_or_else(|_| "null".to_string());
-                let url_str = payload.url().to_string();
 
                 // Read document.title via eval and re-emit from Rust.
                 // eval() return value isn't easily captured in the page_load
@@ -130,41 +114,6 @@ fn ensure_browser(
                       try {{
 	                        if (!window.__CAVE_BROWSER_INSTALLED__) {{
 	                          window.__CAVE_BROWSER_INSTALLED__ = true;
-	                          var lastScrollY = -1;
-	                          var lastScrollSentAt = 0;
-	                          var scrollTimer = 0;
-	                          var SCROLL_THROTTLE_MS = 120;
-	                          var flushScroll = function() {{
-	                            try {{
-	                              scrollTimer = 0;
-	                              var scrollY = Math.max(
-	                                window.scrollY || 0,
-	                                document.documentElement ? document.documentElement.scrollTop || 0 : 0,
-	                                document.body ? document.body.scrollTop || 0 : 0
-	                              );
-	                              if (Math.abs(scrollY - lastScrollY) < 8) return;
-	                              lastScrollY = scrollY;
-	                              lastScrollSentAt = Date.now();
-	                              if (window.__TAURI_INTERNALS__) {{
-	                                window.__TAURI_INTERNALS__.invoke("browser_report_scroll", {{
-	                                  scrollY: scrollY
-	                                }}).catch(function(){{}});
-	                              }}
-	                            }} catch (_) {{}}
-	                          }};
-	                          window.addEventListener("scroll", function() {{
-	                            var now = Date.now();
-	                            var remaining = SCROLL_THROTTLE_MS - (now - lastScrollSentAt);
-	                            if (remaining <= 0) {{
-	                              if (scrollTimer) {{
-	                                window.clearTimeout(scrollTimer);
-	                                scrollTimer = 0;
-	                              }}
-	                              flushScroll();
-	                            }} else if (!scrollTimer) {{
-	                              scrollTimer = window.setTimeout(flushScroll, remaining);
-	                            }}
-	                          }}, {{ passive: true }});
 	                          var reportUserNavigation = function(targetUrl, allowQueryChange) {{
 	                            try {{
 	                              if (window.__TAURI_INTERNALS__) {{
@@ -239,6 +188,29 @@ fn ensure_browser(
 	                              reportUserNavigation(destination.href, method === "get");
 	                            }} catch (_) {{}}
 	                          }}, false);
+	                          // A page can change its address without loading.
+	                          // Rust reads the address itself; this only says when.
+	                          var reportTimer = 0;
+	                          var reportPlace = function() {{
+	                            window.clearTimeout(reportTimer);
+	                            reportTimer = window.setTimeout(function() {{
+	                              try {{
+	                                window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
+	                                  title: document.title
+	                                }}).catch(function(){{}});
+	                              }} catch (_) {{}}
+	                            }}, 100);
+	                          }};
+	                          ["pushState", "replaceState"].forEach(function(name) {{
+	                            var original = history[name];
+	                            history[name] = function() {{
+	                              var result = original.apply(this, arguments);
+	                              reportPlace();
+	                              return result;
+	                            }};
+	                          }});
+	                          window.addEventListener("popstate", reportPlace);
+	                          window.addEventListener("hashchange", reportPlace);
 	                          window.addEventListener("keydown", function(event) {{
 	                            try {{
 	                              if ((event.metaKey || event.ctrlKey) && event.key && event.key.toLowerCase() === "t") {{
@@ -246,19 +218,17 @@ fn ensure_browser(
                                 event.stopPropagation();
                                 if (window.__TAURI_INTERNALS__) {{
                                   window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
-                                    title: document.title || location.hostname || location.href
+                                    title: document.title
                                   }}).catch(function(){{}});
                                 }}
                               }}
 	                            }} catch (_) {{}}
 	                          }}, true);
 	                        }}
-	                        try {{ reportScroll(); }} catch (_) {{}}
 	                        // Report title immediately on load
                         if (window.__TAURI_INTERNALS__) {{
-                          var pageTitle = document.title || location.hostname || location.href;
                           window.__TAURI_INTERNALS__.invoke("browser_report_title", {{
-                            title: pageTitle
+                            title: document.title
                           }}).catch(function(){{}});
                         }}
                       }} catch (_) {{}}
@@ -266,42 +236,53 @@ fn ensure_browser(
                     label_json
                 );
                 let _ = webview.eval(&script);
-                // Also emit page URL as a title fallback immediately from Rust
-                // so the tab rail updates even if the invoke path is delayed.
-                let title_fallback = {
-                    match Url::parse(&url_str) {
-                        Ok(u) => u.host_str().unwrap_or(&url_str).to_string(),
-                        Err(_) => url_str.clone(),
-                    }
-                };
-                let _ = owner_window_for_load.emit(
-                    "browser:title",
-                    BrowserTitleEvent {
-                        label: client_label.clone(),
-                        title: title_fallback,
-                        url: url_str,
-                        sequence,
-                    },
-                );
             }
         },
     );
 
-    let target_without_fragment = read_only_target.as_ref().map(url_without_fragment);
-    let load_finished_for_navigation = Arc::clone(&initial_load_finished);
     let tracker_for_navigation = Arc::clone(&event_tracker);
+    let app_for_navigation = app.clone();
+    let owner_for_navigation = owner.clone();
     let builder = builder.on_navigation(move |next_url| {
+        if let Some(reason) = refuse_from_page(next_url, crate::pty::trusted_main_port()) {
+            if let Ok(mut tracker) = tracker_for_navigation.lock() {
+                tracker.forget_pending();
+            }
+            emit_refused(
+                &app_for_navigation,
+                &owner_for_navigation.window_label,
+                &owner_for_navigation.client_label,
+                reason,
+            );
+            return false;
+        }
         if let Ok(mut tracker) = tracker_for_navigation.lock() {
             tracker.observe_navigation(next_url);
         }
-        let Some(target_without_fragment) = target_without_fragment.as_ref() else {
-            return true;
-        };
-        if !load_finished_for_navigation.load(Ordering::SeqCst) {
-            return true;
-        }
-        url_without_fragment(next_url) == target_without_fragment.as_str()
+        true
     });
+
+    // Many pages set their title after they load. An empty one only means the
+    // next page is about to replace this one.
+    let tracker_for_title = Arc::clone(&event_tracker);
+    let owner_for_title = owner.clone();
+    let builder = builder.on_document_title_changed(move |webview, title| {
+        // Check this first: a page that crashed has no address, and asking the
+        // web view for one then would end Cave.
+        if title.trim().is_empty() {
+            return;
+        }
+        let Ok(url) = webview.url() else { return };
+        let sequence = tracker_for_title
+            .lock()
+            .ok()
+            .and_then(|tracker| tracker.sequence_for_title(&url));
+        if let Some(sequence) = sequence {
+            emit_title(webview.app_handle(), &owner_for_title, title, &url, sequence);
+        }
+    });
+
+    let builder = with_new_tabs_and_downloads(builder, app, owner);
 
     // A fresh Windows environment performs another blocking
     // CreateCoreWebView2EnvironmentWithOptions wait inside WRY's nested message
@@ -309,6 +290,11 @@ fn ensure_browser(
     // needs a controller and cannot conflict with the main profile/options.
     #[cfg(target_os = "windows")]
     let builder = with_owner_webview2_environment(app, &owner.window_label, builder)?;
+
+    #[cfg(target_os = "macos")]
+    prepare_failure_reports(app, &owner.window_label);
+    #[cfg(target_os = "macos")]
+    let tracker_for_failures = Arc::clone(&event_tracker);
 
     owner_window
         .add_child(
@@ -319,6 +305,10 @@ fn ensure_browser(
         .map_err(|e| e.to_string())?;
 
     if let Some(webview) = app.get_webview(label) {
+        #[cfg(target_os = "macos")]
+        report_failures(&webview, owner, tracker_for_failures);
+        #[cfg(target_os = "macos")]
+        require_a_click_for_new_tabs(&webview);
         hide_webview(&webview)?;
         if !is_registered_main_window(app, &owner.window_label) {
             webview.close().map_err(|error| error.to_string())?;
@@ -352,13 +342,6 @@ fn with_owner_webview2_environment<R: tauri::Runtime>(
             "main WebView2 environment callback disconnected".to_string(),
         )),
     }
-}
-
-#[derive(Debug, Serialize, Clone)]
-#[serde(rename_all = "camelCase")]
-struct BrowserLifecycleErrorEvent {
-    label: String,
-    error: String,
 }
 
 #[derive(Debug)]
@@ -500,7 +483,7 @@ pub(super) fn event_sequence_for_label_url(
             tracker
                 .lock()
                 .ok()
-                .map(|mut tracker| tracker.sequence_for_event(url, false, false))
+                .map(|mut tracker| tracker.sequence_for_report(url))
         })
         .unwrap_or(0)
 }
@@ -608,6 +591,8 @@ fn reconcile_browser(
         if snapshot.visibility == BrowserVisibility::Closed {
             if let Some(webview) = app.get_webview(label) {
                 let _ = hide_webview(&webview);
+                #[cfg(target_os = "macos")]
+                stop_failure_reports(&webview);
                 webview.close().map_err(|e| e.to_string())?;
             }
             clear_applied_browser_state(state, label)?;
@@ -637,7 +622,6 @@ fn reconcile_browser(
                 bounds.w,
                 bounds.h,
                 &navigation.url,
-                navigation.read_only_url.as_deref(),
             )
             .map_err(|error| match error {
                 EnsureBrowserError::WebView2EnvironmentCallbackTimedOut => {
@@ -742,15 +726,7 @@ pub(super) fn schedule_browser_reconcile(
                     let error = error.to_string();
                     log::warn!("browser lifecycle reconciliation failed for {label}: {error}");
                     if let Ok(owner) = browser_owner(&state, &label) {
-                        if let Some(target) = app.get_webview_window(&owner.window_label) {
-                            let _ = target.emit(
-                                "browser:lifecycle-error",
-                                BrowserLifecycleErrorEvent {
-                                    label: owner.client_label,
-                                    error,
-                                },
-                            );
-                        }
+                        emit_failed(&app, &owner, None, BrowserFailure::Other, 0);
                     }
                     timeout_revision
                 }

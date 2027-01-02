@@ -1,53 +1,67 @@
 .browser-pane { display: flex; flex-direction: column; container: browser-page / inline-size; height: 100%; min-height: 0; background: var(--bg-base); }
-.browser-toolbar { flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-hairline); }
-.browser-opencoven-crown {
-  width: var(--space-4); height: var(--space-4); background: currentColor;
-  mask: url("/marketplace-logos/opencoven.png") center / 155% no-repeat;
-  mask-mode: luminance;
+.browser-toolbar { position: relative; flex: none; display: flex; align-items: center; gap: var(--space-1); padding: var(--space-1) var(--space-2); border-bottom: 1px solid var(--border-hairline); }
+/* Sits on the bar, because the page is painted above anything drawn over it. */
+.browser-toolbar[data-loading]::after {
+  content: ""; position: absolute; inset: auto 0 -1px; height: 2px; pointer-events: none;
+  background: linear-gradient(90deg, transparent, var(--accent-presence), transparent) no-repeat -40% 0 / 40% 100%;
+  animation: browser-loading 1.4s var(--ease-standard) infinite;
 }
-.browser-shortcuts { display: flex; align-items: center; gap: var(--space-1); }
-.browser-toolbar .browser-address-external { flex: none; color: var(--text-secondary); }
-.browser-address-form, .browser-address-input { min-inline-size: 0; }
-.browser-address-form { min-height: var(--space-8); }
-.browser-page-body { display: flex; flex: 1; min-height: 0; }
-.browser-sites { position: relative; isolation: isolate; display: flex; flex-direction: column; flex: 0 0 clamp(10rem, 17cqi, 15.3rem); min-height: 0; min-width: 0; background: var(--bg-panel); border-inline-end: 1px solid var(--border-hairline); }
-.browser-sites[data-open=false] { flex-basis: var(--space-12); }
-.browser-sites .browser-sites-toggle {
-  position: absolute; inset: 0; width: 100%; height: 100%; max-height: none; padding: 0;
-  display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
-  color: var(--text-secondary); border: 0; border-radius: 0;
+@keyframes browser-loading { to { background-position: 140% 0; } }
+@media (prefers-reduced-motion: reduce) {
+  .browser-toolbar[data-loading]::after { animation: none; background: var(--accent-presence); opacity: 0.6; }
 }
-.browser-sites .browser-sites-toggle:is(:hover,:focus-visible) { background: var(--bg-hover); color: var(--text-primary); }
-.browser-sites .browser-sites-toggle:focus-visible { outline-offset: -2px; }
-.browser-sites-heading {
-  display: flex; align-items: center; justify-content: space-between; flex: none;
-  min-height: var(--space-10); padding-inline: var(--space-3); font-size: var(--text-sm); font-weight: 600;
+.browser-chrome { flex: none; }
+.browser-address-form {
+  display: flex; flex: 1; align-items: center; gap: var(--space-1); min-inline-size: 0; min-height: var(--space-8);
+  padding-inline: var(--space-3) var(--space-1); border: 1px solid transparent; border-radius: var(--radius-control); background: var(--bg-raised);
 }
-.browser-sites[data-open=true] .browser-sites-heading { border-bottom: 1px solid var(--border-hairline); }
-.browser-sites[data-open=false] .browser-sites-heading { justify-content: center; padding: 0; }
-.browser-sites-list {
-  position: relative; flex: 0 1 auto; margin-top: var(--space-10); min-height: 0; overflow-y: auto;
-  padding: var(--space-2); pointer-events: none;
+.browser-address-form:hover { border-color: var(--border-hairline); }
+/* One ring, around the whole field. */
+.browser-address-form:has(> input:focus-visible) { outline: var(--ring-width) solid var(--ring-focus); outline-offset: -1px; }
+.browser-address-input:focus-visible, .browser-page-viewport:focus { outline: none; }
+.browser-address-lock { flex: none; color: var(--text-secondary); }
+.browser-address-input { flex: 1; min-inline-size: 0; background: transparent; border-radius: var(--radius-control); color: var(--text-primary); font-size: var(--text-sm); text-overflow: ellipsis; }
+.browser-address-input::placeholder { color: var(--text-muted); }
+.browser-address-form .browser-tab-count { flex: none; min-width: var(--space-6); padding-inline: var(--space-1); border: 1px solid var(--border-strong); color: var(--text-secondary); font-variant-numeric: tabular-nums; }
+.browser-address-form .browser-tab-count:is(:hover, [aria-expanded=true]) { color: var(--text-primary); background-color: var(--bg-hover); }
+.browser-tray { display: flex; flex-direction: column; gap: 2px; max-height: min(20rem, 45dvh); padding: var(--space-2); border-bottom: 1px solid var(--border-hairline); background: var(--bg-base); }
+.browser-tabs { flex: 0 1 auto; min-height: 0; overflow-y: auto; display: flex; flex-direction: column; gap: 2px; }
+.browser-site { position: relative; flex: none; display: flex; align-items: center; padding-inline-end: var(--space-1); border-radius: var(--radius-control); }
+.browser-site:is(:hover, :focus-within) { background: var(--bg-hover); }
+.browser-site[data-active=true] { background: var(--bg-raised); }
+.browser-tray .browser-site > button:first-child, .browser-tray .browser-go, .browser-tray .browser-new-tab {
+  flex: 1; min-width: 0; min-height: var(--space-8); justify-content: flex-start; gap: var(--space-2); padding-inline: var(--space-2); background: transparent; font-weight: 400; color: var(--text-primary);
 }
-.browser-sites-list:has(.browser-site) { pointer-events: auto; }
-.browser-sites[data-open=true] .browser-sites-list { margin-inline-end: var(--space-2); }
-.browser-site { display: flex; align-items: center; width: 100%; margin-bottom: var(--space-1); padding-inline-end: var(--space-1); background: var(--bg-raised); border: 1px solid var(--border-hairline); border-radius: var(--radius-control); }
-.browser-site[data-active=true] { border-color: var(--border-strong); box-shadow: inset 2px 0 var(--accent-presence); }
-.browser-site > button:first-child { min-width: 0; min-height: var(--space-10); flex: 1; justify-content: start; gap: var(--space-2); }
-.browser-site > button > span { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.browser-sites-footer { position: relative; flex: none; margin-top: auto; border-top: 1px solid var(--border-hairline); padding: var(--space-1); }
-.browser-sites .browser-sites-new { width: 100%; min-height: var(--space-10); gap: var(--space-2); justify-content: flex-start; padding-inline: var(--space-3); }
-.browser-sites[data-open=false] .browser-sites-new { justify-content: center; padding: 0; }
-.browser-page-viewport { position: relative; flex: 1; min-inline-size: 0; overflow: hidden; }
+.browser-tray :is(.browser-go, .browser-new-tab) { flex: none; }
+.browser-tray :is(.browser-go, .browser-new-tab) svg { margin-inline: 2px; }
+.browser-tray .browser-new-tab { color: var(--text-secondary); }
+.browser-tray :is(.browser-go, .browser-new-tab):hover { background: var(--bg-hover); }
+.browser-go > span, .browser-site-title, .browser-site-host { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; line-height: 1.5; }
+.browser-tab-icon { flex: none; display: grid; place-items: center; inline-size: var(--space-5); block-size: var(--space-5); border-radius: var(--radius-control); background: var(--bg-hover); color: var(--text-secondary); font-size: var(--text-2xs); font-weight: 600; line-height: 1; }
+.browser-site[data-active=true] .browser-tab-icon { background: color-mix(in oklab, var(--accent-presence) 14%, transparent); color: var(--text-primary); }
+.browser-site-title { flex: 1 1 0; text-align: start; }
+/* The site stays readable however long the title is. */
+.browser-site-host { flex: 0 0 auto; max-inline-size: 40%; color: var(--text-muted); font-size: var(--text-xs); }
+@media (hover: hover) {
+  .browser-site:not([data-active=true], :hover, :focus-within) > button:last-child { opacity: 0; }
+}
+.browser-message .ui-empty-state { max-width: 34rem; border: 0; background: none; }
+.browser-starters { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--space-1); }
+.browser-notice > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.browser-notice { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-1) var(--space-2) var(--space-1) var(--space-3); border-bottom: 1px solid var(--border-hairline); background: var(--bg-panel); color: var(--text-secondary); font-size: var(--text-sm); }
+.browser-page-viewport { position: relative; flex: 1; min-block-size: 0; overflow: hidden; }
+.browser-message { position: absolute; inset: 0; overflow: auto; display: grid; place-items: safe center; padding: var(--space-4); background: var(--bg-base); }
 .browser-site-handoff { height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; justify-content: safe center; text-align: center; gap: var(--space-2); padding: var(--space-4); }
 .browser-site-handoff > svg, .browser-site-handoff p { color: var(--text-secondary); }
 .browser-site-handoff h2 { font-family: var(--font-serif); font-size: var(--text-xl); }
 .browser-site-handoff p { font-size: var(--text-sm); }
 .browser-site-handoff button { margin-top: var(--space-2); }
 @container browser-page (max-width: 32rem) {
-  .browser-toolbar { display: grid; grid-template-columns: repeat(3, auto) minmax(0, 1fr); gap: 0; padding-inline: var(--space-1); }
-  .browser-shortcuts { grid-column: 1 / -1; justify-self: end; gap: 0; }
-  .browser-toolbar button, .browser-sites button { min-height: var(--touch-target); min-width: var(--touch-target); }
-  .browser-sites-footer { padding-inline: 0; }
+  .browser-toolbar { gap: 0; padding-inline: var(--space-1); }
+  .browser-chrome button, .browser-notice button, .browser-starters button { min-height: var(--touch-target); min-width: var(--touch-target); }
+  .browser-tray .browser-site > button:first-child, .browser-tray :is(.browser-go, .browser-new-tab) { min-height: var(--touch-target); }
+  /* A small chip inside a full-size target. */
+  .browser-address-form .browser-tab-count { border: 0; border-block: 10px solid transparent; border-radius: var(--radius-control) / calc(var(--radius-control) + 10px); background-clip: padding-box; background-color: var(--bg-hover); }
+  .browser-address-form { min-height: var(--touch-target); padding-inline-start: var(--space-2); }
   .browser-address-input { min-height: var(--touch-target); font-size: var(--text-base); }
 }

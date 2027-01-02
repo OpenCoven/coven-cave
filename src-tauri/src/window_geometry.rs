@@ -26,9 +26,10 @@ pub(super) fn coven_tray_icon() -> Image<'static> {
 
 #[cfg(desktop)]
 pub(super) fn focus_main_window(app: &tauri::AppHandle) {
-    if let Some(w) = preferred_main_window(app) {
-        let _ = w.show();
-        let _ = w.set_focus();
+    if let Some(webview) = preferred_main_webview(app) {
+        let window = webview.window();
+        let _ = window.show();
+        let _ = window.set_focus();
     }
 }
 
@@ -126,7 +127,7 @@ pub(super) fn main_url_for_child_windows(app: &tauri::AppHandle) -> Option<Url> 
         .lock()
         .ok()
         .and_then(|remembered| remembered.clone())
-        .or_else(|| preferred_main_window(app).and_then(|window| window.url().ok()))
+        .or_else(|| preferred_main_webview(app).and_then(|webview| webview.url().ok()))
 }
 
 #[cfg(desktop)]

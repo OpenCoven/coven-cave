@@ -4,7 +4,6 @@ use super::*;
 pub(super) struct BrowserNavigationIntent {
     pub(super) sequence: u64,
     pub(super) url: String,
-    pub(super) read_only_url: Option<String>,
 }
 
 pub(super) fn register_browser_owner(
@@ -224,7 +223,6 @@ pub(super) fn record_navigation_intent(
     label: &str,
     sequence: u64,
     url: String,
-    read_only_url: Option<String>,
     bounds: BrowserBoundsIntent,
 ) -> bool {
     if !command_sequence_is_current(inner, label, sequence) {
@@ -232,11 +230,7 @@ pub(super) fn record_navigation_intent(
     }
     let intent = inner.labels.entry(label.to_string()).or_default();
     intent.latest_sequence = sequence;
-    intent.navigation = Some(BrowserNavigationIntent {
-        sequence,
-        url,
-        read_only_url,
-    });
+    intent.navigation = Some(BrowserNavigationIntent { sequence, url });
     intent.bounds = Some(bounds);
     intent.visibility = Some(BrowserVisibilityIntent {
         sequence,
