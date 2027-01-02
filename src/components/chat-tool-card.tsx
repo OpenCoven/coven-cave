@@ -1,7 +1,7 @@
 "use client";
 
 import "@/styles/chat-tool-card.css";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react";
 import { Button as CovenButton } from "@opencoven/ui/components/ui/button";
 import { SegmentedControl } from "@opencoven/ui/components/ui/segmented-control";
 import { ImageCarousel } from "@/components/image-carousel";
@@ -16,11 +16,15 @@ import { dispatchFileRefEvent, openToolFile } from "@/lib/file-ref-open";
 import { Icon, type IconName } from "@/lib/icon";
 import { isRenderableImageSrc } from "@/lib/image-blocks";
 import { openExternalUrl } from "@/lib/open-external";
-import { APPROVAL_NOT_SHOWN, toolReportedBy } from "@/lib/tool-action";
+import { formatTimestamp, useDateTimePrefs } from "@/lib/datetime-format";
+import { APPROVAL_NOT_SHOWN, toolCalledAt, toolCalledBy, toolReportedBy } from "@/lib/tool-action";
 import { prettyToolOutput } from "@/lib/tool-readable";
 import { toolCommand, toolRequestFacts, toolResultView, type ToolFact, type ToolFile, type ToolResultBlock, type ToolTable, type ToolValue } from "@/lib/tool-result";
 import type { ToolCategory } from "@/lib/tool-visual";
 import { useCopy } from "@/lib/use-copy";
+
+/** The familiar the reply recorded as its author; null when it recorded none. */
+export const ToolCallerContext = createContext<string | null>(null);
 
 /** Text long enough that selecting it by hand is a chore. */
 const COPY_VALUE_CHARS = 120;
@@ -306,6 +310,8 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
   diff?: { title: string; text: string };
 }) {
   const [raw, setRaw] = useState(false);
+  const caller = useContext(ToolCallerContext);
+  const dtPrefs = useDateTimePrefs();
   const hasOutput = Boolean(output?.trim());
   const result = useMemo(
     () => (hasOutput ? toolResultView(output!, { category, status: tool.status, command: category === "shell" ? toolCommand(tool.input) : undefined }) : null),
@@ -318,6 +324,8 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
   const readPath = category === "read" && tool.status === "ok" && projectRoot ? request?.facts.find((fact) => fact.value.kind === "path")?.value : undefined;
   const picture = readPath?.kind === "path" && PICTURE_PATH.test(readPath.text) ? readPath.text : null;
   const activity = normalizeToolActivity(tool.activity, tool.id, tool.status);
+  const calledAt = toolCalledAt(activity);
+  const calledBy = toolCalledBy(caller, calledAt === null ? null : formatTimestamp(new Date(calledAt).toISOString(), dtPrefs));
   const canShowRaw = Boolean(result?.reshaped || request);
   const showRaw = raw && canShowRaw;
   // A longer code block carries its own Copy, so a result that is one needs no second.
@@ -375,6 +383,7 @@ export function ToolCardBody({ tool, category, output, pending, projectRoot, dif
         ) : null}
       >
         <div className="tool-card__note">
+          {calledBy ? <p>{calledBy}</p> : null}
           <p>{toolReportedBy(activity)}</p>
           <p>Tool name: <code>{tool.name}</code></p>
           {result?.withheld || request?.withheld ? <p>Cave hid some of the provider’s own data in this call.</p> : null}
