@@ -60,12 +60,13 @@ final class DrawerNavigationUITests: XCTestCase {
         app.buttons["Chats"].tap()
 
         // On folded Duo the menu can return separately from the title bar.
-let deadline = ProcessInfo.processInfo.systemUptime + 10
+        let deadline = ProcessInfo.processInfo.systemUptime + 10
         let chatRemaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
         XCTAssertTrue(chatBar.waitForExistence(timeout: chatRemaining),
                       "Settings does not remount Chats or select a different conversation")
         XCTAssertFalse(app.navigationBars["Settings"].exists)
-        let remaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        let menuRemaining = max(0, deadline - ProcessInfo.processInfo.systemUptime)
+        XCTAssertTrue(chatMenu.waitForExistence(timeout: menuRemaining))
         if !hasRail { XCTAssertEqual(menus.count, 1) }
         XCTAssertTrue(chatMenu.isHittable)
         XCTAssertTrue(chatBar.buttons["Session controls"].isHittable)
