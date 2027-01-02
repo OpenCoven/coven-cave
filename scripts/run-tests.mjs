@@ -1188,6 +1188,7 @@ export const SUITES = {
     "src/lib/automations/list-input.test.ts",
     "src/lib/automations/run-status.test.ts",
     // #5217: canonical lifecycle, schedule preview and the routine rrule grammar
+    "src/lib/automations/cancel-run.test.ts",
     "src/lib/automations/lifecycle.test.ts",
     "src/lib/automations/schedule-preview.test.ts",
     "src/lib/automations/routine-rrule.test.ts",

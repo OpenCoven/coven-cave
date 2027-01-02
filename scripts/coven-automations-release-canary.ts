@@ -24,7 +24,9 @@
 // (`GET /api/codex-automations/[id]/definition`), and re-applied at that
 // revision without undoing the other change. The overview's scheduler read
 // (`GET /api/coven-automation-occurrences`) must report that routine's claimed
-// Run now occurrence and nothing else in flight. Finally it stops
+// Run now occurrence and nothing else in flight, and Cancel run
+// (`POST /api/coven-automations/[id]/occurrences/[occurrenceId]`) must release it
+// once, answer a resend the same way and refuse a second cancel. Finally it stops
 // the daemon and requires Cave to report it unavailable rather than fall back.
 //
 //   pnpm canary:automations-release            # install the pinned release
@@ -72,6 +74,7 @@ export const REQUIRED_ACTIONS = [
   "coven.automations.run",
   "coven.automations.occurrence.history.v1",
   "coven.automations.occurrence.get.v1",
+  "coven.automations.occurrence.cancel.v1",
 ] as const;
 
 export interface CanaryArguments {
@@ -128,6 +131,8 @@ export interface CanaryDependencies {
   occurrences(id: string): Promise<CanaryResponse>;
   /** `GET /api/coven-automations/[id]/occurrences/[occurrenceId]` */
   occurrence(id: string, occurrenceId: string): Promise<CanaryResponse>;
+  /** `POST /api/coven-automations/[id]/occurrences/[occurrenceId]`, as Cancel run sends it. */
+  cancelOccurrence(id: string, occurrenceId: string, body: Record<string, unknown>): Promise<CanaryResponse>;
   /** `GET /api/coven-automations/[id]/feed?…` */
   feed(id: string, query: Record<string, string>): Promise<CanaryResponse>;
   /** `PATCH /api/codex-automations/[id]`, as the detail panel saves. */
@@ -432,6 +437,26 @@ export async function runCaveAutomationsScenario(
     byAutomation: { [HELD_ROUTINE_ID]: { state: "claimed", count: 1, since: heldOccurrences[0].scheduledFor, manual: true } },
     truncated: [],
   });
+  // Cancel releases that held run. A resend answers the same, and a new request finds nothing to stop.
+  const heldId = String(heldOccurrences[0].id);
+  const heldRead = await cave.occurrence(HELD_ROUTINE_ID, heldId);
+  if (heldRead.status !== 200 || heldRead.body.canCancel !== true) {
+    fail(`held occurrence: expected Cave to offer Cancel, received ${heldRead.status} ${describe(heldRead.body)}.`);
+  }
+  const cancel = { command: "cancel", adoptionKey: `cave-${randomUUID()}` };
+  expectAnswer("cancel through another routine", await cave.cancelOccurrence(RUN_ROUTINE_ID, heldId, cancel), 404, { kind: "absent" });
+  expectAnswer("cancel the held run", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
+  expectAnswer("cancel resent under the same key", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, cancel), 200, { kind: "cancelled" });
+  const released = await cave.occurrence(HELD_ROUTINE_ID, heldId);
+  const releasedOccurrence = released.body.occurrence as { state?: unknown; runs?: { status?: unknown; attempts?: { state?: unknown }[] }[] } | null | undefined;
+  if (released.status !== 200 || releasedOccurrence?.state !== "cancelled" || releasedOccurrence.runs?.length !== 1 ||
+    releasedOccurrence.runs[0].status !== "cancelled" || releasedOccurrence.runs[0].attempts?.[0]?.state !== "failed") {
+    fail(`cancelled occurrence: expected a cancelled run that keeps its failed attempt, received ${released.status} ${describe(released.body)}.`);
+  }
+  expectAnswer("a second cancel", await cave.cancelOccurrence(HELD_ROUTINE_ID, heldId, { ...cancel, adoptionKey: `cave-${randomUUID()}` }),
+    422, { kind: "refused", code: "ILLEGAL_TRANSITION" });
+  const releasedOverview = await cave.inFlight();
+  expectAnswer("in-flight overview after the cancel", { status: releasedOverview.status, body: { byAutomation: releasedOverview.body.byAutomation } }, 200, { byAutomation: {} });
   expectAnswer("pause the held routine", await cave.lifecycleCommand(HELD_ROUTINE_ID,
     { command: "pause", expectedRevision: 2, adoptionKey: `cave-${randomUUID()}` }), 200, { kind: "committed", revision: 3, replayed: false });
 
@@ -968,7 +993,11 @@ export async function verifyCaveAutomationsRelease(options: CanaryArguments & { 
       occurrences: async (id) => answer(await occurrencesRoute.GET(
         new Request(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences`), { params: Promise.resolve({ id }) })),
       occurrence: async (id, occurrenceId) => answer(await occurrenceRoute.GET(
-        new Request(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(occurrenceId)}`),
+        // Cave offers Cancel to this computer only, which the Host header names.
+        new Request(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(occurrenceId)}`, { headers: { host: "127.0.0.1:3000" } }),
+        { params: Promise.resolve({ id, occurrenceId }) })),
+      cancelOccurrence: async (id, occurrenceId, body) => answer(await occurrenceRoute.POST(
+        local(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/occurrences/${encodeURIComponent(occurrenceId)}`, body),
         { params: Promise.resolve({ id, occurrenceId }) })),
       feed: async (id, query) => answer(await feedRoute.GET(
         new Request(`http://127.0.0.1:3000/api/coven-automations/${encodeURIComponent(id)}/feed?${new URLSearchParams(query)}`),

@@ -1,7 +1,8 @@
 "use client";
 
-import { useCallback, useEffect, useId, useRef, useState } from "react";
+import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
+import { CancelRun } from "@/components/automations/cancel-run";
 import { CronDetailSection } from "@/components/automations/cron-detail-primitives";
 import { readDateTimePrefs } from "@/lib/datetime-format";
 import { Icon } from "@/lib/icon";
@@ -113,7 +114,7 @@ function RunView({ run }: { run: AutomationRunView }) {
   );
 }
 
-function OccurrenceDetail({ detail }: { detail: AutomationOccurrenceDetailView }) {
+function OccurrenceDetail({ detail, control }: { detail: AutomationOccurrenceDetailView; control: ReactNode }) {
   return (
     <div className="space-y-2 pl-5">
       <p>
@@ -121,6 +122,7 @@ function OccurrenceDetail({ detail }: { detail: AutomationOccurrenceDetailView }
         {" "}Updated <When iso={detail.updatedAt} />.
         {detail.leaseExpiresAt ? <> Leased until <When iso={detail.leaseExpiresAt} />.</> : null}
       </p>
+      {control}
       {detail.reasonRecorded ? (
         <p role="note">Coven recorded a reason for this state. Cave doesn&apos;t show free text from the daemon; read it in Coven&apos;s diagnostics.</p>
       ) : null}
@@ -146,12 +148,17 @@ export function AutomationOccurrences({
   automationId,
   refreshNonce,
   onWatchStreams,
+  confirmCancel,
+  cancelResendMs,
 }: {
   automationId: string;
   /** Bumped when the changefeed says occurrences or runs moved. */
   refreshNonce: number;
   /** The open occurrences and runs on screen, whose streams the panel should follow. */
   onWatchStreams: (streams: AutomationFeedStream[]) => void;
+  /** Replaces the app's confirmation dialog where there is none, as in tests. */
+  confirmCancel?: () => Promise<boolean>;
+  cancelResendMs?: number;
 }) {
   const [page, setPage] = useState<Page | null>(null);
   const [older, setOlder] = useState<Page | null>(null);
@@ -160,7 +167,7 @@ export function AutomationOccurrences({
   const [loading, setLoading] = useState(false);
   const [olderLoading, setOlderLoading] = useState(false);
   const [openId, setOpenId] = useState<string | null>(null);
-  const [detail, setDetail] = useState<{ id: string; readAt: string; occurrence: AutomationOccurrenceDetailView | null } | null>(null);
+  const [detail, setDetail] = useState<{ id: string; readAt: string; occurrence: AutomationOccurrenceDetailView | null; canCancel: boolean } | null>(null);
   const [detailFailure, setDetailFailure] = useState<Failure | null>(null);
   const listId = useId();
   const pageRequest = useRef(0);
@@ -186,7 +193,7 @@ export function AutomationOccurrences({
       const result = parseOccurrenceResult(await res.json().catch(() => null));
       if (request !== detailRequest.current || signal.aborted) return;
       if (result.kind === "available" && res.ok) {
-        setDetail({ id: occurrenceId, readAt: result.readAt, occurrence: result.occurrence });
+        setDetail({ id: occurrenceId, readAt: result.readAt, occurrence: result.occurrence, canCancel: result.canCancel });
         setDetailFailure(null);
       } else {
         setDetailFailure(result.kind === "available" ? "unavailable" : result.kind);
@@ -338,7 +345,7 @@ export function AutomationOccurrences({
   return (
     <CronDetailSection
       title="Occurrences and runs"
-      description="What Coven planned, claimed and ran for this cron, newest first. Coven records all of it; Cave only reads."
+      description="What Coven planned, claimed and ran for this cron, newest first. Coven records all of it and decides every change."
     >
       <div className="space-y-3 text-[length:var(--text-xs)] text-[var(--text-secondary)]" aria-busy={busy}>
         {page ? (
@@ -379,7 +386,19 @@ export function AutomationOccurrences({
                       detail.occurrence ? (
                         <>
                           {detailFailure ? <p role="alert" className="pl-5">{FAILURES[detailFailure]} The details below are from <When iso={detail.readAt} /> and may be stale.</p> : null}
-                          <OccurrenceDetail detail={detail.occurrence} />
+                          <OccurrenceDetail
+                            detail={detail.occurrence}
+                            control={(
+                              <CancelRun
+                                url={`${base}/${encodeURIComponent(occurrence.id)}`}
+                                state={detail.occurrence.state}
+                                allowed={detail.canCancel && !detailFailure}
+                                onAnswer={refresh}
+                                confirmCancel={confirmCancel}
+                                resendMs={cancelResendMs}
+                              />
+                            )}
+                          />
                         </>
                       ) : <p className="pl-5">Coven no longer reports this occurrence.</p>
                     ) : detailFailure ? <p role="alert" className="pl-5">{FAILURES[detailFailure]}</p> : <p role="status" className="pl-5">Reading runs and attempts…</p>

@@ -65,6 +65,10 @@ interface Flaws {
   inFlightKeepsSettled?: boolean;
   inFlightMisses?: boolean;
   inFlightCollapses?: boolean;
+  cancelNotOffered?: boolean;
+  cancelLeavesRunOpen?: boolean;
+  cancelAcceptsTwice?: boolean;
+  cancelCrossesRoutines?: boolean;
   offlineInFlightLooksAvailable?: boolean;
 }
 
@@ -95,7 +99,7 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
   let ran = false;
   // The fourth routine is active, so Coven holds its refused run for a retry.
   const heldId = "cave-release-canary-held";
-  let held: { revision: number; ran: boolean } = { revision: 1, ran: false };
+  let held: { revision: number; ran: boolean; cancelledBy?: string } = { revision: 1, ran: false };
   // The run routine's definition, as Cave's edit and definition routes report it.
   let runDefinition = { name: "Cave release canary (run now)", prompt: "Report that the Cave canary ran.", revision: 1 };
   const occurrenceId = "occ-3ef12c9439ef478aacc4e863682088a7";
@@ -223,7 +227,21 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
         }] : [],
       } });
     },
-    occurrence: (_id, id): Promise<CanaryResponse> => Promise.resolve({ status: 200, body: {
+    cancelOccurrence: (id, _occurrenceId, body): Promise<CanaryResponse> => {
+      if (id !== heldId && flaws.cancelCrossesRoutines !== true) return Promise.resolve({ status: 404, body: { kind: "absent" } });
+      const key = String(body.adoptionKey);
+      if (held.cancelledBy !== undefined && held.cancelledBy !== key && flaws.cancelAcceptsTwice !== true) {
+        return Promise.resolve({ status: 422, body: { kind: "refused", code: "ILLEGAL_TRANSITION" } });
+      }
+      held = { ...held, cancelledBy: key };
+      return Promise.resolve({ status: 200, body: { kind: "cancelled" } });
+    },
+    occurrence: (owner, id): Promise<CanaryResponse> => Promise.resolve(owner === heldId ? { status: 200, body: {
+      kind: "available", readAt: "2026-10-18T08:32:01.000Z", canCancel: flaws.cancelNotOffered !== true,
+      occurrence: held.cancelledBy === undefined || flaws.cancelLeavesRunOpen === true
+        ? { id, state: "claimed", runs: [{ status: "running", attempts: [{ state: "failed" }] }] }
+        : { id, state: "cancelled", runs: [{ status: "cancelled", attempts: [{ state: "failed" }] }] },
+    } } : { status: 200, body: {
       kind: "available", readAt: "2026-10-18T08:32:01.000Z",
       occurrence: {
         id, kind: "manual", state: "failed", runsTruncated: false,
@@ -273,7 +291,7 @@ function fakeCave(flaws: Flaws = {}): CanaryDependencies {
         kind: "available", readAt: "2026-10-18T08:32:00.000Z", truncated: [],
         byAutomation: {
           ...(flaws.inFlightKeepsSettled === true ? { "cave-release-canary-run": entry } : {}),
-          ...(held.ran && flaws.inFlightMisses !== true ? { [heldId]: entry } : {}),
+          ...(held.ran && held.cancelledBy === undefined && flaws.inFlightMisses !== true ? { [heldId]: entry } : {}),
         },
       } });
     },
@@ -398,6 +416,10 @@ for (const [label, flaws, message] of [
   ["an overview that keeps a settled run", { inFlightKeepsSettled: true }, /in-flight overview: expected 200/u],
   ["an overview that misses the claimed occurrence", { inFlightMisses: true }, /in-flight overview of a held run: expected 200/u],
   ["a claimed occurrence reported as running", { inFlightCollapses: true }, /in-flight overview of a held run: expected 200/u],
+  ["a held run Cave won't cancel", { cancelNotOffered: true }, /held occurrence: expected Cave to offer Cancel/u],
+  ["a cancel sent through another routine", { cancelCrossesRoutines: true }, /cancel through another routine: expected 404/u],
+  ["a cancel that leaves the run open", { cancelLeavesRunOpen: true }, /cancelled occurrence: expected a cancelled run/u],
+  ["a second cancel that looks like it worked", { cancelAcceptsTwice: true }, /a second cancel: expected 422/u],
   ["a facade list that looks available when the daemon is gone", { offlineFacadeListLooksAvailable: true }, /facade list with the daemon stopped: expected 503 degraded/u],
   ["a facade get that finds an unknown routine", { facadeGetFindsMissing: true }, /facade get of an unknown routine: expected 404/u],
   ["a last-runs answer that invents a run", { lastRunsInventsMissing: true }, /facade last runs: expected the run routine's newest run and none for the unknown routine/u],

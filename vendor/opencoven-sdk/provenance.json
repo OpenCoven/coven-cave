@@ -1,6 +1,6 @@
 {
   "repository": "https://github.com/OpenCoven/sdk",
-  "revision": "89685543a62008533237478c31ecce565798ddf6",
+  "revision": "ecc525480dbf957bb3103ea4dfbbe8edd2bf0535",
   "packages": [
     {
       "package": "core",
@@ -11,8 +11,8 @@
     },
     {
       "package": "coven",
-      "sha256": "43ea917c8b9930b999373db63c07dd048a2ca1a5e3c1e4817389697821e305ec",
-      "bytes": 131300,
+      "sha256": "5a6fffb7819f1c0503f97ec7d564567af1231dfc99b0d76f61e9a19851c9fae4",
+      "bytes": 151519,
       "name": "@opencoven/coven-client",
       "file": "opencoven-coven-client-0.0.1.tgz"
     }
