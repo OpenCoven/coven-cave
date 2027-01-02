@@ -8,7 +8,7 @@
 
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 
@@ -115,7 +115,7 @@ const at = (json, file) => json.files.find((entry) => entry.path === file);
   assert.equal((await unstage(dir, "a.txt")).status, 200);
   assert.equal(git("diff", "--cached", "--name-only"), "app/[id]/page.ts\n");
   assert.equal(git("show", ":a.txt"), "a\n");
-  assert.equal(execFileSync("cat", [path.join(dir, "a.txt")], { encoding: "utf8" }), "a2\n", "unstaging keeps the edit");
+  assert.equal(readFileSync(path.join(dir, "a.txt"), "utf8"), "a2\n", "unstaging keeps the edit");
 
   git("mv", "old.txt", "renamed.txt");
   assert.equal((await unstage(dir, "renamed.txt")).status, 200);
